@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:auto_route/auto_route.dart';
@@ -23,6 +24,7 @@ import 'package:fladder/screens/seerr/seerr_report_dialog.dart';
 import 'package:fladder/screens/seerr/seerr_search_screen.dart';
 import 'package:fladder/screens/seerr/seerr_details_screen.dart';
 import 'package:fladder/screens/settings/widgets/seerr_connection_dialog.dart';
+import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
@@ -33,26 +35,35 @@ import 'fixtures/seerr_test_scope.dart';
 import 'package:fladder/models/seerr_credentials_model.dart';
 import 'package:fladder/providers/user_provider.dart';
 
+class _ArtworkCacheProbe extends Fake implements CacheManager {
+  final calls = <Symbol>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    calls.add(invocation.memberName);
+    return super.noSuchMethod(invocation);
+  }
+}
+
 void main() {
   WidgetController.hitTestWarningShouldBeFatal = true;
   late SeerrFixture fixture;
   late ProviderContainer container;
+  late _ArtworkCacheProbe artworkCache;
   final boundary = GlobalKey();
   final scroll = ScrollController();
 
   setUp(() async {
+    // Assign before the first read so these artwork-free fixtures never open the disk cache.
+    artworkCache = _ArtworkCacheProbe();
+    CustomCacheManager.instance = artworkCache;
     fixture = SeerrFixture()
       ..requested = true
       ..reported = true;
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
-    final cache = await Directory('artifacts/checks/m14/ui-cache')
-        .create(recursive: true);
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        (call) async => cache.absolute.path);
     messenger.setMockMethodCallHandler(
         const MethodChannel('window_manager'), (call) async => null);
     container = ProviderContainer(overrides: [
@@ -81,6 +92,8 @@ void main() {
   tearDown(() {
     container.dispose();
     fixture.dispose();
+    expect(artworkCache.calls, isEmpty,
+        reason: 'These screens have no artwork to cache.');
   });
 
   Future<void> show(WidgetTester tester, Widget child,
@@ -355,6 +368,7 @@ void main() {
 
   testWidgets('actual native request search and details render',
       (tester) async {
+    addTearDown(FladderSnack().clearAll);
     await show(tester, const Scaffold(body: SeerrSearchScreen()));
     await tester.enterText(find.byType(TextField).first, '測試');
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -411,7 +425,5 @@ void main() {
             .where((call) => call.url.path.startsWith('/api/v1/service/')),
         isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 11));
-    await tester.runAsync(() => CustomCacheManager.instance.dispose());
   });
 }
