@@ -719,8 +719,8 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
       final bool? existing;
       try {
         existing = await ref.read(backgroundDownloaderProvider.notifier).existingDownload(item.id, directory);
-      } catch (error) {
-        log('Could not check the offline download queue: ${error.runtimeType}');
+      } catch (_) {
+        log('Could not check the offline download queue.');
         return false;
       }
       if (!mounted || _offlineAccountEpoch != epoch) return null;
