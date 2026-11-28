@@ -1,6 +1,9 @@
 name: Flutter checks
 
 on:
+  push:
+    branches:
+      - jms
   pull_request:
     branches:
       - develop
@@ -11,8 +14,7 @@ jobs:
     name: Linting & Formatting
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4.1.1
@@ -49,3 +51,8 @@ jobs:
           test/discord_presence_settings_widget_test.dart
           test/discord_ipc_client_test.dart test/discord_transport_test.dart
           --no-pub
+
+      - name: Verify Seerr UI and cache lifecycle
+        run: >-
+          flutter test test/jms_seerr_ui_test.dart --no-pub --reporter expanded
+          --dart-define=JMS_SEERR_SOURCE=https://jellyseerr.jms.example.invalid
