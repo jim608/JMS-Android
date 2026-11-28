@@ -40,6 +40,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/destination_model
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/syncplay_navigation_button.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/top_navigation_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/navigation_scaffold.dart';
 import 'package:fladder/widgets/shared/controller_navigation.dart';
 import 'package:fladder/widgets/shared/syncplay_home_entry.dart';
@@ -105,9 +106,10 @@ class _Playlist extends PlaylistNotifier {
 }
 
 class _Client extends ClientSettingsNotifier {
-  _Client(super.ref, bool expanded) {
+  _Client(super.ref, bool expanded, bool television) {
     applyRestoredSettings(state.copyWith(
       expandSideBar: expanded,
+      useTVExpandedLayout: television,
       backgroundImage: BackgroundType.disabled,
       enableBlurEffects: false,
     ));
@@ -173,7 +175,9 @@ void main() {
     bool music = false,
     bool rtl = false,
     bool phone = false,
+    bool television = false,
     bool controller = false,
+    FocusNode? contentFocus,
     bool signedIn = true,
     bool? classic,
   }) async {
@@ -195,7 +199,8 @@ void main() {
       musicDashboardProvider.overrideWith((ref) => _Music(ref)),
       musicDashboardModeProvider.overrideWith((ref) => music),
       playlistProvider.overrideWith((ref) => _Playlist(ref)),
-      clientSettingsProvider.overrideWith((ref) => _Client(ref, expanded)),
+      clientSettingsProvider
+          .overrideWith((ref) => _Client(ref, expanded, television)),
       offlineStateProvider.overrideWithValue(false),
       hasNewUpdateProvider.overrideWithValue(false),
       syncPlayProvider.overrideWith((ref) => _Room(ref, signedIn)),
@@ -225,7 +230,9 @@ void main() {
         builder: (context, data) => NavigationScaffold(
           currentRouteName: DashboardRoute.name,
           destinations: destinations,
-          nestedChild: const DashboardScreen(),
+            nestedChild: contentFocus == null
+                ? const DashboardScreen()
+                : Focus(focusNode: contentFocus, child: const DashboardScreen()),
         ),
       ),
     ]);
@@ -253,7 +260,11 @@ void main() {
             textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
             child: AdaptiveLayout(
               data: AdaptiveLayoutModel(
-                viewSize: phone ? ViewSize.phone : ViewSize.tablet,
+              viewSize: television
+                  ? ViewSize.television
+                  : phone
+                      ? ViewSize.phone
+                      : ViewSize.tablet,
                 layoutMode: phone || size.width < 960
                     ? LayoutMode.single
                     : LayoutMode.dual,
@@ -318,6 +329,58 @@ void main() {
   }
   Finder entryInk() =>
       find.descendant(of: entry(), matching: find.byType(InkWell)).first;
+
+  for (final rtl in [false, true]) {
+    testWidgets('TV top navigation opens one watch room and restores D-pad focus, rtl=$rtl', (tester) async {
+      final contentFocus = FocusNode();
+      addTearDown(contentFocus.dispose);
+      await dashboard(tester,
+          television: true,
+          controller: true,
+          rtl: rtl,
+          size: const Size(1920, 1080),
+          contentFocus: contentFocus);
+      final bar = find.byType(TopNavigationBar);
+      expect(find.descendant(of: bar, matching: find.byType(SyncPlayNavigationButton)).hitTestable(), findsOneWidget);
+      expect(find.byType(SyncPlayHomeEntry).hitTestable(), findsOneWidget);
+      contentFocus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(topBarNode.hasFocus, isTrue);
+      final lastTab = find.descendant(of: bar, matching: find.text(HomeTabs.values.last.name));
+      final tabCenter = tester.getCenter(lastTab);
+      final tabFocus = topBarNode.traversalDescendants
+          .singleWhere((node) => node.rect.contains(tabCenter));
+      tabFocus.requestFocus();
+      await tester.pump();
+      final forward = rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight;
+      final backward = rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft;
+      await tester.sendKeyEvent(forward);
+      await tester.pump();
+      final opener = FocusManager.instance.primaryFocus!;
+      expect(opener.context!.findAncestorWidgetOfExactType<SyncPlayNavigationButton>(), isNotNull);
+      await tester.sendKeyEvent(backward);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, same(tabFocus));
+      await tester.sendKeyEvent(forward);
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonA, platform: 'android');
+      await tester.pumpAndSettle();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.gameButtonA, platform: 'android');
+      await tester.pump();
+      expect(find.byType(SyncPlayDialog, skipOffstage: false), findsOneWidget);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonA, platform: 'android');
+      await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonB, platform: 'android');
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncPlayDialog), findsNothing);
+      expect(FocusManager.instance.primaryFocus, same(opener));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(contentFocus.hasPrimaryFocus, isTrue);
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+  }
+
   void expectSideNavigationGeometry(WidgetTester tester) {
     expect(entry(), findsOneWidget);
     final action = tester.getRect(entryInk());

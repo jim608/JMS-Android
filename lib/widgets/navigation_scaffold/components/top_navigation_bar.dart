@@ -18,6 +18,8 @@ import 'package:fladder/widgets/navigation_scaffold/components/background_image.
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/syncplay_navigation_button.dart';
+import 'package:fladder/widgets/shared/custom_tooltip.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
 import 'package:fladder/widgets/shared/remote_control_entry.dart';
 
@@ -220,6 +222,7 @@ class TopNavigationBar extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                            const SyncPlayNavigationButton(tooltipPosition: TooltipPosition.bottom),
                             const RemoteControlEntry(),
                             NavigationButton(
                               label: context.localized.settings,
