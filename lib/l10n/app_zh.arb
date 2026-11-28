@@ -2266,6 +2266,8 @@
       }
     }
   },
+  "jmsSubtitleOffsetRememberPrimary": "记住这个版本的主字幕校时",
+  "jmsSubtitleOffsetRememberSecondary": "记住这个版本的次字幕校时",
   "jmsSubtitleOffsetSecondsInput": "偏移",
   "jmsSubtitleOffsetSecondsUnit": "秒",
   "jmsSubtitleOffsetSecondsApply": "应用字幕偏移",

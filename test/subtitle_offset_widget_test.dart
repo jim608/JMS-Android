@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/localization_delegates.dart';
@@ -11,6 +12,7 @@ import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/screens/video_player/components/subtitle_offset_dialog.dart';
 import 'package:fladder/util/input_handler.dart';
 import 'package:fladder/util/subtitle_offset.dart';
+import 'package:fladder/util/subtitle_offset_preference.dart';
 import 'package:fladder/wrappers/media_control_wrapper.dart';
 
 Future<void> _pumpControls(
@@ -283,6 +285,42 @@ class _EmbeddedFixture {
 }
 
 void main() {
+  testWidgets('remember subtitle timing independently for each selected track', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final controller = SubtitleOffsetController(write: (_, _) async {})
+      ..setAvailable(primary: true, secondary: true);
+    addTearDown(controller.dispose);
+    for (final secondary in [false, true]) {
+      final index = secondary ? 2 : 1;
+      final track = SubtitleOffsetPreference.forTrack(preferences,
+          serverId: 'server', userId: 'user', itemId: 'movie',
+          mediaSourceId: 'version', streamIndex: index, secondary: secondary);
+      await controller.bindTrack(index, secondary: secondary, preference: track);
+    }
+    await _pumpControls(tester, controller, viewport: const Size(360, 510), textScale: 1.5);
+
+    final primary = _button('primary', 'remember');
+    final secondary = _button('secondary', 'remember');
+    expect(tester.widget<SwitchListTile>(primary).value, isFalse);
+    expect(tester.widget<SwitchListTile>(secondary).value, isFalse);
+    await _tap(tester, 'primary', 'remember');
+    expect(tester.widget<SwitchListTile>(primary).value, isTrue);
+    expect(tester.widget<SwitchListTile>(secondary).value, isFalse);
+    await _tap(tester, 'secondary', 'remember');
+    await _tap(tester, 'primary', 'remember');
+    expect(controller.isRemembered(), isFalse);
+    expect(controller.isRemembered(secondary: true), isTrue);
+  });
+
+  testWidgets('subtitle timing memory is hidden without a stable track identity', (tester) async {
+    final controller = SubtitleOffsetController(write: (_, _) async {})..setAvailable(primary: true, secondary: true);
+    addTearDown(controller.dispose);
+    await _pumpControls(tester, controller);
+    expect(_button('primary', 'remember'), findsNothing);
+    expect(_button('secondary', 'remember'), findsNothing);
+  });
+
   testWidgets('primary and secondary adjust and reset independently',
       (tester) async {
     final writes = <(String, String)>[];

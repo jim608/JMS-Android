@@ -473,6 +473,19 @@ class _SubtitleOffsetRowState extends State<_SubtitleOffsetRow> {
             ),
           ],
         ),
+        if (widget.controller.canRemember(secondary: widget.secondary))
+          SwitchListTile(
+            key: Key('subtitle-offset-$_prefix-remember'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(widget.secondary
+                ? context.localized.jmsSubtitleOffsetRememberSecondary
+                : context.localized.jmsSubtitleOffsetRememberPrimary),
+            value: widget.controller.isRemembered(secondary: widget.secondary),
+            onChanged: _enabled
+                ? (enabled) => widget.controller
+                    .setRemembered(enabled, secondary: widget.secondary)
+                : null,
+          ),
       ],
     );
   }

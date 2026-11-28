@@ -1,5 +1,15 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:fladder/util/subtitle_offset_preference.dart';
+
+class _TrackTiming {
+  _TrackTiming(this.index, this.preference);
+  final int index;
+  final SubtitleOffsetPreference? preference;
+  bool remembered = false;
+  bool ready = false;
+}
+
 /// Signed playback-local offsets: positive values show subtitles later.
 class SubtitleOffsetController extends ChangeNotifier {
   SubtitleOffsetController({
@@ -13,7 +23,7 @@ class SubtitleOffsetController extends ChangeNotifier {
         _supportsSecondary = supportsSecondary;
 
   static const step = Duration(milliseconds: 10);
-  static const limit = Duration(seconds: 60);
+  static const limit = subtitleOffsetLimit;
 
   bool _supportsSecondary;
   bool get supportsSecondary => _supportsSecondary;
@@ -45,6 +55,82 @@ class SubtitleOffsetController extends ChangeNotifier {
   bool _closed = false;
   int _primaryEditRevision = 0;
   int _secondaryEditRevision = 0;
+  _TrackTiming? _primaryTrack;
+  _TrackTiming? _secondaryTrack;
+
+  _TrackTiming? _track(bool secondary) =>
+      secondary ? _secondaryTrack : _primaryTrack;
+
+  bool canRemember({bool secondary = false}) =>
+      (secondary ? secondaryAvailable : primaryAvailable) &&
+      _track(secondary)?.preference != null;
+
+  bool isRemembered({bool secondary = false}) =>
+      _track(secondary)?.remembered == true;
+
+  Future<bool> setRemembered(bool enabled, {bool secondary = false}) {
+    final track = _track(secondary);
+    final preference = track?.preference;
+    if (!canRemember(secondary: secondary) ||
+        track == null ||
+        preference == null) {
+      return Future.value(false);
+    }
+    return _enqueue(_generation, (current) async {
+      final value = secondary ? _secondary : _primary;
+      if (!await preference.write(enabled ? value : null)) {
+        throw StateError('Could not save subtitle timing');
+      }
+      if (current()) track.remembered = enabled;
+    }, stillSelected: () => identical(track, _track(secondary)));
+  }
+
+  /// Bind only confirmed tracks. Hiding subtitles for a clean screenshot can
+  /// then restore the same track and its temporary correction until media ends.
+  Future<bool> bindTrack(
+    int index, {
+    SubtitleOffsetPreference? preference,
+    bool secondary = false,
+  }) {
+    if (_closed || (secondary && !supportsSecondary)) {
+      return Future.value(false);
+    }
+    final previous = _track(secondary);
+    if (previous != null &&
+        previous.index == index &&
+        previous.preference?.key == preference?.key &&
+        previous.ready) {
+      return Future.value(true);
+    }
+    final track = _TrackTiming(index, preference);
+    if (secondary) {
+      _secondaryTrack = track;
+      _secondaryEditRevision++;
+    } else {
+      _primaryTrack = track;
+      _primaryEditRevision++;
+    }
+    final needsReset =
+        previous != null ||
+        busy ||
+        (secondary ? _secondary : _primary) != Duration.zero;
+    return _enqueue(_generation, (current) async {
+      final saved = preference?.read();
+      track.remembered = saved != null;
+      final value = saved ?? Duration.zero;
+      if (needsReset || value != Duration.zero) {
+        await _applyOffset(value, secondary);
+        if (!current()) return;
+        if (secondary) {
+          _secondary = value;
+        } else {
+          _primary = value;
+        }
+        await _refresh?.call();
+      }
+      if (current()) track.ready = true;
+    }, stillSelected: () => identical(track, _track(secondary)));
+  }
 
   Duration get primary => _primary;
   Duration get secondary => _secondary;
@@ -74,12 +160,14 @@ class SubtitleOffsetController extends ChangeNotifier {
 
   Future<bool> setOffset(Duration offset, {bool secondary = false}) {
     if (secondary && !supportsSecondary) return Future.value(false);
-    final milliseconds = offset.inMilliseconds
-        .clamp(-limit.inMilliseconds, limit.inMilliseconds);
+    final milliseconds = offset.inMilliseconds.clamp(
+      -limit.inMilliseconds,
+      limit.inMilliseconds,
+    );
     final value = Duration(milliseconds: milliseconds);
+    final track = _track(secondary);
     return _enqueue(_generation, (current) async {
-      await _apply(secondary ? 'secondary-sub-delay' : 'sub-delay',
-          (milliseconds / 1000).toStringAsFixed(3));
+      await _applyOffset(value, secondary);
       if (!current()) return;
       if (secondary) {
         _secondary = value;
@@ -87,7 +175,12 @@ class SubtitleOffsetController extends ChangeNotifier {
         _primary = value;
       }
       await _refresh?.call();
-    });
+      if (current() &&
+          track?.remembered == true &&
+          !await track!.preference!.write(value)) {
+        throw StateError('Could not save subtitle timing');
+      }
+    }, stillSelected: () => identical(track, _track(secondary)));
   }
 
   /// Cancel old results immediately; restore the engine before opening new media.
@@ -111,8 +204,15 @@ class SubtitleOffsetController extends ChangeNotifier {
     _failed = false;
     _primaryAvailable = false;
     _secondaryAvailable = false;
+    _primaryTrack = null;
+    _secondaryTrack = null;
     notifyListeners();
   }
+
+  Future<void> _applyOffset(Duration value, bool secondary) => _apply(
+    secondary ? 'secondary-sub-delay' : 'sub-delay',
+    (value.inMilliseconds / 1000).toStringAsFixed(3),
+  );
 
   Future<void> _apply(String property, String value) async {
     await _write(property, value);
@@ -127,26 +227,34 @@ class SubtitleOffsetController extends ChangeNotifier {
   }
 
   Future<bool> _enqueue(
-      int generation, Future<void> Function(bool Function() current) action) {
+    int generation,
+    Future<void> Function(bool Function() current) action, {
+    bool Function()? stillSelected,
+  }) {
     if (_closed) return Future.value(false);
-    bool current() => !_closed && generation == _generation;
+    bool current() =>
+        !_closed &&
+        generation == _generation &&
+        (stillSelected?.call() ?? true);
     _pending++;
     notifyListeners();
-    final result = _tail.then((_) async {
-      if (!current()) return false;
-      try {
-        await action(current);
-        if (!current()) return false;
-        _failed = false;
-        return true;
-      } catch (_) {
-        if (current()) _failed = true;
-        return false;
-      }
-    }).whenComplete(() {
-      _pending--;
-      if (!_closed) notifyListeners();
-    });
+    final result = _tail
+        .then((_) async {
+          if (!current()) return false;
+          try {
+            await action(current);
+            if (!current()) return false;
+            _failed = false;
+            return true;
+          } catch (_) {
+            if (current()) _failed = true;
+            return false;
+          }
+        })
+        .whenComplete(() {
+          _pending--;
+          if (!_closed) notifyListeners();
+        });
     _tail = result.then<void>((_) {});
     return result;
   }

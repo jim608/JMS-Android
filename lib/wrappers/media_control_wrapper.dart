@@ -31,6 +31,8 @@ import 'package:fladder/providers/segment_skip_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/subtitle_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/services/playback_diagnostics.dart';
@@ -42,6 +44,7 @@ import 'package:fladder/src/video_player_helper.g.dart' hide PlaybackState;
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/dual_subtitle.dart';
 import 'package:fladder/util/subtitle_offset.dart';
+import 'package:fladder/util/subtitle_offset_preference.dart';
 import 'package:fladder/wrappers/players/base_player.dart';
 import 'package:fladder/wrappers/players/lib_mdk.dart'
     if (dart.library.js_interop) 'package:fladder/stubs/web/lib_mdk_web.dart';
@@ -239,7 +242,12 @@ class MediaControlsWrapper extends BaseAudioHandler
     final player = switch (
         overridePlayer ?? ref.read(videoPlayerSettingsProvider).wantedPlayer) {
       PlayerOptions.libMDK => LibMDK(),
-      PlayerOptions.libMPV => LibMPV(),
+      PlayerOptions.libMPV => LibMPV(subtitlePreference: (model, index, secondary) {
+          final account = ref.read(userProvider);
+          if (account == null) return null;
+          return SubtitleOffsetPreference.forPlayback(
+              ref.read(sharedPreferencesProvider), account, model, index, secondary);
+        }),
       PlayerOptions.nativePlayer => NativePlayer(),
     };
 

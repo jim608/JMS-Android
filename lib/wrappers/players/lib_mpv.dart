@@ -28,6 +28,7 @@ import 'package:fladder/util/subtitle_position_calculator.dart';
 import 'package:fladder/util/mpv_subtitle_route.dart';
 import 'package:fladder/util/dual_subtitle.dart';
 import 'package:fladder/util/subtitle_offset.dart';
+import 'package:fladder/util/subtitle_offset_preference.dart';
 import 'package:fladder/util/web_subtitle_timing.dart';
 import 'package:fladder/util/subtitle_selection_failure.dart';
 import 'package:fladder/widgets/dual_subtitle_text.dart';
@@ -45,6 +46,10 @@ import 'package:fladder/wrappers/players/base_player.dart';
 import 'package:fladder/wrappers/players/player_states.dart';
 
 class LibMPV extends BasePlayer {
+  LibMPV({this.subtitlePreference});
+
+  final SubtitleOffsetPreference? Function(PlaybackModel, int, bool)? subtitlePreference;
+
   mpv.Player? _player;
   Object _ambientFrameSource = Object();
   @override
@@ -1326,10 +1331,18 @@ class LibMPV extends BasePlayer {
   Future<int> setSubtitleTrack(
       SubStreamModel? model, PlaybackModel playbackModel) async {
     final generation = ++_subtitleGeneration;
+    final requested = (model ?? playbackModel.defaultSubStream)?.index;
+    final preference = subtitleOffsets != null && requested != null && requested >= 0
+        ? subtitlePreference?.call(playbackModel, requested, false)
+        : null;
     if (kIsWeb) _webSubtitleTiming.cancelPendingSelection();
     final result = _subtitleTask.then((_) async {
       try {
-        return await _selectSubtitle(model, playbackModel, generation);
+        final index = await _selectSubtitle(model, playbackModel, generation);
+        if (generation == _subtitleGeneration && subtitleOffsets?.primaryAvailable == true && index >= 0) {
+          await _subtitleOffsets.bindTrack(index, preference: index == requested ? preference : null);
+        }
+        return index;
       } catch (_) {
         if (!kIsWeb && generation == _subtitleGeneration) {
           _subtitleOffsets.setAvailable(primary: false, secondary: false);
@@ -1598,8 +1611,17 @@ class LibMPV extends BasePlayer {
   Future<void> setSecondarySubtitleTrack(
       SubStreamModel? model, PlaybackModel playbackModel) async {
     final generation = _subtitleGeneration;
-    final result = _subtitleTask.then(
-        (_) => _selectSecondarySubtitle(model, playbackModel, generation));
+    final index = model?.index;
+    final preference = subtitleOffsets?.supportsSecondary == true && index != null && index >= 0
+        ? subtitlePreference?.call(playbackModel, index, true)
+        : null;
+    final result = _subtitleTask.then((_) async {
+      await _selectSecondarySubtitle(model, playbackModel, generation);
+      if (generation == _subtitleGeneration && subtitleOffsets?.secondaryAvailable == true &&
+          index != null && secondarySubtitles.value.selected?.index == index) {
+        await _subtitleOffsets.bindTrack(index, preference: preference, secondary: true);
+      }
+    });
     _subtitleTask =
         result.then<void>((_) {}, onError: (Object error, StackTrace stack) {});
     return result;

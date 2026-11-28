@@ -1964,6 +1964,8 @@
       }
     }
   },
+  "jmsSubtitleOffsetRememberPrimary": "記住這個版本的主字幕校時",
+  "jmsSubtitleOffsetRememberSecondary": "記住這個版本的次字幕校時",
   "jmsSubtitleOffsetSecondsInput": "偏移",
   "jmsSubtitleOffsetSecondsUnit": "秒",
   "jmsSubtitleOffsetSecondsApply": "套用字幕偏移",

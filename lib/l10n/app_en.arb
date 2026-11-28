@@ -2997,6 +2997,8 @@
       }
     }
   },
+  "jmsSubtitleOffsetRememberPrimary": "Remember primary subtitle timing for this version",
+  "jmsSubtitleOffsetRememberSecondary": "Remember secondary subtitle timing for this version",
   "jmsSubtitleOffsetSecondsInput": "Offset",
   "jmsSubtitleOffsetSecondsUnit": "s",
   "jmsSubtitleOffsetSecondsApply": "Apply subtitle offset",
