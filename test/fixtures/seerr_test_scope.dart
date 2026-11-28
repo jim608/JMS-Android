@@ -157,6 +157,7 @@ class SeerrFixture {
   }
 
   final calls = <http.Request>[];
+  http.Response? Function(http.Request)? respond;
   final clients = <ChopperClient>[];
   final store = SeerrFixtureStore();
   String userId = 'aabbcc';
@@ -221,6 +222,8 @@ class SeerrFixture {
 
   Future<http.Response> handle(http.Request call) async {
     calls.add(call);
+    final response = respond?.call(call);
+    if (response != null) return response;
     final path = call.url.path;
     if (path == '/api/v1/auth/me') {
       final status = nextMeStatus ?? authStatus;

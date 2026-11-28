@@ -179,6 +179,71 @@ void main() {
     await capture(tester, 'connection-desktop', folder: 'm26/ui');
   });
 
+  testWidgets('refresh keeps known request titles and retries only missing titles', (tester) async {
+    var includeSeries = false;
+    var seriesAvailable = false;
+    fixture.respond = (call) {
+      switch (call.url.path) {
+        case '/api/v1/user/1/requests':
+          return fixture.json({
+            'results': [
+              fixture.request,
+              if (includeSeries)
+                {...fixture.request, 'id': 11, 'media': {...fixture.media, 'mediaType': 'tv'}},
+            ],
+            'pageInfo': {'pages': 1}
+          });
+        case '/api/v1/movie/42':
+          return fixture.json({'id': 42, 'title': 'Fixture movie'});
+        case '/api/v1/tv/42':
+          return seriesAvailable
+              ? fixture.json({'id': 42, 'name': 'Fixture series'})
+              : fixture.json({}, status: 503);
+      }
+      return null;
+    };
+    int lookups(String kind) => fixture.calls.where((call) => call.url.path == '/api/v1/$kind/42').length;
+    Future<void> refresh() async {
+      await tester.tap(find.byIcon(Icons.refresh).first);
+      await tester.pumpAndSettle();
+    }
+
+    await show(tester, const SeerrRecordsScreen());
+    expect(find.text('Fixture movie'), findsOneWidget);
+    final initialLookups = lookups('movie');
+    expect(initialLookups, greaterThan(0));
+
+    includeSeries = true;
+    await refresh();
+    expect(find.text('Fixture movie'), findsOneWidget);
+    expect(lookups('movie'), initialLookups);
+    expect(lookups('tv'), 1);
+
+    seriesAvailable = true;
+    await refresh();
+    expect(find.text('Fixture series'), findsOneWidget);
+    expect(lookups('tv'), 2);
+    expect(lookups('movie'), initialLookups);
+  });
+
+  testWidgets('request titles follow the current language', (tester) async {
+    final locale = ValueNotifier(const Locale('en'));
+    addTearDown(locale.dispose);
+    fixture.respond = (call) => call.url.path == '/api/v1/movie/42'
+        ? fixture.json({'id': 42, 'title': 'Title ${call.url.queryParameters['language']}'})
+        : null;
+    await show(tester, ValueListenableBuilder<Locale>(
+      valueListenable: locale,
+      builder: (context, value, _) => Localizations.override(
+          context: context, locale: value, child: const SeerrRecordsScreen()),
+    ));
+    expect(find.text('Title en'), findsOneWidget);
+    locale.value = const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+    await tester.pumpAndSettle();
+    expect(find.text('Title zh-Hant'), findsOneWidget);
+    expect(find.text('Title en'), findsNothing);
+  });
+
   testWidgets('record status uses real line breaks', (tester) async {
     await show(tester, const SeerrRecordsScreen(), size: const Size(1280, 720));
     expect(find.textContaining('已批准（不代表已可播放）'), findsOneWidget);

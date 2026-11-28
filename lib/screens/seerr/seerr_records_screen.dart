@@ -21,6 +21,7 @@ class SeerrRecordsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final connected = ref.watch(seerrLinkProvider) == 'connected';
     final service = connected ? ref.watch(seerrApiProvider) : null;
+    final language = Localizations.localeOf(context).toLanguageTag();
     return DefaultTabController(
         length: 2,
         child: Scaffold(
@@ -35,11 +36,13 @@ class SeerrRecordsScreen extends ConsumerWidget {
             children: [SeerrLinkPanel()],
           )) : TabBarView(children: [
             _RecordsPage(
-                key: ValueKey((service, false)),
+                key: ValueKey((service, language, false)),
+                language: language,
                 service: service!,
                 issues: false),
             _RecordsPage(
-                key: ValueKey((service, true)), service: service, issues: true),
+                key: ValueKey((service, language, true)),
+                language: language, service: service, issues: true),
           ]),
         ));
   }
@@ -48,13 +51,15 @@ class SeerrRecordsScreen extends ConsumerWidget {
 class _RecordsPage extends StatefulWidget {
   final SeerrService service;
   final bool issues;
-  const _RecordsPage({super.key, required this.service, required this.issues});
+  final String language;
+  const _RecordsPage({super.key, required this.service, required this.issues, required this.language});
   @override
   State<_RecordsPage> createState() => _RecordsPageState();
 }
 
 class _RecordsPageState extends State<_RecordsPage> {
   final Map<(int, bool), Future<String>> titles = {};
+  final titlesToRetry = <(int, bool)>{};
   List<SeerrIssue> issues = [];
   List<SeerrMediaRequest> requests = [];
   SeerrUserModel? user;
@@ -96,7 +101,10 @@ class _RecordsPageState extends State<_RecordsPage> {
         }
         totalPages = response.body?.pageInfo?.pages ?? 1;
       }
-      titles.clear();
+      for (final key in titlesToRetry) {
+        titles.remove(key);
+      }
+      titlesToRetry.clear();
     } catch (failure) {
       if (mounted) {
         error = seerrError(context, failure);
@@ -108,25 +116,24 @@ class _RecordsPageState extends State<_RecordsPage> {
     }
   }
 
-  Future<String> title(SeerrMedia? media) =>
-      titles.putIfAbsent((media?.tmdbId ?? 0, media?.mediaType == 'tv'),
-          () async {
-        if (media?.tmdbId == null) return '—';
-        try {
-          if (media!.mediaType == 'tv') {
-            return (await widget.service.tvDetails(tvId: media.tmdbId!))
-                    .body
-                    ?.name ??
-                'TMDB ${media.tmdbId}';
-          }
-          return (await widget.service.movieDetails(tmdbId: media.tmdbId!))
-                  .body
-                  ?.title ??
-              'TMDB ${media.tmdbId}';
-        } catch (_) {
-          return 'TMDB ${media?.tmdbId}';
-        }
-      });
+  Future<String> title(SeerrMedia? media) {
+    final id = media?.tmdbId;
+    if (id == null) return Future.value('—');
+    final isTv = media?.mediaType == 'tv';
+    final key = (id, isTv);
+    return titles.putIfAbsent(key, () async {
+      try {
+        final name = isTv
+            ? (await widget.service.tvDetails(tvId: id, language: widget.language)).body?.name
+            : (await widget.service.movieDetails(tmdbId: id, language: widget.language)).body?.title;
+        if (name != null && name.trim().isNotEmpty) return name;
+      } catch (_) {
+        // Keep the record visible when its title lookup is temporarily unavailable.
+      }
+      titlesToRetry.add(key);
+      return 'TMDB $id';
+    });
+  }
 
   Widget titleWidget(SeerrMedia? media) => FutureBuilder<String>(
       future: title(media),
