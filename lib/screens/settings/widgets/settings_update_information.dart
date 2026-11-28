@@ -38,7 +38,7 @@ class SettingsUpdateInformation extends ConsumerWidget {
                 'A JMS update source has not been confirmed.',
                 '尚未確認可用的 JMS 更新來源。'),
             FlatpakUpdatePhase.available => labels.jmsUpdateState('available'),
-            FlatpakUpdatePhase.current => labels.jmsUpdateState('current'),
+            FlatpakUpdatePhase.current => labels.jmsFlatpakSourceCurrent,
             FlatpakUpdatePhase.updating => text(
                 'Flatpak is installing the update. JMS will keep running.',
                 'Flatpak 正在安裝更新，JMS 會繼續執行。'),
@@ -206,9 +206,14 @@ class SettingsUpdateInformation extends ConsumerWidget {
                   }
                 },
                 icon: const Icon(Icons.open_in_new),
-                label: Text(labels.latestReleases),
+                label: Text(labels.jmsFlatpakViewPrereleases),
               ),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(labels.jmsFlatpakManualInstallHint,
+                style: Theme.of(context).textTheme.bodySmall),
           ),
         ],
       );

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fladder/l10n/generated/app_localizations.dart';
+import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/providers/update_provider.dart';
 import 'package:fladder/screens/settings/widgets/settings_update_information.dart';
 import 'package:fladder/services/flatpak_update_portal.dart';
@@ -14,8 +15,9 @@ import 'package:fladder/util/update_checker.dart';
 import 'package:fladder/util/update_controller.dart';
 
 class _Portal implements FlatpakUpdatePortal {
-  _Portal({this.sendSnapshot = true});
+  _Portal({this.sendSnapshot = true, this.hasUpdate = true});
   final bool sendSnapshot;
+  final bool hasUpdate;
   final updateEvents =
       StreamController<FlatpakPortalUpdate>.broadcast(sync: true);
   final progressEvents =
@@ -31,7 +33,7 @@ class _Portal implements FlatpakUpdatePortal {
       updateEvents.add(FlatpakPortalUpdate(
           runningCommit: 'a' * 64,
           localCommit: 'a' * 64,
-          remoteCommit: 'b' * 64));
+          remoteCommit: (hasUpdate ? 'b' : 'a') * 64));
     }
   }
 
@@ -41,7 +43,9 @@ class _Portal implements FlatpakUpdatePortal {
   Future<void> close() async {}
 }
 
-Future<void> _mount(WidgetTester tester, FlatpakUpdateController portal) async {
+Future<void> _mount(WidgetTester tester, FlatpakUpdateController portal,
+    {Locale locale = const Locale('en'),
+    Future<bool> Function(Uri)? openExternalLink}) async {
   final native =
       UpdateController(checker: UpdateChecker(), bridge: FlatpakUpdateBridge());
   await native.initialize();
@@ -51,13 +55,14 @@ Future<void> _mount(WidgetTester tester, FlatpakUpdateController portal) async {
       flatpakUpdateProvider.overrideWith((ref) => portal),
     ],
     child: MaterialApp(
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      locale: locale,
+      localizationsDelegates: FladderLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(visualDensity: VisualDensity.compact),
       home: Scaffold(
         body: SingleChildScrollView(
-          child: SettingsUpdateInformation(openExternalLink: (_) async => true),
+          child: SettingsUpdateInformation(
+              openExternalLink: openExternalLink ?? (_) async => true),
         ),
       ),
     ),
@@ -65,6 +70,55 @@ Future<void> _mount(WidgetTester tester, FlatpakUpdateController portal) async {
 }
 
 void main() {
+  for (final (locale, status, link, hint) in [
+    (
+      const Locale('en'),
+      'No update is available from your configured Flatpak source.',
+      'View prereleases on GitHub',
+      'For a manual install, download the file for your architecture whose name ends in -signed.flatpak.',
+    ),
+    (
+      const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      '目前設定的 Flatpak 來源沒有更新。',
+      '到 GitHub 查看預發行版',
+      '手動安裝時，請下載符合裝置架構且檔名以 -signed.flatpak 結尾的檔案。',
+    ),
+    (
+      const Locale('zh'),
+      '当前设置的 Flatpak 源没有更新。',
+      '到 GitHub 查看预发布版',
+      '手动安装时，请下载符合设备架构且文件名以 -signed.flatpak 结尾的文件。',
+    ),
+  ]) {
+    testWidgets('current source and manual prereleases stay separate in $locale',
+        (tester) async {
+      final portal = _Portal(hasUpdate: false);
+      final controller = FlatpakUpdateController(portalFactory: () => portal);
+      final opened = <Uri>[];
+      await _mount(tester, controller, locale: locale,
+          openExternalLink: (uri) async {
+        opened.add(uri);
+        return true;
+      });
+      await tester.tap(find.byKey(const ValueKey('flatpak-check-update')));
+      await tester.pumpAndSettle();
+      expect(find.text(status), findsOneWidget);
+      expect(find.text(hint), findsOneWidget);
+      expect(find.byKey(const ValueKey('flatpak-confirm-update')), findsNothing);
+      await tester.ensureVisible(find.text(link));
+      await tester.tap(find.text(link));
+      await tester.pumpAndSettle();
+      expect(opened, [Uri.parse('https://github.com/jim608/JMS-Linux/releases')]);
+      expect(portal.requests, 0);
+      expect(find.byType(AlertDialog), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await portal.updateEvents.close();
+      await portal.progressEvents.close();
+    });
+  }
+
   testWidgets(
       'portal update needs confirmation and never restarts active playback',
       (tester) async {
