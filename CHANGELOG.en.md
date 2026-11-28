@@ -1,3 +1,23 @@
+# JMS 0.12.1-jms.66
+
+## Added
+
+- Remember primary and secondary subtitle timing independently. JMS restores the saved offset when the same account plays the same edition and subtitle track again.
+- Open Watch Together from the expanded TV navigation bar with a remote. Focus returns to the entry when you go back.
+
+## Changed
+
+- Refreshing My Requests in Seerr keeps resolved titles and only looks up new or previously failed items. Each account and language has its own titles.
+- The Linux update page identifies the configured Flatpak source, links to GitHub prereleases and explains how to choose a signed installer.
+
+## Fixed
+
+- Offline downloads show as queued immediately and can be cancelled before the transfer starts. Selecting the same download again reuses the queued task.
+
+## Known issues
+
+- This is a prerelease. Physical TV remotes, offline downloads and playback on devices, and in-place desktop upgrades still need device testing.
+
 # JMS 0.12.1-jms.65
 
 ## Changed

@@ -25,6 +25,13 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.66" date="2026-11-28">
+      <description>
+        <p>Shows queued offline downloads immediately and allows cancellation before transfer starts.</p>
+        <p>Remembers subtitle timing per track, adds Watch Together to TV navigation, and preserves titles when refreshing Seerr requests.</p>
+        <p>Clarifies the configured Flatpak update source and where to get a signed prerelease.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.65" date="2026-11-28">
       <description>
         <ul>

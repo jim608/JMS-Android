@@ -1,33 +1,41 @@
-# JMS 0.12.1-jms.65
+# JMS 0.12.1-jms.66
 
 ## 繁體中文 / Traditional Chinese
 
+### 新增
+
+- 主字幕與次字幕可分別記住校時。下次用同一帳號播放同一影片版本與字幕軌時，JMS 會套用已儲存的偏移量。
+- 電視版展開的頂部導覽列加入「一起看」，可用遙控器進入，返回時焦點會回到入口。
+
 ### 調整
 
-- Linux 版改善離線下載狀態。下載失敗後可以重新下載，側欄會移除已結束的任務。
+- 重新整理 Seerr「我的點片」會保留已取得的片名，只查詢新項目或上次查詢失敗的項目。切換帳號或語言會使用各自的片名。
+- Linux 更新頁會顯示目前設定的 Flatpak 來源是否有更新，並提供 GitHub 預發行頁和簽署安裝檔的選擇說明。
 
 ### 修正
 
-- 暫停下載後重新開啟 JMS 會保留續傳檔案。下載準備流程與桌面背景記錄會隱去含有憑證的網址。
-- 中途關閉影片會記住停播前的位置。開片途中按取消會停止這次載入，避免稍後自動播放。
-- 從首頁加入一起看時，時鐘同步恢復後可以繼續開啟房間影片。房間提示會依帳號的建房權限顯示。
+- 離線下載入列後立即顯示排隊狀態，開始傳輸前即可取消。重複點擊同一項目會沿用原任務。
 
 ### 已知問題
 
-- 本版為 Linux 預發行，實體裝置上的跨帳號同步播放仍待驗證。
+- 本版為預發行。實體電視遙控器、裝置離線下載與播放及桌面原地升級仍待實機驗證。
 
 ## English
 
+### Added
+
+- Remember primary and secondary subtitle timing independently. JMS restores the saved offset when the same account plays the same edition and subtitle track again.
+- Open Watch Together from the expanded TV navigation bar with a remote. Focus returns to the entry when you go back.
+
 ### Changed
 
-- Failed offline downloads can be retried, and finished tasks leave the sidebar download count.
+- Refreshing My Requests in Seerr keeps resolved titles and only looks up new or previously failed items. Each account and language has its own titles.
+- The Linux update page identifies the configured Flatpak source, links to GitHub prereleases and explains how to choose a signed installer.
 
 ### Fixed
 
-- Restarting JMS preserves partial files for paused downloads. Download setup and desktop worker logs omit authenticated URLs.
-- Stopping a video preserves its position before the player resets. Cancelling while a video is opening prevents the pending load from starting playback later.
-- Joining Watch Together from Home can open the room video after clock synchronization recovers. Room guidance now reflects the account's permission to create rooms.
+- Offline downloads show as queued immediately and can be cancelled before the transfer starts. Selecting the same download again reuses the queued task.
 
 ### Known issues
 
-- This is a Linux prerelease. Cross-account synchronized playback on physical devices still needs verification.
+- This is a prerelease. Physical TV remotes, offline downloads and playback on devices, and in-place desktop upgrades still need device testing.
