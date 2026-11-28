@@ -23,7 +23,7 @@ class DownloadStream {
         isTranscoding = false,
         status = dl.TaskStatus.notFound;
 
-  bool get hasDownload => progress != -1.0 && status.isNotFinalState;
+  bool get hasDownload => status.isNotFinalState;
 
   bool get isEnqueuedOrDownloading => status == dl.TaskStatus.enqueued || status == dl.TaskStatus.running;
 

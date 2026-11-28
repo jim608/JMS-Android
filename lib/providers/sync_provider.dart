@@ -50,7 +50,6 @@ import 'package:fladder/providers/sync/sync_provider_overlay.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/duration_extensions.dart';
-import 'package:fladder/util/jelly_id.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/util/jms_test_profile_policy.dart';
@@ -128,6 +127,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   StreamSubscription<List<SyncedItem>>? _subscription;
   int _queryGeneration = 0;
   final _offlineTrickPlay = <String, _OfflineTrickPlay>{};
+  final _preparingDownloads = <(int, String), ({String directory, Future<bool?> result})>{};
 
   @override
   set state(SyncSettingsModel value) {
@@ -223,6 +223,8 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
   void _offlineAccountChanged() {
     _offlineAccountEpoch++;
+    ref.invalidate(downloadTasksProvider);
+    ref.invalidate(activeDownloadTasksProvider);
     _cancelOfflineTrickPlayForAccountChange();
     scheduleMicrotask(() {
       if (mounted) unawaited(updateSyncStates());
@@ -699,11 +701,45 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     bool skipDownload, {
     TranscodeDownloadModel? transcodeModel,
     TranscodeMusicDownloadModel? musicTranscodeModel,
-  }) async {
-    if (!skipDownload && syncItem.videoFile.existsSync()) {
-      return true;
+  }) {
+    Future<bool?> prepare() => _prepareMediaDownload(syncItem, skipDownload, transcodeModel, musicTranscodeModel);
+    return skipDownload ? prepare() : _downloadOnce(syncItem, prepare);
+  }
+
+  Future<bool?> _downloadOnce(SyncedItem item, Future<bool?> Function() start) {
+    if (item.videoFile.existsSync()) return Future.value(true);
+    if (ref.read(userProvider)?.id != item.userId) return Future.value(null);
+    final directory = item.directory.path;
+    final epoch = _offlineAccountEpoch;
+    final key = (epoch, item.id);
+    final pending = _preparingDownloads[key];
+    if (pending != null) return pending.directory == directory ? pending.result : Future.value(false);
+
+    Future<bool?> checkAndStart() async {
+      final bool? existing;
+      try {
+        existing = await ref.read(backgroundDownloaderProvider.notifier).existingDownload(item.id, directory);
+      } catch (error) {
+        log('Could not check the offline download queue: ${error.runtimeType}');
+        return false;
+      }
+      if (!mounted || _offlineAccountEpoch != epoch) return null;
+      return existing ?? await start();
     }
 
+    final result = checkAndStart().whenComplete(() {
+      _preparingDownloads.remove(key);
+    });
+    _preparingDownloads[key] = (directory: directory, result: result);
+    return result;
+  }
+
+  Future<bool?> _prepareMediaDownload(
+    SyncedItem syncItem,
+    bool skipDownload,
+    TranscodeDownloadModel? transcodeModel,
+    TranscodeMusicDownloadModel? musicTranscodeModel,
+  ) async {
     final globalTranscodeModel = ref.read(clientSettingsProvider.select((value) => value.transcodeDownloadModel));
     final globalMusicTranscodeModel =
         ref.read(clientSettingsProvider.select((value) => value.transcodeMusicDownloadModel));
@@ -827,7 +863,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
         final downloadTask = DownloadTask(
           taskId: syncItem.id,
-          metaData: jellyId,
+          metaData: ref.read(backgroundDownloaderProvider.notifier).newTaskMetadata(),
           url: downloadUrl,
           directory: syncItem.directory.path,
           filename: syncItem.videoFileName,
@@ -845,10 +881,6 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
         if (preview != null) _offlineTrickPlay[directoryPath] = preview;
         try {
           await previousPreview?.waitForCancellation();
-          if (!(preview?.isCurrent ?? isCurrentAccount())) return null;
-          final downloader = ref.read(backgroundDownloaderProvider);
-          final currentTask = ref.read(downloadTasksProvider(syncItem.id));
-          if (currentTask.task != null) await downloader.cancelTaskWithId(currentTask.id);
           if (!(preview?.isCurrent ?? isCurrentAccount())) return null;
           final enqueue = ref.read(backgroundDownloaderProvider.notifier).enqueueDownload(downloadTask);
           if (preview != null) preview.enqueue = enqueue;
@@ -1536,9 +1568,9 @@ extension SyncNotifierHelpers on SyncNotifier {
     return item.copyWith(videoFileName: '${item.id}.$extension');
   }
 
-  Future<bool?> syncPhotoFile(SyncedItem photoItem) async {
-    if (photoItem.videoFile.existsSync()) return true;
+  Future<bool?> syncPhotoFile(SyncedItem photoItem) => _downloadOnce(photoItem, () => _preparePhotoDownload(photoItem));
 
+  Future<bool?> _preparePhotoDownload(SyncedItem photoItem) async {
     final user = ref.read(userProvider);
     if (user == null || user.id != photoItem.userId) return null;
     final serverUrl = ref.read(serverUrlProvider);
@@ -1547,17 +1579,12 @@ extension SyncNotifierHelpers on SyncNotifier {
     if (fileName == null || fileName.isEmpty) return null;
 
     try {
-      final currentTask = ref.read(downloadTasksProvider(photoItem.id));
-      if (currentTask.task != null) {
-        await ref.read(backgroundDownloaderProvider).cancelTaskWithId(currentTask.id);
-      }
-
       await photoItem.directory.create(recursive: true);
 
       if (!_matchesDownloadAccount(user, serverUrl)) return null;
       final downloadTask = DownloadTask(
         taskId: photoItem.id,
-        metaData: jellyId,
+        metaData: ref.read(backgroundDownloaderProvider.notifier).newTaskMetadata(),
         url: buildServerUrl(ref, pathSegments: ['Items', photoItem.id, 'Download']),
         directory: photoItem.directory.path,
         filename: fileName,

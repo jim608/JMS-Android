@@ -42,7 +42,7 @@ final class BackgroundDownloaderProvider
 }
 
 String _$backgroundDownloaderHash() =>
-    r'8ff8cb0780bccb5183d27b9c1283dcab6c6357a5';
+    r'490819892162701912a01d56600e59595fd826aa';
 
 abstract class _$BackgroundDownloader extends $Notifier<FileDownloader> {
   FileDownloader build();

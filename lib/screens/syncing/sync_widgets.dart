@@ -20,13 +20,6 @@ import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/size_formatting.dart';
 
-const _cancellableStatuses = {
-  TaskStatus.canceled,
-  TaskStatus.failed,
-  TaskStatus.enqueued,
-  TaskStatus.waitingToRetry,
-};
-
 class SyncMediaRow extends StatelessWidget {
   const SyncMediaRow({super.key, required this.poster, required this.information, required this.actions});
 
@@ -142,53 +135,57 @@ class SyncProgressBar extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: [
-            Flexible(
-              child: IgnorePointer(
-                child: TweenAnimationBuilder(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeInOut,
-                  tween: Tween<double>(
-                    begin: 0,
-                    end: downloadProgress,
-                  ),
-                  builder: (context, value, child) => LinearProgressIndicator(
-                    minHeight: 8,
-                    value: value,
-                    color: downloadStatus.color(context),
-                    borderRadius: BorderRadius.circular(8),
+            if (downloadProgress >= 0 && downloadStatus != TaskStatus.enqueued) ...[
+              Flexible(
+                child: IgnorePointer(
+                  child: TweenAnimationBuilder(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeInOut,
+                    tween: Tween<double>(
+                      begin: 0,
+                      end: downloadProgress,
+                    ),
+                    builder: (context, value, child) => LinearProgressIndicator(
+                      minHeight: 8,
+                      value: value,
+                      color: downloadStatus.color(context),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
               ),
-            ),
-            Text(
-              "${(downloadProgress * 100).toStringAsFixed(0)}%",
-              style: Theme.of(context)
-                  .textTheme
-                  .labelLarge
-                  ?.copyWith(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75)),
-            ),
+              Text(
+                "${(downloadProgress * 100).toStringAsFixed(0)}%",
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
+                    ?.copyWith(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75)),
+              ),
+            ],
             if (downloadTask != null) ...{
-              if (downloadStatus != TaskStatus.paused && downloadStatus != TaskStatus.enqueued)
+              if (downloadStatus == TaskStatus.running)
                 IconButton(
                   onPressed: () => ref.read(backgroundDownloaderProvider).pause(downloadTask),
                   icon: const Icon(IconsaxPlusBold.pause),
                 ),
-              if (downloadStatus == TaskStatus.paused) ...[
+              if (downloadStatus != TaskStatus.running)
                 IconButton(
-                  onPressed: () => ref.read(syncProvider.notifier).deleteFullSyncFiles(item, downloadTask),
+                  tooltip: context.localized.cancel,
+                  onPressed: () {
+                    final downloads = ref.read(syncProvider.notifier);
+                    if (downloadStatus == TaskStatus.paused) {
+                      downloads.deleteFullSyncFiles(item, downloadTask);
+                    } else {
+                      downloads.cancelSyncTasks([downloadTask]);
+                    }
+                  },
                   icon: const Icon(IconsaxPlusBold.stop),
                 ),
+              if (downloadStatus == TaskStatus.paused)
                 IconButton(
                   onPressed: () => ref.read(backgroundDownloaderProvider).resume(downloadTask),
                   icon: const Icon(IconsaxPlusBold.play),
                 ),
-              ],
-              if (_cancellableStatuses.contains(downloadStatus)) ...[
-                IconButton(
-                  onPressed: () => ref.read(syncProvider.notifier).deleteFullSyncFiles(item, downloadTask),
-                  icon: const Icon(IconsaxPlusBold.stop),
-                ),
-              ],
             },
           ],
         ),

@@ -106,8 +106,20 @@ class _Downloader extends Fake implements FileDownloader {
   _Downloader(this.events);
   final List<String> events;
   final enqueuedIds = <String>[];
+  final canceledIds = <String>[];
   DownloadTask? downloadTask;
   bool acceptEnqueue = true;
+  DownloadTask? nativeTask;
+  bool failTaskLookup = false;
+
+  @override
+  Future<Task?> taskForId(String id) async {
+    if (failTaskLookup) throw StateError('native task store unavailable');
+    return nativeTask?.taskId == id ? nativeTask : null;
+  }
+
+  @override
+  final database = _DownloadRecords();
 
   @override
   Future<bool> enqueue(Task task) async {
@@ -118,10 +130,21 @@ class _Downloader extends Fake implements FileDownloader {
   }
 
   @override
-  Future<bool> cancelAll({Iterable<Task>? tasks, String? group}) async => true;
+  Future<bool> cancelAll({Iterable<Task>? tasks, String? group}) async {
+    canceledIds.addAll(tasks?.map((task) => task.taskId) ?? []);
+    return true;
+  }
 
   @override
-  Future<bool> cancelTaskWithId(String taskId) async => true;
+  Future<bool> cancelTaskWithId(String taskId) async {
+    canceledIds.add(taskId);
+    return true;
+  }
+}
+
+class _DownloadRecords extends Fake implements Database {
+  @override
+  Future<TaskRecord?> recordForId(String id) async => null;
 }
 
 class _SeasonApi extends _Api {
@@ -474,6 +497,111 @@ void main() {
       expect(container.read(activeDownloadTasksProvider), [if (accepted) task]);
     });
   }
+
+  for (final photo in [false, true]) {
+    test('queued ${photo ? 'photo' : 'video'} keeps its first attempt until cancel or failure', () async {
+      final downloader = await prepareSync([], api: _Api(pendingManifest: Future.value(null)));
+      final row = photo ? item.copyWith(id: 'photo', videoFileName: 'photo.jpg') : item;
+      Future<bool?> start() => photo ? notifier.syncPhotoFile(row) : notifier.syncFile(row, false);
+      final updates = container.read(backgroundDownloaderProvider.notifier);
+
+      expect(await Future.wait([start(), start()]), [true, true]);
+      expect(await start(), isTrue);
+      expect(downloader.enqueuedIds, [row.id]);
+      expect(downloader.canceledIds, isEmpty);
+      final queued = downloader.downloadTask!;
+      await notifier.cancelSyncTasks([queued]);
+      updates.updateTask(TaskStatusUpdate(queued, TaskStatus.canceled));
+      expect(downloader.canceledIds, [row.id]);
+      expect(container.read(activeDownloadTasksProvider), isEmpty);
+
+      expect(await start(), isTrue);
+      updates.updateTask(TaskStatusUpdate(downloader.downloadTask!, TaskStatus.failed));
+      expect(await start(), isTrue);
+      expect(downloader.enqueuedIds, [row.id, row.id, row.id]);
+      expect(downloader.canceledIds, [row.id]);
+      expect(container.read(downloadTasksProvider(row.id)).status, TaskStatus.enqueued);
+    });
+  }
+
+  test('simultaneous requests for one native ID cannot write two destinations', () async {
+    final downloader = await prepareSync([]);
+    final photo = item.copyWith(id: 'photo', videoFileName: 'photo.jpg');
+    final other = photo.copyWith(path: path.join(directory.path, 'elsewhere'));
+    expect(await Future.wait([notifier.syncPhotoFile(photo), notifier.syncPhotoFile(other)]), [true, false]);
+    expect(downloader.enqueuedIds, [photo.id]);
+    expect(downloader.canceledIds, isEmpty);
+  });
+
+  for (final mismatch in ['none', 'server', 'directory', 'account']) {
+    test('an active legacy native task is only reused for its owner and destination ($mismatch)', () async {
+      final downloader = await prepareSync([]);
+      final photo = item.copyWith(id: 'photo', videoFileName: 'photo.jpg');
+      final existing = DownloadTask(
+        taskId: photo.id,
+        url: mismatch == 'server' ? 'https://different.invalid/Items/photo/Download' :
+            'https://fixture.invalid/Items/photo/Download',
+        metaData: 'legacy-attempt',
+        directory: mismatch == 'directory' ? path.join(directory.path, 'other') : directory.path,
+        filename: 'photo.jpg',
+        baseDirectory: BaseDirectory.root,
+        headers: {
+          'authorization': 'MediaBrowser Token="${mismatch == 'account' ? 'different-fixture' : 'synthetic'}", '
+              'Client="JMS", Version="older-release"',
+        },
+      );
+      downloader.nativeTask = existing;
+      expect(await notifier.syncPhotoFile(photo), mismatch == 'none');
+      expect(downloader.enqueuedIds, isEmpty);
+      expect(downloader.canceledIds, isEmpty);
+      if (mismatch == 'none') {
+        final recovered = container.read(downloadTasksProvider(photo.id));
+        expect(recovered.status, TaskStatus.enqueued);
+        expect(recovered.task, same(existing));
+      }
+    });
+  }
+
+  test('a restored scoped task survives token renewal but is isolated from a different user', () async {
+    final downloader = await prepareSync([]);
+    final photo = item.copyWith(id: 'photo', videoFileName: 'photo.jpg');
+    expect(await notifier.syncPhotoFile(photo), isTrue);
+    downloader.nativeTask = downloader.downloadTask;
+    final firstAccount = container.read(userProvider)!;
+    setAccount(firstAccount.copyWith(credentials: firstAccount.credentials.copyWith(token: 'renewed')));
+    expect(await notifier.syncPhotoFile(photo), isTrue);
+    setAccount(firstAccount.copyWith(id: 'different'));
+    expect(await notifier.syncPhotoFile(photo.copyWith(userId: 'different')), isFalse);
+    expect(downloader.canceledIds, isEmpty);
+    expect(downloader.enqueuedIds, [photo.id]);
+  });
+
+  test('a failed native lookup leaves the download available for retry', () async {
+    final downloader = await prepareSync([]);
+    final photo = item.copyWith(id: 'photo', videoFileName: 'photo.jpg');
+    downloader.failTaskLookup = true;
+    expect(await notifier.syncPhotoFile(photo), isFalse);
+    expect(downloader.enqueuedIds, isEmpty);
+    downloader.failTaskLookup = false;
+    expect(await notifier.syncPhotoFile(photo), isTrue);
+    expect(downloader.enqueuedIds, [photo.id]);
+  });
+
+  test('the first native callback after restart restores a legacy download and its progress', () async {
+    final downloader = await prepareSync([]);
+    final task = DownloadTask(taskId: item.id, metaData: 'old-attempt',
+      url: 'https://fixture.invalid/Videos/movie/stream', filename: 'movie.mkv',
+      baseDirectory: BaseDirectory.root, directory: item.directory.path,
+      headers: container.read(userProvider)!.credentials.header(ref));
+    final updates = container.read(backgroundDownloaderProvider.notifier);
+    updates.updateTask(TaskStatusUpdate(task, TaskStatus.paused));
+    expect(container.read(downloadTasksProvider(item.id)).task, same(task));
+    expect(await notifier.syncFile(item, false), isTrue);
+    expect(downloader.enqueuedIds, isEmpty);
+    updates.updateTask(TaskStatusUpdate(task, TaskStatus.running));
+    updates.updateTask(TaskProgressUpdate(task, .5));
+    expect(container.read(downloadTasksProvider(item.id)).progress, .5);
+  });
 
   test('the main file enters the queue before an optional thumbnail failure', () async {
     final events = <String>[];

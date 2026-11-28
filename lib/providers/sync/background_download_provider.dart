@@ -1,15 +1,20 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:background_downloader/background_downloader.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/models/syncing/download_stream.dart';
+import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/util/jelly_id.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/jms_test_profile_policy.dart';
 
@@ -39,6 +44,49 @@ class BackgroundDownloader extends _$BackgroundDownloader {
     return downloader;
   }
 
+  String get _ownerPrefix {
+    final account = ref.read(userProvider);
+    final owner = jsonEncode([account?.id, buildServerUrl(ref)]);
+    return 'jms.1.${sha256.convert(utf8.encode(owner))}.';
+  }
+
+  String newTaskMetadata() => '$_ownerPrefix$jellyId';
+
+  bool _owns(DownloadTask task) {
+    final account = ref.read(userProvider);
+    final base = buildServerUrl(ref);
+    if (account == null || base.isEmpty) return false;
+    if (task.metaData.startsWith('jms.1.')) return task.metaData.startsWith(_ownerPrefix);
+    // Older releases stored only an attempt ID. Client version can change across an upgrade.
+    final token = account.credentials.token;
+    final prefix = base.endsWith('/') ? base : '$base/';
+    return token.isNotEmpty &&
+        task.url.startsWith(prefix) &&
+        task.headers['authorization']?.startsWith('MediaBrowser Token="$token",') == true;
+  }
+
+  /// Null permits a new download. A live task at another destination or account owns this native ID.
+  Future<bool?> existingDownload(String id, String directory) async {
+    bool matches(DownloadTask task) =>
+        task.baseDirectory == BaseDirectory.root && task.directory == directory && _owns(task);
+    bool? fromStream(DownloadStream stream) =>
+        stream.hasDownload && stream.task != null ? matches(stream.task!) : null;
+    final cached = ref.read(downloadTasksProvider(id));
+    if (cached.id == id) return fromStream(cached);
+    final native = await state.taskForId(id);
+    final record = native is DownloadTask && matches(native) ? await state.database.recordForId(id) : null;
+    // A live callback may arrive while reading the native queue or its persisted status.
+    final latest = ref.read(downloadTasksProvider(id));
+    if (latest.id == id) return fromStream(latest);
+    if (native == null) return null;
+    if (native is! DownloadTask || !matches(native)) return false;
+    final saved = record?.task.metaData == native.metaData ? record : null;
+    if (saved?.status.isFinalState == true) return null;
+    updateTask(TaskStatusUpdate(native, saved?.status ?? TaskStatus.enqueued));
+    if (saved != null && saved.progress > 0) updateTask(TaskProgressUpdate(native, saved.progress));
+    return true;
+  }
+
   Future<bool> enqueueDownload(DownloadTask task) async {
     ref.read(activeDownloadTasksProvider.notifier).update((tasks) => [
           ...tasks.where((other) => other.taskId != task.taskId),
@@ -64,6 +112,18 @@ class BackgroundDownloader extends _$BackgroundDownloader {
     final tracked = current.task;
     // An item can be enqueued again before its old native callbacks arrive.
     if (tracked != null && tracked.metaData != update.task.metaData) return;
+    if (tracked == null) {
+      final task = update.task;
+      if (task is! DownloadTask || !_owns(task)) return;
+      if (update case TaskProgressUpdate(:final progress) when progress < 0 || progress >= 1) return;
+      details.state = DownloadStream(id: task.taskId, task: task, status: TaskStatus.running);
+      if (update is! TaskStatusUpdate || update.status.isNotFinalState) {
+        ref.read(activeDownloadTasksProvider.notifier).update((tasks) => [
+              ...tasks.where((other) => other.taskId != task.taskId),
+              task,
+            ]);
+      }
+    }
     switch (update) {
       case TaskStatusUpdate():
         final status = update.status;
