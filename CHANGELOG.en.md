@@ -1,3 +1,14 @@
+# JMS 0.12.1-jms.67
+
+## Fixed
+
+- Windows now shares one Jellyfin connection for library updates and remote control. This prevents play, pause, and seek commands from intermittently reaching the wrong connection.
+- On narrow screens, the remote control panel keeps command feedback visible after each action.
+
+## Known issues
+
+- This is a Windows prerelease. Physical phone-to-Windows remote control testing is still pending.
+
 # JMS 0.12.1-jms.66
 
 ## Added

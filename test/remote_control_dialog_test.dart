@@ -421,7 +421,7 @@ void main() {
   });
 
   testWidgets(
-      '320 by 640 phone layout scrolls to subtitle and status controls without overflow',
+      '320 by 640 layout keeps command feedback visible and subtitles accessible',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -434,6 +434,21 @@ void main() {
     await _open(tester, fixture);
     expect(tester.takeException(), isNull);
     expect(find.byType(SingleChildScrollView), findsWidgets);
+    await tester.ensureVisible(_playButton);
+    await tester.pumpAndSettle();
+    await tester.tap(_playButton);
+    await tester.pumpAndSettle();
+    expect(fixture.controls.actions, [const RemoteAction.pause()]);
+    expect(find.text('Sent; waiting for the playback device.').hitTestable(),
+        findsOneWidget);
+    fixture.controls.publishStatus(RemoteCommandStatus.unknown);
+    await tester.pumpAndSettle();
+    expect(
+        find
+            .text('No confirmation received. The result is unknown; '
+                'refresh status first.')
+            .hitTestable(),
+        findsOneWidget);
     await tester.ensureVisible(_subtitleField);
     await tester.pumpAndSettle();
     expect(_subtitleField.hitTestable(), findsOneWidget);
@@ -442,7 +457,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Off').last);
     await tester.pumpAndSettle();
-    expect(fixture.controls.actions, [const RemoteAction.subtitle(-1)]);
+    expect(fixture.controls.actions,
+        [const RemoteAction.pause(), const RemoteAction.subtitle(-1)]);
     expect(tester.takeException(), isNull);
   });
 }

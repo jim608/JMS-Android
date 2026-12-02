@@ -23,7 +23,7 @@ final jellyfinSessionSocketHubProvider = Provider<JellyfinSessionSocketHub>((
   return hub;
 });
 
-/// Both consumers pass the same captured account and URI. The protocol owner
+/// Consumers pass the same captured account and URI. The protocol owner
 /// remains responsible for its own connection/reconnection and event handling.
 JellyfinSessionSocketFactory jellyfinSessionSocketFactoryForAccount(
   Ref ref,
@@ -57,7 +57,7 @@ JellyfinSessionSocketFactory jellyfinSessionSocketFactoryForPlatform(
   required bool Function() isCurrent,
   Map<String, String>? headers,
 }) {
-  final expectedUri = _socketUriForAccount(account);
+  final expectedUri = jellyfinSessionSocketUriForAccount(account);
   final factory = hub.factory(
     isCurrent: isCurrent,
     headers: isWeb ? const <String, String>{} : headers,
@@ -68,7 +68,7 @@ JellyfinSessionSocketFactory jellyfinSessionSocketFactoryForPlatform(
   };
 }
 
-Uri _socketUriForAccount(AccountModel account) {
+Uri jellyfinSessionSocketUriForAccount(AccountModel account) {
   try {
     final credentials = account.credentials;
     final base = Uri.parse(credentials.url);

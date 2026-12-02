@@ -167,16 +167,17 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
             ? chosenSubtitle
             : null;
     final failure = view.failure ?? state.failure;
-    return AlertDialog(
-      title: Row(children: [
-        const Icon(Icons.settings_remote_outlined),
-        const SizedBox(width: 10),
-        Expanded(child: Text(strings.title))
-      ]),
-      contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      content: SizedBox(
-          width: 440,
-          child: SingleChildScrollView(
+    final commandStatus = failure != null
+        ? strings.failure(failure)
+        : switch (state.status) {
+            RemoteCommandStatus.pending ||
+            RemoteCommandStatus.accepted =>
+              strings.waiting,
+            RemoteCommandStatus.confirmed => strings.confirmed,
+            RemoteCommandStatus.unknown => strings.unknown,
+            _ => null,
+          };
+    final scrollableControls = SingleChildScrollView(
               child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -297,20 +298,29 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                                 .dispatch(RemoteAction.subtitle(index)));
                           }
                         : null),
-                const SizedBox(height: 14),
-                Semantics(
-                    liveRegion: true,
-                    child: Text(failure != null
-                        ? strings.failure(failure)
-                        : switch (state.status) {
-                            RemoteCommandStatus.pending ||
-                            RemoteCommandStatus.accepted =>
-                              strings.waiting,
-                            RemoteCommandStatus.confirmed => strings.confirmed,
-                            RemoteCommandStatus.unknown => strings.unknown,
-                            _ => '',
-                          })),
-              ]))),
+              ]));
+    return AlertDialog(
+      title: Row(children: [
+        const Icon(Icons.settings_remote_outlined),
+        const SizedBox(width: 10),
+        Expanded(child: Text(strings.title))
+      ]),
+      contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(child: scrollableControls),
+            if (commandStatus != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Semantics(liveRegion: true, child: Text(commandStatus)),
+              ),
+          ],
+        ),
+      ),
       actions: [
         TextButton.icon(
             onPressed: () => unawaited(controls.refresh()),
