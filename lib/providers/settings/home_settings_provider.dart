@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 
@@ -13,6 +14,11 @@ final homeSettingsProvider = StateNotifierProvider<HomeSettingsNotifier, HomeSet
 final classicInterfaceProvider = Provider<bool>((ref) => ref.watch(
       homeSettingsProvider.select((settings) => settings.useClassicBannerStyle),
     ));
+
+final adaptiveCinematicInterfaceProvider = Provider<bool>(
+  (ref) => !ref.watch(argumentsStateProvider.select((value) => value.leanBackMode)) &&
+      !ref.watch(classicInterfaceProvider),
+);
 
 class HomeSettingsNotifier extends StateNotifier<HomeSettingsModel> {
   HomeSettingsNotifier(this.ref) : super(HomeSettingsModel.defaultModel());

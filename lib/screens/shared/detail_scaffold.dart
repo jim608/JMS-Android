@@ -8,6 +8,7 @@ import 'package:palette_generator_master/palette_generator_master.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -25,6 +26,7 @@ import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/util/router_extension.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 import 'package:fladder/widgets/shared/theme_overwrite.dart';
@@ -168,25 +170,29 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
+    final wideCinematic = cinematic && AdaptiveLayout.viewSizeOf(context) != ViewSize.phone;
+    final chrome = Theme.of(context).colorScheme;
+    final darkCinematic = cinematic && chrome.brightness == Brightness.dark;
     final horizontalBasePadding = size.width / 25;
     final safeArea = MediaQuery.paddingOf(context);
-    final backGroundColor =
-        Theme.of(context).colorScheme.surface.withValues(alpha: 0.8);
+    final backGroundColor = (darkCinematic ? JmsCinematicStyle.panelColor : chrome.surface).withValues(alpha: 0.8);
     final minHeight = 450.0.clamp(0, size.height).toDouble();
     final maxHeight = size.height - 10;
     final sideBarPadding = AdaptiveLayout.of(context).sideBarWidth;
     final topBarPadding = AdaptiveLayout.of(context).topBarHeight;
     final directionalSidePadding =
         EdgeInsetsDirectional.only(start: sideBarPadding);
-    final horizontalPadding = 16.0;
-    final contentPadding = EdgeInsets.only(
-      left: isRtl
-          ? horizontalBasePadding
-          : sideBarPadding + horizontalPadding + safeArea.left,
-      right: isRtl
-          ? sideBarPadding + horizontalPadding + safeArea.right
-          : horizontalBasePadding,
-    );
+    final horizontalPadding = wideCinematic ? JmsCinematicStyle.contentInset(size.width) : 16.0;
+    final contentPadding = wideCinematic
+        ? EdgeInsets.only(
+            left: safeArea.left + horizontalPadding + (isRtl ? 0 : sideBarPadding),
+            right: safeArea.right + horizontalPadding + (isRtl ? sideBarPadding : 0),
+          )
+        : EdgeInsets.only(
+            left: isRtl ? horizontalBasePadding : sideBarPadding + horizontalPadding + safeArea.left,
+            right: isRtl ? sideBarPadding + horizontalPadding + safeArea.right : horizontalBasePadding,
+          );
     final topRowPadding = safeArea
         .add(directionalSidePadding.resolve(Directionality.of(context)))
         .add(EdgeInsets.only(top: topBarPadding))
@@ -208,7 +214,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
         },
         refreshOnStart: true,
         child: (context) => Scaffold(
-          backgroundColor: Theme.of(context).colorScheme.surface,
+          backgroundColor: darkCinematic ? JmsCinematicStyle.canvasColor : Theme.of(context).colorScheme.surface,
           extendBodyBehindAppBar: true,
           body: Stack(
             children: [
@@ -292,25 +298,32 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                         .surface
                                         .withValues(alpha: 1),
                                   ]
-                                : [
-                                    Theme.of(context)
-                                        .colorScheme
-                                        .surface
-                                        .withValues(alpha: 0),
-                                    Theme.of(context)
-                                        .colorScheme
-                                        .surface
-                                        .withValues(alpha: 0.10),
-                                    Theme.of(context)
-                                        .colorScheme
-                                        .surface
-                                        .withValues(alpha: 0.35),
-                                    Theme.of(context)
-                                        .colorScheme
-                                        .surface
-                                        .withValues(alpha: 0.85),
-                                    Theme.of(context).colorScheme.surface,
-                                  ],
+                                : darkCinematic
+                                    ? [
+                                        JmsCinematicStyle.canvasColor.withValues(alpha: 0.18),
+                                        JmsCinematicStyle.canvasColor.withValues(alpha: 0.46),
+                                        JmsCinematicStyle.canvasColor.withValues(alpha: 0.84),
+                                        JmsCinematicStyle.canvasColor,
+                                      ]
+                                    : [
+                                        Theme.of(context)
+                                            .colorScheme
+                                            .surface
+                                            .withValues(alpha: 0),
+                                        Theme.of(context)
+                                            .colorScheme
+                                            .surface
+                                            .withValues(alpha: 0.10),
+                                        Theme.of(context)
+                                            .colorScheme
+                                            .surface
+                                            .withValues(alpha: 0.35),
+                                        Theme.of(context)
+                                            .colorScheme
+                                            .surface
+                                            .withValues(alpha: 0.85),
+                                        Theme.of(context).colorScheme.surface,
+                                      ],
                           ),
                         ),
                       ),
@@ -346,8 +359,16 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                     child: Row(
                       children: [
                         IconButton.filledTonal(
+                          tooltip: cinematic ? MaterialLocalizations.of(context).backButtonTooltip : null,
                           style: IconButton.styleFrom(
                             backgroundColor: backGroundColor,
+                            foregroundColor: cinematic ? chrome.onSurface : null,
+                            shape: cinematic ? const StadiumBorder() : null,
+                            side: cinematic
+                                ? BorderSide(
+                                    color: darkCinematic ? JmsCinematicStyle.panelBorderColor : chrome.outlineVariant,
+                                  )
+                                : null,
                           ),
                           onPressed: () => context.router.popBack(),
                           icon: Padding(

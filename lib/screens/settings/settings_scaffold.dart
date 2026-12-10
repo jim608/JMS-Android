@@ -11,6 +11,7 @@ import 'package:fladder/screens/shared/user_icon.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/jms_smooth_scroll.dart';
 import 'package:fladder/util/router_extension.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 
 class SettingsScaffold extends ConsumerWidget {
   final String label;
@@ -39,8 +40,16 @@ class SettingsScaffold extends ConsumerWidget {
     final singleLayout =
         AdaptiveLayout.layoutModeOf(context) == LayoutMode.single;
     final classic = ref.watch(classicInterfaceProvider);
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
+    final theme = Theme.of(context);
+    final panel = cinematic
+        ? theme.brightness == Brightness.dark
+            ? JmsCinematicStyle.panelColor
+            : theme.colorScheme.surfaceContainerLow
+        : null;
     final showNestedBack = showBackButtonNested && !ref.watch(argumentsStateProvider.select((value) => value.htpcMode));
     return Scaffold(
+      backgroundColor: panel,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: floatingActionButton,
       body: Padding(
@@ -56,7 +65,7 @@ class SettingsScaffold extends ConsumerWidget {
                     if (!classic)
                       PinnedHeaderSliver(
                         child: Material(
-                          color: Theme.of(context).scaffoldBackgroundColor,
+                          color: panel ?? theme.scaffoldBackgroundColor,
                           child: SafeArea(
                             bottom: false,
                             child: Padding(
@@ -137,9 +146,8 @@ class SettingsScaffold extends ConsumerWidget {
                         ),
                       ),
                     SliverPadding(
-                      padding: singleLayout
-                          ? padding.copyWith(top: 0, bottom: 0)
-                          : EdgeInsets.zero,
+                      padding: (singleLayout ? padding.copyWith(top: 0, bottom: 0) : EdgeInsets.zero)
+                          .add(cinematic ? const EdgeInsets.symmetric(horizontal: 8) : EdgeInsets.zero),
                       sliver: SliverList.separated(
                         itemBuilder: (context, index) => items[index],
                         separatorBuilder: (context, index) =>

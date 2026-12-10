@@ -36,6 +36,7 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
 import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/collapse_button.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
@@ -180,6 +181,7 @@ void main() {
     FocusNode? contentFocus,
     bool signedIn = true,
     bool? classic,
+    bool withSearch = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -212,7 +214,7 @@ void main() {
     final controllers = {
       for (final tab in HomeTabs.values) tab: ScrollController()
     };
-    final destinations = [
+    List<DestinationModel> destinations(BuildContext context) => [
       for (final tab in HomeTabs.values)
         DestinationModel(
           label: tab.name,
@@ -220,6 +222,14 @@ void main() {
           icon: Icon(tab.icon),
           selectedIcon: Icon(tab.selectedIcon),
           action: () {},
+          floatingActionButton: withSearch && tab == HomeTabs.dashboard
+              ? AdaptiveFab(
+                  context: context,
+                  title: 'Search',
+                  onPressed: () => context.router.navigate(LibrarySearchRoute()),
+                  child: const Icon(IconsaxPlusLinear.search_normal_1),
+                )
+              : null,
         ),
     ];
     final observer = ControllerFocusObserver(enabled: () => true);
@@ -229,12 +239,18 @@ void main() {
         path: '/',
         builder: (context, data) => NavigationScaffold(
           currentRouteName: DashboardRoute.name,
-          destinations: destinations,
+          destinations: destinations(context),
             nestedChild: contentFocus == null
                 ? const DashboardScreen()
                 : Focus(focusNode: contentFocus, child: const DashboardScreen()),
         ),
       ),
+      if (withSearch)
+        NamedRouteDef(
+          name: LibrarySearchRoute.name,
+          path: '/search',
+          builder: (_, _) => const Scaffold(body: Text('Search route fixture')),
+        ),
     ]);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
@@ -301,6 +317,23 @@ void main() {
   }
 
   Finder entry() => find.byType(SyncPlayNavigationButton).hitTestable();
+
+  for (final classic in [false, true]) {
+    testWidgets('phone has one usable search entry with classic=$classic', (tester) async {
+      await dashboard(tester, phone: true, size: const Size(390, 844), classic: classic, withSearch: true);
+      final search = find.byTooltip('Search').hitTestable();
+      expect(search, findsOneWidget);
+      final center = tester.getCenter(search);
+      expect(center.dy, classic ? greaterThan(420) : lessThan(160));
+      await tester.tap(search);
+      await tester.pumpAndSettle();
+      expect(find.text('Search route fixture'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(search, findsOneWidget);
+    });
+  }
+
   for (final classic in [false, true]) {
     for (final phone in [false, true]) {
       testWidgets('selected destination uses the chosen style: classic=$classic, drawer=$phone', (tester) async {

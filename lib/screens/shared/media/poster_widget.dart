@@ -25,6 +25,7 @@ class PosterWidget extends ConsumerWidget {
   final bool? selected;
   final int maxLines;
   final double? aspectRatio;
+  final double? artworkAspectRatio;
   final bool inlineTitle;
   final bool underTitle;
   final Set<ItemActions> excludeActions;
@@ -43,6 +44,7 @@ class PosterWidget extends ConsumerWidget {
     this.maxLines = 3,
     this.selected,
     this.aspectRatio,
+    this.artworkAspectRatio,
     this.inlineTitle = false,
     this.underTitle = true,
     this.excludeActions = const {},
@@ -78,28 +80,32 @@ class PosterWidget extends ConsumerWidget {
       },
       _ => null,
     };
+    final artworkRatio = artworkAspectRatio;
+    final artwork = PosterImage(
+      poster: poster,
+      selected: selected,
+      playVideo: (value) async => await poster.play(context, ref),
+      inlineTitle: inlineTitle,
+      excludeActions: excludeActions,
+      otherActions: otherActions,
+      onUserDataChanged: (newData) => onUserDataChanged?.call(poster.id, newData),
+      onItemRemoved: onItemRemoved,
+      onItemUpdated: onItemUpdated,
+      onPressed: onPressed,
+      imagePriority: imagePriority,
+      onFocusChanged: onFocusChanged,
+      showSyncStatus: showSyncStatus,
+      cinematicShelf: artworkRatio != null,
+    );
     return AspectRatio(
       aspectRatio: aspectRatio ?? AdaptiveLayout.poster(context).ratio,
       child: Column(
         mainAxisSize: MainAxisSize.max,
         children: [
-          Expanded(
-            child: PosterImage(
-              poster: poster,
-              selected: selected,
-              playVideo: (value) async => await poster.play(context, ref),
-              inlineTitle: inlineTitle,
-              excludeActions: excludeActions,
-              otherActions: otherActions,
-              onUserDataChanged: (newData) => onUserDataChanged?.call(poster.id, newData),
-              onItemRemoved: onItemRemoved,
-              onItemUpdated: onItemUpdated,
-              onPressed: onPressed,
-              imagePriority: imagePriority,
-              onFocusChanged: onFocusChanged,
-              showSyncStatus: showSyncStatus,
-            ),
-          ),
+          if (artworkRatio == null)
+            Expanded(child: artwork)
+          else
+            AspectRatio(aspectRatio: artworkRatio, child: artwork),
           if (showTitles)
             ExcludeFocus(
               child: Column(

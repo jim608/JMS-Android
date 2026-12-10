@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,8 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/arguments_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/screens/shared/media/poster_widget.dart';
 import 'package:fladder/screens/shared/media/tv_poster_row.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
@@ -20,6 +25,7 @@ class PosterRow extends ConsumerWidget {
   final Function(ItemBaseModel focused)? onFocused;
   final List<jelly.ImageType>? imagePriority;
   final bool tvMode;
+  final bool adaptiveCinematic;
   final bool showSyncStatus;
   final double revealAlignment;
   const PosterRow({
@@ -31,6 +37,7 @@ class PosterRow extends ConsumerWidget {
     this.onFocused,
     this.imagePriority,
     this.tvMode = false,
+    this.adaptiveCinematic = false,
     this.showSyncStatus = false,
     this.revealAlignment = 0.5,
     super.key,
@@ -39,6 +46,7 @@ class PosterRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dominantRatio = collectionAspectRatio ?? posters.getMostCommonType.aspectRatio;
+    final autoFocus = ref.read(argumentsStateProvider).htpcMode && FocusProvider.autoFocusOf(context);
     if (tvMode) {
       return TVPosterRow(
         posters: posters,
@@ -47,27 +55,72 @@ class PosterRow extends ConsumerWidget {
         contentPadding: contentPadding,
         onLabelClick: onLabelClick,
         onFocused: onFocused,
-        autoFocus: ref.read(argumentsStateProvider).htpcMode ? FocusProvider.autoFocusOf(context) : false,
+        autoFocus: autoFocus,
       );
     }
-    return HorizontalList(
-      contentPadding: contentPadding,
-      label: label,
-      autoFocus: ref.read(argumentsStateProvider).htpcMode ? FocusProvider.autoFocusOf(context) : false,
-      onLabelClick: onLabelClick,
-      dominantRatio: dominantRatio,
-      items: posters,
-      revealAlignment: revealAlignment,
-      onFocused: (index) => onFocused?.call(posters[index]),
-      itemBuilder: (context, index) {
-        final poster = posters[index];
-        return PosterWidget(
-          key: Key(poster.id),
-          poster: poster,
-          aspectRatio: dominantRatio,
-          showSyncStatus: showSyncStatus,
-          imagePriority: imagePriority,
-        );
+
+    Widget shelf({double? width, double? height, double? artworkRatio}) {
+      final cardRatio = width != null && height != null ? width / height : dominantRatio;
+      final artworkPriority = imagePriority ??
+          (artworkRatio != null && artworkRatio > 1
+              ? const [jelly.ImageType.backdrop, jelly.ImageType.thumb, jelly.ImageType.primary]
+              : null);
+      return HorizontalList(
+        contentPadding: contentPadding,
+        label: label,
+        autoFocus: autoFocus,
+        onLabelClick: onLabelClick,
+        dominantRatio: cardRatio,
+        items: posters,
+        height: height,
+        itemWidthBuilder: width == null ? null : (_) => width,
+        revealAlignment: revealAlignment,
+        onFocused: (index) => onFocused?.call(posters[index]),
+        itemBuilder: (context, index) {
+          final poster = posters[index];
+          return PosterWidget(
+            key: Key(poster.id),
+            poster: poster,
+            aspectRatio: cardRatio,
+            artworkAspectRatio: artworkRatio,
+            showSyncStatus: showSyncStatus,
+            imagePriority: artworkPriority,
+          );
+        },
+      );
+    }
+
+    if (!adaptiveCinematic ||
+        !ref.watch(adaptiveCinematicInterfaceProvider) ||
+        AdaptiveLayout.viewSizeOf(context) == ViewSize.television) {
+      return shelf();
+    }
+
+    final posterSize = ref.watch(clientSettingsProvider.select((value) => value.posterSize));
+    final prefersLandscape = collectionAspectRatio == null &&
+        imagePriority == null &&
+        posters.every((poster) => switch (poster.type) {
+              FladderItemType.movie ||
+              FladderItemType.series ||
+              FladderItemType.episode ||
+              FladderItemType.season ||
+              FladderItemType.video => true,
+              _ => false,
+            });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedWidth) return shelf();
+        final available = constraints.maxWidth - contentPadding.horizontal;
+        final wide = available >= 720;
+        final cards = wide ? 4.0 : (available >= 500 ? 3.0 : 2.4);
+        final width = math.max(1.0, (available - HorizontalList.itemSpacing * (cards - 1)) / cards * posterSize);
+        final artworkRatio = wide && prefersLandscape ? 16 / 9 : dominantRatio;
+        final text = Theme.of(context).textTheme;
+        final scale = MediaQuery.textScalerOf(context);
+        final title = scale.scale(text.titleMedium?.fontSize ?? 16) * 1.22;
+        final caption = scale.scale(text.bodySmall?.fontSize ?? 12) * 1.35;
+        final height = width / artworkRatio + 8 + math.max(2 * title + caption, title + 2 * caption);
+        return shelf(width: width, height: height, artworkRatio: artworkRatio);
       },
     );
   }

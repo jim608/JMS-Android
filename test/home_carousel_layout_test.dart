@@ -1,9 +1,12 @@
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/localization_delegates.dart';
+import 'package:fladder/models/account_model.dart';
+import 'package:fladder/models/credentials_model.dart';
 import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/dashboard/home_banner_widget.dart';
 import 'package:fladder/screens/shared/media/banner_play_button.dart';
 import 'package:fladder/screens/shared/media/carousel_banner.dart';
@@ -12,6 +15,7 @@ import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/focus_provider.dart';
+import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/poster_defaults.dart';
 import 'package:fladder/util/themes_data.dart';
@@ -37,6 +41,8 @@ Future<void> _mount(
   int count = 1,
   double scale = 1,
   bool rtl = false,
+  bool denyPlayback = false,
+  bool reduceMotion = false,
   SharedPreferences? preferences,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -53,7 +59,11 @@ Future<void> _mount(
     (i) => MovieModel.fromBaseDto(
       dto.BaseItemDto(
         id: '$i',
-        name: switch (i) { 0 => _title, 1 => _nextTitle, _ => '電影 $i' },
+        name: switch (i) {
+          0 => _title,
+          1 => _nextTitle,
+          _ => '電影 $i',
+        },
         productionYear: 2026,
         userData: dto.UserItemDataDto(playedPercentage: i == 0 ? 38 : 0),
       ),
@@ -63,6 +73,21 @@ Future<void> _mount(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (denyPlayback)
+          userProvider.overrideWithBuild(
+            (ref, _) => AccountModel(
+              id: 'preview',
+              name: 'Preview',
+              avatar: '',
+              lastUsed: DateTime.utc(2026),
+              credentials: CredentialsModel(),
+              policy: const dto.UserPolicy(
+                authenticationProviderId: 'fixture',
+                passwordResetProviderId: 'fixture',
+                enableMediaPlayback: false,
+              ),
+            ),
+          ),
         if (preferences != null)
           sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
       ],
@@ -73,7 +98,9 @@ Future<void> _mount(
         theme: theme,
         home: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale), disableAnimations: reduceMotion),
             child: Directionality(
               textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
               child: ThemesData(
@@ -128,6 +155,36 @@ void main() {
       loader.addFont(rootBundle.load('assets/fonts/notosanstc/NotoSansTC-$weight.ttf'));
     }
     await loader.load();
+  });
+
+  testWidgets('the modern dashboard feature fills its width and exposes both actions without initial focus', (
+    tester,
+  ) async {
+    await _mount(tester, const Size(1280, 800));
+    final feature = tester.getRect(find.byType(PageView));
+    final artwork = tester.getRect(find.byType(FladderImage));
+    expect(artwork, feature);
+    expect(feature.height, closeTo(800 * 0.618, 1));
+    final title = find.text(_title);
+    expect(tester.widget<Text>(title).style?.fontFamily, 'serif');
+    expect(tester.getTopLeft(title).dx, closeTo(1280 * 0.051, 1));
+    final context = tester.element(find.byType(HomeBannerWidget));
+    expect(find.text(context.localized.showDetails).hitTestable(), findsOneWidget);
+    expect(_featureAction(context.localized.resumeVideo), findsOneWidget);
+    expect(tester.widgetList<FocusButton>(find.byType(FocusButton)).every((button) => !button.autoFocus), isTrue);
+  });
+
+  testWidgets('a restricted account sees the details action and pages without motion', (tester) async {
+    await _mount(tester, const Size(390, 844), count: 2, denyPlayback: true, reduceMotion: true);
+    expect(find.byType(MediaPlayButton), findsNothing);
+    final context = tester.element(find.byType(HomeBannerWidget));
+    expect(find.text(context.localized.showDetails).hitTestable(), findsOneWidget);
+    final image = tester.widgetList<FladderImage>(find.byType(FladderImage)).first;
+    expect(image.frameBuilder, isNotNull);
+    await tester.tap(find.byTooltip(MaterialLocalizations.of(context).nextPageTooltip));
+    await tester.pump();
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   for (final (size, scale, rtl) in [(const Size(390, 844), 1.0, false), (const Size(320, 568), 2.0, true)]) {

@@ -314,7 +314,9 @@ void main() {
     expect(find.text(strings.settingsPlayerDesc), findsOneWidget);
     expect(find.text(strings.settingsPlayerTitle), findsNWidgets(2));
     expect(find.byType(PinnedHeaderSliver), findsNWidgets(2));
-    expect(tester.getSize(find.byType(SettingsScaffold).first).width, lessThan(400));
+    final panes = find.byType(SettingsScaffold);
+    expect(tester.getSize(panes.first).width, lessThan(400));
+    expect(tester.getTopRight(panes.first).dx, lessThan(tester.getTopLeft(panes.last).dx));
     final playerCategory = tester.semantics
         .simulatedAccessibilityTraversal()
         .where(

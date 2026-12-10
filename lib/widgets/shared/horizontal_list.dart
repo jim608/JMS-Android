@@ -19,6 +19,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_b
 import 'package:fladder/widgets/shared/focus_row.dart';
 
 class HorizontalList<T> extends ConsumerStatefulWidget {
+  static const double itemSpacing = 8;
   final bool autoFocus;
   final String? label;
   final List<Widget> titleActions;
@@ -74,7 +75,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
   final GlobalKey _firstItemKey = GlobalKey();
   final GlobalKey _listViewKey = GlobalKey();
   final ScrollController _scrollController = JmsSmoothScrollController();
-  final contentPadding = 8.0;
+  final contentPadding = HorizontalList.itemSpacing;
   double? contentWidth;
   double? _firstItemWidth;
   bool hasFocus = false;

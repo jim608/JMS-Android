@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
@@ -24,6 +25,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.d
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_drawer.dart';
 import 'package:fladder/widgets/shared/animated_visibility.dart';
 import 'package:fladder/widgets/shared/hide_on_scroll.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/widgets/shared/status_banners.dart';
 import 'package:fladder/widgets/shared/tab_back_gesture.dart';
 import 'package:fladder/widgets/split_area/split_area.dart';
@@ -77,6 +79,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final views = ref.watch(viewsProvider.select((value) => value.views));
     final playerState = ref.watch(mediaPlaybackProvider.select((value) => value.state));
     final currentItem = ref.watch(playBackModel.select((value) => value?.item));
@@ -115,6 +118,9 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         : null;
 
     Widget buildMainScaffold(BuildContext scaffoldContext) {
+      final searchInHeader = cinematic &&
+          currentTab == HomeTabs.dashboard &&
+          AdaptiveLayout.viewSizeOf(scaffoldContext) == ViewSize.phone;
       final scaffold = Scaffold(
         key: _key,
         appBar: fullScreenChildRoute ||
@@ -127,10 +133,12 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         extendBodyBehindAppBar: true,
         resizeToAvoidBottomInset: false,
         extendBody: true,
-        floatingActionButton:
-            !showAudioFullScreen && AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single && isHomeScreen
-                ? widget.destinations.elementAtOrNull(currentIndex)?.floatingActionButton?.normal
-                : null,
+        floatingActionButton: !searchInHeader &&
+                !showAudioFullScreen &&
+                AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single &&
+                isHomeScreen
+            ? widget.destinations.elementAtOrNull(currentIndex)?.floatingActionButton?.normal
+            : null,
         drawer: drawer != null ? DrawerBackGesture(child: drawer) : null,
         bottomNavigationBar: AdaptiveLayout.viewSizeOf(scaffoldContext) == ViewSize.television
             ? SizedBox(height: calculatedBottomViewPadding)
@@ -198,7 +206,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
           )
         : const SizedBox.shrink();
 
-    return PopScope(
+    final content = PopScope(
       canPop: !showAudioOverlay && currentIndex == 0,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
@@ -268,5 +276,6 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         ],
       ),
     );
+    return cinematic ? Theme(data: JmsCinematicStyle.theme(Theme.of(context)), child: content) : content;
   }
 }

@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/update_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -18,13 +19,16 @@ class SettingsUserIcon extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final size = 24.0;
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
+    final size = cinematic ? 16.0 : 24.0;
+    final radius = cinematic ? 100.0 : 8.0;
     final user = ref.watch(userProvider);
     final hasNewUpdate = ref.watch(hasNewUpdateProvider);
     return Tooltip(
       message: context.localized.settings,
       waitDuration: const Duration(seconds: 1),
       child: FlatButton(
+        borderRadiusGeometry: cinematic ? BorderRadius.circular(radius) : null,
         onLongPress: () => context.router.push(const LockRoute()),
         onTap: () {
           if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
@@ -38,7 +42,7 @@ class SettingsUserIcon extends ConsumerWidget {
           children: [
             UserIcon(
               user: user,
-              cornerRadius: 8,
+              cornerRadius: radius,
             ),
             if (hasNewUpdate)
               Transform.translate(

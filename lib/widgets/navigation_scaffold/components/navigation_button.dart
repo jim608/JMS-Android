@@ -50,6 +50,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
   @override
   Widget build(BuildContext context) {
     final classic = ref.watch(classicInterfaceProvider);
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final foreground = switch ((classic, widget.selected)) {
@@ -62,7 +63,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
     final background = widget.selected && (!classic || widget.expanded)
         ? (classic ? colors.primary : colors.primaryContainer)
         : colors.primary.withAlpha(isFocused ? 25 : 0);
-    final radius = BorderRadius.circular(classic ? 16 : 12);
+    final radius = BorderRadius.circular(cinematic ? 22 : (classic ? 16 : 12));
     final button = Padding(
       padding: EdgeInsets.symmetric(horizontal: widget.horizontal ? 6 : 0),
       child: InkWell(
@@ -81,9 +82,11 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
             color: background,
             borderRadius: radius,
             border: Border.all(
-              width: 3.0,
+              width: cinematic ? 2.0 : 3.0,
               strokeAlign: BorderSide.strokeAlignInside,
-              color: colors.primary.withValues(alpha: (classic ? isFocused : hasFocus) ? 1 : 0),
+              color: (cinematic ? colors.onSurface : colors.primary).withValues(
+                alpha: (classic ? isFocused : hasFocus) ? 1 : 0,
+              ),
             ),
           ),
           child: DefaultTextStyle(

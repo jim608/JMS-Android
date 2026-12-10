@@ -39,6 +39,7 @@ import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
 import 'package:fladder/widgets/shared/poster_size_slider.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
@@ -126,13 +127,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       return const MusicDashboardScreen();
     }
 
-    final padding = AdaptiveLayout.adaptivePadding(context);
-    final bannerType = ref.watch(homeSettingsProvider.select((value) => value.homeBanner));
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
+    final heroPadding = AdaptiveLayout.adaptivePadding(context, horizontalPadding: 0);
+    final contentWidth = MediaQuery.sizeOf(context).width - heroPadding.horizontal;
+    final padding = AdaptiveLayout.adaptivePadding(
+      context,
+      horizontalPadding: cinematic ? JmsCinematicStyle.contentInset(contentWidth) : 12,
+    );
     final dashboardData = ref.watch(dashboardProvider);
     final views = ref.watch(viewsProvider);
     final savedFilters = ref.watch(libraryFiltersByKeyProvider(FilterSortKey.dashboard));
     final homeSettings = ref.watch(homeSettingsProvider);
-    final homeBanner = ref.watch(homeSettingsProvider.select((value) => value.homeBanner)) != HomeBanner.hide;
+    final bannerType = homeSettings.homeBanner;
+    final homeBanner = bannerType != HomeBanner.hide;
     final resumeVideo = dashboardData.resumeVideo;
     final resumeAudio = dashboardData.resumeAudio;
     final resumeBooks = dashboardData.resumeBooks;
@@ -143,12 +150,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     final allResume = [...resumeVideo, ...resumeAudio, ...resumeBooks].toList();
 
-    final homeCarouselItems = switch (homeSettings.carouselSettings) {
+    final configuredItems = switch (homeSettings.carouselSettings) {
       HomeCarouselSettings.nextUp => dashboardData.nextUp,
       HomeCarouselSettings.combined => [...allResume, ...dashboardData.nextUp],
       HomeCarouselSettings.cont => allResume,
     };
 
+    final featured = cinematic && bannerType == HomeBanner.carousel;
+    final candidates = featured && configuredItems.isEmpty && dashboardSorting[DashboardSorting.recentlyAdded] == true
+        ? views.dashboardViews
+            .where((view) => view.collectionType != CollectionType.livetv)
+            .expand((view) => view.recentlyAdded)
+            .where((item) => const {FladderItemType.movie, FladderItemType.series, FladderItemType.episode}.contains(item.type))
+            .take(12)
+        : configuredItems;
+    final seen = <String>{};
+    final homeCarouselItems = featured ? candidates.where((item) => seen.add(item.id)).toList() : configuredItems;
     final showsBanner = homeBanner && homeCarouselItems.isNotEmpty;
 
     final loadedSections = dashboardData.loadedSections;
@@ -165,7 +182,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
 
     return NestedScaffold(
-      background: ValueListenableBuilder<ItemBaseModel?>(
+      background: cinematic ? SizedBox.expand(child: ColoredBox(color: Theme.of(context).colorScheme.surface)) : ValueListenableBuilder<ItemBaseModel?>(
         valueListenable: selectedPoster,
         builder: (_, value, _) {
           return BackgroundImage(
@@ -202,10 +219,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               if (showsBanner) ...{
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: AdaptiveLayout.adaptivePadding(
-                      context,
-                      horizontalPadding: 0,
-                    ),
+                    padding: heroPadding,
                     child: HomeBannerWidget(
                       posters: homeCarouselItems,
                       onSelect: (poster) => selectedPoster.value = poster,
@@ -213,7 +227,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ),
               },
-              if (AdaptiveLayout.of(context).isDesktop)
+              if (!cinematic && AdaptiveLayout.of(context).isDesktop)
                 const SliverToBoxAdapter(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -231,6 +245,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             contentPadding: padding,
                             tvMode: useTVExpandedLayout,
                             label: context.localized.activeTvChannels,
+                            adaptiveCinematic: cinematic,
                             collectionAspectRatio: 0.55,
                             onLabelClick: () {
                               return LiveTvRoute().navigate(context);
@@ -245,6 +260,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             tvMode: useTVExpandedLayout,
                             contentPadding: padding,
                             label: context.localized.dashboardContinueWatching,
+                            adaptiveCinematic: cinematic,
                             posters: resumeVideo,
                           ),
                         if (resumeAudio.isNotEmpty &&
@@ -269,6 +285,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             tvMode: useTVExpandedLayout,
                             contentPadding: padding,
                             label: context.localized.nextUp,
+                            adaptiveCinematic: cinematic,
                             posters: dashboardData.nextUp,
                           ),
                         if ([...allResume, ...dashboardData.nextUp].isNotEmpty &&
@@ -277,6 +294,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             tvMode: useTVExpandedLayout,
                             contentPadding: padding,
                             label: context.localized.dashboardContinue,
+                            adaptiveCinematic: cinematic,
                             posters: [...allResume, ...dashboardData.nextUp],
                           ),
                       ],
@@ -291,6 +309,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 tvMode: useTVExpandedLayout,
                                 contentPadding: padding,
                                 label: context.localized.dashboardRecentlyAdded(view.name),
+                                adaptiveCinematic: cinematic && view.collectionType != CollectionType.music && view.collectionType != CollectionType.books,
                                 collectionAspectRatio: view.collectionType.aspectRatio,
                                 onLabelClick: () {
                                   if (view.collectionType == CollectionType.livetv) {
@@ -327,6 +346,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           HomeSavedFilterRow(
                             key: ValueKey(filter.id),
                             filter: filter,
+                            adaptiveCinematic: cinematic,
                             contentPadding: padding,
                             tvMode: useTVExpandedLayout,
                           ),
@@ -338,7 +358,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   .mapIndexed(
                     (index, child) => SliverToBoxAdapter(
                       child: FocusProvider(
-                        autoFocus: !showsBanner && index == 0,
+                        autoFocus: !cinematic && !showsBanner && index == 0,
                         child: child,
                       ),
                     ),
@@ -349,6 +369,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       child: SizedBox(height: 16),
                     ),
                   ),
+              if (cinematic && AdaptiveLayout.of(context).isDesktop)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: padding,
+                    child: const Align(alignment: AlignmentDirectional.centerEnd, child: PosterSizeWidget()),
+                  ),
+                ),
               const DefaultSliverBottomPadding(),
             ],
           ),
@@ -363,12 +390,14 @@ class HomeSavedFilterRow extends ConsumerWidget {
     required this.filter,
     required this.contentPadding,
     required this.tvMode,
+    this.adaptiveCinematic = false,
     super.key,
   });
 
   final LibraryFiltersModel filter;
   final EdgeInsets contentPadding;
   final bool tvMode;
+  final bool adaptiveCinematic;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -386,6 +415,7 @@ class HomeSavedFilterRow extends ConsumerWidget {
               posters: posters,
               contentPadding: contentPadding,
               tvMode: tvMode,
+              adaptiveCinematic: adaptiveCinematic,
               onLabelClick: () => filter.navigateTo(context),
             ),
       loading: () => _status(context, strings.loading),

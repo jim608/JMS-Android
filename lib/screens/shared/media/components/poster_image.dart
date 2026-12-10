@@ -41,6 +41,7 @@ class PosterImage extends ConsumerWidget {
   final List<jelly.ImageType>? imagePriority;
   final Function(bool focus)? onFocusChanged;
   final bool showSyncStatus;
+  final bool cinematicShelf;
 
   const PosterImage({
     required this.poster,
@@ -56,6 +57,7 @@ class PosterImage extends ConsumerWidget {
     this.imagePriority,
     this.onFocusChanged,
     this.showSyncStatus = false,
+    this.cinematicShelf = false,
     super.key,
   });
 
@@ -88,9 +90,12 @@ class PosterImage extends ConsumerWidget {
     final isPending = ref.watch(pendingItemsProvider.select((items) => items.contains(poster.id)));
 
     final derivePosterColor = ref.watch(clientSettingsProvider.select((value) => value.dynamicPosterColors));
+    final colors = Theme.of(context).colorScheme;
     final backgroundColor = derivePosterColor
-        ? poster.title.toColor.harmonizeWith(Theme.of(context).colorScheme.surface)
-        : Theme.of(context).colorScheme.surface;
+        ? poster.title.toColor.harmonizeWith(colors.surface)
+        : cinematicShelf
+            ? colors.surfaceContainerLow
+            : colors.surface;
 
     return Hero(
       tag: myKey,
@@ -117,7 +122,7 @@ class PosterImage extends ConsumerWidget {
           ),
           foregroundDecoration: BoxDecoration(
             borderRadius: radius,
-            border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+            border: Border.all(width: 1, color: cinematicShelf ? colors.outlineVariant : Colors.white.withAlpha(45)),
           ),
           child: FladderImage(
             image: _resolveImage(),

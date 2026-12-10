@@ -160,6 +160,9 @@ void main() {
         expect(find.text('海邊電影院').hitTestable(), findsOneWidget);
         expect(find.byType(MediaPlayButton).hitTestable(), findsOneWidget);
         expect(find.byType(EnumBox), findsNWidgets(classic ? 3 : 2));
+        final back = find.ancestor(of: find.byType(BackButtonIcon), matching: find.byType(IconButton));
+        final backShape = tester.widget<IconButton>(back).style?.shape?.resolve({});
+        if (!classic) expect(backShape, isA<StadiumBorder>());
         final titleTop = tester.getTopLeft(find.text('海邊電影院')).dy;
         if (classic) {
           expect(titleTop, greaterThan(300));

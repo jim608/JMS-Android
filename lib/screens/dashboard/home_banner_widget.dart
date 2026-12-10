@@ -33,6 +33,8 @@ class HomeBannerWidget extends ConsumerWidget {
           children: [
             CarouselBanner(
               items: posters,
+              onSelect: onSelect,
+              cinematic: ref.watch(adaptiveCinematicInterfaceProvider),
               maxHeight: useClassicStyle
                   ? maxHeight
                   : (shortestSide * 0.8).clamp(240.0, 400.0) +
