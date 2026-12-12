@@ -25,6 +25,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.69" date="2026-12-05">
+      <description>
+        <p>Browse featured titles with full-width artwork, resume playback and open title details from the home screen.</p>
+        <p>Keep focus when returning from the sidebar and use Page Up and Page Down to switch featured titles in handheld mode.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.66" date="2026-11-28">
       <description>
         <p>Shows queued offline downloads immediately and allows cancellation before transfer starts.</p>

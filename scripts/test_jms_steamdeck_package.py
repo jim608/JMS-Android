@@ -104,7 +104,8 @@ class SteamDeckPackageTests(unittest.TestCase):
         for name in ("README-STEAMDECK-TEST.md", "JMS_STEAMDECK_TEST.json", "STEAMDECK_TEST_NOTICES.txt"):
             self.assertNotIn(str(self.root).encode(), contents[name])
         readme = contents["README-STEAMDECK-TEST.md"].decode()
-        for text in ("Enter", "Escape", "arrow keys", "NOT fully self-contained", "shared keyring", "raw",
+        for text in ("Enter", "Escape", "arrow keys", "L1 -> Page Up", "R1 -> Page Down",
+                     "NOT fully self-contained", "shared keyring", "raw",
                      "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "does not establish Linux"):
             self.assertIn(text, readme)
 

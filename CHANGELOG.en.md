@@ -1,3 +1,20 @@
+# JMS 0.12.1-jms.69
+
+## Changed
+
+- The home screen features full-width artwork with direct access to resume playback and title details. Search, media rows and settings adapt to the screen width.
+- Swipe between featured titles on phones and tablets. On desktop, use a mouse or keyboard and return from the sidebar to the selected card.
+- Handheld mode focuses the play action first. In Steam Input, map L1 and R1 to Page Up and Page Down to switch featured titles. Map A to Enter and B to Escape.
+
+## Fixed
+
+- Search keeps keyboard focus and the first tap works after switching from a controller to touch. Audio and subtitle lists open at the current selection.
+
+## Update notes
+
+- Existing interface and banner preferences are preserved. To use the new featured artwork, turn off the classic interface and select the carousel.
+- This is a prerelease. The separate Steam Deck test bundle requires Steam Input keyboard mapping. Playback and controls on physical Steam Deck hardware still need verification.
+
 # JMS 0.12.1-jms.68
 
 ## Changed

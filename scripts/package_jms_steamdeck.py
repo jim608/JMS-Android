@@ -171,17 +171,19 @@ exec "$_jms_dir/jms" --handheld --skipNotifications "$@"
 def readme_bytes():
     return """# JMS Steam Deck TEST portable bundle
 
-Unsigned local test material. This is not an installed Arch package, an AppImage,
-a Flatpak, an update feed, or a published Steam Deck release. SteamOS and a real
-Steam Deck have not been verified by this packaging operation. No program is run.
+Unsigned portable test build. This packaging step does not verify compatibility
+with SteamOS or physical Steam Deck hardware.
 
 Extract the whole archive into a user-writable folder. Keep jms, lib/ and data/
 together. Add Launch-JMS-SteamDeck.sh as a non-Steam game and use that launcher.
 The raw jms binary is retained unchanged. Steam Input's keyboard mapping contract:
 
-* direction pad / left stick directions -> keyboard arrow keys;
-* primary confirm -> Enter; return/cancel -> Escape;
-* send ordinary press/release pairs; use directional focus, not mouse emulation.
+* D-pad or left stick directions -> keyboard arrow keys
+* A -> Enter to select, B -> Escape to go back
+* L1 -> Page Up, R1 -> Page Down to switch featured titles (optional)
+
+Use ordinary press/release pairs. The home screen focuses playback first.
+Press Up from the first row to return to the featured artwork.
 
 The launcher always adds --handheld --skipNotifications and forwards additional
 arguments as separate arguments. --handheld explicitly distinguishes a Steam
