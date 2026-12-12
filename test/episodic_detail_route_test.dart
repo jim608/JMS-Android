@@ -19,6 +19,7 @@ import 'package:fladder/screens/shared/media/components/media_header.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/poster_defaults.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,6 +154,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.byType(OverviewHeader), findsOneWidget);
+        if (item is EpisodeModel) {
+          final header = find.byType(OverviewHeader);
+          final labels = tester.element(header).localized;
+          for (final label in [labels.addAsFavorite, labels.markAsWatched, labels.moreOptions]) {
+            expect(find.descendant(of: header, matching: find.byTooltip(label)), findsOneWidget);
+          }
+        }
         final toolbar = find.ancestor(of: find.byType(BackButtonIcon), matching: find.byType(IconButton));
         expect(tester.getTopLeft(find.byType(MediaHeader)).dy, greaterThanOrEqualTo(tester.getBottomLeft(toolbar).dy));
         final play = find.byType(MediaPlayButton);

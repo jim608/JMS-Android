@@ -67,6 +67,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final cinematic = OverviewHeader.useCinematic(context, ref);
+    final strings = context.localized;
     final details = ref.watch(providerInstance);
     final wrapAlignment = AdaptiveLayout.viewSizeOf(context) != ViewSize.phone
         ? WrapAlignment.start
@@ -136,40 +137,49 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                       alignment: wrapAlignment,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        SelectableIconButton(
-                          onPressed: () async {
-                            await ref.read(userProvider.notifier).setAsFavorite(
-                                !details.userData.isFavourite, details.id);
-                          },
-                          selected: details.userData.isFavourite,
-                          selectedIcon: IconsaxPlusBold.heart,
-                          icon: IconsaxPlusLinear.heart,
+                        Tooltip(
+                          message: details.userData.isFavourite ? strings.removeAsFavorite : strings.addAsFavorite,
+                          child: SelectableIconButton(
+                            onPressed: () async {
+                              await ref.read(userProvider.notifier).setAsFavorite(
+                                  !details.userData.isFavourite, details.id);
+                            },
+                            selected: details.userData.isFavourite,
+                            selectedIcon: IconsaxPlusBold.heart,
+                            icon: IconsaxPlusLinear.heart,
+                          ),
                         ),
-                        SelectableIconButton(
-                          onPressed: () async {
-                            await ref.read(userProvider.notifier).markAsPlayed(
-                                !details.userData.played, details.id);
-                          },
-                          selected: details.userData.played,
-                          selectedIcon: IconsaxPlusBold.tick_circle,
-                          icon: IconsaxPlusLinear.tick_circle,
+                        Tooltip(
+                          message: details.userData.played ? strings.markAsUnwatched : strings.markAsWatched,
+                          child: SelectableIconButton(
+                            onPressed: () async {
+                              await ref.read(userProvider.notifier).markAsPlayed(
+                                  !details.userData.played, details.id);
+                            },
+                            selected: details.userData.played,
+                            selectedIcon: IconsaxPlusBold.tick_circle,
+                            icon: IconsaxPlusLinear.tick_circle,
+                          ),
                         ),
-                        SelectableIconButton(
-                          refreshOnEnd: false,
-                          onPressed: () async {
-                            await showBottomSheetPill(
-                              context: detailsContext,
-                              content: (context, scrollController) => ListView(
-                                controller: scrollController,
-                                shrinkWrap: true,
-                                children: details
-                                    .generateActions(detailsContext, ref)
-                                    .listTileItems(context, useIcons: true),
-                              ),
-                            );
-                          },
-                          selected: false,
-                          icon: IconsaxPlusLinear.more,
+                        Tooltip(
+                          message: strings.moreOptions,
+                          child: SelectableIconButton(
+                            refreshOnEnd: false,
+                            onPressed: () async {
+                              await showBottomSheetPill(
+                                context: detailsContext,
+                                content: (context, scrollController) => ListView(
+                                  controller: scrollController,
+                                  shrinkWrap: true,
+                                  children: details
+                                      .generateActions(detailsContext, ref)
+                                      .listTileItems(context, useIcons: true),
+                                ),
+                              );
+                            },
+                            selected: false,
+                            icon: IconsaxPlusLinear.more,
+                          ),
                         ),
                       ],
                     ),

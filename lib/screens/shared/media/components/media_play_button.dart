@@ -157,10 +157,11 @@ class _PlayButton extends StatelessWidget {
 
     return FocusButton(
       onTap: () => onPressed?.call(false),
-      onLongPress: () => onLongPressed?.call(false),
+      onLongPress: onLongPressed == null ? null : () => onLongPressed!(false),
       autoFocus: autoFocus,
       borderRadius: borderRadius,
       forceFocusOutline: forceFocusOutline,
+      focusBorderColor: classic ? null : theme.colorScheme.onPrimary,
       darkOverlay: false,
       child: Stack(
         alignment: Alignment.center,
@@ -233,7 +234,7 @@ class _RestartButton extends StatelessWidget {
 
     return FocusButton(
       onTap: () => onPressed?.call(true),
-      onLongPress: () => onLongPressed?.call(true),
+      onLongPress: onLongPressed == null ? null : () => onLongPressed!(true),
       borderRadius: borderRadius,
       forceFocusOutline: forceFocusOutline,
       onFocusChanged: (value) {

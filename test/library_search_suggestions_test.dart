@@ -11,6 +11,7 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
 import 'package:fladder/widgets/shared/grid_focus_traveler.dart';
+import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,6 +97,77 @@ Future<void> _openSearch(
 }
 
 void main() {
+  testWidgets('tablet keyboard resize keeps search focused when the covered dashboard rebuilds', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1280);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          librarySearchProvider(_fieldKey).overrideWith((ref) => _Search(ref)),
+          classicInterfaceProvider.overrideWithValue(false),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          builder: (context, child) => AdaptiveLayout(
+            data: const AdaptiveLayoutModel(
+              viewSize: ViewSize.tablet,
+              layoutMode: LayoutMode.single,
+              inputDevice: InputDevice.touch,
+              platform: TargetPlatform.android,
+              isDesktop: false,
+              posterDefaults: PosterDefaults(size: 350, ratio: .55),
+              controller: {},
+              sideBarWidth: 0,
+              topBarHeight: 0,
+              statusBarHeight: 24,
+            ),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) => PullToRefresh(
+              // An inset change can recreate the layout beneath the active route.
+              key: ValueKey(MediaQuery.viewInsetsOf(context).bottom),
+              refreshOnStart: false,
+              onRefresh: null,
+              child: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (context) => Scaffold(
+                      body: PullToRefresh(
+                        autoFocus: false,
+                        refreshOnStart: false,
+                        onRefresh: null,
+                        child: (_) => const Align(
+                          alignment: Alignment.topCenter,
+                          child: IntrinsicHeight(child: SuggestionSearchBar(key: _fieldKey, autoFocus: true)),
+                        ),
+                      ),
+                    ),
+                  )),
+                  child: const Text('Search'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Search'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    final focus = tester.widget<TextField>(field).focusNode!;
+    expect(focus.hasPrimaryFocus, isTrue);
+    await tester.enterText(field, '海');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(focus.hasPrimaryFocus, isTrue);
+    expect(find.text(_title).hitTestable(), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
   testWidgets('search grid uses the available pane width for both artwork and focus travel', (tester) async {
     for (final (width, columns) in [(350.0, 2), (1150.0, 5)]) {
       await tester.pumpWidget(

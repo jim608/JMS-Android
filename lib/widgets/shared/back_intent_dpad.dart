@@ -21,9 +21,8 @@ class BackIntentDpad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.touch) {
-      return child;
-    }
+    // Keep the pressed widget mounted when a first touch replaces D-pad input.
+    final enabled = AdaptiveLayout.inputDeviceOf(context) != InputDevice.touch;
     return Listener(
       onPointerDown: (event) {
         if ((event.buttons & kBackMouseButton) != 0) {
@@ -35,7 +34,7 @@ class BackIntentDpad extends StatelessWidget {
       child: Focus(
         canRequestFocus: false,
         onKeyEvent: (FocusNode node, KeyEvent event) {
-          if (event is! KeyDownEvent) {
+          if (!enabled || event is! KeyDownEvent) {
             return KeyEventResult.ignored;
           }
 

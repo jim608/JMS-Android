@@ -8,7 +8,9 @@ import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/credentials_model.dart';
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
+import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/models/views_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
@@ -28,6 +30,8 @@ import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/dashboard/dashboard_screen.dart';
 import 'package:fladder/screens/dashboard/music_dashboard_screen.dart';
 import 'package:fladder/screens/home_screen.dart';
+import 'package:fladder/screens/shared/media/components/media_play_button.dart';
+import 'package:fladder/screens/shared/media/poster_row.dart';
 import 'package:fladder/screens/shared/user_icon.dart';
 import 'package:fladder/screens/video_player/components/syncplay_dialog.dart';
 import 'package:fladder/services/syncplay/syncplay_models.dart';
@@ -35,6 +39,7 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
 import 'package:fladder/util/string_extensions.dart';
+import 'package:fladder/util/themes_data.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/collapse_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
@@ -87,6 +92,14 @@ class _Views extends ViewsNotifier {
 
 class _Dashboard extends DashboardNotifier {
   _Dashboard(super.ref);
+
+  void loadMovies() {
+    final films = List.generate(5, (i) => MovieModel.fromBaseDto(
+      jellyfin.BaseItemDto(id: '$i', name: 'Film $i', userData: const jellyfin.UserItemDataDto(playedPercentage: 38)),
+      null,
+    ));
+    state = state.copyWith(resumeVideo: films, nextUp: films, loadedSections: DashboardSorting.values.toSet());
+  }
   @override
   Future<void> fetchNextUpAndResume() async {}
 
@@ -182,6 +195,7 @@ void main() {
     bool signedIn = true,
     bool? classic,
     bool withSearch = false,
+    bool deck = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -281,7 +295,7 @@ void main() {
                   : phone
                       ? ViewSize.phone
                       : size.width >= 1920 ? ViewSize.desktop : ViewSize.tablet,
-                layoutMode: phone || size.width < 960
+                layoutMode: phone || deck || size.width < 960
                     ? LayoutMode.single
                     : LayoutMode.dual,
                 inputDevice: controller
@@ -291,7 +305,7 @@ void main() {
                         : InputDevice.pointer,
                 controllerMode: controller,
                 platform:
-                    phone ? TargetPlatform.android : TargetPlatform.windows,
+                    phone ? TargetPlatform.android : deck ? TargetPlatform.linux : TargetPlatform.windows,
                 isDesktop: !phone,
                 posterDefaults: const PosterDefaults(size: 240, ratio: 0.55),
                 controller: controllers,
@@ -301,7 +315,7 @@ void main() {
               ),
               child: ControllerNavigation(
                 onBack: () => router.maybePopTop(),
-                child: child!,
+                child: deck ? ThemesData(light: Theme.of(context), dark: Theme.of(context), child: child!) : child!,
               ),
             ),
           ),
@@ -317,6 +331,43 @@ void main() {
   }
 
   Finder entry() => find.byType(SyncPlayNavigationButton).hitTestable();
+
+  testWidgets('loading recommendations does not steal focus from the Deck sidebar', (tester) async {
+    final container = await dashboard(tester, deck: true, controller: true);
+    navBarNode.requestFocus();
+    await tester.pumpAndSettle();
+    (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
+    await tester.pumpAndSettle();
+    expect(navBarNode.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('Deck returns from the rail to the same card and reveals the full feature on Up', (tester) async {
+    final container = await dashboard(tester, deck: true, controller: true, withSearch: true);
+    (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('jms-window-maximize')), findsNothing);
+    FocusNode active() => FocusManager.instance.primaryFocus!;
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+    expect(active().context!.findAncestorWidgetOfExactType<MediaPlayButton>(), isNotNull);
+    final page = tester.widget<CustomScrollView>(
+      find.descendant(of: find.byType(DashboardScreen), matching: find.byType(CustomScrollView)).first,
+    ).controller!;
+    await press(LogicalKeyboardKey.arrowDown);
+    final card = active();
+    expect(card.context!.findAncestorWidgetOfExactType<PosterRow>(), isNotNull);
+    expect(page.offset, greaterThan(0));
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(navBarNode.hasFocus, isTrue);
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.escape);
+    expect(active(), same(card));
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(page.offset, 0);
+    expect(active().context!.findAncestorWidgetOfExactType<MediaPlayButton>(), isNotNull);
+  });
 
   for (final classic in [false, true]) {
     testWidgets('phone has one usable search entry with classic=$classic', (tester) async {

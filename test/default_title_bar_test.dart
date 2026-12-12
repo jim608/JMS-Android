@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fladder/l10n/generated/app_localizations.dart';
+import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/screens/shared/default_title_bar.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,17 @@ void main() {
     ));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a pending detail title is discarded on teardown', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final container = ProviderContainer();
+    container.read(windowTitleProvider.notifier).updateTitle(Object(), 'Film');
+    container.dispose();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
 
   void windowStateEvent(bool maximized) {
     for (final listener in windowManager.listeners) {

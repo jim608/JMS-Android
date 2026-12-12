@@ -74,8 +74,10 @@ class _DefaultTitleBarState extends ConsumerState<DefaultTitleBar> with WindowLi
   @override
   Widget build(BuildContext context) {
     if (ref.watch(argumentsStateProvider.select((value) => value.htpcMode))) return const SizedBox.shrink();
-    final platform = AdaptiveLayout.of(context).platform;
-    if (platform == TargetPlatform.android || platform == TargetPlatform.iOS) return const StatusBanners();
+    final layout = AdaptiveLayout.of(context);
+    final platform = layout.platform;
+    final handheld = platform == TargetPlatform.linux && layout.controllerMode && layout.layoutMode == LayoutMode.single;
+    if (handheld || platform == TargetPlatform.android || platform == TargetPlatform.iOS) return const StatusBanners();
 
     final theme = Theme.of(context);
     final brightness = widget.brightness ?? theme.brightness;

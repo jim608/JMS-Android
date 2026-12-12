@@ -7,7 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/refresh_state.dart';
+import 'package:fladder/widgets/shared/horizontal_list.dart' show RailFocusNode;
 
 class PullToRefresh extends ConsumerStatefulWidget {
   final GlobalKey<RefreshIndicatorState>? refreshKey;
@@ -95,7 +98,7 @@ class _PullToRefreshState extends ConsumerState<PullToRefresh> {
       refreshAble: widget.contextRefresh,
       child: Focus(
         focusNode: focusNode,
-        autofocus: true,
+        autofocus: widget.autoFocus && FocusProvider.canAutoFocus(context),
         skipTraversal: true,
         descendantsAreFocusable: true,
         descendantsAreTraversable: true,
@@ -104,6 +107,18 @@ class _PullToRefreshState extends ConsumerState<PullToRefresh> {
             if (event.logicalKey == LogicalKeyboardKey.f5) {
               refreshKey.currentState?.show();
               return KeyEventResult.handled;
+            }
+            // The initial refresh focus covers the viewport. Searching below
+            // that rectangle skips the visible first row on a desktop.
+            if (node.hasPrimaryFocus && event.logicalKey == LogicalKeyboardKey.arrowDown) {
+              final layout = AdaptiveLayout.maybeOf(context)?.data;
+              if (layout != null && layout.isDesktop && !layout.controllerMode && layout.viewSize != ViewSize.television) {
+                final rail = node.traversalDescendants.whereType<RailFocusNode>().firstOrNull;
+                if (rail != null && rail.isCinematic) {
+                  rail.requestFocus();
+                  return KeyEventResult.handled;
+                }
+              }
             }
             return KeyEventResult.ignored;
           }

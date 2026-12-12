@@ -363,17 +363,23 @@ class _StreamOptions extends ConsumerWidget {
     final resolution = !classic && streams.videoStreams.isEmpty
         ? strings.unknown
         : version?.detailedResolutionLabel ?? '';
-    final subtitleLabel = subtitles == null || subtitles.index == -1 ? strings.off : subtitles.shortTitle;
+    final subtitleLabel = subtitles == null || subtitles.index == -1
+        ? strings.off
+        : cinematic && subtitles.displayTitle.trim().isNotEmpty
+            ? subtitles.displayTitle
+            : subtitles.shortTitle;
 
     Widget option(IconData icon, String label, String value, List<ItemAction> items) {
       final box = EnumBox(
         borderless: cinematic,
+        menuTitle: cinematic ? label : null,
         onFocusChanged: (focused) {
           if (focused) context.ensureVisible(alignment: 1.0);
         },
         currentWidget: cinematic
             ? Tooltip(
                 message: label,
+                excludeFromSemantics: true,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
@@ -407,7 +413,11 @@ class _StreamOptions extends ConsumerWidget {
         itemBuilder: (_) => items,
       );
       return MergeSemantics(
-        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: box),
+        child: Semantics(
+          label: cinematic ? label : null,
+          button: items.length > 1,
+          child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48, minWidth: 48), child: box),
+        ),
       );
     }
 

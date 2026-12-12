@@ -1,5 +1,6 @@
 import 'package:fladder/theme.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
+import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/providers/sync/background_download_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:flutter/foundation.dart';
@@ -27,7 +28,7 @@ void main() {
       await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
         child: const MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: FladderLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: LocalizationContextWrapper(currentLocale: Locale('zh', 'TW'), child: Text('JMS')),
         ),

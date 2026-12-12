@@ -32,6 +32,7 @@ import 'package:fladder/screens/video_player/components/video_subtitle_controls.
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/dual_subtitle.dart';
 import 'package:fladder/util/device_orientation_extension.dart';
+import 'package:fladder/util/input_handler.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/map_bool_helper.dart';
@@ -433,8 +434,39 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
   }
 }
 
+// A dialog is a separate route, outside the player's shortcut boundary.
+// Keep raw seek shortcuts out even while a pending track disables its row.
+Future<void> _showTrackSelection({required BuildContext context, required WidgetBuilder builder}) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) => PlayerShortcutBoundary(
+      child: FocusScope(
+        autofocus: true,
+        onKeyEvent: (_, event) => event is KeyRepeatEvent &&
+                const [
+                  LogicalKeyboardKey.enter,
+                  LogicalKeyboardKey.space,
+                  LogicalKeyboardKey.select,
+                  LogicalKeyboardKey.gameButtonA,
+                  LogicalKeyboardKey.gameButtonB,
+                  LogicalKeyboardKey.escape,
+                ].contains(event.logicalKey)
+            ? KeyEventResult.handled
+            : KeyEventResult.ignored,
+        child: Builder(builder: builder),
+      ),
+    ),
+  );
+}
+
+void _revealFocusedTrack(bool focused) {
+  if (!focused) return;
+  final target = FocusManager.instance.primaryFocus?.context;
+  if (target != null) Scrollable.ensureVisible(target, alignment: 0.5);
+}
+
 Future<void> showSubSelection(BuildContext context) {
-  return showDialog(
+  return _showTrackSelection(
     context: context,
     builder: (context) {
       return Consumer(
@@ -476,6 +508,11 @@ Future<void> showSubSelection(BuildContext context) {
                       ? selection.error
                       : null;
                   return ListTile(
+                    // Disabled rows lose focus. Re-arm autofocus on completion
+                    // even when returning to a previously selected track.
+                    key: ValueKey((subModel.index, selected && !pending)),
+                    autofocus: selected || (appliedIndex == null && index == 0),
+                    onFocusChange: _revealFocusedTrack,
                     enabled: !pending,
                     title: Text(subModel.label(context)),
                     tileColor: selected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : null,
@@ -563,7 +600,7 @@ class _SecondarySubtitleTile extends ConsumerWidget {
   }
 }
 
-Future<void> showSecondarySubSelection(BuildContext context) => showDialog(
+Future<void> showSecondarySubSelection(BuildContext context) => _showTrackSelection(
       context: context,
       builder: (context) => Consumer(builder: (context, ref, child) {
         final model = ref.watch(playBackModel);
@@ -587,6 +624,8 @@ Future<void> showSecondarySubSelection(BuildContext context) => showDialog(
                 final selected =
                     candidate.index < 0 ? state.selected == null : candidate.index == state.selected?.index;
                 return ListTile(
+                  autofocus: selected && issue == null,
+                  onFocusChange: _revealFocusedTrack,
                   selected: selected,
                   enabled: issue == null,
                   leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked),
@@ -602,7 +641,8 @@ Future<void> showSecondarySubSelection(BuildContext context) => showDialog(
     );
 
 Future<void> showAudioSelection(BuildContext context) {
-  return showDialog(
+  var changing = false;
+  return _showTrackSelection(
     context: context,
     builder: (context) {
       return Consumer(
@@ -618,18 +658,39 @@ Future<void> showAudioSelection(BuildContext context) {
             ),
             children: playbackModel?.audioStreams?.mapIndexed(
               (index, audioStream) {
-                final selected = playbackModel.mediaStreams?.defaultAudioStreamIndex == audioStream.index;
+                final currentIndex = playbackModel.mediaStreams?.defaultAudioStreamIndex;
+                final selected = currentIndex == audioStream.index;
                 return ListTile(
+                    autofocus: selected || (currentIndex == null && index == 0),
+                    onFocusChange: _revealFocusedTrack,
                     title: Text(audioStream.label(context)),
                     tileColor: selected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : null,
                     subtitle: audioStream.language.isNotEmpty
                         ? Opacity(opacity: 0.6, child: Text(audioStream.language.capitalize()))
                         : null,
                     onTap: () async {
-                      final newModel = await playbackModel.setAudio(audioStream, player);
-                      ref.read(playBackModel.notifier).update((state) => newModel);
-                      if (newModel != null) {
-                        await ref.read(playbackModelHelper).shouldReload(newModel);
+                      if (changing) return;
+                      changing = true;
+                      // Back may dispose this dialog before the player responds.
+                      // Only publish into the session that started this change.
+                      final container = ProviderScope.containerOf(context, listen: false);
+                      final modelState = container.read(playBackModel.notifier);
+                      final stopEpoch = player.playbackStopEpoch;
+                      final renderer = player.rendererGeneration;
+                      try {
+                        final newModel = await playbackModel.setAudio(audioStream, player);
+                        if (newModel == null ||
+                            !modelState.mounted ||
+                            !identical(modelState.state, playbackModel) ||
+                            !identical(container.read(videoPlayerProvider), player) ||
+                            player.rendererGeneration != renderer ||
+                            player.playbackStopEpoch != stopEpoch) {
+                          return;
+                        }
+                        modelState.state = newModel;
+                        await container.read(playbackModelHelper).shouldReload(newModel);
+                      } finally {
+                        changing = false;
                       }
                     });
               },

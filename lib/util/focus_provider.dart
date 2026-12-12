@@ -57,6 +57,7 @@ class FocusButton extends StatefulWidget {
   final bool darkOverlay;
   final bool visualizeFocus;
   final bool forceFocusOutline;
+  final Color? focusBorderColor;
   final Function(bool focus)? onFocusChanged;
   final BorderRadiusGeometry? borderRadius;
   final KeyEventResult Function(FocusNode node, KeyEvent event)? onKeyEvent;
@@ -74,6 +75,7 @@ class FocusButton extends StatefulWidget {
     this.darkOverlay = true,
     this.visualizeFocus = true,
     this.forceFocusOutline = false,
+    this.focusBorderColor,
     this.onFocusChanged,
     this.borderRadius,
     this.onKeyEvent,
@@ -226,6 +228,9 @@ class FocusButtonState extends State<FocusButton> {
                 clipBehavior: Clip.hardEdge,
                 decoration: BoxDecoration(
                   borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius,
+                  boxShadow: hasFocus && widget.focusBorderColor != null && widget.visualizeFocus
+                      ? [BoxShadow(color: Theme.of(context).colorScheme.primary, spreadRadius: 2)]
+                      : null,
                 ),
                 foregroundDecoration: BoxDecoration(
                   borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius,
@@ -235,7 +240,8 @@ class FocusButtonState extends State<FocusButton> {
                   border: widget.visualizeFocus
                       ? Border.all(
                           width: hasFocus ? 3.5 : 2,
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: hasFocus ? 1 : 0.0),
+                          color: (widget.focusBorderColor ?? Theme.of(context).colorScheme.primary)
+                              .withValues(alpha: hasFocus ? 1 : 0.0),
                         )
                       : null,
                 ),

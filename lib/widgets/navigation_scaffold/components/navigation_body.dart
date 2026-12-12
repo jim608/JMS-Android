@@ -135,13 +135,11 @@ class GlobalFallbackTraversalPolicy extends ReadingOrderTraversalPolicy {
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {
     final isRtl = Directionality.of(currentNode.context!) == TextDirection.rtl;
     final towardsSidebar = isRtl ? TraversalDirection.right : TraversalDirection.left;
-    lastMainFocus = null;
+    lastMainFocus = direction == towardsSidebar ? currentNode : null;
     final scope = currentNode.nearestScope;
     if (scope != null) invalidateScopeData(scope);
     final handled = super.inDirection(currentNode, direction);
     if (!handled && direction == towardsSidebar) {
-      lastMainFocus = currentNode;
-
       if (fallbackNode.canRequestFocus && fallbackNode.context?.mounted == true) {
         final cb = FocusTraversalPolicy.defaultTraversalRequestFocusCallback;
         cb(fallbackNode);

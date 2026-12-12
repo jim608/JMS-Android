@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 
 /// Extends Flutter's existing focus/activation model to controller buttons.
 /// Child controls (including the player) can handle a key before this fallback.
@@ -22,11 +25,18 @@ class ControllerNavigation extends StatelessWidget {
               : style?.side?.resolve(states)),
         );
     return Shortcuts(
-      shortcuts: const <ShortcutActivator, Intent>{
-        SingleActivator(LogicalKeyboardKey.gameButtonA, includeRepeats: false): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.select, includeRepeats: false): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.gameButtonB, includeRepeats: false): _ControllerBackIntent(),
-        SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false): _ControllerBackIntent(),
+      shortcuts: <ShortcutActivator, Intent>{
+        const SingleActivator(LogicalKeyboardKey.gameButtonA, includeRepeats: false): const ActivateIntent(),
+        const SingleActivator(LogicalKeyboardKey.select, includeRepeats: false): const ActivateIntent(),
+        const SingleActivator(LogicalKeyboardKey.gameButtonB, includeRepeats: false): const _ControllerBackIntent(),
+        const SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false): const _ControllerBackIntent(),
+        // Flutter Web maps arrows to scrolling, even with a directional controller.
+        if (kIsWeb && AdaptiveLayout.maybeOf(context)?.data.controllerMode == true) ...const {
+          SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(TraversalDirection.up),
+          SingleActivator(LogicalKeyboardKey.arrowDown): DirectionalFocusIntent(TraversalDirection.down),
+          SingleActivator(LogicalKeyboardKey.arrowLeft): DirectionalFocusIntent(TraversalDirection.left),
+          SingleActivator(LogicalKeyboardKey.arrowRight): DirectionalFocusIntent(TraversalDirection.right),
+        },
       },
       child: Actions(
         actions: <Type, Action<Intent>>{
@@ -77,8 +87,13 @@ class ControllerFocusObserver extends NavigatorObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (enabled() && previousRoute?.isCurrent == true && opener.context?.mounted == true && opener.canRequestFocus) {
         opener.requestFocus();
-        final context = opener.context!;
-        Scrollable.ensureVisible(context, duration: Duration.zero);
+        // Preserve both shelf and page offsets when the opener is still visible.
+        for (final edge in const [
+          ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        ]) {
+          Scrollable.ensureVisible(opener.context!, alignmentPolicy: edge);
+        }
       }
     });
   }

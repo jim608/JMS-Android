@@ -79,6 +79,9 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
   final GlobalKey _listViewKey = GlobalKey();
   final ScrollController _scrollController = JmsSmoothScrollController();
   double get contentPadding => widget.cinematicShelf ? HorizontalList.cinematicSpacing : HorizontalList.itemSpacing;
+  double? get _cinematicStride => widget.cinematicShelf && widget.itemWidthBuilder != null && widget.items.isNotEmpty
+      ? widget.itemWidthBuilder!(0) + contentPadding
+      : null;
   double? contentWidth;
   double? _firstItemWidth;
   bool hasFocus = false;
@@ -203,6 +206,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
     final target = _cumulativeOffset(index).clamp(0, _scrollController.position.maxScrollExtent);
 
     _disposeScrollAnimation();
+    if (_scrollController.offset == target) return;
 
     if (instant) {
       if (_scrollController.hasClients) _scrollController.jumpTo(target.toDouble());
@@ -245,26 +249,48 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
     }
   }
 
-  void _scrollToStart() {
-    _scrollController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.fastOutSlowIn,
-    );
-  }
-
-  Future<void> _scrollToEnd() async {
-    final offset = (_firstItemWidth ?? 200) * widget.items.length + 200;
-    _scrollController.animateTo(
-      math.min(offset, _scrollController.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.fastOutSlowIn,
+  void _page(int direction, {bool toEdge = false}) {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    var end = position.maxScrollExtent;
+    var target = position.pixels + direction * MediaQuery.sizeOf(context).width / 1.75;
+    final stride = _cinematicStride;
+    if (stride != null) {
+      // The cinematic shelf has uniform cards. Keep a partly visible card
+      // after a trackpad swipe and page by the number of whole cards that fit.
+      final available = position.viewportDimension - widget.contentPadding.horizontal + contentPadding;
+      final count = math.max(1, ((available + .01) / stride).floor());
+      final start = direction > 0
+          ? ((position.pixels + .01) / stride).floor()
+          : ((position.pixels - .01) / stride).ceil();
+      target = (start + direction * count) * stride;
+      // ListView.separated estimates the remaining extent from a mix of
+      // narrow gaps and wide cards, which can cut the last page short.
+      end = math.max(0, widget.items.length * stride - available + widget.trailingSpace);
+    }
+    if (toEdge) target = direction > 0 ? end : position.minScrollExtent;
+    _disposeScrollAnimation();
+    position.moveTo(
+      target.clamp(position.minScrollExtent, end),
+      clamp: false,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasPointer = AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer;
+    final layout = AdaptiveLayout.of(context);
+    final input = layout.inputDevice;
+    // Desktop arrow keys change the active input but keep the mouse controls
+    // available. Removing them would resize every shelf on each switch.
+    final hasPointer = input == InputDevice.pointer ||
+        (widget.cinematicShelf && layout.isDesktop && !layout.controllerMode && input == InputDevice.dPad);
+    // Held directions can advance three cards during a single reveal.
+    // Traversal needs their FocusNodes mounted before the next repeat.
+    final stride = _cinematicStride;
+    final prefetch = input == InputDevice.dPad && stride != null;
+    final cache = prefetch && hasFocus ? 3.0 * stride : _firstItemWidth ?? 250.0;
     final classic = ref.watch(classicInterfaceProvider);
     final canPage = hasPointer && (classic || _hasOverflow);
     final titleBarWidget = Padding(
@@ -281,7 +307,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                     child: ExcludeFocus(
                       child: StickyHeaderText(
                         label: widget.label ?? "",
-                        onClick: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? null : widget.onLabelClick,
+                        onClick: input == InputDevice.dPad ? null : widget.onLabelClick,
                       ),
                     ),
                   ),
@@ -312,15 +338,10 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                   children: [
                     if (canPage)
                       GestureDetector(
-                        onLongPress: () => _scrollToStart(),
+                        onLongPress: () => _page(-1, toEdge: true),
                         child: IconButton(
                             tooltip: MaterialLocalizations.of(context).previousPageTooltip,
-                            onPressed: () {
-                              _scrollController.animateTo(
-                                  _scrollController.offset + -(MediaQuery.of(context).size.width / 1.75),
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeInOut);
-                            },
+                            onPressed: () => _page(-1),
                             icon: Icon(
                               classic ? IconsaxPlusLinear.arrow_left_1 : Icons.chevron_left,
                               size: widget.cinematicShelf ? 26 : 20,
@@ -336,15 +357,10 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                           )),
                     if (canPage)
                       GestureDetector(
-                        onLongPress: () => _scrollToEnd(),
+                        onLongPress: () => _page(1, toEdge: true),
                         child: IconButton(
                             tooltip: MaterialLocalizations.of(context).nextPageTooltip,
-                            onPressed: () {
-                              _scrollController.animateTo(
-                                  _scrollController.offset + (MediaQuery.of(context).size.width / 1.75),
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeInOut);
-                            },
+                            onPressed: () => _page(1),
                             icon: Icon(
                               classic ? IconsaxPlusLinear.arrow_right_3 : Icons.chevron_right,
                               size: widget.cinematicShelf ? 26 : 20,
@@ -377,15 +393,23 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                 final correctIndex = _getCorrectIndexForNode(node);
                 if (correctIndex != -1) {
                   widget.onFocused?.call(correctIndex);
-                  final duration = _durationForInterval(intervalMillis);
-                  _scrollToPosition(correctIndex, duration: duration);
+                  // Cinematic posters use FocusButton's keep-visible behavior.
+                  // A second scroll would pull each card to the leading edge.
+                  if (!widget.cinematicShelf) {
+                    _scrollToPosition(correctIndex, duration: _durationForInterval(intervalMillis));
+                  }
                 }
               },
             ),
             onFocusChange: (value) {
               widget.onFocusChange?.call(value);
-              if (value && hasFocus != value) {
+              if (value == hasFocus) return;
+              if (prefetch) {
+                setState(() => hasFocus = value);
+              } else {
                 hasFocus = value;
+              }
+              if (value) {
                 final nodesOnSameRow = _nodesInRow(parentNode);
                 final currentNode = nodesOnSameRow.contains(lastFocused)
                     ? lastFocused
@@ -403,8 +427,6 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                   currentNode.requestFocus();
                   _revealVertically(_durationForInterval(null));
                 }
-              } else {
-                hasFocus = false;
               }
             },
             onGroupFocused: (groupNode) {
@@ -434,7 +456,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                 clipBehavior: Clip.none,
                 scrollDirection: Axis.horizontal,
                 padding: widget.contentPadding.add(EdgeInsetsDirectional.only(end: widget.trailingSpace)),
-                scrollCacheExtent: ScrollCacheExtent.pixels(_firstItemWidth ?? 250),
+                scrollCacheExtent: ScrollCacheExtent.pixels(cache),
                 itemBuilder: (context, index) => index == widget.items.length
                     ? PosterPlaceHolder(
                         onTap: widget.onLabelClick ?? () {},
@@ -445,7 +467,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                         child: widget.itemBuilder(context, index),
                       ),
                 separatorBuilder: (context, index) => SizedBox(width: contentPadding),
-                itemCount: widget.onLabelClick != null && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad
+                itemCount: widget.onLabelClick != null && input == InputDevice.dPad
                     ? widget.items.length + 1
                     : widget.items.length,
               ),
@@ -552,7 +574,9 @@ List<FocusNode> _nodesInRow(FocusNode parentNode) {
     ..sort((a, b) => a.rect.center.dx.compareTo(b.rect.center.dx));
 }
 
-class RailFocusNode extends FocusNode {}
+class RailFocusNode extends FocusNode {
+  bool get isCinematic => context?.findAncestorStateOfType<_HorizontalListState>()?.widget.cinematicShelf ?? false;
+}
 
 void railAwareRequestFocus(
   FocusNode node, {

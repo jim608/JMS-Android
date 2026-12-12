@@ -12,6 +12,7 @@ class EnumBox<T> extends StatelessWidget {
   final Widget? currentWidget;
   final bool autoFocus;
   final bool borderless;
+  final String? menuTitle;
   final List<ItemAction> Function(BuildContext context) itemBuilder;
   final Function(bool focused)? onFocusChanged;
 
@@ -20,6 +21,7 @@ class EnumBox<T> extends StatelessWidget {
     this.currentWidget,
     this.autoFocus = false,
     this.borderless = false,
+    this.menuTitle,
     required this.itemBuilder,
     this.onFocusChanged,
     super.key,
@@ -36,6 +38,7 @@ class EnumBox<T> extends StatelessWidget {
     final foreGroundColor = Theme.of(context).colorScheme.onPrimaryContainer;
 
     final hasMultipleItems = itemList.length > 1;
+    final selected = itemList.indexWhere((item) => item is ItemActionButton && item.selected);
 
     final labelWidget = Padding(
       padding: padding,
@@ -103,32 +106,56 @@ class EnumBox<T> extends StatelessWidget {
                       context.ensureVisible();
                     }
                   },
-              onTap: hasMultipleItems
-                  ? () => showBottomSheetPill(
-                        context: context,
-                        content: (context, scrollController) => ListView(
-                          shrinkWrap: true,
-                          controller: scrollController,
-                          children: [
-                            const SizedBox(height: 6),
-                            ...itemList.map(
-                              (e) => e.toListItem(context),
-                            ),
-                          ],
-                        ),
-                      )
-                  : null,
+              onTap: hasMultipleItems ? () => _showChoices(context, itemList, selected) : null,
             )
           : PopupMenuButton(
               tooltip: '',
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               enabled: hasMultipleItems,
-              itemBuilder: (context) => itemList.map((e) => e.toPopupMenuItem()).toList(),
+              initialValue: selected < 0 ? null : selected,
+              itemBuilder: (context) => [
+                for (final (index, item) in itemList.indexed)
+                  if (item is ItemActionButton)
+                    item.toPopupMenuItem(value: index)
+                  else
+                    item.toPopupMenuItem(),
+              ],
               padding: padding,
               child: labelWidget,
               requestFocus: true,
             ),
     );
+  }
+
+  void _showChoices(BuildContext context, List<ItemAction> items, int selected) {
+    final selectedKey = selected < 0 ? null : GlobalKey();
+    showBottomSheetPill(
+      context: context,
+      content: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 6),
+          if (menuTitle != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(menuTitle!, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+            ),
+          for (var i = 0; i < items.length; i++)
+            if (i == selected)
+              Semantics(key: selectedKey, selected: true, child: items[i].toListItem(context))
+            else
+              items[i].toListItem(context),
+        ],
+      ),
+    );
+    // Autofocus alone leaves a selected track offscreen in a long list.
+    if (selectedKey != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = selectedKey.currentContext;
+        if (target != null) Scrollable.ensureVisible(target, alignment: .5);
+      });
+    }
   }
 }
 

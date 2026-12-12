@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,13 +12,16 @@ import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/playback/direct_playback_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/transcode_playback_model.dart';
+import 'package:fladder/models/settings/key_combinations.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/providers/primary_subtitle_selection_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/screens/video_player/components/video_player_options_sheet.dart';
 import 'package:fladder/util/dual_subtitle.dart';
+import 'package:fladder/util/input_handler.dart';
 import 'package:fladder/util/subtitle_offset.dart';
 import 'package:fladder/util/subtitle_selection_failure.dart';
+import 'package:fladder/widgets/shared/controller_navigation.dart';
 import 'package:fladder/wrappers/media_control_wrapper.dart';
 
 SubStreamModel _track(int index) => SubStreamModel(
@@ -62,6 +66,8 @@ DirectPlaybackModel _model({
 
 class _Player extends Fake implements MediaControlsWrapper {
   final choices = <int>[];
+  final audioChoices = <int>[];
+  final audioResult = Completer<int>();
   final pending = <Completer<int>>[];
   final secondary = ValueNotifier(const SecondarySubtitleState());
   bool playing = true;
@@ -87,6 +93,12 @@ class _Player extends Fake implements MediaControlsWrapper {
   ValueNotifier<SecondarySubtitleState> get secondarySubtitleState => secondary;
   @override
   SubtitleOffsetController? get subtitleOffsets => null;
+  @override
+  Future<int> setAudioTrack(AudioStreamModel? track, PlaybackModel model) {
+    audioChoices.add(track!.index);
+    return audioResult.future;
+  }
+
   @override
   Future<int> setSubtitleTrack(SubStreamModel? track, PlaybackModel model) {
     choices.add((track ?? model.defaultSubStream)?.index ?? -1);
@@ -146,7 +158,8 @@ Finder _row(String title) => find.byWidgetPredicate((widget) =>
     widget.title is Text &&
     (widget.title as Text).data == title);
 
-Future<void> _open(WidgetTester tester, _Fixture fixture) async {
+Future<void> _open(WidgetTester tester, _Fixture fixture,
+    {bool audio = false}) async {
   await tester.pumpWidget(UncontrolledProviderScope(
       container: fixture.container,
       child: MaterialApp(
@@ -156,7 +169,9 @@ Future<void> _open(WidgetTester tester, _Fixture fixture) async {
           home: Scaffold(
               body: Builder(
                   builder: (context) => TextButton(
-                      onPressed: () => showSubSelection(context),
+                      onPressed: () => audio
+                          ? showAudioSelection(context)
+                          : showSubSelection(context),
                       child: const Text('Select')))))));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Select'));
@@ -164,6 +179,149 @@ Future<void> _open(WidgetTester tester, _Fixture fixture) async {
 }
 
 void main() {
+  for (final audio in [false, true]) {
+    testWidgets(
+        '${audio ? 'audio' : 'subtitle'} menu focuses the active track, isolates seek and returns on B',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      final tracks = fixture.model.mediaStreams!;
+      final version = tracks.currentVersionStream!;
+      const current = 12;
+      final model = fixture.model.copyWith(
+          mediaStreams: () => tracks.copyWith(
+                  defaultSubStreamIndex: current,
+                  defaultAudioStreamIndex: current,
+                  versionStreams: [
+                    VersionStreamModel(
+                        name: version.name,
+                        id: version.id,
+                        index: 0,
+                        defaultAudioStreamIndex: current,
+                        defaultSubStreamIndex: current,
+                        videoStreams: [],
+                        subStreams: List.generate(15, _track),
+                        audioStreams: List.generate(
+                            15,
+                            (i) => AudioStreamModel.fromMediaStream(MediaStream(
+                                index: i, displayTitle: 'Synthetic $i'))))
+                  ]));
+      fixture.container.read(playBackModel.notifier).state = model;
+      var seeks = 0;
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: fixture.container,
+          child: MaterialApp(
+              navigatorKey: navigator,
+              navigatorObservers: [ControllerFocusObserver(enabled: () => true)],
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (_, child) => ControllerNavigation(
+                  onBack: () => navigator.currentState!.maybePop(),
+                  child: child!),
+              home: Scaffold(
+                  body: InputHandler<String>(
+                      listenRawKeyboard: true,
+                      keyMap: {
+                        'seek': KeyCombination(key: LogicalKeyboardKey.arrowRight)
+                      },
+                      keyMapResult: (_) {
+                        seeks++;
+                        return true;
+                      },
+                      child: Builder(
+                          builder: (context) => TextButton(
+                              autofocus: true,
+                              onPressed: () => audio
+                                  ? showAudioSelection(context)
+                                  : showSubSelection(context),
+                              child: const Text('Select'))))))));
+      await tester.pumpAndSettle();
+      final opener = FocusManager.instance.primaryFocus;
+      await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonA);
+      await tester.pumpAndSettle();
+      final active = find.text('Synthetic $current');
+      expect(Focus.of(tester.element(active)).hasPrimaryFocus, isTrue);
+      expect(active.hitTestable(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(seeks, 0);
+      const enter = LogicalKeyboardKey.enter;
+      await tester.sendKeyDownEvent(enter);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(enter);
+      await tester.sendKeyUpEvent(enter);
+      await tester.pump();
+      expect(audio ? fixture.player.audioChoices : fixture.player.choices, [13]);
+      // The pending subtitle row is now disabled, but the dialog still owns
+      // directional input until the user explicitly returns to the player.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      expect(seeks, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonB);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsNothing);
+      expect(FocusManager.instance.primaryFocus, same(opener));
+      if (audio) {
+        fixture.player.audioResult.complete(13);
+      } else {
+        fixture.player.pending.single.complete(13);
+      }
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(fixture.reload.models, hasLength(1));
+      final selected = fixture.container.read(playBackModel)!.mediaStreams!;
+      expect(
+          audio ? selected.defaultAudioStreamIndex : selected.defaultSubStreamIndex,
+          13);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      expect(seeks, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  testWidgets('changing subtitles keeps focus on the requested track',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await _open(tester, fixture);
+    for (final target in [3, 2]) {
+      await tester.sendKeyEvent(target == 3
+          ? LogicalKeyboardKey.arrowDown
+          : LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(fixture.player.choices.last, target);
+      fixture.player.pending.last.complete(target);
+      await tester.pumpAndSettle();
+      final row = find.text('Synthetic $target');
+      expect(Focus.of(tester.element(row)).hasPrimaryFocus, isTrue);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('late audio completion cannot overwrite a new playback session',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await _open(tester, fixture, audio: true);
+    await tester.tap(_row('Off'));
+    await tester.pump();
+    expect(fixture.player.audioChoices, [-1]);
+    Navigator.of(tester.element(find.byType(SimpleDialog))).pop();
+    await tester.pumpAndSettle();
+    final next = _model(id: 'next');
+    fixture.container.read(playBackModel.notifier).state = next;
+    fixture.player.audioResult.complete(-1);
+    await tester.pumpAndSettle();
+    expect(fixture.container.read(playBackModel), same(next));
+    expect(fixture.reload.models, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final transcode in [false, true]) {
     test(
         '${transcode ? 'Transcode' : 'Direct'} failure preserves selection; explicit Off succeeds',

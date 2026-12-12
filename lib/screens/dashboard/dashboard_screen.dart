@@ -128,6 +128,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
 
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
+    final controllerHome = cinematic && AdaptiveLayout.of(context).controllerMode;
     final heroPadding = AdaptiveLayout.adaptivePadding(context, horizontalPadding: 0);
     final contentWidth = MediaQuery.sizeOf(context).width - heroPadding.horizontal;
     final padding = AdaptiveLayout.adaptivePadding(
@@ -201,6 +202,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         },
       ),
       body: PullToRefresh(
+        autoFocus: !controllerHome,
         refreshKey: _refreshIndicatorKey,
         contextRefresh: false,
         displacement: 80 + MediaQuery.of(context).viewPadding.top,
@@ -364,7 +366,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   .mapIndexed(
                     (index, child) => SliverToBoxAdapter(
                       child: FocusProvider(
-                        autoFocus: !cinematic && !showsBanner && index == 0,
+                        autoFocus: !showsBanner &&
+                            index == 0 &&
+                            (!cinematic || (controllerHome && FocusScope.of(context).focusedChild == null)),
                         child: child,
                       ),
                     ),

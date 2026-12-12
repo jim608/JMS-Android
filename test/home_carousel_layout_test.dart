@@ -19,6 +19,7 @@ import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/poster_defaults.dart';
 import 'package:fladder/util/themes_data.dart';
+import 'package:fladder/widgets/shared/controller_navigation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -42,6 +43,7 @@ Future<void> _mount(
   double scale = 1,
   bool rtl = false,
   bool denyPlayback = false,
+  bool controller = false,
   bool reduceMotion = false,
   double sideBarWidth = 0,
   SharedPreferences? preferences,
@@ -109,10 +111,23 @@ Future<void> _mount(
                 dark: theme,
                 child: AdaptiveLayout(
                   data: AdaptiveLayoutModel(
-                    viewSize: desktop ? ViewSize.desktop : ViewSize.phone,
+                    viewSize: controller
+                        ? ViewSize.tablet
+                        : desktop
+                        ? ViewSize.desktop
+                        : ViewSize.phone,
                     layoutMode: LayoutMode.single,
-                    inputDevice: desktop ? InputDevice.pointer : InputDevice.touch,
-                    platform: desktop ? TargetPlatform.windows : TargetPlatform.android,
+                    inputDevice: controller
+                        ? InputDevice.dPad
+                        : desktop
+                        ? InputDevice.pointer
+                        : InputDevice.touch,
+                    controllerMode: controller,
+                    platform: controller
+                        ? TargetPlatform.linux
+                        : desktop
+                        ? TargetPlatform.windows
+                        : TargetPlatform.android,
                     isDesktop: desktop,
                     posterDefaults: const PosterDefaults(size: 240, ratio: 0.55),
                     controller: const {},
@@ -120,8 +135,11 @@ Future<void> _mount(
                     topBarHeight: 0,
                     statusBarHeight: 0,
                   ),
-                  child: Scaffold(
-                    body: HomeBannerWidget(posters: movies, onSelect: (_) {}),
+                  child: ControllerNavigation(
+                    onBack: () {},
+                    child: Scaffold(
+                      body: HomeBannerWidget(posters: movies, onSelect: (_) {}),
+                    ),
                   ),
                 ),
               ),
@@ -173,6 +191,53 @@ void main() {
     expect(find.text(context.localized.showDetails).hitTestable(), findsOneWidget);
     expect(_featureAction(context.localized.resumeVideo), findsOneWidget);
     expect(tester.widgetList<FocusButton>(find.byType(FocusButton)).every((button) => !button.autoFocus), isTrue);
+  });
+
+  testWidgets('handheld starts on resume and keeps the same action when paging with Steam Input', (tester) async {
+    await _mount(tester, const Size(1280, 800), count: 3, controller: true, sideBarWidth: 68);
+    final strings = tester.element(find.byType(HomeBannerWidget)).localized;
+    bool focused(String text) => text == strings.showDetails
+        ? Focus.of(tester.element(find.text(text).hitTestable())).hasPrimaryFocus
+        : tester.state<FocusButtonState>(_featureAction(text)).focusNode.hasPrimaryFocus;
+    expect(focused(strings.resumeVideo), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(focused(strings.showDetails), isTrue);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.pageDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.pageDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.pageDown);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(PageView)).contains(tester.getCenter(find.text(_nextTitle))), isTrue);
+    expect(focused(strings.showDetails), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(focused(strings.playLabel), isTrue);
+    await tester.sendKeyEvent(kIsWeb ? LogicalKeyboardKey.pageUp : LogicalKeyboardKey.gameButtonLeft1);
+    await tester.pumpAndSettle();
+    expect(focused(strings.resumeVideo), isTrue);
+    for (var i = 0; i < 2; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+    }
+    final pager = FocusManager.instance.primaryFocus!;
+    expect(pager.context!.findAncestorWidgetOfExactType<IconButton>(), isNotNull);
+    for (var i = 0; i < 2; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+    }
+    expect(tester.getRect(find.byType(PageView)).contains(tester.getCenter(find.text('電影 2'))), isTrue);
+    expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()));
+  });
+
+  testWidgets('handheld focuses details when playback is restricted, even with reduced motion', (tester) async {
+    await _mount(tester, const Size(853, 533), controller: true, denyPlayback: true, count: 2, reduceMotion: true);
+    final strings = tester.element(find.byType(HomeBannerWidget)).localized;
+    expect(Focus.of(tester.element(find.text(strings.showDetails).hitTestable())).hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(kIsWeb ? LogicalKeyboardKey.pageDown : LogicalKeyboardKey.gameButtonRight1);
+    await tester.pumpAndSettle();
+    expect(find.text(_nextTitle), findsOneWidget);
+    expect(Focus.of(tester.element(find.text(strings.showDetails).hitTestable())).hasPrimaryFocus, isTrue);
   });
 
   testWidgets('a wide hero extends under the sidebar and keeps its caption in the content area', (tester) async {

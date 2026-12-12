@@ -106,7 +106,14 @@ class _InputDetectorState extends State<InputDetector> {
   }
 
   void _handlePointerEvent(PointerEvent event) {
-    if (event is PointerDownEvent) {
+    if (event is PointerHoverEvent || event is PointerScrollEvent) {
+      if (_currentInput != InputDevice.pointer &&
+          event.kind == PointerDeviceKind.mouse &&
+          !event.synthesized &&
+          !isEditableTextFocused()) {
+        _updateInputDevice(InputDevice.pointer);
+      }
+    } else if (event is PointerDownEvent) {
       if (event.kind == PointerDeviceKind.touch) {
         _updateInputDevice(InputDevice.touch);
       } else if (event.kind == PointerDeviceKind.mouse) {
@@ -137,6 +144,8 @@ class _InputDetectorState extends State<InputDetector> {
   Widget build(BuildContext context) {
     return Listener(
       onPointerDown: _handlePointerEvent,
+      onPointerHover: _handlePointerEvent,
+      onPointerSignal: _handlePointerEvent,
       behavior: HitTestBehavior.translucent,
       // Changing input mode must not swallow the first touch or mouse click.
       child: Builder(

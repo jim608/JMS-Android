@@ -116,8 +116,9 @@ class ItemActionButton extends ItemAction {
         );
 
   @override
-  PopupMenuItem toPopupMenuItem({bool useIcons = false, bool useColors = true}) {
+  PopupMenuItem toPopupMenuItem({bool useIcons = false, bool useColors = true, Object? value}) {
     return PopupMenuItem(
+      value: value,
       onTap: action,
       enabled: action != null,
       child: Builder(

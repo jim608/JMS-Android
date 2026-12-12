@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +46,8 @@ class CarouselBanner extends ConsumerStatefulWidget {
 class _CarouselBannerState extends ConsumerState<CarouselBanner> {
   final carouselController = CarouselController();
   final _pages = PageController(keepPage: false);
+  final _cards = FocusNode();
+  FocusNode? _beforeShelf;
   PageController get _pageController => widget.controller ?? _pages;
   late int _page = _pageController.initialPage;
   bool showControls = false;
@@ -61,6 +64,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
   @override
   void dispose() {
     carouselController.dispose();
+    _cards.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -79,7 +83,24 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
   Widget build(BuildContext context) {
     if (widget.items.isEmpty) return const SizedBox.shrink();
     if (!widget.useClassicStyle) {
-      return LayoutBuilder(builder: (context, bounds) => _buildSpotlight(context, bounds.maxWidth));
+      final controller = widget.cinematic && AdaptiveLayout.of(context).controllerMode;
+      return Focus(
+        canRequestFocus: false,
+        onKeyEvent: controller ? _pageShortcut : null,
+        onFocusChange: (focused) {
+          if (!focused || !controller) return;
+          final previous = _beforeShelf;
+          _beforeShelf = null;
+          if (previous != null && _cards.traversalDescendants.contains(previous)) previous.requestFocus();
+          Scrollable.ensureVisible(
+            context,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          );
+        },
+        child: LayoutBuilder(builder: (context, bounds) => _buildSpotlight(context, bounds.maxWidth)),
+      );
     }
     final pointer = AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer;
     return ConstrainedBox(
@@ -150,6 +171,38 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     }
   }
 
+  KeyEventResult _pageShortcut(FocusNode node, KeyEvent event) {
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      _beforeShelf = FocusManager.instance.primaryFocus;
+    }
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.gameButtonLeft1 || LogicalKeyboardKey.pageUp => -1,
+      LogicalKeyboardKey.gameButtonRight1 || LogicalKeyboardKey.pageDown => 1,
+      _ => 0,
+    };
+    if (step == 0 || widget.items.length < 2) return KeyEventResult.ignored;
+    final target = _page + step;
+    if (event is KeyDownEvent && target >= 0 && target < widget.items.length) _goToPage(target);
+    return KeyEventResult.handled;
+  }
+
+  void _onPageChanged(int page) {
+    final action = _cards.hasFocus && AdaptiveLayout.of(context).controllerMode
+        ? _cards.traversalDescendants.toList().indexWhere((n) => n.hasPrimaryFocus)
+        : -1;
+    setState(() => _page = page);
+    widget.onSelect?.call(widget.items[page]);
+    if (action < 0) return;
+    // Only the current page participates in traversal after ExcludeFocus updates.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || page != _page || !FocusProvider.canAutoFocus(context)) return;
+      final focus = FocusManager.instance.primaryFocus;
+      if (!_cards.hasFocus && focus != null && focus is! FocusScopeNode) return;
+      final targets = _cards.traversalDescendants;
+      (targets.elementAtOrNull(action) ?? targets.firstOrNull)?.requestFocus();
+    });
+  }
+
   Widget _buildSpotlight(BuildContext context, double width) {
     final strings = MaterialLocalizations.of(context);
     final count = widget.items.length;
@@ -157,6 +210,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     final next = current + 1 < count ? widget.items[current + 1] : null;
     final cinematic = widget.cinematic;
     final contentWidth = width - AdaptiveLayout.of(context).sideBarWidth;
+    final inlinePager = cinematic && AdaptiveLayout.of(context).controllerMode && contentWidth >= 720;
     final viewport = MediaQuery.sizeOf(context);
     final extraText = (MediaQuery.textScalerOf(context).scale(84) - 84).clamp(0.0, 220.0);
     final height = !cinematic
@@ -174,22 +228,25 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                PageView.builder(
-                  controller: _pageController,
-                  allowImplicitScrolling: true,
-                  onPageChanged: (page) {
-                    setState(() => _page = page);
-                    widget.onSelect?.call(widget.items[page]);
-                  },
-                  itemCount: count,
-                  itemBuilder: (context, index) =>
-                      ExcludeFocus(excluding: index != current, child: _buildCard(widget.items[index])),
+                Focus(
+                  focusNode: _cards,
+                  canRequestFocus: false,
+                  child: PageView.builder(
+                    controller: _pageController,
+                    allowImplicitScrolling: true,
+                    onPageChanged: _onPageChanged,
+                    itemCount: count,
+                    itemBuilder: (context, index) =>
+                        ExcludeFocus(excluding: index != current, child: _buildCard(widget.items[index])),
+                  ),
                 ),
                 if (cinematic && count > 1)
                   Align(
-                    alignment: Alignment.bottomCenter,
+                    alignment: inlinePager ? AlignmentDirectional.bottomEnd : Alignment.bottomCenter,
                     child: Padding(
-                      padding: AdaptiveLayout.adaptivePadding(context, horizontalPadding: 0),
+                      padding: inlinePager
+                          ? EdgeInsetsDirectional.only(end: JmsCinematicStyle.contentInset(contentWidth), bottom: 53)
+                          : AdaptiveLayout.adaptivePadding(context, horizontalPadding: 0),
                       child: _pageControls(strings, current, count),
                     ),
                   ),
@@ -246,6 +303,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
   }
 
   Widget _pageControls(MaterialLocalizations strings, int current, int count) {
+    final controller = AdaptiveLayout.of(context).controllerMode;
     final visible = math.min(count, 7);
     final start = (current - visible ~/ 2).clamp(0, count - visible);
     final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200);
@@ -256,15 +314,38 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
       disabledForegroundColor: Colors.white24,
       iconSize: 19,
     );
+    Widget pageButton(bool previous) {
+      final target = current + (previous ? -1 : 1);
+      final enabled = target >= 0 && target < count;
+      final arrow = Icon(previous ? Icons.chevron_left_rounded : Icons.chevron_right_rounded);
+      return ExcludeFocus(
+        excluding: !enabled,
+        child: IconButton(
+          style: style,
+          tooltip: previous ? strings.previousPageTooltip : strings.nextPageTooltip,
+          onPressed: enabled ? () => _goToPage(target) : null,
+          icon: !controller
+              ? arrow
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (previous) arrow,
+                    Text(
+                      previous ? 'L1' : 'R1',
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
+                    if (!previous) arrow,
+                  ],
+                ),
+        ),
+      );
+    }
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          style: style,
-          tooltip: strings.previousPageTooltip,
-          onPressed: current == 0 ? null : () => _goToPage(current - 1),
-          icon: const Icon(Icons.chevron_left_rounded),
-        ),
+        pageButton(true),
         Flexible(
           child: Semantics(
             label: strings.tabLabel(tabIndex: current + 1, tabCount: count),
@@ -288,12 +369,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
             ),
           ),
         ),
-        IconButton(
-          style: style,
-          tooltip: strings.nextPageTooltip,
-          onPressed: current == count - 1 ? null : () => _goToPage(current + 1),
-          icon: const Icon(Icons.chevron_right_rounded),
-        ),
+        pageButton(false),
       ],
     );
   }
@@ -478,7 +554,10 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
             return Stack(
               fit: StackFit.expand,
               children: [
-                MergeSemantics(child: details),
+                ExcludeFocus(
+                  excluding: cinematic && AdaptiveLayout.of(context).controllerMode,
+                  child: MergeSemantics(child: details),
+                ),
                 _SpotlightCaption(
                   item: item,
                   subtitle: subtitle,
@@ -534,7 +613,7 @@ class _SpotlightCaption extends ConsumerWidget {
       if (subtitle != null && subtitle!.isNotEmpty && subtitle != item.title && !cinematic) subtitle!,
       if (item.overview.runTime.humanize case final String duration) duration,
       if (cinematic && info.parentalRating?.isNotEmpty == true) info.parentalRating!,
-    }.join('  ·  ');
+    }.join('  繚  ');
     final summary = item.overview.summary.trim();
     final showSummary =
         wide &&
@@ -554,6 +633,14 @@ class _SpotlightCaption extends ConsumerWidget {
       ),
     );
     final logo = cinematic ? item.tvPosterLogo : null;
+    final canPlay =
+        !cinematic ||
+        (item.playAble && ref.watch(userProvider.select((account) => account?.policy?.enableMediaPlayback != false)));
+    final autofocus =
+        cinematic &&
+        AdaptiveLayout.of(context).controllerMode &&
+        FocusProvider.canAutoFocus(context) &&
+        FocusScope.of(context).focusedChild == null;
     return Padding(
       padding: cinematic
           ? AdaptiveLayout.adaptivePadding(
@@ -641,9 +728,7 @@ class _SpotlightCaption extends ConsumerWidget {
                 spacing: 12,
                 runSpacing: 8,
                 children: [
-                  if (!cinematic ||
-                      (item.playAble &&
-                          ref.watch(userProvider.select((account) => account?.policy?.enableMediaPlayback != false))))
+                  if (canPlay)
                     Theme(
                       data: cinematic
                           ? Theme.of(context).copyWith(
@@ -656,7 +741,7 @@ class _SpotlightCaption extends ConsumerWidget {
                       child: MergeSemantics(
                         child: MediaPlayButton(
                           item: item,
-                          autofocusOnDpad: false,
+                          autofocusOnDpad: autofocus,
                           cinematic: cinematic,
                           showRestartOption: false,
                           onPressed: (_) => item.play(context, ref),
@@ -665,6 +750,7 @@ class _SpotlightCaption extends ConsumerWidget {
                     ),
                   if (compact)
                     IconButton.filled(
+                      autofocus: autofocus && !canPlay,
                       tooltip: context.localized.showDetails,
                       style: IconButton.styleFrom(
                         minimumSize: const Size.square(50),
@@ -677,6 +763,7 @@ class _SpotlightCaption extends ConsumerWidget {
                     )
                   else if (cinematic)
                     OutlinedButton.icon(
+                      autofocus: autofocus && !canPlay,
                       style:
                           OutlinedButton.styleFrom(
                             backgroundColor: Colors.white.withValues(alpha: .18),

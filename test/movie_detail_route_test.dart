@@ -13,6 +13,7 @@ import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/routes/nested_details_screen.dart';
+import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
@@ -159,6 +160,11 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('海邊電影院').hitTestable(), findsOneWidget);
         expect(find.byType(MediaPlayButton).hitTestable(), findsOneWidget);
+        final header = find.byType(OverviewHeader);
+        final labels = AppLocalizations.of(tester.element(header));
+        for (final label in [labels.addAsFavorite, labels.markAsWatched, labels.moreOptions]) {
+          expect(find.descendant(of: header, matching: find.byTooltip(label)), findsOneWidget);
+        }
         expect(tester.widget<MediaPlayButton>(find.byType(MediaPlayButton)).cinematic, !classic);
         if (!classic) {
           expect(tester.getSize(find.byType(MediaPlayButton)).width, greaterThanOrEqualTo(164));

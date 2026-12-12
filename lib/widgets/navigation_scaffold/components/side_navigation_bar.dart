@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,105 +149,116 @@ class SideNavigationRail extends ConsumerWidget {
             alignment: AlignmentDirectional.topStart,
             child: FocusTraversalGroup(
               policy: _RailTraversalPolicy(),
-              child: IgnorePointer(
-                ignoring: !hasOverlay || fullScreenChildRoute,
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 250),
-                  opacity: !fullScreenChildRoute ? 1 : 0,
-                  child: SizedBox(
-                    width: shouldExpand ? expandedWidth : collapsedWidth,
-                    child: Padding(
-                      key: const Key('navigation_rail'),
-                      padding: railPadding,
-                      child: Column(
-                        spacing: 2,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            child: CollapseButton(
-                              label: shouldExpand
-                                  ? Expanded(
-                                      child: Text(
-                                        cinematic ? 'JMS' : context.localized.navigation,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: classic
-                                            ? null
-                                            : Theme.of(context).textTheme.titleLarge?.copyWith(
-                                                  fontWeight: FontWeight.w800,
-                                                  letterSpacing: -0.6,
-                                                ),
-                                      ),
-                                    )
-                                  : null,
-                              keepVisible: cinematic || !(largeBar && expandedSideBar),
-                              icon: Icon(
-                                largeBar && expandedSideBar ? IconsaxPlusLinear.sidebar_left : IconsaxPlusLinear.menu,
-                                color: Theme.of(context).colorScheme.onSurface.withValues(
-                                      alpha: largeBar && expandedSideBar ? 0.65 : 1,
-                                    ),
-                              ),
-                              onPressed: !largeBar
-                                  ? () => scaffoldKey.currentState?.openDrawer()
-                                  : () => ref
-                                      .read(clientSettingsProvider.notifier)
-                                      .update((state) => state.copyWith(expandSideBar: !state.expandSideBar)),
-                            ),
-                          ),
-                          if (cinematic && (largeBar || currentIndex >= 0))
-                            Tooltip(
-                              message: shouldExpand ? '' : action.title,
-                              child: NavigationButton(
-                                key: action.key,
-                                label: action.title,
-                                horizontal: true,
-                                expanded: shouldExpand,
-                                icon: action.child,
-                                selectedIcon: action.child,
-                                onPressed: action.onPressed,
-                              ),
-                            )
-                          else if (largeBar) ...[
+              child: Focus(
+                canRequestFocus: false,
+                onKeyEvent: (_, event) {
+                  if (cinematic && AdaptiveLayout.of(context).controllerMode && event is KeyDownEvent &&
+                      (event.logicalKey == LogicalKeyboardKey.gameButtonB || event.logicalKey == LogicalKeyboardKey.escape) &&
+                      _restoreContentFocus()) {
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: IgnorePointer(
+                  ignoring: !hasOverlay || fullScreenChildRoute,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 250),
+                    opacity: !fullScreenChildRoute ? 1 : 0,
+                    child: SizedBox(
+                      width: shouldExpand ? expandedWidth : collapsedWidth,
+                      child: Padding(
+                        key: const Key('navigation_rail'),
+                        padding: railPadding,
+                        child: Column(
+                          spacing: 2,
+                          children: [
                             Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 4).copyWith(bottom: expandedSideBar ? 10 : 0),
-                              child: AnimatedFadeSize(
-                                duration: const Duration(milliseconds: 250),
-                                child: shouldExpand ? action.extended : action.normal,
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              child: CollapseButton(
+                                label: shouldExpand
+                                    ? Expanded(
+                                        child: Text(
+                                          cinematic ? 'JMS' : context.localized.navigation,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: classic
+                                              ? null
+                                              : Theme.of(context).textTheme.titleLarge?.copyWith(
+                                                    fontWeight: FontWeight.w800,
+                                                    letterSpacing: -0.6,
+                                                  ),
+                                        ),
+                                      )
+                                    : null,
+                                keepVisible: cinematic || !(largeBar && expandedSideBar),
+                                icon: Icon(
+                                  largeBar && expandedSideBar ? IconsaxPlusLinear.sidebar_left : IconsaxPlusLinear.menu,
+                                  color: Theme.of(context).colorScheme.onSurface.withValues(
+                                        alpha: largeBar && expandedSideBar ? 0.65 : 1,
+                                      ),
+                                ),
+                                onPressed: !largeBar
+                                    ? () => scaffoldKey.currentState?.openDrawer()
+                                    : () => ref
+                                        .read(clientSettingsProvider.notifier)
+                                        .update((state) => state.copyWith(expandSideBar: !state.expandSideBar)),
                               ),
+                            ),
+                            if (cinematic && (largeBar || currentIndex >= 0))
+                              Tooltip(
+                                message: shouldExpand ? '' : action.title,
+                                child: NavigationButton(
+                                  key: action.key,
+                                  label: action.title,
+                                  horizontal: true,
+                                  expanded: shouldExpand,
+                                  icon: action.child,
+                                  selectedIcon: action.child,
+                                  onPressed: action.onPressed,
+                                ),
+                              )
+                            else if (largeBar) ...[
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4).copyWith(bottom: expandedSideBar ? 10 : 0),
+                                child: AnimatedFadeSize(
+                                  duration: const Duration(milliseconds: 250),
+                                  child: shouldExpand ? action.extended : action.normal,
+                                ),
+                              ),
+                            ],
+                            Expanded(
+                              child: SideNavigationButtons(
+                                largeBar: largeBar,
+                                destinations: destinations,
+                                tooltipPosition: tooltipPosition,
+                                currentIndex: currentIndex,
+                                shouldExpand: shouldExpand,
+                              ),
+                            ),
+                            NavigationButton(
+                              label: context.localized.settings,
+                              selected: currentLocation.contains(const SettingsRoute().routeName),
+                              selectedIcon: const Icon(IconsaxPlusBold.setting_3),
+                              horizontal: true,
+                              expanded: shouldExpand,
+                              icon: const SizedBox.shrink(),
+                              customIcon: const ExcludeFocusTraversal(
+                                  child: SizedBox.square(dimension: 40, child: SettingsUserIcon())),
+                              onPressed: () {
+                                if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
+                                  context.router.push(const SettingsRoute());
+                                } else {
+                                  context.router.push(const ClientSettingsRoute());
+                                }
+                              },
                             ),
                           ],
-                          Expanded(
-                            child: SideNavigationButtons(
-                              largeBar: largeBar,
-                              destinations: destinations,
-                              tooltipPosition: tooltipPosition,
-                              currentIndex: currentIndex,
-                              shouldExpand: shouldExpand,
-                            ),
-                          ),
-                          NavigationButton(
-                            label: context.localized.settings,
-                            selected: currentLocation.contains(const SettingsRoute().routeName),
-                            selectedIcon: const Icon(IconsaxPlusBold.setting_3),
-                            horizontal: true,
-                            expanded: shouldExpand,
-                            icon: const SizedBox.shrink(),
-                            customIcon: const ExcludeFocusTraversal(
-                                child: SizedBox.square(dimension: 40, child: SettingsUserIcon())),
-                            onPressed: () {
-                              if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
-                                context.router.push(const SettingsRoute());
-                              } else {
-                                context.router.push(const ClientSettingsRoute());
-                              }
-                            },
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+              ),
               ),
             ),
           ),
@@ -269,6 +281,13 @@ class SideNavigationRail extends ConsumerWidget {
   }
 }
 
+bool _restoreContentFocus() {
+  final target = lastMainFocus;
+  if (target == null || target.context?.mounted != true || !target.canRequestFocus || !_isLaidOut(target)) return false;
+  target.requestFocus();
+  return true;
+}
+
 class _RailTraversalPolicy extends ReadingOrderTraversalPolicy {
   _RailTraversalPolicy();
 
@@ -282,12 +301,7 @@ class _RailTraversalPolicy extends ReadingOrderTraversalPolicy {
       return false;
     }
     if (direction == toMainDirection) {
-      if (lastMainFocus != null && _isLaidOut(lastMainFocus!)) {
-        lastMainFocus!.requestFocus();
-        return true;
-      } else {
-        return super.inDirection(currentNode, direction);
-      }
+      return _restoreContentFocus() || super.inDirection(currentNode, direction);
     }
     if (direction == TraversalDirection.up || direction == TraversalDirection.down) {
       final scope = currentNode.enclosingScope;
@@ -323,7 +337,7 @@ class _RailTraversalPolicy extends ReadingOrderTraversalPolicy {
 
 bool _isLaidOut(FocusNode node) {
   final ro = node.context?.findRenderObject();
-  return ro is RenderBox && ro.hasSize;
+  return ro is RenderBox && ro.attached && ro.hasSize;
 }
 
 bool isNodeInCurrentRoute(FocusNode node) {

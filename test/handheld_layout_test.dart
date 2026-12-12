@@ -3,10 +3,12 @@ import 'dart:ui' show KeyEventDeviceType;
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
+import 'package:fladder/widgets/shared/back_intent_dpad.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,10 +53,12 @@ void main() {
                 child: (context) {
                   actual = AdaptiveLayout.of(context);
                   return Scaffold(
-                    body: Center(
-                      child: TextButton(
-                        onPressed: () => taps++,
-                        child: const Text('Touch'),
+                    body: BackIntentDpad(
+                      child: Center(
+                        child: TextButton(
+                          onPressed: () => taps++,
+                          child: const Text('Touch'),
+                        ),
                       ),
                     ),
                   );
@@ -95,6 +99,23 @@ void main() {
     expect(actual!.layoutMode, LayoutMode.single);
     expect(actual!.viewSize, ViewSize.tablet);
     expect(actual!.posterDefaults.size, 280);
+    final original = tester.element(find.text('Touch'));
+    final tap = await tester.startGesture(tester.getCenter(find.text('Touch')));
+    await tester.pump();
+    await tap.up();
+    await tester.pump();
+    expect(taps, 1);
+    expect(actual!.inputDevice, InputDevice.touch);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(12, 12));
+    await mouse.moveTo(const Offset(48, 36));
+    await tester.pump();
+    expect(actual!.inputDevice, InputDevice.pointer);
+    await mouse.removePointer();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(actual!.controllerMode, isTrue);
+    expect(tester.element(find.text('Touch')), same(original));
     tester.view.physicalSize = const Size(853, 533);
     await tester.pump();
     expect(actual!.posterDefaults.size, 240);
@@ -109,7 +130,7 @@ void main() {
     expect(actual!.inputDevice, InputDevice.pointer);
     await tester.tap(find.text('Touch'));
     await tester.pump();
-    expect(taps, 1);
+    expect(taps, 2);
     expect(actual!.inputDevice, InputDevice.touch);
     expect(actual!.layoutMode, LayoutMode.dual);
     expect(actual!.posterDefaults.size, 350);
