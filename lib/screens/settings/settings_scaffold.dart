@@ -11,7 +11,6 @@ import 'package:fladder/screens/shared/user_icon.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/jms_smooth_scroll.dart';
 import 'package:fladder/util/router_extension.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 
 class SettingsScaffold extends ConsumerWidget {
   final String label;
@@ -20,6 +19,7 @@ class SettingsScaffold extends ConsumerWidget {
   final List<Widget> items;
   final List<Widget> bottomActions;
   final bool showUserIcon;
+  final bool categoryPane;
   final bool showBackButtonNested;
   final Widget? floatingActionButton;
   const SettingsScaffold({
@@ -30,6 +30,7 @@ class SettingsScaffold extends ConsumerWidget {
     this.bottomActions = const [],
     this.floatingActionButton,
     this.showUserIcon = false,
+    this.categoryPane = false,
     this.showBackButtonNested = false,
     super.key,
   });
@@ -43,10 +44,15 @@ class SettingsScaffold extends ConsumerWidget {
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final theme = Theme.of(context);
     final panel = cinematic
-        ? theme.brightness == Brightness.dark
-            ? JmsCinematicStyle.panelColor
-            : theme.colorScheme.surfaceContainerLow
+        ? categoryPane && !singleLayout
+            ? theme.colorScheme.surfaceContainerLow
+            : theme.colorScheme.surface
         : null;
+    final inset = !cinematic
+        ? 0.0
+        : singleLayout || categoryPane
+            ? 16.0
+            : (MediaQuery.sizeOf(context).width * .035).clamp(16.0, 72.0);
     final showNestedBack = showBackButtonNested && !ref.watch(argumentsStateProvider.select((value) => value.htpcMode));
     return Scaffold(
       backgroundColor: panel,
@@ -69,16 +75,34 @@ class SettingsScaffold extends ConsumerWidget {
                           child: SafeArea(
                             bottom: false,
                             child: Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 16, 8),
+                              padding: cinematic
+                                  ? EdgeInsetsDirectional.fromSTEB(inset, singleLayout ? 12 : 28, inset, 20)
+                                  : const EdgeInsetsDirectional.fromSTEB(8, 8, 16, 8),
                               child: Row(
                                 children: [
                                   if (singleLayout || showNestedBack)
-                                    BackButton(onPressed: () => backAction(context)),
+                                    BackButton(
+                                      onPressed: () => backAction(context),
+                                      style: cinematic
+                                          ? IconButton.styleFrom(
+                                              backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                                              minimumSize: const Size.square(44),
+                                              shape: const CircleBorder(),
+                                            )
+                                          : null,
+                                    ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Semantics(
                                       header: true,
-                                      child: Text(label, style: Theme.of(context).textTheme.headlineSmall),
+                                      child: Text(
+                                        label,
+                                        style: cinematic
+                                            ? theme.textTheme.headlineMedium?.copyWith(
+                                                fontSize: singleLayout ? 28 : 32, fontWeight: FontWeight.w700,
+                                              )
+                                            : theme.textTheme.headlineSmall,
+                                      ),
                                     ),
                                   ),
                                   if (showUserIcon)
@@ -147,7 +171,7 @@ class SettingsScaffold extends ConsumerWidget {
                       ),
                     SliverPadding(
                       padding: (singleLayout ? padding.copyWith(top: 0, bottom: 0) : EdgeInsets.zero)
-                          .add(cinematic ? const EdgeInsets.symmetric(horizontal: 8) : EdgeInsets.zero),
+                          .add(EdgeInsets.symmetric(horizontal: inset)),
                       sliver: SliverList.separated(
                         itemBuilder: (context, index) => items[index],
                         separatorBuilder: (context, index) =>

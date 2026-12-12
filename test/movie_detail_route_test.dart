@@ -159,6 +159,11 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('海邊電影院').hitTestable(), findsOneWidget);
         expect(find.byType(MediaPlayButton).hitTestable(), findsOneWidget);
+        expect(tester.widget<MediaPlayButton>(find.byType(MediaPlayButton)).cinematic, !classic);
+        if (!classic) {
+          expect(tester.getSize(find.byType(MediaPlayButton)).width, greaterThanOrEqualTo(164));
+          expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+        }
         expect(find.byType(EnumBox), findsNWidgets(classic ? 3 : 2));
         final back = find.ancestor(of: find.byType(BackButtonIcon), matching: find.byType(IconButton));
         final backShape = tester.widget<IconButton>(back).style?.shape?.resolve({});

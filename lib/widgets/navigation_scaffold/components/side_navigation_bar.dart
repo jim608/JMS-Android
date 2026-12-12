@@ -42,11 +42,12 @@ class SideNavigationRail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final classic = ref.watch(classicInterfaceProvider);
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final textDirection = Directionality.of(context);
     final isRtl = textDirection == TextDirection.rtl;
     final expandedSideBar = ref.watch(clientSettingsProvider.select((value) => value.expandSideBar));
 
-    final expandedWidth = 200.0;
+    final expandedWidth = cinematic ? 184.0 : 200.0;
 
     final padding = MediaQuery.paddingOf(context);
     final directionalPadding = EdgeInsetsDirectional.fromSTEB(
@@ -70,7 +71,7 @@ class SideNavigationRail extends ConsumerWidget {
           top: isDesktop ? directionalPadding.top : null,
         )
         .resolve(textDirection);
-    final collapsedWidth = 90.0 + startInset;
+    final collapsedWidth = (cinematic ? 68.0 : 90.0) + startInset;
 
     final fullScreenChildRoute = fullScreenRoutes.contains(context.router.current.name);
 
@@ -82,9 +83,10 @@ class SideNavigationRail extends ConsumerWidget {
         )) &&
         !topBarNoBlurRoutes.contains(context.router.current.name);
 
-    final blurWidth = (shouldExpand ? expandedWidth : collapsedWidth) + 25;
+    final blurWidth = (shouldExpand ? expandedWidth : collapsedWidth) + (cinematic ? 64 : 25);
 
     final surfaceColor = Theme.of(context).colorScheme.surface;
+    final action = actionButton(context);
 
     return Stack(
       children: [
@@ -110,13 +112,13 @@ class SideNavigationRail extends ConsumerWidget {
                         begin: isRtl ? Alignment.centerRight : Alignment.centerLeft,
                         end: isRtl ? Alignment.centerLeft : Alignment.centerRight,
                         colors: [
-                          surfaceColor.withAlpha(255),
-                          surfaceColor.withAlpha(175),
+                          surfaceColor.withAlpha(cinematic ? 244 : 255),
+                          surfaceColor.withAlpha(cinematic ? 190 : 175),
                           surfaceColor.withAlpha(0),
                         ],
                       ),
                     ),
-                    child: useBlurredBackground
+                    child: useBlurredBackground && !cinematic
                         ? ShaderMask(
                             shaderCallback: (bounds) {
                               return LinearGradient(
@@ -165,16 +167,19 @@ class SideNavigationRail extends ConsumerWidget {
                               label: shouldExpand
                                   ? Expanded(
                                       child: Text(
-                                        context.localized.navigation,
+                                        cinematic ? 'JMS' : context.localized.navigation,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: classic
                                             ? null
-                                            : Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                                            : Theme.of(context).textTheme.titleLarge?.copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: -0.6,
+                                                ),
                                       ),
                                     )
                                   : null,
-                              keepVisible: !(largeBar && expandedSideBar),
+                              keepVisible: cinematic || !(largeBar && expandedSideBar),
                               icon: Icon(
                                 largeBar && expandedSideBar ? IconsaxPlusLinear.sidebar_left : IconsaxPlusLinear.menu,
                                 color: Theme.of(context).colorScheme.onSurface.withValues(
@@ -188,13 +193,26 @@ class SideNavigationRail extends ConsumerWidget {
                                       .update((state) => state.copyWith(expandSideBar: !state.expandSideBar)),
                             ),
                           ),
-                          if (largeBar) ...[
+                          if (cinematic && (largeBar || currentIndex >= 0))
+                            Tooltip(
+                              message: shouldExpand ? '' : action.title,
+                              child: NavigationButton(
+                                key: action.key,
+                                label: action.title,
+                                horizontal: true,
+                                expanded: shouldExpand,
+                                icon: action.child,
+                                selectedIcon: action.child,
+                                onPressed: action.onPressed,
+                              ),
+                            )
+                          else if (largeBar) ...[
                             Padding(
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 4).copyWith(bottom: expandedSideBar ? 10 : 0),
                               child: AnimatedFadeSize(
                                 duration: const Duration(milliseconds: 250),
-                                child: shouldExpand ? actionButton(context).extended : actionButton(context).normal,
+                                child: shouldExpand ? action.extended : action.normal,
                               ),
                             ),
                           ],

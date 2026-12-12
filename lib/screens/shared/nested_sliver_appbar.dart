@@ -22,6 +22,15 @@ class NestedSliverAppBar extends ConsumerWidget {
     final searchRoute = route;
     final showSearch =
         cinematic && searchRoute is LibrarySearchRoute && context.router.current.name == DashboardRoute.name;
+    if (showSearch) {
+      return const SliverAppBar(
+        toolbarHeight: 64,
+        floating: true,
+        automaticallyImplyLeading: false,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: CinematicHomeToolbar(),
+      );
+    }
     final buttonStyle = Theme.of(
       context,
     ).filledButtonTheme.style?.copyWith(backgroundColor: WidgetStatePropertyAll(surfaceColor.withValues(alpha: 0.8)));
@@ -64,16 +73,6 @@ class NestedSliverAppBar extends ConsumerWidget {
                     ),
                   ),
                   const Spacer(),
-                  if (showSearch)
-                    AspectRatio(
-                      aspectRatio: 1,
-                      child: IconButton.filledTonal(
-                        style: buttonStyle,
-                        tooltip: context.localized.search,
-                        onPressed: () => context.router.navigate(searchRoute),
-                        icon: const Icon(IconsaxPlusLinear.search_normal_1),
-                      ),
-                    ),
                   const SettingsUserIcon(),
                 ],
               ),
@@ -83,6 +82,58 @@ class NestedSliverAppBar extends ConsumerWidget {
       ),
       toolbarHeight: 80,
       floating: true,
+    );
+  }
+}
+
+class CinematicHomeToolbar extends StatelessWidget {
+  const CinematicHomeToolbar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final button = IconButton.styleFrom(
+      shape: const CircleBorder(),
+      backgroundColor: const Color(0x66000000),
+      foregroundColor: Colors.white,
+      minimumSize: const Size.square(44),
+      iconSize: 22,
+    );
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x99000000), Colors.transparent],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: JmsCinematicStyle.contentInset(MediaQuery.sizeOf(context).width)),
+          child: SizedBox(
+            height: 64,
+            child: Row(
+              children: [
+                IconButton(
+                  style: button,
+                  tooltip: context.localized.navigation,
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                  icon: const Icon(IconsaxPlusLinear.menu),
+                ),
+                const Spacer(),
+                IconButton(
+                  style: button,
+                  tooltip: context.localized.search,
+                  onPressed: () => context.router.navigate(LibrarySearchRoute()),
+                  icon: const Icon(IconsaxPlusLinear.search_normal_1),
+                ),
+                const SizedBox(width: 10),
+                const SizedBox.square(dimension: 44, child: SettingsUserIcon()),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

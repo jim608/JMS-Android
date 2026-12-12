@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
@@ -118,6 +119,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final canDownload = ref.watch(showSyncButtonProviderProvider);
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final isMusicDashboardMode = ref.watch(musicDashboardModeProvider);
     final seerrAuthenticated = ref.watch(
       userProvider.select((user) => user != null),
@@ -127,7 +129,7 @@ class HomeScreen extends ConsumerWidget {
           switch (e) {
             case HomeTabs.dashboard:
               return DestinationModel(
-                label: context.localized.navigationDashboard,
+                label: cinematic ? context.localized.home : context.localized.navigationDashboard,
                 icon: Icon(
                   isMusicDashboardMode ? IconsaxPlusLinear.music_square : IconsaxPlusLinear.home_1,
                 ),

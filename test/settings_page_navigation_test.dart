@@ -177,6 +177,9 @@ void main() {
       final strings = tester
           .element(find.byType(SettingsScaffold).first)
           .localized;
+      expect(find.text('觀影者'), findsOneWidget);
+      final category = find.widgetWithText(SettingsListTile, strings.settingsPlayerTitle);
+      expect(tester.getSize(category).height, greaterThanOrEqualTo(64));
       if (!phone) expect(find.byType(ClientSettingsPage), findsOneWidget);
       for (final (label, pageType) in [
         (strings.general, ClientSettingsPage),

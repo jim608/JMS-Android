@@ -8,12 +8,14 @@ import 'package:fladder/util/fladder_image.dart';
 
 class MediaHeader extends ConsumerWidget {
   final String name;
+  final bool cinematic;
   final ImageData? logo;
   final Function()? onTap;
   final Alignment alignment;
   final TextAlign textAlign;
   const MediaHeader({
     required this.name,
+    this.cinematic = false,
     required this.logo,
     this.onTap,
     this.alignment = Alignment.bottomCenter,
@@ -33,9 +35,13 @@ class MediaHeader extends ConsumerWidget {
           name,
           textAlign: textAlign,
           style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-            fontSize: classic
-                ? (constraints.maxWidth * 0.11).clamp(28, 55).toDouble()
-                : (constraints.maxWidth * 0.09).clamp(28, 48).toDouble(),
+            fontSize: cinematic
+                ? (constraints.maxWidth * .112).clamp(32, 68).toDouble()
+                : classic
+                    ? (constraints.maxWidth * 0.11).clamp(28, 55).toDouble()
+                    : (constraints.maxWidth * 0.09).clamp(28, 48).toDouble(),
+            letterSpacing: cinematic ? -.8 : null,
+            color: cinematic ? Colors.white : null,
             fontWeight: classic ? null : FontWeight.w700,
             height: classic ? null : 1.16,
           ),

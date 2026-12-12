@@ -5,8 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/shared/media/banner_play_button.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
@@ -158,36 +156,49 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     final current = _page.clamp(0, count - 1);
     final next = current + 1 < count ? widget.items[current + 1] : null;
     final cinematic = widget.cinematic;
-    final spacing = cinematic ? JmsCinematicStyle.contentInset(width) : 0.0;
+    final contentWidth = width - AdaptiveLayout.of(context).sideBarWidth;
     final viewport = MediaQuery.sizeOf(context);
     final extraText = (MediaQuery.textScalerOf(context).scale(84) - 84).clamp(0.0, 220.0);
     final height = !cinematic
         ? widget.maxHeight - 6
-        : width >= 720
-        ? (viewport.height * .618).clamp(360.0, 760.0) + extraText
-        : (width * 1.12).clamp(315.0, 460.0) + extraText;
+        : contentWidth >= 720
+        ? (viewport.height * .625).clamp(370.0, 800.0) + extraText
+        : (viewport.height * .535).clamp(345.0, 540.0) + extraText;
     return Padding(
       padding: cinematic ? EdgeInsets.zero : const EdgeInsetsDirectional.fromSTEB(10, 6, 10, 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            height: height,
-            child: PageView.builder(
-              controller: _pageController,
-              allowImplicitScrolling: true,
-              onPageChanged: (page) {
-                setState(() => _page = page);
-                widget.onSelect?.call(widget.items[page]);
-              },
-              itemCount: count,
-              itemBuilder: (context, index) =>
-                  ExcludeFocus(excluding: index != current, child: _buildCard(widget.items[index])),
+            height: cinematic ? height.roundToDouble() : height,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                PageView.builder(
+                  controller: _pageController,
+                  allowImplicitScrolling: true,
+                  onPageChanged: (page) {
+                    setState(() => _page = page);
+                    widget.onSelect?.call(widget.items[page]);
+                  },
+                  itemCount: count,
+                  itemBuilder: (context, index) =>
+                      ExcludeFocus(excluding: index != current, child: _buildCard(widget.items[index])),
+                ),
+                if (cinematic && count > 1)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: AdaptiveLayout.adaptivePadding(context, horizontalPadding: 0),
+                      child: _pageControls(strings, current, count),
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (count > 1)
+          if (!cinematic && count > 1)
             Padding(
-              padding: EdgeInsets.fromLTRB(spacing, 4, spacing, 0),
+              padding: const EdgeInsets.only(top: 4),
               child: Row(
                 children: [
                   IconButton(
@@ -234,6 +245,59 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     );
   }
 
+  Widget _pageControls(MaterialLocalizations strings, int current, int count) {
+    final visible = math.min(count, 7);
+    final start = (current - visible ~/ 2).clamp(0, count - visible);
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200);
+    final style = IconButton.styleFrom(
+      minimumSize: const Size.square(48),
+      visualDensity: VisualDensity.standard,
+      foregroundColor: Colors.white70,
+      disabledForegroundColor: Colors.white24,
+      iconSize: 19,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          style: style,
+          tooltip: strings.previousPageTooltip,
+          onPressed: current == 0 ? null : () => _goToPage(current - 1),
+          icon: const Icon(Icons.chevron_left_rounded),
+        ),
+        Flexible(
+          child: Semantics(
+            label: strings.tabLabel(tabIndex: current + 1, tabCount: count),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                spacing: 7,
+                children: [
+                  for (var index = start; index < start + visible; index++)
+                    AnimatedContainer(
+                      duration: duration,
+                      width: index == current ? 17 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: index == current ? Colors.white : Colors.white38,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          style: style,
+          tooltip: strings.nextPageTooltip,
+          onPressed: current == count - 1 ? null : () => _goToPage(current + 1),
+          icon: const Icon(Icons.chevron_right_rounded),
+        ),
+      ],
+    );
+  }
+
   Widget _buildCard(ItemBaseModel item, [double? classicWidth]) {
     final classic = classicWidth != null;
     final cinematic = !classic && widget.cinematic;
@@ -257,7 +321,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final showCaption = constraints.maxWidth >= 156;
-            final wide = constraints.maxWidth >= 720;
+            final wide = constraints.maxWidth - (cinematic ? AdaptiveLayout.of(context).sideBarWidth : 0) >= 720;
             final text = Theme.of(context).textTheme;
             final label = item.label(context.localized);
             final subtitle = label == null || label.isEmpty || label == item.title ? item.subText : label;
@@ -295,7 +359,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                   if (classic || !wide || cinematic)
                     FladderImage(
                       image: cinematic ? item.tvPosterLarge : item.bannerImage,
-                      alignment: cinematic ? const Alignment(0, -.12) : null,
+                      alignment: cinematic ? Alignment(wide ? 0 : .51, -.12) : null,
                       frameBuilder: cinematic && MediaQuery.disableAnimationsOf(context)
                           ? (_, child, _, _) => child
                           : null,
@@ -325,8 +389,20 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                           ? const LinearGradient(
                               begin: AlignmentDirectional.centerStart,
                               end: AlignmentDirectional.centerEnd,
-                              colors: [Color(0xEB040A0B), Color(0xA5040A0B), Colors.transparent],
-                              stops: [0, .38, .76],
+                              colors: [Color(0xB308090B), Color(0x7508090B), Colors.transparent],
+                              stops: [0, .35, .74],
+                            )
+                          : cinematic
+                          ? const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Color(0x60000000),
+                                Colors.transparent,
+                                Color(0xAA08090B),
+                                JmsCinematicStyle.canvasColor,
+                              ],
+                              stops: [0, .25, .7, 1],
                             )
                           : wide
                           ? const LinearGradient(
@@ -349,8 +425,13 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Colors.transparent, JmsCinematicStyle.canvasColor],
-                          stops: [0, .56, 1],
+                          colors: [
+                            Color(0x4408090B),
+                            Colors.transparent,
+                            Color(0x4608090B),
+                            JmsCinematicStyle.canvasColor,
+                          ],
+                          stops: [0, .23, .63, 1],
                         ),
                       ),
                     ),
@@ -404,6 +485,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                   wide: wide,
                   size: constraints.biggest,
                   cinematic: cinematic,
+                  hasPager: cinematic && widget.items.length > 1,
                 ),
               ],
             );
@@ -421,6 +503,7 @@ class _SpotlightCaption extends ConsumerWidget {
     required this.size,
     required this.wide,
     required this.cinematic,
+    required this.hasPager,
   });
 
   final ItemBaseModel item;
@@ -428,27 +511,22 @@ class _SpotlightCaption extends ConsumerWidget {
   final Size size;
   final bool wide;
   final bool cinematic;
+  final bool hasPager;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
-    final inset = cinematic
-        ? JmsCinematicStyle.contentInset(size.width)
-        : wide
-        ? 32.0
-        : 18.0;
+    final compact = cinematic && !wide;
+    final width = size.width - (cinematic ? AdaptiveLayout.of(context).sideBarWidth : 0);
+    final inset = cinematic ? JmsCinematicStyle.contentInset(width) : (wide ? 32.0 : 18.0);
     final headingSize = cinematic
-        ? (size.width * .0645).clamp(32.0, 100.0)
+        ? (width * (wide ? .057 : .093)).clamp(32.0, wide ? 86.0 : 46.0)
         : wide
         ? (size.width * 0.042).clamp(32.0, 48.0)
         : 28.0;
     final info = item.overview;
     final year = info.productionYear ?? info.yearAired;
-    final original = switch (item) {
-      MovieModel(:final originalTitle) || SeriesModel(:final originalTitle) => originalTitle.trim(),
-      _ => '',
-    };
     final metadata = <String>{
       if (cinematic && year != null) year.toString(),
       item.type.label(context.localized),
@@ -459,49 +537,49 @@ class _SpotlightCaption extends ConsumerWidget {
     }.join('  ·  ');
     final summary = item.overview.summary.trim();
     final showSummary =
-        (wide || (cinematic && size.width >= 360 && scaler.scale(16) <= 20)) &&
+        wide &&
         summary.isNotEmpty &&
         size.height >= 2 * inset + scaler.scale(headingSize) * 2.2 + scaler.scale(16) * 5 + 80;
-    return Align(
-      alignment: wide && !cinematic ? AlignmentDirectional.centerStart : AlignmentDirectional.bottomStart,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: wide
-              ? cinematic
-                    ? size.width * .75
-                    : math.min(size.width * 0.49, 620)
-              : size.width,
-        ),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            inset,
-            cinematic ? 8 : inset,
-            inset,
-            cinematic ? (size.height * .055).clamp(14.0, 32.0) : inset,
+    final title = Text(
+      item.title,
+      textAlign: compact ? TextAlign.center : TextAlign.start,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: text.headlineMedium?.copyWith(
+        fontSize: headingSize,
+        fontWeight: cinematic ? FontWeight.w800 : FontWeight.w700,
+        letterSpacing: cinematic ? -headingSize * .025 : null,
+        height: 1.15,
+        color: Colors.white,
+      ),
+    );
+    final logo = cinematic ? item.tvPosterLogo : null;
+    return Padding(
+      padding: cinematic
+          ? AdaptiveLayout.adaptivePadding(
+              context,
+              horizontalPadding: inset,
+            ).copyWith(top: MediaQuery.paddingOf(context).top + (compact ? 64 : 36), bottom: hasPager ? 52 : 28)
+          : EdgeInsets.all(inset),
+      child: Align(
+        alignment: compact
+            ? Alignment.bottomCenter
+            : cinematic || !wide
+            ? AlignmentDirectional.bottomStart
+            : AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: !wide
+                ? width
+                : cinematic
+                ? (width * .53).clamp(450.0, 770.0)
+                : math.min(size.width * .49, 620) - inset * 2,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             children: [
-              if (cinematic)
-                IgnorePointer(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(width: 23, height: 2, child: ColoredBox(color: JmsCinematicStyle.accentColor)),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          context.localized.recommended,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelLarge?.copyWith(color: const Color(0xFFD1EFE4), fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
+              if (!cinematic) ...[
                 IgnorePointer(
                   child: Text(
                     metadata,
@@ -510,43 +588,38 @@ class _SpotlightCaption extends ConsumerWidget {
                     style: text.labelLarge?.copyWith(color: Colors.white70),
                   ),
                 ),
-              const SizedBox(height: 6),
+                const SizedBox(height: 6),
+              ],
               Flexible(
                 child: IgnorePointer(
-                  child: Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.headlineMedium?.copyWith(
-                      fontSize: headingSize,
-                      fontWeight: cinematic ? FontWeight.w800 : FontWeight.w700,
-                      fontFamily: cinematic && wide ? 'serif' : null,
-                      fontFamilyFallback: cinematic && wide ? const ['NotoSansTC'] : null,
-                      letterSpacing: cinematic ? headingSize * (wide ? .045 : .012) : null,
-                      height: 1.12,
-                      color: Colors.white,
-                    ),
-                  ),
+                  child: logo == null
+                      ? title
+                      : SizedBox(
+                          width: wide ? 385 : 228,
+                          height: wide ? 118 : 76,
+                          child: FladderImage(
+                            image: logo,
+                            fit: BoxFit.contain,
+                            alignment: compact ? Alignment.bottomCenter : AlignmentDirectional.bottomStart,
+                            disableBlur: true,
+                            frameBuilder: (_, child, frame, _) => frame == null ? title : child,
+                            imageErrorBuilder: (_, _, _) => title,
+                          ),
+                        ),
                 ),
               ),
-              if (cinematic && original.isNotEmpty && original != item.title && scaler.scale(16) <= 22)
-                IgnorePointer(
-                  child: Text(
-                    original,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.labelMedium?.copyWith(color: const Color(0xFFE4EEE9), letterSpacing: 2.4),
-                  ),
-                ),
               if (cinematic)
                 Padding(
-                  padding: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.only(top: 10),
                   child: IgnorePointer(
                     child: Text(
                       metadata,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(color: const Color(0xFFD9DFDC)),
+                      style: text.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: .83),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -558,14 +631,15 @@ class _SpotlightCaption extends ConsumerWidget {
                       summary,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(color: Colors.white70),
+                      style: text.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: .88), height: 1.45),
                     ),
                   ),
                 ),
-              SizedBox(height: wide ? 20 : 12),
+              SizedBox(height: wide ? 23 : 17),
               Wrap(
-                spacing: 8,
-                runSpacing: 4,
+                alignment: compact ? WrapAlignment.center : WrapAlignment.start,
+                spacing: 12,
+                runSpacing: 8,
                 children: [
                   if (!cinematic ||
                       (item.playAble &&
@@ -583,20 +657,41 @@ class _SpotlightCaption extends ConsumerWidget {
                         child: MediaPlayButton(
                           item: item,
                           autofocusOnDpad: false,
+                          cinematic: cinematic,
                           showRestartOption: false,
                           onPressed: (_) => item.play(context, ref),
                         ),
                       ),
                     ),
-                  if (cinematic)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: const Color(0xB8263132),
+                  if (compact)
+                    IconButton.filled(
+                      tooltip: context.localized.showDetails,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(50),
+                        shape: const CircleBorder(),
+                        backgroundColor: Colors.white.withValues(alpha: .19),
                         foregroundColor: Colors.white,
-                        minimumSize: const Size(48, 48),
-                        visualDensity: VisualDensity.standard,
-                        side: const BorderSide(color: Colors.white30),
                       ),
+                      onPressed: () => item.navigateTo(context, ref: ref),
+                      icon: const Icon(Icons.info_outline_rounded),
+                    )
+                  else if (cinematic)
+                    OutlinedButton.icon(
+                      style:
+                          OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white.withValues(alpha: .18),
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(144, 50),
+                            shape: const StadiumBorder(),
+                            textStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                            visualDensity: VisualDensity.standard,
+                          ).copyWith(
+                            side: WidgetStateProperty.resolveWith(
+                              (states) => states.contains(WidgetState.focused)
+                                  ? const BorderSide(color: Colors.white, width: 2)
+                                  : const BorderSide(color: Colors.white24),
+                            ),
+                          ),
                       onPressed: () => item.navigateTo(context, ref: ref),
                       icon: const Icon(Icons.info_outline_rounded),
                       label: Text(context.localized.showDetails),

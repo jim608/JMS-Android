@@ -25,6 +25,7 @@ import 'package:fladder/widgets/shared/item_actions.dart';
 
 class OverviewHeader extends ConsumerWidget {
   final String name;
+  final bool cinematic;
   final double? minHeight;
   final bool hasBackdrop;
   final bool disableheader;
@@ -49,6 +50,7 @@ class OverviewHeader extends ConsumerWidget {
   final MediaStreamHelper? mediaStreamHelper;
   const OverviewHeader({
     required this.name,
+    this.cinematic = false,
     this.minHeight,
     this.hasBackdrop = true,
     this.disableheader = false,
@@ -74,13 +76,19 @@ class OverviewHeader extends ConsumerWidget {
     super.key,
   });
 
+  static bool useCinematic(BuildContext context, WidgetRef ref) =>
+      ref.watch(adaptiveCinematicInterfaceProvider) && Theme.brightnessOf(context) == Brightness.dark;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mainStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.bold,
         );
     final subStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontSize: 18,
+          fontSize: cinematic ? 14 : 18,
+          letterSpacing: cinematic ? 1.6 : null,
+          fontWeight: cinematic ? FontWeight.w600 : null,
+          color: cinematic ? Colors.white70 : null,
         );
 
     final fullHeight =
@@ -94,11 +102,14 @@ class OverviewHeader extends ConsumerWidget {
 
     final crossAlignment = !isPhone ? CrossAxisAlignment.start : CrossAxisAlignment.stretch;
 
-    final streamOptions = mediaStreamHelper == null ? null : _StreamOptions(helper: mediaStreamHelper!);
+    final streamOptions = mediaStreamHelper == null
+        ? null
+        : _StreamOptions(helper: mediaStreamHelper!, cinematic: cinematic);
+    final heroHeight = cinematic ? MediaQuery.sizeOf(context).height * (isPhone ? .72 : .78) : fullHeight;
 
     return ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: minHeight ?? (compactHeader ? 0 : fullHeight),
+        minHeight: minHeight ?? (compactHeader ? 0 : heroHeight),
       ),
       child: Padding(
         padding: compactHeader || minHeight == null
@@ -111,7 +122,7 @@ class OverviewHeader extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           crossAxisAlignment: crossAlignment,
           mainAxisSize: MainAxisSize.min,
-          spacing: 12,
+          spacing: cinematic ? 8 : 12,
           children: [
             if (!isPhone)
               Flexible(
@@ -125,6 +136,7 @@ class OverviewHeader extends ConsumerWidget {
                         child: Align(
                           alignment: alignTitleStart ? AlignmentDirectional.centerStart : Alignment.center,
                           child: MediaHeader(
+                            cinematic: cinematic,
                             name: name,
                             logo: image?.logo,
                             onTap: onTitleClicked,
@@ -150,6 +162,7 @@ class OverviewHeader extends ConsumerWidget {
                   ExcludeFocus(
                     child: Center(
                       child: MediaHeader(
+                        cinematic: cinematic,
                         name: name,
                         logo: image?.logo,
                         onTap: onTitleClicked,
@@ -179,36 +192,70 @@ class OverviewHeader extends ConsumerWidget {
                   ),
               ].addInBetween(const SizedBox(height: 4)),
             ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: crossAlignment,
-              spacing: 10,
-              children: [
-                MetadataLabels(
-                  officialRating: officialRating,
-                  productionYear: productionYear,
-                  runTime: runTime,
-                  communityRating: communityRating,
-                ),
-                if (genres.isNotEmpty)
-                  Genres(
-                    genres: genres.take(6).toList(),
-                    onGenreClicked: onGenreClicked,
+            if (cinematic)
+              _cinematicMetadata(context, isPhone)
+            else
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: crossAlignment,
+                spacing: 10,
+                children: [
+                  MetadataLabels(
+                    officialRating: officialRating,
+                    productionYear: productionYear,
+                    runTime: runTime,
+                    communityRating: communityRating,
                   ),
-                if (additionalLabels.isNotEmpty)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    direction: Axis.horizontal,
-                    alignment: WrapAlignment.center,
-                    runAlignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: additionalLabels,
-                  ),
-              ],
-            ),
+                  if (genres.isNotEmpty)
+                    Genres(
+                      genres: genres.take(6).toList(),
+                      onGenreClicked: onGenreClicked,
+                    ),
+                  if (additionalLabels.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      direction: Axis.horizontal,
+                      alignment: WrapAlignment.center,
+                      runAlignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: additionalLabels,
+                    ),
+                ],
+              ),
             ?summary,
-            if (AdaptiveLayout.viewSizeOf(context) <= ViewSize.phone)
+            if (cinematic) ...[
+              if (mainButton != null || centerButtons != null)
+                FocusRow(
+                  ensureVisibleAlignment: 1.0,
+                  child: Wrap(
+                    alignment: isPhone ? WrapAlignment.center : WrapAlignment.start,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      ?mainButton,
+                      if (centerButtons != null)
+                        Theme(
+                          data: Theme.of(context).copyWith(
+                            colorScheme: Theme.of(context).colorScheme.copyWith(
+                              surfaceContainerLow: const Color(0x2EFFFFFF),
+                            ),
+                            elevatedButtonTheme: ElevatedButtonThemeData(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size.square(48),
+                                shape: const CircleBorder(),
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ),
+                          child: centerButtons!,
+                        ),
+                    ],
+                  ),
+                ),
+              ?streamOptions,
+            ] else if (AdaptiveLayout.viewSizeOf(context) <= ViewSize.phone)
               Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
@@ -259,10 +306,44 @@ class OverviewHeader extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _cinematicMetadata(BuildContext context, bool phone) {
+    final facts = [
+      if (productionYear?.isNotEmpty == true) productionYear!,
+      if ((runTime?.inSeconds ?? 0) > 1) runTime.humanize,
+      if (officialRating?.isNotEmpty == true) officialRating!,
+      if ((communityRating ?? 0) > 0) '★ ${communityRating!.toStringAsFixed(1)}',
+    ];
+    final style = Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontSize: phone ? 14 : 16,
+          color: Colors.white.withValues(alpha: .85),
+        );
+    return Wrap(
+      spacing: 14,
+      alignment: phone ? WrapAlignment.center : WrapAlignment.start,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final genre in genres.take(6))
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 40),
+              padding: EdgeInsets.zero,
+            ),
+            onPressed: onGenreClicked == null ? null : () => onGenreClicked!(genre),
+            child: Text(genre.name, style: style),
+          ),
+        if (facts.isNotEmpty)
+          SelectableText(facts.join('   ·   '), style: style, textAlign: phone ? TextAlign.center : TextAlign.start),
+        ...additionalLabels,
+      ],
+    );
+  }
 }
 
 class _StreamOptions extends ConsumerWidget {
-  const _StreamOptions({required this.helper});
+  const _StreamOptions({required this.helper, required this.cinematic});
+
+  final bool cinematic;
 
   final MediaStreamHelper helper;
 
@@ -286,23 +367,43 @@ class _StreamOptions extends ConsumerWidget {
 
     Widget option(IconData icon, String label, String value, List<ItemAction> items) {
       final box = EnumBox(
+        borderless: cinematic,
         onFocusChanged: (focused) {
           if (focused) context.ensureVisible(alignment: 1.0);
         },
-        currentWidget: classic
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 8,
-                children: [Icon(icon, color: color), Flexible(child: Text(value))],
+        currentWidget: cinematic
+            ? Tooltip(
+                message: label,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    Icon(icon, size: 18, color: Colors.white70),
+                    Flexible(
+                      child: Text(
+                        value,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color),
+                      ),
+                    ),
+                  ],
+                ),
               )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color)),
-                  Text(value, maxLines: 2, overflow: TextOverflow.ellipsis),
-                ],
-              ),
+            : classic
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [Icon(icon, color: color), Flexible(child: Text(value))],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color)),
+                      Text(value, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
         itemBuilder: (_) => items,
       );
       return MergeSemantics(
@@ -350,7 +451,7 @@ class _StreamOptions extends ConsumerWidget {
         ),
     ];
     return Wrap(
-      spacing: classic ? 4 : 8,
+      spacing: classic ? 4 : (cinematic && !phone ? 16 : 8),
       runSpacing: 8,
       alignment: phone ? WrapAlignment.center : WrapAlignment.start,
       children: classic ? choices.withPositionProvider(context: context) : choices,

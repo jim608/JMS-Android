@@ -121,6 +121,7 @@ class SettingsListTile extends StatelessWidget {
   final bool trailingInlineWithLabel;
   final Color? contentColor;
   final Function()? onTap;
+  final bool category;
   const SettingsListTile({
     required this.label,
     this.subLabel,
@@ -132,11 +133,13 @@ class SettingsListTile extends StatelessWidget {
     this.trailingInlineWithLabel = false,
     this.contentColor,
     this.onTap,
+    this.category = false,
     super.key,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final iconWidget = icon != null ? Icon(icon) : null;
 
     final leadingWidget = (leading ?? iconWidget) != null
@@ -145,7 +148,7 @@ class SettingsListTile extends StatelessWidget {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 125),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: selected ? 1 : 0),
+                color: theme.colorScheme.primaryContainer.withValues(alpha: selected && !category ? 1 : 0),
                 borderRadius: BorderRadius.circular(selected ? 5 : 20),
               ),
               child: Padding(
@@ -158,11 +161,17 @@ class SettingsListTile extends StatelessWidget {
     return LayoutBuilder(builder: (context, constraints) {
       return Container(
         decoration: BoxDecoration(
-          color: selected ? Theme.of(context).colorScheme.surfaceContainerLow : Colors.transparent,
-          borderRadius: const BorderRadiusDirectional.only(
-            topStart: Radius.circular(8),
-            bottomStart: Radius.circular(8),
-          ),
+          color: !selected
+              ? Colors.transparent
+              : category
+                  ? theme.colorScheme.surfaceContainerHighest
+                  : theme.colorScheme.surfaceContainerLow,
+          borderRadius: category
+              ? BorderRadius.circular(16)
+              : const BorderRadiusDirectional.only(
+                  topStart: Radius.circular(8),
+                  bottomStart: Radius.circular(8),
+                ),
         ),
         margin: EdgeInsets.zero,
         child: FlatButton(
@@ -174,9 +183,9 @@ class SettingsListTile extends StatelessWidget {
             }
           },
           child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
+            padding: EdgeInsetsDirectional.symmetric(
               horizontal: 16,
-              vertical: 6,
+              vertical: category ? 12 : 6,
             ).copyWith(
               start: (leading ?? iconWidget) != null ? 4 : null,
             ),
@@ -212,7 +221,11 @@ class SettingsListTile extends StatelessWidget {
                             Expanded(
                               child: Material(
                                 color: Colors.transparent,
-                                textStyle: Theme.of(context).textTheme.titleMedium?.copyWith(color: contentColor),
+                                textStyle: theme.textTheme.titleMedium?.copyWith(
+                                  color: contentColor,
+                                  fontWeight: category ? FontWeight.w600 : null,
+                                  fontSize: category ? 17 : null,
+                                ),
                                 child: label,
                               ),
                             ),

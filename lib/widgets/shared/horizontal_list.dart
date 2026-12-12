@@ -20,6 +20,8 @@ import 'package:fladder/widgets/shared/focus_row.dart';
 
 class HorizontalList<T> extends ConsumerStatefulWidget {
   static const double itemSpacing = 8;
+  static const double cinematicSpacing = 14;
+  final bool cinematicShelf;
   final bool autoFocus;
   final String? label;
   final List<Widget> titleActions;
@@ -43,6 +45,7 @@ class HorizontalList<T> extends ConsumerStatefulWidget {
 
   const HorizontalList({
     this.autoFocus = false,
+    this.cinematicShelf = false,
     required this.items,
     required this.itemBuilder,
     this.onFocused,
@@ -75,7 +78,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
   final GlobalKey _firstItemKey = GlobalKey();
   final GlobalKey _listViewKey = GlobalKey();
   final ScrollController _scrollController = JmsSmoothScrollController();
-  final contentPadding = HorizontalList.itemSpacing;
+  double get contentPadding => widget.cinematicShelf ? HorizontalList.cinematicSpacing : HorizontalList.itemSpacing;
   double? contentWidth;
   double? _firstItemWidth;
   bool hasFocus = false;
@@ -301,7 +304,9 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
             ExcludeFocus(
               child: Card(
                 elevation: classic ? 5 : 0,
-                color: classic ? Theme.of(context).colorScheme.surface : Theme.of(context).colorScheme.surfaceContainerHigh,
+                color: widget.cinematicShelf
+                    ? Colors.transparent
+                    : classic ? Theme.of(context).colorScheme.surface : Theme.of(context).colorScheme.surfaceContainerHigh,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -318,7 +323,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                             },
                             icon: Icon(
                               classic ? IconsaxPlusLinear.arrow_left_1 : Icons.chevron_left,
-                              size: 20,
+                              size: widget.cinematicShelf ? 26 : 20,
                             )),
                       ),
                     if (widget.startIndex != null)
@@ -342,7 +347,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                             },
                             icon: Icon(
                               classic ? IconsaxPlusLinear.arrow_right_3 : Icons.chevron_right,
-                              size: 20,
+                              size: widget.cinematicShelf ? 26 : 20,
                             )),
                       ),
                   ],

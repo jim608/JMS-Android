@@ -2,12 +2,15 @@ import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/movie_model.dart';
+import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/screens/library_search/widgets/library_views.dart';
 import 'package:fladder/screens/library_search/widgets/suggestion_search_bar.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
+import 'package:fladder/widgets/shared/grid_focus_traveler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,6 +96,40 @@ Future<void> _openSearch(
 }
 
 void main() {
+  testWidgets('search grid uses the available pane width for both artwork and focus travel', (tester) async {
+    for (final (width, columns) in [(350.0, 2), (1150.0, 5)]) {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [librarySearchProvider(_fieldKey).overrideWith((ref) => _Search(ref))],
+          child: MaterialApp(
+            home: AdaptiveLayout(
+              data: const AdaptiveLayoutModel(
+                viewSize: ViewSize.desktop,
+                layoutMode: LayoutMode.dual,
+                inputDevice: InputDevice.pointer,
+                platform: TargetPlatform.windows,
+                isDesktop: true,
+                posterDefaults: PosterDefaults(size: 240, ratio: 0.55),
+                controller: {},
+                sideBarWidth: 0,
+                topBarHeight: 0,
+                statusBarHeight: 0,
+              ),
+              child: CustomScrollView(
+                slivers: [LibraryViews(key: _fieldKey, items: const [], groupByType: GroupBy.none, contentWidth: width)],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final grid = tester.widget<GridFocusTraveler>(find.byType(GridFocusTraveler, skipOffstage: false));
+      expect(grid.crossAxisCount, columns);
+      expect((grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount).crossAxisCount, columns);
+    }
+  });
+
+
   for (final (classic, rtl) in [(false, false), (false, true), (true, false)]) {
     testWidgets('suggestion opens once from pointer or keyboard, classic=$classic, rtl=$rtl', (tester) async {
       final selected = <String>[];

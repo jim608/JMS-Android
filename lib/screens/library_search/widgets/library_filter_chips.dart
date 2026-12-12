@@ -11,6 +11,7 @@ import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/providers/library_search_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/seerr/widgets/seerr_filter_dialogs.dart';
@@ -32,6 +33,7 @@ class LibraryFilterChips extends ConsumerStatefulWidget {
 class _LibraryFilterChipsState extends ConsumerState<LibraryFilterChips> {
   @override
   Widget build(BuildContext context) {
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final uniqueKey = widget.key ?? UniqueKey();
     final libraryProvider = ref.watch(librarySearchProvider(uniqueKey).notifier);
     final groupBy = ref.watch(librarySearchProvider(uniqueKey).select((v) => v.filters.groupBy));
@@ -197,9 +199,10 @@ class _LibraryFilterChipsState extends ConsumerState<LibraryFilterChips> {
     return FocusTraversalGroup(
       policy: ReadingOrderTraversalPolicy(),
       child: Row(
-        spacing: 4,
+        spacing: cinematic ? 8 : 4,
         children: chips.mapIndexed(
           (index, element) {
+            if (cinematic) return ClipRRect(borderRadius: BorderRadius.circular(18), child: element);
             final position = index == 0
                 ? PositionContext.first
                 : (index == chips.length - 1 ? PositionContext.last : PositionContext.middle);

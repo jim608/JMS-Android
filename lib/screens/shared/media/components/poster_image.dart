@@ -84,7 +84,7 @@ class PosterImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final radius = FladderTheme.smallShape.borderRadius;
+    final radius = cinematicShelf ? BorderRadius.circular(14) : FladderTheme.smallShape.borderRadius;
     final padding = const EdgeInsets.all(5);
     final myKey = key ?? UniqueKey();
     final isPending = ref.watch(pendingItemsProvider.select((items) => items.contains(poster.id)));
@@ -100,6 +100,7 @@ class PosterImage extends ConsumerWidget {
     return Hero(
       tag: myKey,
       child: FocusButton(
+        borderRadius: radius,
         onTap: () async {
           if (onPressed != null) {
             onPressed?.call(() async {
@@ -122,11 +123,13 @@ class PosterImage extends ConsumerWidget {
           ),
           foregroundDecoration: BoxDecoration(
             borderRadius: radius,
-            border: Border.all(width: 1, color: cinematicShelf ? colors.outlineVariant : Colors.white.withAlpha(45)),
+            border: Border.all(width: 1, color: cinematicShelf ? Colors.white12 : Colors.white.withAlpha(45)),
           ),
           child: FladderImage(
             image: _resolveImage(),
-            placeHolder: PosterPlaceholder(item: poster),
+            placeHolder: cinematicShelf
+                ? Center(child: Icon(poster.type.icon, color: colors.onSurfaceVariant, size: 34))
+                : PosterPlaceholder(item: poster),
           ),
         ),
         overlays: [
@@ -158,7 +161,8 @@ class PosterImage extends ConsumerWidget {
             showProgress: true,
             progress: poster.progress,
             itemType: poster.type,
-            progressPadding: padding,
+            progressPadding: cinematicShelf ? const EdgeInsets.all(8) : padding,
+            cinematic: cinematicShelf,
           ),
           if (inlineTitle)
             InlineTitleOverlay(
@@ -210,10 +214,7 @@ class PosterImage extends ConsumerWidget {
                 alignment: Alignment.center,
                 child: IconButton.filledTonal(
                   onPressed: () => playVideo?.call(false),
-                  icon: const Icon(
-                    IconsaxPlusBold.play,
-                    size: 32,
-                  ),
+                  icon: Icon(cinematicShelf ? Icons.play_arrow_rounded : IconsaxPlusBold.play, size: 32),
                 ),
               ),
             Align(

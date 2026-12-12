@@ -53,19 +53,36 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final foreground = switch ((classic, widget.selected)) {
-      (false, true) => colors.onPrimaryContainer,
-      (false, false) => colors.onSurfaceVariant,
-      (true, true) => widget.expanded ? colors.onPrimary : colors.primary,
-      (true, false) => colors.onSurface.withValues(alpha: 0.45),
+    final reverse = cinematic && widget.selected && widget.horizontal;
+    final foreground = switch ((cinematic, classic, widget.selected)) {
+      (true, _, true) => reverse ? colors.surface : colors.onSurface,
+      (true, _, false) => colors.onSurface.withValues(alpha: onHover || hasFocus ? 1 : 0.72),
+      (_, false, true) => colors.onPrimaryContainer,
+      (_, false, false) => colors.onSurfaceVariant,
+      (_, true, true) => widget.expanded ? colors.onPrimary : colors.primary,
+      (_, true, false) => colors.onSurface.withValues(alpha: 0.45),
     };
     final isFocused = onHover || hasFocus;
-    final background = widget.selected && (!classic || widget.expanded)
-        ? (classic ? colors.primary : colors.primaryContainer)
-        : colors.primary.withAlpha(isFocused ? 25 : 0);
-    final radius = BorderRadius.circular(cinematic ? 22 : (classic ? 16 : 12));
+    final background = switch ((cinematic, widget.selected)) {
+      (true, _) => reverse ? colors.onSurface : colors.onSurface.withAlpha(isFocused ? 32 : 0),
+      (false, true) when !classic || widget.expanded => classic ? colors.primary : colors.primaryContainer,
+      _ => colors.primary.withAlpha(isFocused ? 25 : 0),
+    };
+    final radius = BorderRadius.circular(cinematic ? 26 : (classic ? 16 : 12));
+    final icon = widget.customIcon ??
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            AnimatedSwitcher(
+              duration: widget.duration,
+              child: widget.selected ? widget.selectedIcon : widget.icon,
+            ),
+            if (widget.badge != null && !widget.expanded)
+              Transform.translate(offset: const Offset(8, -8), child: widget.badge),
+          ],
+        );
     final button = Padding(
-      padding: EdgeInsets.symmetric(horizontal: widget.horizontal ? 6 : 0),
+      padding: EdgeInsets.symmetric(horizontal: widget.horizontal ? (cinematic ? 10 : 6) : 0),
       child: InkWell(
         borderRadius: classic ? null : radius,
         focusNode: widget.navFocusNode ? navBarNode : null,
@@ -84,7 +101,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
             border: Border.all(
               width: cinematic ? 2.0 : 3.0,
               strokeAlign: BorderSide.strokeAlignInside,
-              color: (cinematic ? colors.onSurface : colors.primary).withValues(
+              color: (cinematic ? foreground : colors.primary).withValues(
                 alpha: (classic ? isFocused : hasFocus) ? 1 : 0,
               ),
             ),
@@ -93,54 +110,47 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
             style: (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
               color: foreground,
               fontWeight: !classic && widget.selected ? FontWeight.w700 : null,
+              fontSize: cinematic ? 15 : null,
             ),
             child: IconTheme(
               data: IconThemeData(
                 color: foreground,
-                size: 24,
+                size: cinematic && widget.horizontal ? 22 : 24,
               ),
               child: ExcludeFocusTraversal(
                 child: widget.horizontal
                     ? Padding(
-                        padding: widget.customIcon != null
-                            ? EdgeInsetsGeometry.zero
-                            : const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+                        padding: cinematic
+                            ? EdgeInsets.symmetric(horizontal: widget.expanded ? 12 : 0)
+                            : widget.customIcon != null
+                                ? EdgeInsetsGeometry.zero
+                                : const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
                         child: SizedBox(
-                          height: widget.customIcon != null ? 60 : 35,
+                          height: cinematic ? 44 : (widget.customIcon != null ? 60 : 35),
                           child: Row(
                             spacing: 4,
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 250),
-                                height: widget.selected ? (classic ? 16 : 20) : 0,
-                                margin: const EdgeInsets.only(top: 1.5),
-                                width: classic ? 6 : 3,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(8),
-                                  color: colors.primary.withValues(
-                                    alpha: widget.selected && (!classic || !widget.expanded) ? 1 : 0,
+                              if (!cinematic)
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 250),
+                                  height: widget.selected ? (classic ? 16 : 20) : 0,
+                                  margin: const EdgeInsets.only(top: 1.5),
+                                  width: classic ? 6 : 3,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(8),
+                                    color: colors.primary.withValues(
+                                      alpha: widget.selected && (!classic || !widget.expanded) ? 1 : 0,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              widget.customIcon ??
-                                  Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      AnimatedSwitcher(
-                                        duration: widget.duration,
-                                        child: widget.selected ? widget.selectedIcon : widget.icon,
-                                      ),
-                                      if (widget.badge != null && !widget.expanded)
-                                        Transform.translate(
-                                          offset: const Offset(8, -8),
-                                          child: widget.badge,
-                                        ),
-                                    ],
-                                  ),
-                              const SizedBox(width: 6),
-                              if (widget.horizontal && widget.expanded) ...[
+                              if (cinematic && widget.customIcon != null)
+                                SizedBox.square(dimension: 36, child: icon)
+                              else
+                                icon,
+                              if (!cinematic || widget.expanded) const SizedBox(width: 6),
+                              if (widget.expanded) ...[
                                 if (widget.label != null)
                                   Expanded(
                                     child: ConstrainedBox(
@@ -175,42 +185,36 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                         ),
                       )
                     : Padding(
-                        padding: widget.customIcon != null ? EdgeInsetsGeometry.zero : const EdgeInsets.all(8),
+                        padding: cinematic || widget.customIcon != null ? EdgeInsets.zero : const EdgeInsets.all(8),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Row(
-                              spacing: 8,
-                              children: [
-                                widget.customIcon ??
-                                    Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        AnimatedSwitcher(
-                                          duration: widget.duration,
-                                          child: widget.selected ? widget.selectedIcon : widget.icon,
-                                        ),
-                                        if (widget.badge != null && !widget.expanded)
-                                          Transform.translate(
-                                            offset: const Offset(8, -8),
-                                            child: widget.badge,
-                                          ),
-                                      ],
+                            icon,
+                            if (cinematic && widget.label != null)
+                              Flexible(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(2, 3, 2, 0),
+                                  child: ExcludeSemantics(
+                                    child: Text(
+                                      widget.label!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 11, height: 1.2),
                                     ),
-                                if (widget.label != null && widget.horizontal && widget.expanded)
-                                  Flexible(child: Text(widget.label!))
-                              ],
-                            ),
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              margin: EdgeInsets.only(top: widget.selected ? 4 : 0),
-                              height: widget.selected ? 6 : 0,
-                              width: widget.selected ? 14 : 0,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8),
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: widget.selected ? 1 : 0),
+                                  ),
+                                ),
+                              )
+                            else
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                margin: EdgeInsets.only(top: widget.selected ? 4 : 0),
+                                height: widget.selected ? 6 : 0,
+                                width: widget.selected ? 14 : 0,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  color: colors.primary.withValues(alpha: widget.selected ? 1 : 0),
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),

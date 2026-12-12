@@ -12,12 +12,20 @@ class NestedBottomAppBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final colors = Theme.of(context).colorScheme;
+    if (cinematic) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: Border(top: BorderSide(color: colors.onSurface.withValues(alpha: 0.1), width: 0.5)),
+        ),
+        child: SafeArea(top: false, child: child),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.all(8.0).copyWith(bottom: MediaQuery.paddingOf(context).bottom + 8),
       child: Container(
         decoration: BoxDecoration(
           color: colors.surfaceContainerLow.withValues(alpha: 0.965),
-          border: cinematic ? Border.all(color: colors.outlineVariant) : null,
           borderRadius: BorderRadiusDirectional.circular(24),
         ),
         child: Padding(

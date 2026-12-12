@@ -43,6 +43,7 @@ Future<void> _mount(
   bool rtl = false,
   bool denyPlayback = false,
   bool reduceMotion = false,
+  double sideBarWidth = 0,
   SharedPreferences? preferences,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -115,7 +116,7 @@ Future<void> _mount(
                     isDesktop: desktop,
                     posterDefaults: const PosterDefaults(size: 240, ratio: 0.55),
                     controller: const {},
-                    sideBarWidth: 0,
+                    sideBarWidth: sideBarWidth,
                     topBarHeight: 0,
                     statusBarHeight: 0,
                   ),
@@ -164,9 +165,9 @@ void main() {
     final feature = tester.getRect(find.byType(PageView));
     final artwork = tester.getRect(find.byType(FladderImage));
     expect(artwork, feature);
-    expect(feature.height, closeTo(800 * 0.618, 1));
+    expect(feature.height, closeTo(800 * 0.625, 1));
     final title = find.text(_title);
-    expect(tester.widget<Text>(title).style?.fontFamily, 'serif');
+    expect(tester.widget<Text>(title).style?.fontWeight, FontWeight.w800);
     expect(tester.getTopLeft(title).dx, closeTo(1280 * 0.051, 1));
     final context = tester.element(find.byType(HomeBannerWidget));
     expect(find.text(context.localized.showDetails).hitTestable(), findsOneWidget);
@@ -174,16 +175,28 @@ void main() {
     expect(tester.widgetList<FocusButton>(find.byType(FocusButton)).every((button) => !button.autoFocus), isTrue);
   });
 
+  testWidgets('a wide hero extends under the sidebar and keeps its caption in the content area', (tester) async {
+    await _mount(tester, const Size(1366, 768), sideBarWidth: 210, count: 18);
+    final viewport = tester.getRect(find.byType(PageView));
+    expect(viewport.left, 0);
+    expect(viewport.width, 1366);
+    expect(tester.getRect(find.text(_title)).left, closeTo(210 + (1366 - 210) * .051, 1));
+    final context = tester.element(find.byType(HomeBannerWidget));
+    final strings = MaterialLocalizations.of(context);
+    expect(find.bySemanticsLabel(strings.tabLabel(tabIndex: 1, tabCount: 18)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a restricted account sees the details action and pages without motion', (tester) async {
     await _mount(tester, const Size(390, 844), count: 2, denyPlayback: true, reduceMotion: true);
     expect(find.byType(MediaPlayButton), findsNothing);
     final context = tester.element(find.byType(HomeBannerWidget));
-    expect(find.text(context.localized.showDetails).hitTestable(), findsOneWidget);
+    expect(find.byTooltip(context.localized.showDetails).hitTestable(), findsOneWidget);
     final image = tester.widgetList<FladderImage>(find.byType(FladderImage)).first;
     expect(image.frameBuilder, isNotNull);
     await tester.tap(find.byTooltip(MaterialLocalizations.of(context).nextPageTooltip));
     await tester.pump();
-    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.bySemanticsLabel(MaterialLocalizations.of(context).tabLabel(tabIndex: 2, tabCount: 2)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -228,9 +241,9 @@ void main() {
 
       await _mount(tester, size, count: 3, rtl: rtl);
       IconButton previousButton() => tester.widget(find.ancestor(of: previous, matching: find.byType(IconButton)));
-      TextButton nextButton() => tester.widget(find.descendant(of: next, matching: find.byType(TextButton)));
+      IconButton nextButton() => tester.widget(find.ancestor(of: next, matching: find.byType(IconButton)));
       void expectPage(int number) {
-        expect(find.text('${l10n.formatDecimal(number)} / ${l10n.formatDecimal(3)}'), findsOneWidget);
+        expect(find.text('${l10n.formatDecimal(number)} / ${l10n.formatDecimal(3)}'), findsNothing);
         expect(find.bySemanticsLabel(l10n.tabLabel(tabIndex: number, tabCount: 3)), findsOneWidget);
       }
 
@@ -238,8 +251,8 @@ void main() {
       expect(previousButton().onPressed, isNull);
       final scroll = find.descendant(of: find.byType(HomeBannerWidget), matching: find.byType(Scrollable));
       final position = tester.state<ScrollableState>(scroll).position;
-      expect(tester.getRect(next).top, greaterThanOrEqualTo(tester.getRect(scroll).bottom));
-      expect(find.descendant(of: next, matching: find.text(_nextTitle)), findsOneWidget);
+      expect(tester.getRect(scroll).contains(tester.getCenter(next)), isTrue);
+      expect(find.descendant(of: next, matching: find.text(_nextTitle)), findsNothing);
       expect(_featureAction(context.localized.playLabel), findsNothing);
       await tester.tap(next);
       await tester.pumpAndSettle();
@@ -269,17 +282,20 @@ void main() {
     });
   }
 
-  testWidgets('the film navigation fits below the artwork with large RTL text', (tester) async {
+  testWidgets('the compact pager remains inside the artwork and below actions with large RTL text', (tester) async {
     await _mount(tester, const Size(320, 568), count: 3, rtl: true, scale: 2);
     final context = tester.element(find.byType(HomeBannerWidget));
     final strings = MaterialLocalizations.of(context);
     final next = find.byTooltip(strings.nextPageTooltip);
     final previous = find.byTooltip(strings.previousPageTooltip);
     final card = tester.getRect(find.byType(PageView));
-    expect(tester.getRect(next).top, greaterThanOrEqualTo(card.bottom));
+    expect(tester.getRect(next).bottom, lessThanOrEqualTo(card.bottom));
+    expect(
+      tester.getRect(next).top,
+      greaterThanOrEqualTo(tester.getRect(find.byTooltip(context.localized.showDetails)).bottom),
+    );
     expect(tester.getRect(next).right, lessThan(tester.getRect(previous).left));
-    final count = find.text('1 / 3');
-    expect(tester.getRect(count).left - tester.getRect(next).right, greaterThanOrEqualTo(8));
+    expect(find.bySemanticsLabel(strings.tabLabel(tabIndex: 1, tabCount: 3)), findsOneWidget);
     expect(tester.getRect(next).height, greaterThanOrEqualTo(48));
     expect(tester.takeException(), isNull);
   });

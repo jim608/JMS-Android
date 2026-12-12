@@ -47,6 +47,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cinematic = OverviewHeader.useCinematic(context, ref);
     final details = ref.watch(providerId);
     final wrapAlignment =
         AdaptiveLayout.viewSizeOf(context) != ViewSize.phone ? WrapAlignment.start : WrapAlignment.center;
@@ -75,11 +76,13 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
       content: (detailsContext, padding) => details != null
           ? [
               OverviewHeader(
+                cinematic: cinematic,
                 hasBackdrop: details.images?.hasBackdrop == true,
                 name: details.name,
                 image: details.images,
                 mainButton: currentEpisode != null
                     ? MediaPlayButton(
+                        cinematic: cinematic,
                         wrapLabel: true,
                         item: currentEpisode,
                         onPressed: (restart) async {
@@ -176,6 +179,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                   padding: padding,
                   child: Builder(builder: (context) {
                     return ExpandingText(
+                      showTitle: !cinematic,
                       text: details.overview.summary,
                       onFocusChange: (onFocus) {
                         if (onFocus) {
@@ -225,6 +229,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     specialFeatures: details.specialFeatures ?? []),
               if (details.related.isNotEmpty)
                 PosterRow(
+                  adaptiveCinematic: cinematic,
                   posters: details.related,
                   contentPadding: padding,
                   label: detailsContext.localized.related,

@@ -11,6 +11,7 @@ class EnumBox<T> extends StatelessWidget {
   final String? current;
   final Widget? currentWidget;
   final bool autoFocus;
+  final bool borderless;
   final List<ItemAction> Function(BuildContext context) itemBuilder;
   final Function(bool focused)? onFocusChanged;
 
@@ -18,6 +19,7 @@ class EnumBox<T> extends StatelessWidget {
     this.current,
     this.currentWidget,
     this.autoFocus = false,
+    this.borderless = false,
     required this.itemBuilder,
     this.onFocusChanged,
     super.key,
@@ -27,7 +29,7 @@ class EnumBox<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textStyle = Theme.of(context).textTheme.titleMedium;
-    const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
+    final padding = EdgeInsets.symmetric(horizontal: borderless ? 6 : 12, vertical: 6);
     final itemList = itemBuilder(context);
     final useBottomSheet = AdaptiveLayout.inputDeviceOf(context) != InputDevice.pointer;
 
@@ -56,10 +58,11 @@ class EnumBox<T> extends StatelessWidget {
                     )
                   : Text(current ?? "", textAlign: TextAlign.start),
             ),
-            const SizedBox(width: 6),
+            if (!borderless) const SizedBox(width: 6),
             if (itemList.length > 1)
               Icon(
                 Icons.keyboard_arrow_down,
+                size: borderless ? 18 : null,
                 color: Theme.of(context).colorScheme.onPrimaryContainer,
               )
           ],
@@ -75,13 +78,17 @@ class EnumBox<T> extends StatelessWidget {
     );
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer.withAlpha(hasMultipleItems ? 255 : 100),
+        color: borderless
+            ? null
+            : Theme.of(context).colorScheme.primaryContainer.withAlpha(hasMultipleItems ? 255 : 100),
         borderRadius: borderRadius,
-        border: BoxBorder.all(
-          color: Theme.of(context).colorScheme.primaryContainer,
-          strokeAlign: BorderSide.strokeAlignInside,
-          width: 1,
-        ),
+        border: borderless
+            ? null
+            : BoxBorder.all(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                strokeAlign: BorderSide.strokeAlignInside,
+                width: 1,
+              ),
       ),
       clipBehavior: Clip.hardEdge,
       child: useBottomSheet

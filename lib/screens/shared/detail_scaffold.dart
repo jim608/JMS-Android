@@ -176,15 +176,17 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
     final darkCinematic = cinematic && chrome.brightness == Brightness.dark;
     final horizontalBasePadding = size.width / 25;
     final safeArea = MediaQuery.paddingOf(context);
-    final backGroundColor = (darkCinematic ? JmsCinematicStyle.panelColor : chrome.surface).withValues(alpha: 0.8);
+    final backGroundColor = darkCinematic ? const Color(0x80000000) : chrome.surface.withValues(alpha: 0.8);
+    final immersiveArt = darkCinematic && !widget.posterFillsContent;
+    final artHeight = immersiveArt ? size.height * (wideCinematic ? .9 : .68) : size.height;
     final minHeight = 450.0.clamp(0, size.height).toDouble();
     final maxHeight = size.height - 10;
     final sideBarPadding = AdaptiveLayout.of(context).sideBarWidth;
     final topBarPadding = AdaptiveLayout.of(context).topBarHeight;
     final directionalSidePadding =
         EdgeInsetsDirectional.only(start: sideBarPadding);
-    final horizontalPadding = wideCinematic ? JmsCinematicStyle.contentInset(size.width) : 16.0;
-    final contentPadding = wideCinematic
+    final horizontalPadding = wideCinematic || darkCinematic ? JmsCinematicStyle.contentInset(size.width) : 16.0;
+    final contentPadding = wideCinematic || darkCinematic
         ? EdgeInsets.only(
             left: safeArea.left + horizontalPadding + (isRtl ? 0 : sideBarPadding),
             right: safeArea.right + horizontalPadding + (isRtl ? sideBarPadding : 0),
@@ -198,9 +200,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
         .add(EdgeInsets.only(top: topBarPadding))
         .add(EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12));
 
-    return ThemeOverwrite(
-      color: dominantColor,
-      child: (context) => PullToRefresh(
+    Widget buildContent(BuildContext context) => PullToRefresh(
         onRefresh: () async {
           await widget.onRefresh?.call();
           if (mounted) {
@@ -226,14 +226,14 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                   child: Stack(
                     children: [
                       SizedBox(
-                        height: maxHeight,
+                        height: immersiveArt ? artHeight : maxHeight,
                         width: size.width,
                         child: FladderImage(
                           image: backgroundImage,
-                          blurOnly: !widget.posterFillsContent,
+                          blurOnly: !widget.posterFillsContent && !immersiveArt,
                         ),
                       ),
-                      if (backgroundImage != null && !widget.posterFillsContent)
+                      if (backgroundImage != null && !widget.posterFillsContent && !immersiveArt)
                         Align(
                           alignment: Alignment.topCenter,
                           child: Padding(
@@ -276,13 +276,29 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                             ),
                           ),
                         ),
+                      if (immersiveArt && wideCinematic)
+                        SizedBox(
+                          width: size.width,
+                          height: artHeight,
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: AlignmentDirectional.centerStart,
+                                end: AlignmentDirectional.centerEnd,
+                                stops: [0, .6, 1],
+                                colors: [Color(0xA608090B), Color(0x1808090B), Color(0x0008090B)],
+                              ),
+                            ),
+                          ),
+                        ),
                       Container(
                         width: double.infinity,
-                        height: maxHeight + 10,
+                        height: artHeight,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
+                            stops: immersiveArt ? const [0, .3, .68, 1] : null,
                             colors: widget.posterFillsContent
                                 ? [
                                     Theme.of(context)
@@ -300,9 +316,9 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                   ]
                                 : darkCinematic
                                     ? [
-                                        JmsCinematicStyle.canvasColor.withValues(alpha: 0.18),
-                                        JmsCinematicStyle.canvasColor.withValues(alpha: 0.46),
-                                        JmsCinematicStyle.canvasColor.withValues(alpha: 0.84),
+                                        JmsCinematicStyle.canvasColor.withValues(alpha: .16),
+                                        JmsCinematicStyle.canvasColor.withValues(alpha: .04),
+                                        JmsCinematicStyle.canvasColor.withValues(alpha: wideCinematic ? .53 : .70),
                                         JmsCinematicStyle.canvasColor,
                                       ]
                                     : [
@@ -386,8 +402,9 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                           child: Container(
                             decoration: BoxDecoration(
                                 color: backGroundColor,
-                                borderRadius:
-                                    FladderTheme.defaultShape.borderRadius),
+                                borderRadius: darkCinematic
+                                    ? BorderRadius.circular(28)
+                                    : FladderTheme.defaultShape.borderRadius),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -514,7 +531,13 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
             ],
           ),
         ),
-      ),
+      );
+
+    return ThemeOverwrite(
+      color: dominantColor,
+      child: (context) => darkCinematic
+          ? Theme(data: JmsCinematicStyle.theme(Theme.of(context)), child: Builder(builder: buildContent))
+          : buildContent(context),
     );
   }
 }

@@ -13,6 +13,7 @@ import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/playlist_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/screens/settings/filters/filters_dialog_popup.dart';
 import 'package:fladder/theme.dart';
@@ -48,6 +49,7 @@ class SideNavigationButtons extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final expandedSideBar = ref.watch(clientSettingsProvider.select((value) => value.expandSideBar));
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final views = ref.watch(viewsProvider.select((value) => value.views));
     final usePostersForLibrary = ref.watch(clientSettingsProvider.select((value) => value.usePosterForLibrary));
     final musicDashboard = ref.watch(musicDashboardModeProvider);
@@ -106,7 +108,7 @@ class SideNavigationButtons extends ConsumerWidget {
       ]
     ];
 
-    final overFlowItems = [
+    late final overFlowItems = [
       ...filters,
       ...(musicDashboard
           ? [...MusicLibraryItem.fromViews(context, views, expandedSideBar, ref), ...playLists.keys]
@@ -118,7 +120,7 @@ class SideNavigationButtons extends ConsumerWidget {
       children: [
         ...destinations.mapIndexed(
           (index, destination) => CustomTooltip(
-            tooltipContent: expandedSideBar
+            tooltipContent: shouldExpand
                 ? null
                 : Card(
                     child: Padding(
@@ -138,13 +140,14 @@ class SideNavigationButtons extends ConsumerWidget {
             ),
           ),
         ),
+        if (cinematic) const Divider(height: 24, indent: 20, endIndent: 20, thickness: 0.5),
         SyncPlayNavigationButton(
           expanded: shouldExpand,
           tooltipPosition: tooltipPosition,
         ),
         RemoteControlEntry(expanded: shouldExpand),
         if (largeBar) ...[
-          if (useOverflow)
+          if (useOverflow && !cinematic)
             Flexible(
               child: SimpleOverflowWidget(
                 axis: Axis.vertical,
@@ -275,9 +278,10 @@ class SideNavigationButtons extends ConsumerWidget {
         ]
       ],
     );
-    if (largeBar) return content;
+    if (largeBar && (!cinematic || !useOverflow)) return content;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
+        primary: false,
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
           child: content,

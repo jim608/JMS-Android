@@ -60,6 +60,7 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
   @override
   Widget build(BuildContext context) {
     final classic = ref.watch(classicInterfaceProvider);
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final useScreenWidth = !classic && MediaQuery.sizeOf(context).width < 600;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -72,7 +73,10 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
       }
     });
     return Container(
-      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLow),
+      decoration: BoxDecoration(
+        color: cinematic ? colors.surfaceContainerHigh : colors.surfaceContainerLow,
+        borderRadius: cinematic ? BorderRadius.circular(18) : null,
+      ),
       child: TypeAheadField<ItemBaseModel>(
         debounceDuration: widget.debounceDuration,
         constrainWidth: !useScreenWidth,
@@ -101,6 +105,7 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
               ),
         builder: (context, controller, focusNode) => OutlinedTextField(
           focusNode: focusNode,
+          style: cinematic ? theme.textTheme.titleMedium?.copyWith(fontSize: 18) : null,
           autoFocus: widget.autoFocus,
           controller: controller,
           textInputAction: TextInputAction.search,
@@ -127,7 +132,8 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
           decoration: InputDecoration(
             hintText: widget.title ?? "${context.localized.search}...",
             prefixIcon: const Icon(IconsaxPlusLinear.search_normal),
-            contentPadding: const EdgeInsets.only(top: 13),
+            contentPadding: cinematic ? const EdgeInsets.symmetric(vertical: 14) : const EdgeInsets.only(top: 13),
+            filled: cinematic ? false : null,
             suffixIcon: controller.text.isNotEmpty
                 ? IconButton(
                     tooltip: context.localized.clear,

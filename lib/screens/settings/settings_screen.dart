@@ -17,12 +17,12 @@ import 'package:fladder/screens/settings/settings_list_tile.dart';
 import 'package:fladder/screens/settings/settings_scaffold.dart';
 import 'package:fladder/screens/shared/default_alert_dialog.dart';
 import 'package:fladder/screens/shared/fladder_icon.dart';
+import 'package:fladder/screens/shared/user_icon.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/jms_smooth_scroll.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/theme_extensions.dart';
 import 'package:fladder/util/window_actions.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/widgets/shared/tab_back_gesture.dart';
 
 @RoutePage()
@@ -55,8 +55,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
               ? Card(
                   elevation: 0,
-                  shape: cinematic ? _paneShape(context) : null,
-                  clipBehavior: cinematic ? Clip.antiAlias : null,
+                  margin: cinematic ? EdgeInsets.zero : null,
+                  shape: cinematic ? const RoundedRectangleBorder() : null,
                   child: Stack(
                     children: [
                       _leftPane(context, classic, cinematic),
@@ -76,26 +76,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       child: content,
                     );
                     return Row(
-                      spacing: cinematic ? 16 : 0,
+                      spacing: cinematic ? 1 : 0,
                       mainAxisSize: MainAxisSize.max,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SizedBox(
                           width: classic
                               ? categoryWidth
-                              : categoryWidth.clamp(0.0, AdaptiveLayout.of(context).sideBarWidth + 336),
+                              : categoryWidth.clamp(0.0, AdaptiveLayout.of(context).sideBarWidth + (cinematic ? 352 : 336)),
                           child: _leftPane(context, classic, cinematic),
                         ),
-                        Expanded(
-                          child: cinematic
-                              ? Material(
-                                  type: MaterialType.transparency,
-                                  shape: _paneShape(context),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: page,
-                                )
-                              : page,
-                        ),
+                        Expanded(child: page),
                       ],
                     );
                   },
@@ -104,15 +95,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       },
     );
   }
-
-  ShapeBorder _paneShape(BuildContext context) => RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: Theme.brightnessOf(context) == Brightness.dark
-              ? JmsCinematicStyle.panelBorderColor
-              : context.colors.outlineVariant,
-        ),
-      );
 
   void _selectDefaultDesktopTab(BuildContext context) {
     if (AdaptiveLayout.layoutModeOf(context) != LayoutMode.dual || context.tabsRouter.activeIndex != 0) return;
@@ -144,7 +126,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Widget _leftPane(BuildContext context, bool classic, bool cinematic) {
-    final framed = cinematic && AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual;
+    final single = AdaptiveLayout.layoutModeOf(context) == LayoutMode.single;
+    final user = cinematic ? ref.watch(userProvider) : null;
     void navigateTo(PageRouteInfo route) => context.tabsRouter.navigate(route);
 
     bool containsRoute(PageRouteInfo route) =>
@@ -190,6 +173,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         trailing: categoryIndicator(selected),
         autoFocus: autoFocus,
         selected: selected,
+        category: cinematic,
         onTap: () => navigateTo(route),
       );
       return classic
@@ -238,16 +222,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Padding(
       padding: EdgeInsetsDirectional.only(start: AdaptiveLayout.of(context).sideBarWidth),
       child: Material(
-        type: framed ? MaterialType.card : MaterialType.canvas,
-        color: cinematic ? context.colors.surfaceContainerLow : context.colors.surface,
-        shape: framed ? _paneShape(context) : null,
-        clipBehavior: framed ? Clip.antiAlias : Clip.none,
+        color: context.colors.surface,
         child: SettingsScaffold(
           label: context.localized.settings,
           scrollController: scrollController,
           showBackButtonNested: AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad,
-          showUserIcon: true,
+          showUserIcon: !cinematic,
+          categoryPane: cinematic,
           items: [
+            if (user != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 22),
+                child: Row(
+                  spacing: 16,
+                  children: [
+                    SizedBox.square(
+                      dimension: single ? 64 : 52,
+                      child: UserIcon(user: user, cornerRadius: 100, labelStyle: Theme.of(context).textTheme.titleLarge),
+                    ),
+                    Expanded(
+                      child: Text(
+                        user.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (hasNewUpdate && newRelease != null) ...[
               Card(
                 color: context.colors.secondaryContainer,
@@ -260,9 +263,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 8),
             ],
-            if (cinematic)
-              ...categories
-            else if (classic) ...[
+            if (cinematic) ...[
+              if (single)
+                Material(
+                  color: context.colors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(children: categories),
+                )
+              else
+                ...categories,
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                child: Divider(height: 1),
+              ),
+            ] else if (classic) ...[
               ...categories,
               const FractionallySizedBox(widthFactor: 0.25, child: Divider()),
             ] else

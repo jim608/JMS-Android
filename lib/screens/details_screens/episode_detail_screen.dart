@@ -46,6 +46,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cinematic = OverviewHeader.useCinematic(context, ref);
     final details = ref.watch(providerInstance);
     final seasonDetails = details.series;
     final episodeDetails = details.episode;
@@ -77,11 +78,13 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
       content: (detailsContext, padding) => seasonDetails != null && episodeDetails != null
           ? [
               OverviewHeader(
+                cinematic: cinematic,
                 hasBackdrop: backdropImages?.hasBackdrop == true,
                 name: details.series?.name ?? "",
                 image: seasonDetails.images,
                 mainButton: episodeDetails.playAble
                     ? MediaPlayButton(
+                        cinematic: cinematic,
                         wrapLabel: true,
                         item: episodeDetails,
                         onPressed: (restart) async {
@@ -181,6 +184,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
               ),
               if (episodeDetails.overview.summary.isNotEmpty == true)
                 ExpandingText(
+                  showTitle: !cinematic,
                   text: episodeDetails.overview.summary,
                 ).padding(padding),
               if (episodeDetails.chapters.isNotEmpty)

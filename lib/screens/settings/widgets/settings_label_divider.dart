@@ -11,15 +11,17 @@ class SettingsLabelDivider extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final classic = ref.watch(classicInterfaceProvider);
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final theme = Theme.of(context);
     return Semantics(
       header: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: cinematic ? 6 : 16, vertical: 8),
         child: Text(
           label,
           style: (classic ? theme.textTheme.titleMedium : theme.textTheme.titleLarge)?.copyWith(
             fontWeight: FontWeight.bold,
+            fontSize: cinematic ? 19 : null,
             color: classic ? theme.colorScheme.primary : theme.colorScheme.onSurface,
           ),
         ),

@@ -67,6 +67,7 @@ class PosterRow extends ConsumerWidget {
               : null);
       return HorizontalList(
         contentPadding: contentPadding,
+        cinematicShelf: artworkRatio != null,
         label: label,
         autoFocus: autoFocus,
         onLabelClick: onLabelClick,
@@ -112,14 +113,14 @@ class PosterRow extends ConsumerWidget {
         if (!constraints.hasBoundedWidth) return shelf();
         final available = constraints.maxWidth - contentPadding.horizontal;
         final wide = available >= 720;
-        final cards = wide ? 4.0 : (available >= 500 ? 3.0 : 2.4);
-        final width = math.max(1.0, (available - HorizontalList.itemSpacing * (cards - 1)) / cards * posterSize);
-        final artworkRatio = wide && prefersLandscape ? 16 / 9 : dominantRatio;
+        final cards = wide ? 4.0 : (available >= 500 ? 2.6 : (prefersLandscape ? 1.65 : 2.4));
+        final width = math.max(1.0, (available - HorizontalList.cinematicSpacing * (cards - 1)) / cards * posterSize);
+        final artworkRatio = prefersLandscape ? 16 / 9 : dominantRatio;
         final text = Theme.of(context).textTheme;
         final scale = MediaQuery.textScalerOf(context);
         final title = scale.scale(text.titleMedium?.fontSize ?? 16) * 1.22;
-        final caption = scale.scale(text.bodySmall?.fontSize ?? 12) * 1.35;
-        final height = width / artworkRatio + 8 + math.max(2 * title + caption, title + 2 * caption);
+        final caption = scale.scale(text.bodyMedium?.fontSize ?? 14) * 1.35;
+        final height = width / artworkRatio + 11 + math.max(2 * title + caption, title + 2 * caption);
         return shelf(width: width, height: height, artworkRatio: artworkRatio);
       },
     );

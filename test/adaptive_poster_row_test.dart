@@ -101,7 +101,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('compact cinematic shelves retain portrait art and horizontal touch scrolling', (tester) async {
+  testWidgets('compact cinematic shelves show landscape video cards and support horizontal touch scrolling', (tester) async {
     await mountShelf(
       tester,
       size: const Size(390, 700),
@@ -110,10 +110,10 @@ void main() {
       textScale: 2,
     );
     final artwork = find.byType(PosterImage);
-    expect(tester.getSize(artwork.first).aspectRatio, closeTo(.55, .001));
-    expect(tester.getRect(artwork.at(1)).right, lessThan(390));
-    expect(tester.getRect(artwork.at(2)).right, greaterThan(390));
-    await tester.dragFrom(tester.getCenter(artwork.at(1)), const Offset(-220, 0));
+    expect(tester.getSize(artwork.first).aspectRatio, closeTo(16 / 9, .001));
+    expect(tester.getRect(artwork.at(1)).left, lessThan(390));
+    expect(tester.getRect(artwork.at(1)).right, greaterThan(390));
+    await tester.dragFrom(tester.getCenter(artwork.first), const Offset(-220, 0));
     await tester.pumpAndSettle();
     expect(shelfScrollPosition(tester).pixels, greaterThan(0));
     expect(tester.takeException(), isNull);

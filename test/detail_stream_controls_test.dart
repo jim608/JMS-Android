@@ -13,8 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  for (final classic in [false, true]) {
-    testWidgets('detail stream choices stay usable on a narrow screen, classic=$classic', (tester) async {
+  for (final (classic, cinematic) in [(false, false), (true, false), (false, true)]) {
+    testWidgets('detail stream choices stay usable on 320px, classic=$classic cinematic=$cinematic', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 850);
       addTearDown(tester.view.reset);
@@ -46,6 +46,7 @@ void main() {
         ProviderScope(
           overrides: [classicInterfaceProvider.overrideWithValue(classic)],
           child: MaterialApp(
+            theme: cinematic ? ThemeData.dark() : null,
             locale: locale,
             supportedLocales: const [locale],
             localizationsDelegates: FladderLocalizations.localizationsDelegates,
@@ -73,6 +74,7 @@ void main() {
                   StatefulBuilder(
                     builder: (context, setState) => OverviewHeader(
                       name: '曙光',
+                      cinematic: cinematic,
                       minHeight: 0,
                       mediaStreamHelper: MediaStreamHelper(
                         mediaStream: streams,
@@ -90,7 +92,11 @@ void main() {
       final options = find.byWidgetPredicate((widget) => widget is EnumBox);
       final labels = tester.element(find.byType(OverviewHeader)).localized;
       expect(options, findsNWidgets(3));
-      expect(find.text(labels.subtitles), classic ? findsNothing : findsOneWidget);
+      if (cinematic) {
+        expect(find.byTooltip(labels.subtitles), findsOneWidget);
+      } else {
+        expect(find.text(labels.subtitles), classic ? findsNothing : findsOneWidget);
+      }
       final rects = [for (final option in options.evaluate()) tester.getRect(find.byWidget(option.widget))];
       expect(rects.last.top, greaterThan(rects.first.top));
       for (final rect in rects) {

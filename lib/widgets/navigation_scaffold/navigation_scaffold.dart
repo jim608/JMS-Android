@@ -118,9 +118,11 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         : null;
 
     Widget buildMainScaffold(BuildContext scaffoldContext) {
-      final searchInHeader = cinematic &&
-          currentTab == HomeTabs.dashboard &&
-          AdaptiveLayout.viewSizeOf(scaffoldContext) == ViewSize.phone;
+      final viewSize = AdaptiveLayout.viewSizeOf(scaffoldContext);
+      final phone = viewSize == ViewSize.phone;
+      final dockedTabs = cinematic && phone && isHomeScreen && !showAudioFullScreen;
+      final actionInNavigation = cinematic &&
+          (phone ? currentTab == HomeTabs.dashboard : viewSize != ViewSize.television);
       final scaffold = Scaffold(
         key: _key,
         appBar: fullScreenChildRoute ||
@@ -132,37 +134,40 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
               ),
         extendBodyBehindAppBar: true,
         resizeToAvoidBottomInset: false,
-        extendBody: true,
-        floatingActionButton: !searchInHeader &&
+        extendBody: !dockedTabs,
+        floatingActionButton: !actionInNavigation &&
                 !showAudioFullScreen &&
                 AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single &&
                 isHomeScreen
             ? widget.destinations.elementAtOrNull(currentIndex)?.floatingActionButton?.normal
             : null,
         drawer: drawer != null ? DrawerBackGesture(child: drawer) : null,
-        bottomNavigationBar: AdaptiveLayout.viewSizeOf(scaffoldContext) == ViewSize.television
+        bottomNavigationBar: viewSize == ViewSize.television || (cinematic && !dockedTabs)
             ? SizedBox(height: calculatedBottomViewPadding)
             : AnimatedVisibility(
-                visible: !showAudioFullScreen &&
-                    (isHomeScreen && AdaptiveLayout.viewSizeOf(scaffoldContext) == ViewSize.phone),
+                visible: !showAudioFullScreen && isHomeScreen && phone,
                 hiddenHeight: calculatedBottomViewPadding,
                 duration: const Duration(milliseconds: 250),
                 child: HideOnScroll(
+                  canHide: !dockedTabs,
                   controller: AdaptiveLayout.scrollOf(scaffoldContext, currentTab),
                   forceHide: !homeRoutes.any((element) => element.name.contains(currentLocation)),
                   child: NestedBottomAppBar(
                     child: SizedBox(
-                      height: 65,
+                      height: cinematic ? 62 : 65,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: widget.destinations
                             .map(
-                              (destination) => destination.toNavigationButton(
-                                widget.currentRouteName == destination.route?.routeName,
-                                false,
-                                false,
-                              ),
+                              (destination) {
+                                final button = destination.toNavigationButton(
+                                  widget.currentRouteName == destination.route?.routeName,
+                                  false,
+                                  false,
+                                );
+                                return cinematic ? Expanded(child: button) : button;
+                              },
                             )
                             .toList(),
                       ),

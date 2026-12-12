@@ -66,6 +66,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cinematic = OverviewHeader.useCinematic(context, ref);
     final details = ref.watch(providerInstance);
     final wrapAlignment = AdaptiveLayout.viewSizeOf(context) != ViewSize.phone
         ? WrapAlignment.start
@@ -99,11 +100,13 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   OverviewHeader(
+                    cinematic: cinematic,
                     hasBackdrop: details.images?.hasBackdrop == true,
                     name: details.name,
                     image: details.images,
                     padding: padding,
                     mainButton: MediaPlayButton(
+                      cinematic: cinematic,
                       item: details,
                       onLongPressed: (restart) async {
                         await details.play(
@@ -196,8 +199,15 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                         : null,
                   ),
                   if (details.overview.summary.isNotEmpty == true)
-                    ExpandingText(
-                      text: details.overview.summary,
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: cinematic ? 680 : double.infinity),
+                        child: ExpandingText(
+                          showTitle: !cinematic,
+                          text: details.overview.summary,
+                        ),
+                      ),
                     ).padding(padding),
                   if (details.chapters.isNotEmpty)
                     ChapterRow(
@@ -224,6 +234,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                         specialFeatures: details.specialFeatures),
                   if (details.related.isNotEmpty)
                     PosterRow(
+                      adaptiveCinematic: cinematic,
                       posters: details.related,
                       contentPadding: padding,
                       label: detailsContext.localized.related,

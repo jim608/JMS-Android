@@ -59,12 +59,13 @@ class LibraryViews extends ConsumerWidget {
   final GroupBy groupByType;
   final Function(ItemBaseModel)? onPressed;
   final Set<ItemActions> excludeActions = const {ItemActions.openParent};
-  const LibraryViews({required this.items, required this.groupByType, this.onPressed, super.key});
+  final double? contentWidth;
+  const LibraryViews({required this.items, required this.groupByType, this.contentWidth, this.onPressed, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: contentWidth == null ? const EdgeInsets.symmetric(horizontal: 4) : EdgeInsets.zero,
       sliver: SliverAnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
         child: _getWidget(context, ref),
@@ -76,9 +77,7 @@ class LibraryViews extends ConsumerWidget {
     final selected = ref.watch(librarySearchProvider(key!).select((value) => value.selectedPosters));
     final posterSizeMultiplier = ref.watch(clientSettingsProvider.select((value) => value.posterSize));
     final libraryProvider = ref.read(librarySearchProvider(key!).notifier);
-    final posterSize = MediaQuery.sizeOf(context).width /
-        (AdaptiveLayout.poster(context).gridRatio *
-            ref.watch(clientSettingsProvider.select((value) => value.posterSize)));
+    final posterSize = MediaQuery.sizeOf(context).width / (AdaptiveLayout.poster(context).gridRatio * posterSizeMultiplier);
     final decimal = posterSize - posterSize.toInt();
 
     final sortingOptions = ref.watch(librarySearchProvider(key!).select((value) => value.filters.sortingOption));
@@ -117,16 +116,19 @@ class LibraryViews extends ConsumerWidget {
     switch (ref.watch(libraryViewTypeProvider)) {
       case LibraryViewTypes.grid:
         Widget createGrid(List<ItemBaseModel> items) {
-          final width = MediaQuery.of(context).size.width;
+          final width = contentWidth ?? MediaQuery.sizeOf(context).width;
           final cellWidth = (width / posterSize).floorToDouble();
-          final crossAxisCount = ((width / cellWidth).floor()).clamp(2, 10);
+          final crossAxisCount = contentWidth == null
+              ? (width / cellWidth).floor().clamp(2, 10)
+              : (width / (220 * posterSizeMultiplier)).round().clamp(2, 10);
+          final gap = contentWidth == null ? 8.0 : (width < 600 ? 12.0 : 20.0);
           return GridFocusTraveler(
             itemCount: items.length,
             crossAxisCount: crossAxisCount,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
+              crossAxisSpacing: gap,
+              mainAxisSpacing: gap,
               childAspectRatio: items.getMostCommonType.aspectRatio,
             ),
             itemBuilder: (other, selectedIndex, index) {
@@ -169,7 +171,7 @@ class LibraryViews extends ConsumerWidget {
           ).toList());
         } else {
           return SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: contentWidth == null ? const EdgeInsets.symmetric(horizontal: 8) : EdgeInsets.zero,
             sliver: createGrid(items),
           );
         }

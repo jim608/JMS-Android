@@ -77,11 +77,13 @@ class FavouriteOverlay extends StatelessWidget {
 class ProgressOverlay extends StatelessWidget {
   final double progress;
   final double height;
+  final bool cinematic;
   final EdgeInsets padding;
 
   const ProgressOverlay({
     required this.progress,
     this.height = 7.5,
+    this.cinematic = false,
     this.padding = const EdgeInsets.all(0),
     super.key,
   });
@@ -99,8 +101,9 @@ class ProgressOverlay extends StatelessWidget {
             elevation: 3,
             shadowColor: Colors.transparent,
             child: LinearProgressIndicator(
-              minHeight: height,
-              backgroundColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5),
+              minHeight: cinematic ? 4 : height,
+              color: cinematic ? Colors.white : null,
+              backgroundColor: cinematic ? Colors.black38 : Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5),
               value: progress / 100,
               borderRadius: BorderRadius.circular(2),
             ),
@@ -243,6 +246,7 @@ class BottomOverlaysContainer extends StatelessWidget {
   final double progressHeight;
   final FladderItemType itemType;
   final EdgeInsets progressPadding;
+  final bool cinematic;
 
   const BottomOverlaysContainer({
     required this.showFavourite,
@@ -251,6 +255,7 @@ class BottomOverlaysContainer extends StatelessWidget {
     this.progressHeight = 7.5,
     required this.itemType,
     this.progressPadding = const EdgeInsets.all(0),
+    this.cinematic = false,
     super.key,
   });
 
@@ -266,6 +271,7 @@ class BottomOverlaysContainer extends StatelessWidget {
             ProgressOverlay(
               progress: progress,
               height: progressHeight,
+              cinematic: cinematic,
               padding: progressPadding,
             ),
         ],

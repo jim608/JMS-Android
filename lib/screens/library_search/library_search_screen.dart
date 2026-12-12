@@ -22,6 +22,7 @@ import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/collections/add_to_collection.dart';
 import 'package:fladder/screens/library_search/widgets/library_filter_chips.dart';
@@ -49,6 +50,7 @@ import 'package:fladder/widgets/shared/bottom_menu_bar.dart';
 import 'package:fladder/widgets/shared/fladder_scrollbar.dart';
 import 'package:fladder/widgets/shared/hide_on_scroll.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
 import 'package:fladder/widgets/shared/poster_size_slider.dart';
@@ -96,6 +98,7 @@ class LibrarySearchScreen extends ConsumerStatefulWidget {
 class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
   final Debouncer debouncer = Debouncer(const Duration(seconds: 1));
   final GlobalKey<RefreshIndicatorState> refreshKey = GlobalKey<RefreshIndicatorState>();
+  final _searchFieldKey = GlobalKey();
   final ScrollController scrollController = JmsSmoothScrollController();
   late double lastScale = 0;
 
@@ -167,7 +170,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
 
     final floatingAppBar = AdaptiveLayout.layoutModeOf(context) != LayoutMode.single;
 
-    final toolbarHeight = 55.0;
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
+    final toolbarHeight = cinematic ? 48.0 : 55.0;
 
     ref.listen(
       providerKey,
@@ -584,7 +588,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
         child: NestedScaffold(
           background: BackgroundImage(images: postersList.map((e) => e.images).nonNulls.toList()),
           body: Scaffold(
-            extendBody: true,
+            extendBody: !cinematic,
             backgroundColor: Colors.transparent,
             extendBodyBehindAppBar: true,
             bottomNavigationBar: AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
@@ -670,6 +674,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                   duration: const Duration(milliseconds: 250),
                                   offset: visible || floatingAppBar ? Offset.zero : const Offset(0, -1),
                                   child: LibraryAppBar(
+                                    searchFieldKey: _searchFieldKey,
                                     toolbarHeight: toolbarHeight,
                                     menuActions: menuActions,
                                     librarySearchResults: librarySearchResults,
@@ -685,25 +690,39 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                             ),
                           ),
                         ),
-                        if (AdaptiveLayout.of(context).isDesktop)
-                          const SliverToBoxAdapter(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                PosterSizeWidget(),
-                              ],
+                        if (cinematic && postersList.isNotEmpty && librarySearchResults.filters.searchQuery.isNotEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: _searchPadding(context).add(const EdgeInsets.only(top: 8, bottom: 16)),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Semantics(
+                                      header: true,
+                                      child: Text(
+                                        context.localized.result,
+                                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                  ),
+                                  if (adaptiveLayout.isDesktop) const PosterSizeWidget(),
+                                ],
+                              ),
                             ),
-                          ),
+                          )
+                        else if (adaptiveLayout.isDesktop)
+                          const SliverToBoxAdapter(child: Align(alignment: AlignmentDirectional.centerEnd, child: PosterSizeWidget())),
                         if (postersList.isNotEmpty)
                           SliverPadding(
-                            padding: EdgeInsets.only(
-                              left: mediaQuery.padding.left,
-                              right: mediaQuery.padding.right,
-                            ).add(
-                              EdgeInsetsDirectional.only(start: adaptiveLayout.sideBarWidth),
-                            ),
+                            padding: cinematic
+                                ? _searchPadding(context)
+                                : EdgeInsets.only(
+                                    left: mediaQuery.padding.left,
+                                    right: mediaQuery.padding.right,
+                                  ).add(EdgeInsetsDirectional.only(start: adaptiveLayout.sideBarWidth)),
                             sliver: LibraryViews(
                               key: uniqueKey,
+                              contentWidth: cinematic ? mediaQuery.size.width - _searchPadding(context).horizontal : null,
                               items: postersList,
                               groupByType: librarySearchResults.filters.groupBy,
                             ),
@@ -714,7 +733,9 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                               child: Text(context.localized.noItemsToShow),
                             ),
                           ),
-                        SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).height * 0.20))
+                        SliverPadding(
+                          padding: EdgeInsets.only(bottom: cinematic ? 32 : MediaQuery.sizeOf(context).height * 0.20),
+                        ),
                       ],
                     );
                   },
@@ -728,7 +749,13 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
   }
 }
 
+EdgeInsets _searchPadding(BuildContext context) => AdaptiveLayout.adaptivePadding(
+      context,
+      horizontalPadding: JmsCinematicStyle.contentInset(MediaQuery.sizeOf(context).width),
+    );
+
 class LibraryAppBar extends ConsumerWidget {
+  final Key searchFieldKey;
   final double toolbarHeight;
   final List<ItemAction> menuActions;
   final LibrarySearchModel librarySearchResults;
@@ -740,6 +767,7 @@ class LibraryAppBar extends ConsumerWidget {
   final ScrollController scrollController;
 
   const LibraryAppBar({
+    required this.searchFieldKey,
     required this.toolbarHeight,
     required this.menuActions,
     required this.librarySearchResults,
@@ -754,114 +782,129 @@ class LibraryAppBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: EdgeInsets.only(
-        top: MediaQuery.paddingOf(context).top,
-        left: AdaptiveLayout.adaptivePadding(context).left,
-        bottom: 16,
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
+    final padding = cinematic ? _searchPadding(context) : AdaptiveLayout.adaptivePadding(context);
+    final narrow = MediaQuery.sizeOf(context).width - padding.horizontal < 620;
+    final stacked = cinematic && narrow && MediaQuery.sizeOf(context).height > 480;
+    final theme = Theme.of(context);
+    final back = context.router.backButton();
+    // Keep the draft and input focus when the search field moves below the toolbar.
+    final search = KeyedSubtree(
+      key: searchFieldKey,
+      child: SuggestionSearchBar(
+        autoFocus: isEmptySearchScreen,
+        key: uniqueKey,
+        title: librarySearchResults.searchBarTitle(context),
+        debounceDuration: const Duration(seconds: 1),
+        onItem: (value) async {
+          await value.navigateTo(context);
+          refreshKey.currentState?.show();
+        },
+        onSubmited: (value) async {
+          if (librarySearchResults.filters.searchQuery != value) {
+            libraryProvider.setSearch(value);
+          }
+        },
       ),
-      child: Column(
-        children: [
-          IntrinsicHeight(
-            child: Padding(
-              padding: EdgeInsets.only(
-                right: AdaptiveLayout.adaptivePadding(context).right,
-              ),
-              child: Row(
-                spacing: 4,
-                children: [
-                  if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
-                    SizedBox.square(
-                      dimension: toolbarHeight,
-                      child: PositionRoundedClip(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surfaceContainerLow,
-                          ),
-                          child: context.router.backButton(),
-                        ),
-                      ),
-                    ),
-                  Expanded(
-                    child: PositionRoundedClip(
-                      child: SuggestionSearchBar(
-                        autoFocus: isEmptySearchScreen,
-                        key: uniqueKey,
-                        title: librarySearchResults.searchBarTitle(context),
-                        debounceDuration: const Duration(seconds: 1),
-                        onItem: (value) async {
-                          await value.navigateTo(context);
-                          refreshKey.currentState?.show();
-                        },
-                        onSubmited: (value) async {
-                          if (librarySearchResults.filters.searchQuery != value) {
-                            libraryProvider.setSearch(value);
-                          }
-                        },
-                      ),
-                    ),
+    );
+    final menu = Tooltip(
+      message: librarySearchResults.folderOverwrite.included.firstOrNull?.type
+              .label(context.localized) ??
+          context.localized.library(1),
+      child: AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer
+          ? PopupMenuButton(
+              tooltip: context.localized.library(1),
+              icon: Icon(librarySearchResults.folderOverwrite.included.firstOrNull?.type.icon ??
+                  IconsaxPlusLinear.document),
+              itemBuilder: (context) => menuActions.toList().popupMenuItems(useIcons: true),
+            )
+          : IconButton(
+              onPressed: () async {
+                await showBottomSheetPill(
+                  context: context,
+                  content: (context, scrollController) => ListView(
+                    shrinkWrap: true,
+                    controller: scrollController,
+                    children: menuActions
+                        .map(
+                          (e) => e.toListItem(context, useIcons: true, shouldPop: true),
+                        )
+                        .toList(),
                   ),
-                  SizedBox.square(
-                    dimension: toolbarHeight,
-                    child: PositionRoundedClip(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerLow,
-                        ),
-                        child: Tooltip(
-                          message: librarySearchResults.folderOverwrite.included.firstOrNull?.type
-                                  .label(context.localized) ??
-                              context.localized.library(1),
-                          child: AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer
-                              ? PopupMenuButton(
-                                  tooltip: context.localized.library(1),
-                                  icon: Icon(librarySearchResults.folderOverwrite.included.firstOrNull?.type.icon ??
-                                      IconsaxPlusLinear.document),
-                                  itemBuilder: (context) => menuActions.toList().popupMenuItems(useIcons: true),
-                                )
-                              : IconButton(
-                                  onPressed: () async {
-                                    await showBottomSheetPill(
-                                      context: context,
-                                      content: (context, scrollController) => ListView(
-                                        shrinkWrap: true,
-                                        controller: scrollController,
-                                        children: menuActions
-                                            .map(
-                                              (e) => e.toListItem(context, useIcons: true, shouldPop: true),
-                                            )
-                                            .toList(),
-                                      ),
-                                    );
-                                  },
-                                  icon: Padding(
-                                    padding: const EdgeInsets.all(6),
-                                    child: Icon(
-                                      librarySearchResults.folderOverwrite.included.firstOrNull?.type.icon ??
-                                          IconsaxPlusLinear.document,
-                                      color: librarySearchResults
-                                                  .folderOverwrite.included.firstOrNull?.userData.isFavourite ==
-                                              true
-                                          ? Theme.of(context).colorScheme.primary
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
-                    SizedBox.square(
-                      dimension: toolbarHeight,
-                      child: const PositionRoundedClip(
-                        child: SettingsUserIcon(),
-                      ),
-                    ),
-                ].withPositionProvider(),
+                );
+              },
+              icon: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(
+                  librarySearchResults.folderOverwrite.included.firstOrNull?.type.icon ??
+                      IconsaxPlusLinear.document,
+                  color: librarySearchResults
+                              .folderOverwrite.included.firstOrNull?.userData.isFavourite ==
+                          true
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                ),
               ),
             ),
+    );
+
+    Widget toolbarButton(Widget child) => SizedBox.square(
+          dimension: toolbarHeight,
+          child: PositionRoundedClip(
+            borderRadius: BorderRadius.circular(cinematic ? 24 : 16),
+            defaultRadius: BorderRadius.circular(cinematic ? 24 : 8),
+            child: ColoredBox(color: theme.colorScheme.surfaceContainerLow, child: child),
           ),
+        );
+
+    return Container(
+      color: cinematic ? theme.colorScheme.surface : null,
+      padding: padding.copyWith(
+        top: MediaQuery.paddingOf(context).top + (cinematic ? (narrow ? 12 : 28) : 0),
+        bottom: cinematic ? 8 : 16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              spacing: cinematic ? 12 : 4,
+              children: [
+                if (back != null && AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
+                  toolbarButton(back),
+                if (stacked || (cinematic && !narrow))
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        context.localized.search,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontSize: narrow ? 28 : 34,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!stacked)
+                  Expanded(
+                    flex: cinematic ? 2 : 1,
+                    child: cinematic ? search : PositionRoundedClip(child: search),
+                  ),
+                toolbarButton(menu),
+                if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
+                  SizedBox.square(
+                    dimension: toolbarHeight,
+                    child: const PositionRoundedClip(child: SettingsUserIcon()),
+                  ),
+              ].withPositionProvider(context: context),
+            ),
+          ),
+          if (stacked) ...[
+            const SizedBox(height: 14),
+            search,
+          ],
           Row(
             spacing: 6,
             children: [
@@ -885,9 +928,7 @@ class LibraryAppBar extends ConsumerWidget {
                 ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 8).add(EdgeInsets.only(
-                    right: AdaptiveLayout.adaptivePadding(context).right,
-                  )),
+                  padding: EdgeInsets.only(top: cinematic ? 14 : 8, bottom: 8),
                   scrollDirection: Axis.horizontal,
                   child: LibraryFilterChips(
                     key: uniqueKey,
@@ -897,15 +938,13 @@ class LibraryAppBar extends ConsumerWidget {
             ],
           ),
           if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad)
-            Container(
-              padding: EdgeInsets.only(
-                right: AdaptiveLayout.adaptivePadding(context).right,
-              ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               child: Row(
                 spacing: 4,
                 children: quickActions.map((e) => e.toButton()).toList(),
               ),
-            )
+            ),
         ],
       ),
     );

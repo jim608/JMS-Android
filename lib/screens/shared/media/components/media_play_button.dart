@@ -19,6 +19,7 @@ class MediaPlayButton extends ConsumerWidget {
   final bool showRestartOption;
   final bool autofocusOnDpad;
   final bool wrapLabel;
+  final bool cinematic;
   final Function(bool restart)? onPressed;
   final Function(bool restart)? onLongPressed;
 
@@ -28,6 +29,7 @@ class MediaPlayButton extends ConsumerWidget {
     this.showRestartOption = true,
     this.autofocusOnDpad = true,
     this.wrapLabel = false,
+    this.cinematic = false,
     this.onPressed,
     this.onLongPressed,
     super.key,
@@ -38,6 +40,7 @@ class MediaPlayButton extends ConsumerWidget {
     final progress = (item?.progress ?? 0) / 100.0;
     final showRestart = progress != 0 && showRestartOption;
     final classic = ref.watch(classicInterfaceProvider);
+    final cinematicStyle = cinematic && !classic;
     final smallRadius = const Radius.circular(4);
     final theme = Theme.of(context);
     final strings = context.localized;
@@ -45,12 +48,13 @@ class MediaPlayButton extends ConsumerWidget {
     final label = movie == null ? item?.playButtonLabel(strings) ?? '' : (progress > 0 ? strings.resumeVideo : strings.playLabel);
 
     Widget buttonTitle(Color contentColor) {
-      final icon = Icon(IconsaxPlusBold.play, color: contentColor);
+      final icon = Icon(cinematicStyle ? Icons.play_arrow_rounded : IconsaxPlusBold.play, color: contentColor);
       return Container(
-        constraints: classic ? null : const BoxConstraints(minHeight: 48),
+        constraints: classic ? null : BoxConstraints(minHeight: cinematicStyle ? 50 : 48, minWidth: cinematicStyle ? 164 : 0),
         padding: classic ? const EdgeInsets.all(10) : const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: cinematicStyle ? MainAxisAlignment.center : MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           spacing: classic ? 4 : 8,
           children: [
@@ -93,6 +97,7 @@ class MediaPlayButton extends ConsumerWidget {
                       classic: classic,
                       smallRadius: smallRadius,
                       showRestart: showRestart,
+                      cinematic: cinematicStyle,
                     ),
                   ),
                 ),
@@ -125,6 +130,7 @@ class _PlayButton extends StatelessWidget {
   final bool classic;
   final Radius smallRadius;
   final bool showRestart;
+  final bool cinematic;
 
   const _PlayButton({
     required this.onPressed,
@@ -137,14 +143,16 @@ class _PlayButton extends StatelessWidget {
     required this.classic,
     required this.smallRadius,
     required this.showRestart,
+    required this.cinematic,
   });
 
   @override
   Widget build(BuildContext context) {
     final position = PositionProvider.of(context);
+    final outerRadius = Radius.circular(cinematic ? 32 : 16);
     final borderRadius = BorderRadiusDirectional.horizontal(
-      start: position == PositionContext.first ? const Radius.circular(16) : smallRadius,
-      end: showRestart || position == PositionContext.last ? smallRadius : const Radius.circular(16),
+      start: position == PositionContext.first ? outerRadius : smallRadius,
+      end: showRestart || position == PositionContext.last ? smallRadius : outerRadius,
     ).resolve(classic ? TextDirection.ltr : Directionality.of(context));
 
     return FocusButton(
@@ -170,9 +178,9 @@ class _PlayButton extends StatelessWidget {
           buttonTitle(classic ? theme.colorScheme.onPrimaryContainer : theme.colorScheme.onPrimary),
           if (!classic && progress > 0)
             Positioned(
-              bottom: 3,
-              left: 12,
-              right: 12,
+              bottom: cinematic ? 5 : 3,
+              left: cinematic ? 24 : 12,
+              right: cinematic ? 24 : 12,
               child: ExcludeSemantics(
                 child: LinearProgressIndicator(
                   value: progress.clamp(0, 1),

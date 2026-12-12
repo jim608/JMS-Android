@@ -280,7 +280,7 @@ void main() {
                   ? ViewSize.television
                   : phone
                       ? ViewSize.phone
-                      : ViewSize.tablet,
+                      : size.width >= 1920 ? ViewSize.desktop : ViewSize.tablet,
                 layoutMode: phone || size.width < 960
                     ? LayoutMode.single
                     : LayoutMode.dual,
@@ -350,16 +350,40 @@ void main() {
         final tile = tester.widget<AnimatedContainer>(
           find.descendant(of: active, matching: find.byType(AnimatedContainer)).first,
         );
-        expect((tile.decoration! as BoxDecoration).color, classic ? scheme.primary : scheme.primaryContainer);
+        expect((tile.decoration! as BoxDecoration).color, classic ? scheme.primary : scheme.onSurface);
         final label = find.descendant(of: active, matching: find.text(HomeTabs.dashboard.name));
         expect(DefaultTextStyle.of(tester.element(label)).style.color,
-            classic ? scheme.onPrimary : scheme.onPrimaryContainer);
+            classic ? scheme.onPrimary : scheme.surface);
         final avatars = find.byType(UserIcon);
         expect(find.descendant(of: avatars, matching: find.byType(CachedNetworkImage)), findsNothing);
         expect(find.descendant(of: avatars, matching: find.text(_account.name.getInitials())), findsWidgets);
       });
     }
   }
+  testWidgets('a narrow phone keeps each labeled tab below the scrollable content', (tester) async {
+    await dashboard(tester, phone: true, size: const Size(320, 640), classic: false, withSearch: true);
+    final viewport = tester.getRect(
+      find.descendant(of: find.byType(DashboardScreen), matching: find.byType(CustomScrollView)).first,
+    );
+    for (final tab in HomeTabs.values) {
+      final label = find.text(tab.name).hitTestable();
+      expect(label, findsOneWidget);
+      final button = find.ancestor(of: label, matching: find.byType(NavigationButton));
+      expect(tester.getRect(button).top, greaterThanOrEqualTo(viewport.bottom));
+      expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+    }
+  });
+
+  testWidgets('handheld search opens from the rail without covering the shelf', (tester) async {
+    await dashboard(tester, size: const Size(853, 533), classic: false, controller: true, withSearch: true);
+    final search = find.byTooltip('Search').hitTestable();
+    expect(search, findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('navigation_rail'))).contains(tester.getCenter(search)), isTrue);
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    expect(find.text('Search route fixture'), findsOneWidget);
+  });
+
   Finder entryInk() =>
       find.descendant(of: entry(), matching: find.byType(InkWell)).first;
 
@@ -439,6 +463,7 @@ void main() {
 
   for (final size in [
     const Size(1280, 800),
+    const Size(1024, 520),
     const Size(1920, 1080),
     const Size(853, 533),
     const Size(640, 400)

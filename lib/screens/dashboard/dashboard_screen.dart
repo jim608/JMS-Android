@@ -167,6 +167,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final seen = <String>{};
     final homeCarouselItems = featured ? candidates.where((item) => seen.add(item.id)).toList() : configuredItems;
     final showsBanner = homeBanner && homeCarouselItems.isNotEmpty;
+    final immersiveBanner = featured && showsBanner;
 
     final loadedSections = dashboardData.loadedSections;
     final visibleSections = homeBanner && !loadedSections.contains(DashboardSorting.nextUp)
@@ -210,20 +211,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             controller: AdaptiveLayout.scrollOf(context, HomeTabs.dashboard),
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              if (bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
-              if (viewSize == ViewSize.phone)
+              if (!immersiveBanner && bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
+              if (!immersiveBanner && viewSize == ViewSize.phone)
                 NestedSliverAppBar(
                   route: LibrarySearchRoute(),
                   parent: context,
                 ),
               if (showsBanner) ...{
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: heroPadding,
-                    child: HomeBannerWidget(
-                      posters: homeCarouselItems,
-                      onSelect: (poster) => selectedPoster.value = poster,
-                    ),
+                  child: Stack(
+                    children: [
+                      Padding(
+                        padding: immersiveBanner ? EdgeInsets.zero : heroPadding,
+                        child: HomeBannerWidget(
+                          posters: homeCarouselItems,
+                          onSelect: (poster) => selectedPoster.value = poster,
+                        ),
+                      ),
+                      if (immersiveBanner && viewSize == ViewSize.phone) const CinematicHomeToolbar(),
+                    ],
                   ),
                 ),
               },

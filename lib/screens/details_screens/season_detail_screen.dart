@@ -40,6 +40,7 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cinematic = OverviewHeader.useCinematic(context, ref);
     final details = ref.watch(providerId);
 
     return DetailScaffold(
@@ -56,6 +57,7 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
       content: (context, padding) => details != null
           ? [
               OverviewHeader(
+                cinematic: cinematic,
                 hasBackdrop: details.parentImages?.hasBackdrop == true,
                 name: details.seriesName,
                 image: details.parentImages,
@@ -139,6 +141,7 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
               ).padding(padding),
               if (details.overview.summary.isNotEmpty)
                 ExpandingText(
+                  showTitle: !cinematic,
                   text: details.overview.summary,
                 ).padding(padding),
               if (details.overview.directors.isNotEmpty)
