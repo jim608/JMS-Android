@@ -19,13 +19,16 @@
       }
     }
   }
-  // Do not make the first frame wait for SW installation/activation. The
-  // generated worker retains its resource manifest and normal update protocol.
+  // Flutter 3.50 generates a worker that unregisters itself and reloads its
+  // clients. Only migrate an older JMS worker, never reinstall on every visit.
   window.addEventListener('flutter-first-frame', () => {
     if (!versioned || serviceWorkerVersion == null || !('serviceWorker' in navigator)) return;
     const register = () => {
       const url = new URL('flutter_service_worker.js', document.baseURI);
+      const current = navigator.serviceWorker.controller?.scriptURL;
+      if (!current || new URL(current).pathname !== url.pathname) return;
       url.searchParams.set('v', String(serviceWorkerVersion));
+      if (current === url.href) return;
       try {
         navigator.serviceWorker.register(url.toString(), {updateViaCache: 'none'})
           .catch(() => console.warn('JMS offline cache update could not finish.'));

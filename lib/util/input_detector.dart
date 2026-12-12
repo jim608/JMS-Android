@@ -35,11 +35,13 @@ class InputDetector extends StatefulWidget {
 }
 
 class _InputDetectorState extends State<InputDetector> {
-  late InputDevice _currentInput = widget.htpcMode || widget.controllerMode
-      ? InputDevice.dPad
-      : (widget.isDesktop || kIsWeb)
-          ? InputDevice.pointer
-          : InputDevice.touch;
+  InputDevice get _initialInput {
+    if (widget.htpcMode || widget.controllerMode) return InputDevice.dPad;
+    final mobile = defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android;
+    return widget.isDesktop || (kIsWeb && !mobile) ? InputDevice.pointer : InputDevice.touch;
+  }
+
+  late InputDevice _currentInput = _initialInput;
   late bool _controllerActive = widget.htpcMode || widget.controllerMode;
 
   @override
@@ -56,11 +58,7 @@ class _InputDetectorState extends State<InputDetector> {
     final isForced = widget.htpcMode || widget.controllerMode;
     if (wasForced == isForced) return;
     _controllerActive = isForced;
-    _currentInput = isForced
-        ? InputDevice.dPad
-        : (widget.isDesktop || kIsWeb)
-            ? InputDevice.pointer
-            : InputDevice.touch;
+    _currentInput = _initialInput;
   }
 
   void _startListeningToKeyboard() {
@@ -78,7 +76,8 @@ class _InputDetectorState extends State<InputDetector> {
 
   bool _handleKeyPress(KeyEvent event) {
     if (event is KeyDownEvent) {
-      final fromController = widget.htpcMode ||
+      final fromController =
+          widget.htpcMode ||
           widget.controllerMode ||
           isControllerKey(event.logicalKey) ||
           event.deviceType == KeyEventDeviceType.gamepad ||
@@ -148,9 +147,7 @@ class _InputDetectorState extends State<InputDetector> {
       onPointerSignal: _handlePointerEvent,
       behavior: HitTestBehavior.translucent,
       // Changing input mode must not swallow the first touch or mouse click.
-      child: Builder(
-        builder: (context) => widget.child(_currentInput),
-      ),
+      child: Builder(builder: (context) => widget.child(_currentInput)),
     );
   }
 }

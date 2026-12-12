@@ -613,7 +613,7 @@ class _SpotlightCaption extends ConsumerWidget {
       if (subtitle != null && subtitle!.isNotEmpty && subtitle != item.title && !cinematic) subtitle!,
       if (item.overview.runTime.humanize case final String duration) duration,
       if (cinematic && info.parentalRating?.isNotEmpty == true) info.parentalRating!,
-    }.join('  繚  ');
+    }.join('  ·  ');
     final summary = item.overview.summary.trim();
     final showSummary =
         wide &&

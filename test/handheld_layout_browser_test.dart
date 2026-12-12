@@ -21,6 +21,21 @@ import 'package:fladder/util/input_detector.dart';
 import 'package:fladder/util/poster_defaults.dart';
 
 void main() {
+  testWidgets('mobile browsers start in touch mode and restore it when leaving controller mode', (tester) async {
+    Widget build(bool forced) => InputDetector(
+      isDesktop: false,
+      htpcMode: false,
+      controllerMode: forced,
+      child: (input) => const SizedBox.shrink(),
+    );
+    await tester.pumpWidget(build(false));
+    expect(InputDetector.activeInputDevice, InputDevice.touch);
+    await tester.pumpWidget(build(true));
+    expect(InputDetector.activeInputDevice, InputDevice.dPad);
+    await tester.pumpWidget(build(false));
+    expect(InputDetector.activeInputDevice, InputDevice.touch);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
+
   testWidgets('Linux browser ignores native handheld preference and retains dynamic controller layout', (tester) async {
     expect(kIsWeb, isTrue, reason: 'This regression must execute in a real browser compilation.');
     final priorPlatform = debugDefaultTargetPlatformOverride;
@@ -41,35 +56,39 @@ void main() {
       expect(restored.handheldModePreference, HandheldModePreference.handheld);
       AdaptiveLayoutModel? actual;
       var pointerTaps = 0;
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(preferences),
-          sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
-          clientSettingsProvider.overrideWith((ref) => ClientSettingsNotifier(ref)..applyRestoredSettings(restored)),
-        ],
-        child: MaterialApp(
-          home: AdaptiveLayoutBuilder(
-            adaptiveLayout: const AdaptiveLayoutModel(
-              viewSize: ViewSize.tablet,
-              layoutMode: LayoutMode.dual,
-              inputDevice: InputDevice.pointer,
-              platform: TargetPlatform.linux,
-              isDesktop: false,
-              posterDefaults: PosterDefaults(size: 350, ratio: 0.55),
-              controller: {},
-              sideBarWidth: 0,
-              topBarHeight: 0,
-              statusBarHeight: 0,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(preferences),
+            sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
+            clientSettingsProvider.overrideWith((ref) => ClientSettingsNotifier(ref)..applyRestoredSettings(restored)),
+          ],
+          child: MaterialApp(
+            home: AdaptiveLayoutBuilder(
+              adaptiveLayout: const AdaptiveLayoutModel(
+                viewSize: ViewSize.tablet,
+                layoutMode: LayoutMode.dual,
+                inputDevice: InputDevice.pointer,
+                platform: TargetPlatform.linux,
+                isDesktop: false,
+                posterDefaults: PosterDefaults(size: 350, ratio: 0.55),
+                controller: {},
+                sideBarWidth: 0,
+                topBarHeight: 0,
+                statusBarHeight: 0,
+              ),
+              child: (context) {
+                actual = AdaptiveLayout.of(context);
+                return Scaffold(
+                  body: Center(
+                    child: TextButton(onPressed: () => pointerTaps++, child: const Text('Pointer control')),
+                  ),
+                );
+              },
             ),
-            child: (context) {
-              actual = AdaptiveLayout.of(context);
-              return Scaffold(
-                body: Center(child: TextButton(onPressed: () => pointerTaps++, child: const Text('Pointer control'))),
-              );
-            },
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       // A restored native preference must not force either browser layout or
@@ -83,18 +102,22 @@ void main() {
 
       // Browser gamepad input still uses the existing controller + viewport
       // rule. The native preference does not disable or permanently force it.
-      HardwareKeyboard.instance.handleKeyEvent(const KeyDownEvent(
-        physicalKey: PhysicalKeyboardKey.arrowDown,
-        logicalKey: LogicalKeyboardKey.arrowDown,
-        timeStamp: Duration.zero,
-        deviceType: KeyEventDeviceType.gamepad,
-      ));
-      HardwareKeyboard.instance.handleKeyEvent(const KeyUpEvent(
-        physicalKey: PhysicalKeyboardKey.arrowDown,
-        logicalKey: LogicalKeyboardKey.arrowDown,
-        timeStamp: Duration.zero,
-        deviceType: KeyEventDeviceType.gamepad,
-      ));
+      HardwareKeyboard.instance.handleKeyEvent(
+        const KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.arrowDown,
+          logicalKey: LogicalKeyboardKey.arrowDown,
+          timeStamp: Duration.zero,
+          deviceType: KeyEventDeviceType.gamepad,
+        ),
+      );
+      HardwareKeyboard.instance.handleKeyEvent(
+        const KeyUpEvent(
+          physicalKey: PhysicalKeyboardKey.arrowDown,
+          logicalKey: LogicalKeyboardKey.arrowDown,
+          timeStamp: Duration.zero,
+          deviceType: KeyEventDeviceType.gamepad,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(actual!.controllerMode, isTrue);
       expect(actual!.inputDevice, InputDevice.dPad);

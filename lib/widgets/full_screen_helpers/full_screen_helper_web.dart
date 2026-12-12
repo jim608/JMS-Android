@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web/web.dart' as web;
@@ -9,6 +10,12 @@ import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
 class FullScreenHelper implements FullScreenWrapper {
   const FullScreenHelper._();
   factory FullScreenHelper.instantiate() => const FullScreenHelper._();
+
+  @override
+  bool get canToggleFullScreen =>
+      web.document.fullscreenElement != null ||
+      (web.document.getProperty<JSBoolean?>('fullscreenEnabled'.toJS)?.toDart == true &&
+          web.document.documentElement?['requestFullscreen'].isA<JSFunction>() == true);
 
   @override
   Future<void> closeFullScreen(WidgetRef ref) async {
@@ -28,7 +35,7 @@ class FullScreenHelper implements FullScreenWrapper {
     try {
       if (web.document.fullscreenElement != null) {
         await web.document.exitFullscreen().toDart;
-      } else if (web.document.fullscreenEnabled) {
+      } else if (canToggleFullScreen) {
         await web.document.documentElement?.requestFullscreen().toDart;
       }
     } catch (_) {

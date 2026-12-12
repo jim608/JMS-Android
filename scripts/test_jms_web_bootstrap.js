@@ -46,7 +46,9 @@ function fixture({language = 'en', worker = true, loadError = false,
     caches: {async delete() { state.cacheDeletes++; }},
   };
   const navigator = {language};
-  if (worker) navigator.serviceWorker = {getRegistrations: async () => [{
+  if (worker) navigator.serviceWorker = {
+    controller: {scriptURL: 'https://example.invalid/jms/flutter_service_worker.js?v=legacy'},
+    getRegistrations: async () => [{
     async unregister() { state.unregisterCalls++; }
   }], register(url, options) {
     state.registrations.push({url, options}); return Promise.resolve({});
@@ -121,6 +123,13 @@ function fixture({language = 'en', worker = true, loadError = false,
   assert.equal(first.state.registrations[0].url,
     'https://example.invalid/jms/flutter_service_worker.js?v=worker-v2');
   assert.equal(first.state.registrations[0].options.updateViaCache, 'none');
+  for (const controller of [null, {scriptURL: first.state.registrations[0].url},
+    {scriptURL: 'https://example.invalid/other-worker.js'}]) {
+    const clean = fixture();
+    clean.context.navigator.serviceWorker.controller = controller;
+    clean.start(); clean.emit('flutter-first-frame'); clean.clock(0);
+    assert.equal(clean.state.registrations.length, 0);
+  }
   checks++;
 
   const slow = fixture({language: 'zh-TW'}); slow.start();

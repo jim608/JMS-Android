@@ -1,7 +1,7 @@
 FROM debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 AS build
 
 ARG FLUTTER_VERSION=3.50.0
-ARG FLUTTER_REVISION=adc901062556672b4138e18a4dc62a4be8f4b3c2
+ARG FLUTTER_REVISION=ab2912035e160d9cad6306df307576da6128ebdb
 ARG JMS_BUILD_ID=LOCAL-UNSTAMPED
 ARG JMS_SOURCE_COMMIT=unknown
 
@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /workspace
 COPY . .
 RUN flutter pub get --enforce-lockfile && \
-    flutter build web --release --no-wasm-dry-run \
+    flutter build web --release --no-wasm-dry-run --no-web-resources-cdn \
       --dart-define="JMS_BUILD_ID=$JMS_BUILD_ID" \
       --dart-define="JMS_SOURCE_COMMIT=$JMS_SOURCE_COMMIT" && \
     dart run scripts/prepare_jms_web_bootstrap.dart build/web

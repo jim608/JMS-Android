@@ -7,6 +7,10 @@ import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
 class FullScreenHelper implements FullScreenWrapper {
   const FullScreenHelper._();
   factory FullScreenHelper.instantiate() => const FullScreenHelper._();
+
+  @override
+  bool get canToggleFullScreen => true;
+
   @override
   Future<void> closeFullScreen(WidgetRef ref) async {
     if (ref.watch(argumentsStateProvider.select((value) => value.htpcMode))) return;

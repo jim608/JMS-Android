@@ -184,6 +184,7 @@ void main() {
     final artwork = tester.getRect(find.byType(FladderImage));
     expect(artwork, feature);
     expect(feature.height, closeTo(800 * 0.625, 1));
+    expect(find.textContaining('2026  ·  '), findsOneWidget);
     final title = find.text(_title);
     expect(tester.widget<Text>(title).style?.fontWeight, FontWeight.w800);
     expect(tester.getTopLeft(title).dx, closeTo(1280 * 0.051, 1));

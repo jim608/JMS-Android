@@ -11,6 +11,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 final FullScreenHelper fullScreenHelper = FullScreenHelper.instantiate();
 
 abstract class FullScreenWrapper {
+  bool get canToggleFullScreen;
   Future<void> closeFullScreen(WidgetRef ref);
   Future<void> toggleFullScreen(WidgetRef ref);
 }
@@ -20,13 +21,13 @@ class FullScreenButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(argumentsStateProvider.select((value) => value.htpcMode))) return const SizedBox.shrink();
+    if (ref.watch(argumentsStateProvider.select((value) => value.htpcMode)) || !fullScreenHelper.canToggleFullScreen) {
+      return const SizedBox.shrink();
+    }
     final fullScreen = ref.watch(mediaPlaybackProvider.select((value) => value.fullScreen));
     return IconButton(
       onPressed: () => fullScreenHelper.toggleFullScreen(ref),
-      icon: Icon(
-        fullScreen ? IconsaxPlusLinear.screenmirroring : IconsaxPlusLinear.maximize_4,
-      ),
+      icon: Icon(fullScreen ? IconsaxPlusLinear.screenmirroring : IconsaxPlusLinear.maximize_4),
     );
   }
 }

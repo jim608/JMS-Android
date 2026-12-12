@@ -1,3 +1,19 @@
+# JMS 0.12.1-jms.68
+
+## Changed
+
+- The Web home screen highlights featured artwork with direct access to resume playback and title details. Search, media rows and settings adapt to the window width.
+- Mobile browsers start with touch controls. The installed web app allows both portrait and landscape orientation.
+
+## Fixed
+
+- Corrected the separator in featured title information, focus loss during search and scroll jumps when returning to a list.
+- Browsers without document fullscreen support keep inline playback controls and hide the unavailable fullscreen button.
+
+## Update notes
+
+- This update is for Web only. Existing classic interface and banner preferences are preserved.
+
 # JMS 0.12.1-jms.67
 
 ## Fixed

@@ -3,10 +3,10 @@
     "short_name": "JMS",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#101827",
-    "theme_color": "#101827",
+    "background_color": "#08090b",
+    "theme_color": "#08090b",
     "description": "Jim608 Media Server — a cross-platform Jellyfin client.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

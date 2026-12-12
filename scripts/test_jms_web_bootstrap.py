@@ -29,6 +29,14 @@ self.addEventListener('fetch', () => {});
 
 
 class WebBootstrapTests(unittest.TestCase):
+    def test_installed_web_app_allows_rotation_and_matches_launch_theme(self):
+        manifest = json.loads((ROOT / 'web/manifest.json').read_text(encoding='utf-8'))
+        html = (ROOT / 'web/index.html').read_text(encoding='utf-8')
+        self.assertEqual(manifest['orientation'], 'any')
+        self.assertEqual(manifest['background_color'], manifest['theme_color'])
+        self.assertIn(f'name="theme-color" content="{manifest["theme_color"]}"', html)
+        self.assertIn(f'name="apple-mobile-web-app-title" content="{manifest["short_name"]}"', html)
+
     def test_production_startup_state_machine(self):
         node = shutil.which('node')
         self.assertIsNotNone(node, 'Existing Node runtime is required')

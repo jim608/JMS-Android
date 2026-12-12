@@ -1,23 +1,33 @@
-# JMS 0.12.1-jms.67
+# JMS 0.12.1-jms.68
 
 ## 繁體中文 / Traditional Chinese
 
+### 調整
+
+- Web 首頁以大幅封面呈現推薦內容，可直接繼續播放或查看詳情。搜尋、片單和設定會依視窗寬度調整。
+- 手機瀏覽器首次開啟就能使用觸控版面。從主畫面開啟的網頁應用程式也可跟著裝置旋轉。
+
 ### 修正
 
-- Windows 讓媒體庫更新與遠端遙控共用 Jellyfin 連線，避免播放、暫停和跳轉指令間歇送達錯誤的連線。
-- 窄螢幕的遠端遙控面板會固定顯示指令狀態，操作後可以直接看到回報或逾時。
+- 修正首頁影片資訊的分隔符號、搜尋時鍵盤焦點跳走，以及返回列表時捲動位置改變的問題。
+- 瀏覽器不支援網頁全螢幕時隱藏該按鈕，保留頁內播放控制。
 
-### 已知問題
+### 更新注意事項
 
-- 本次為 Windows 預發行。手機遙控 Windows 的實機回歸仍待驗證。
+- 這次僅更新 Web。已選用經典介面或其他橫幅樣式的使用者會保留原設定。
 
 ## English
 
+### Changed
+
+- The Web home screen highlights featured artwork with direct access to resume playback and title details. Search, media rows and settings adapt to the window width.
+- Mobile browsers start with touch controls. The installed web app allows both portrait and landscape orientation.
+
 ### Fixed
 
-- Windows now shares one Jellyfin connection for library updates and remote control. This prevents play, pause, and seek commands from intermittently reaching the wrong connection.
-- On narrow screens, the remote control panel keeps command feedback visible after each action.
+- Corrected the separator in featured title information, focus loss during search and scroll jumps when returning to a list.
+- Browsers without document fullscreen support keep inline playback controls and hide the unavailable fullscreen button.
 
-### Known issues
+### Update notes
 
-- This is a Windows prerelease. Physical phone-to-Windows remote control testing is still pending.
+- This update is for Web only. Existing classic interface and banner preferences are preserved.
