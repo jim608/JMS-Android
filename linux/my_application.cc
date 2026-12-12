@@ -2,11 +2,17 @@
 #include "seerr_session_bridge.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <volume_controller/volume_controller_plugin.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
 
 #include "flutter/generated_plugin_registrant.h"
+
+// Linux uses the player's volume. Resolve Flutter's generated registration
+// here so the mobile-only system volume control never opens an ALSA mixer
+// during startup (a default mixer can be absent on PipeWire and in sandboxes).
+void volume_controller_plugin_register_with_registrar(FlPluginRegistrar *) {}
 
 struct _MyApplication
 {

@@ -97,7 +97,8 @@ if grep 'not found' /output/dependencies.txt; then exit 1; fi
 launch /opt/jms/jms upgraded
 mkdir /portable
 tar -xzf /candidate/JMS-Linux-*-x64.tar.gz -C /portable
-launch /portable/JMS/jms portable
+# A portable handheld session must start without a default ALSA mixer.
+ALSA_CONFIG_PATH=/dev/null launch /portable/JMS/jms portable
 
 # 本機配方來源使用已校驗的同版候選，不要求尚未公開的 Release 可下載。
 recipe_archives=(/candidate/JMS-Linux-*-jms-bin-aur.tar.gz)
