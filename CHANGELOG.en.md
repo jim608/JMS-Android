@@ -1,3 +1,20 @@
+# JMS 0.12.1-jms.71
+
+## Changed
+
+- Landscape playback controls stay centered when space allows and clear the timeline. Scroll the controls in very short windows.
+- Chapters, audio, subtitles and speed remain accessible with larger text on phones. Cards without artwork give the title priority.
+
+## Fixed
+
+- Fixed missed pause taps in short windows, off-center controls on phones with a camera cutout, and the keyboard covering the diagnostics field.
+- Handheld users can scroll through search suggestions. Clearing the field dismisses stale results, and backspace removes a whole emoji.
+- Fixed an error when opening an empty photo album and improved narrow layouts for reading settings, collections, playlists, live TV, administration and offline deletion messages.
+
+## Update notes
+
+- This is a prerelease. The separate Steam Deck test bundle requires Steam Input keyboard mapping.
+
 # JMS 0.12.1-jms.70
 
 ## Added

@@ -25,6 +25,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.71" date="2026-12-05">
+      <description>
+        <p>Playback controls stay clear of the timeline in short windows. Search suggestions scroll on handheld screens.</p>
+        <p>Large text fits more dialogs, and posters without artwork no longer repeat the movie title.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.70" date="2026-12-05">
       <description>
         <p>Rewatch a series or season without clearing your watched history. Next Up follows your new progress on this device.</p>

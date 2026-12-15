@@ -1,43 +1,35 @@
-# JMS 0.12.1-jms.70
+# JMS 0.12.1-jms.71
 
 ## 繁體中文 / Traditional Chinese
 
-### 新增
-
-- 在影集或季的詳情頁選「重新觀看」。重看完第 1 集後，第 2 集也會出現在「接著看」，原本的已看紀錄會保留。
-- 可從「更多」或「設定」開啟使用教學。支援手把的介面可用手機掃描 QR Code 回報問題。
-
 ### 調整
 
-- 首頁、詳情、設定和播放器採用一致的視覺設計。手機直向播放可直接調整字幕偏移，桌面和掌機保留鍵盤及手把操作。
-- 登入 JMS 時會嘗試登入已驗證的 Seerr。切換帳號或重新啟動時會核對連線，點片服務離線時仍能進入媒體庫。
+- 橫向播放時，播放鍵會依畫面中心對齊並避開進度條。可用高度不足時可捲動控制列。
+- 手機放大字體後，章節、音訊、字幕與速度按鈕仍可使用。沒有封面的卡片會優先顯示片名。
 
 ### 修正
 
-- 從媒體庫另選單集或隨機播放時，保留進行中的重看進度。
+- 修正部分短視窗無法點按暫停、單側瀏海導致播放鍵偏移，以及鍵盤遮住診斷設定輸入框的問題。
+- 掌機可捲動查看搜尋建議。清除輸入後不再顯示過期結果，退格可完整刪除表情符號。
+- 修正開啟空相簿時的錯誤，以及閱讀設定、收藏、播放清單、直播、管理頁與離線刪除提示在窄螢幕上的排版。
 
 ### 更新注意事項
 
-- 重看進度依裝置、伺服器和帳號分開保存。Seerr 連線無法自動驗證時，仍需手動登入。
-- 此為預發行版。Steam Deck 使用獨立測試包，需設定 Steam Input 鍵盤對應。實體掌機播放及手把操作仍待驗證。
+- 此為預發行版。Steam Deck 另提供測試包，需設定 Steam Input 鍵盤對應。
 
 ## English
 
-### Added
-
-- Choose Rewatch on a series or season page. After you finish episode 1 again, episode 2 appears in Next Up while your original watched history stays intact.
-- Open the guide from More or Settings. In controller mode, scan a QR code to report an issue from your phone.
-
 ### Changed
 
-- Home, details, settings and playback controls share a new design. Adjust subtitle timing in portrait mode on your phone, or navigate with a keyboard or controller on desktop and handheld devices.
-- JMS tries to sign you in to verified Seerr services at login and checks your session when restarting or switching accounts. You can still open your library when Seerr is offline.
+- Landscape playback controls stay centered when space allows and clear the timeline. Scroll the controls in very short windows.
+- Chapters, audio, subtitles and speed remain accessible with larger text on phones. Cards without artwork give the title priority.
 
 ### Fixed
 
-- Playing an individual episode or a shuffled selection from the library preserves an active rewatch.
+- Fixed missed pause taps in short windows, off-center controls on phones with a camera cutout, and the keyboard covering the diagnostics field.
+- Handheld users can scroll through search suggestions. Clearing the field dismisses stale results, and backspace removes a whole emoji.
+- Fixed an error when opening an empty photo album and improved narrow layouts for reading settings, collections, playlists, live TV, administration and offline deletion messages.
 
 ### Update notes
 
-- Rewatch progress is local to each device, server and account. You may need to sign in to Seerr manually when automatic verification is unavailable.
-- This is a prerelease. The separate Steam Deck test bundle requires Steam Input keyboard mapping. Playback and controls on physical Steam Deck hardware still need verification.
+- This is a prerelease. The separate Steam Deck test bundle requires Steam Input keyboard mapping.
