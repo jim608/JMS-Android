@@ -40,6 +40,18 @@ class _IdlePlayer extends MediaControlsWrapper {
   _IdlePlayer(Ref ref) : super(ref: ref);
 
   GlobalKey? subtitleControlsKey;
+  int playPauseTaps = 0;
+  int seeks = 0;
+
+  @override
+  Future<void> playOrPause() async {
+    playPauseTaps++;
+  }
+
+  @override
+  Future<void> seek(Duration position) async {
+    seeks++;
+  }
 
   @override
   Widget? subtitleWidget(bool showOverlay, {GlobalKey? controlsKey}) {
@@ -120,7 +132,7 @@ Future<void> _pumpTouchControls(WidgetTester tester, {bool largeChinese = false}
             controller: const {},
             sideBarWidth: 0,
             topBarHeight: 0,
-            statusBarHeight: 0,
+            statusBarHeight: MediaQuery.paddingOf(context).top,
           ),
           child: const Scaffold(body: DesktopControls()),
         );
@@ -149,6 +161,86 @@ void main() {
   test('missing video metadata has no display label', () {
     expect(MediaStreamsModel(versionStreams: []).mediaInfoTag, isNull);
   });
+
+  for (final cutoutOnLeft in [true, false]) {
+    testWidgets('landscape transport stays centered with a side cutout (left: $cutoutOnLeft)', (tester) async {
+      const viewport = Size(888, 410);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = viewport;
+      final safe = FakeViewPadding(left: cutoutOnLeft ? 36 : 0, right: cutoutOnLeft ? 0 : 36, top: 34, bottom: 14);
+      tester.view.viewPadding = safe;
+      tester.view.padding = safe;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetViewPadding);
+      addTearDown(tester.view.resetPadding);
+      await _pumpTouchControls(tester);
+      _expectControlsInViewport(tester, viewport);
+      final center = tester.getCenter(find.byIcon(IconsaxPlusBold.pause));
+      expect(center.dx, closeTo(viewport.width / 2, 0.5));
+      expect(center.dy, closeTo(viewport.height / 2, 0.5));
+      final back = tester.getCenter(find.byIcon(IconsaxPlusLinear.arrow_down_1));
+      final more = tester.getCenter(find.byIcon(IconsaxPlusLinear.more));
+      expect(back.dx, closeTo(viewport.width - more.dx, 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+  }
+
+  testWidgets('small portrait keeps enlarged text and track controls within the safe area', (tester) async {
+    const viewport = Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = viewport;
+    tester.view.padding = tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetPadding);
+
+    await _pumpTouchControls(tester, largeChinese: true);
+    _expectControlsInViewport(tester, viewport);
+    for (final icon in [IconsaxPlusLinear.audio_square, IconsaxPlusLinear.subtitle, Icons.speed_rounded]) {
+      expect(find.byIcon(icon).hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(find.byIcon(icon)).dy, lessThan(viewport.height - 24));
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final (viewport, safe) in [
+    (const Size(667, 260), const FakeViewPadding(left: 44, right: 44, bottom: 18)),
+    (const Size(568, 220), const FakeViewPadding(top: 24, bottom: 34)),
+    (const Size(360, 280), const FakeViewPadding(left: 48)),
+    (const Size(320, 240), const FakeViewPadding(left: 32)),
+  ]) {
+    testWidgets('a short $viewport keeps pause tappable above the progress bar', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = viewport;
+      tester.view.padding = tester.view.viewPadding = safe;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetViewPadding);
+      addTearDown(tester.view.resetPadding);
+      await _pumpTouchControls(tester, largeChinese: viewport.width <= 360);
+      final player =
+          ProviderScope.containerOf(tester.element(find.byType(DesktopControls))).read(videoPlayerProvider)
+              as _IdlePlayer;
+      final play = tester.getRect(
+        find.ancestor(of: find.byIcon(IconsaxPlusBold.pause), matching: find.byType(IconButton)),
+      );
+      final bottom = tester.getRect(find.byKey(player.subtitleControlsKey!));
+      await tester.tap(find.byIcon(IconsaxPlusBold.pause), warnIfMissed: false);
+      await tester.pump();
+      expect(player.playPauseTaps, 1, reason: 'play $play, footer $bottom');
+      expect(player.seeks, 0);
+      expect(play.bottom, lessThanOrEqualTo(bottom.top));
+      expect(find.byIcon(IconsaxPlusBold.pause).hitTestable(), findsOneWidget);
+      final subtitle = find.byIcon(IconsaxPlusLinear.subtitle);
+      await tester.ensureVisible(subtitle);
+      await tester.pumpAndSettle();
+      expect(subtitle.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets('landscape keeps chapter and playback controls reachable with large Traditional Chinese text', (tester) async {
     const size = Size(740, 360);

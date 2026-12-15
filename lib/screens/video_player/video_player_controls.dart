@@ -56,6 +56,38 @@ import 'package:fladder/wrappers/pip_manager.dart';
 
 bool usesPortraitPlayer(Size size) => size.height >= 535 && size.height > size.width * 1.42;
 
+enum _PlayerBand { header, transport, footer }
+
+/// Keep pause at the picture's center, even with a camera cutout on one side.
+/// Only move it if the actual title or timeline would cover a touch target.
+class _PlayerLayout extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    final bounds = BoxConstraints.tightFor(width: size.width).copyWith(maxHeight: size.height);
+    final header = layoutChild(_PlayerBand.header, bounds);
+    final reserve = hasChild(_PlayerBand.transport) ? kMinInteractiveDimension : 0.0;
+    final footer = layoutChild(
+      _PlayerBand.footer,
+      bounds.copyWith(maxHeight: math.max(0.0, size.height - header.height - reserve)),
+    );
+    final footerTop = size.height - footer.height;
+    positionChild(_PlayerBand.header, Offset.zero);
+    positionChild(_PlayerBand.footer, Offset(0, footerTop));
+    if (!hasChild(_PlayerBand.transport)) return;
+
+    final available = footerTop - header.height;
+    final transport = layoutChild(_PlayerBand.transport, bounds.copyWith(maxHeight: math.max(reserve, available)));
+    final slack = math.max(0.0, available - transport.height);
+    final gap = math.min(8.0, slack / 2);
+    final ideal = (size.height - transport.height) / 2;
+    final top = header.height + (ideal - header.height).clamp(gap, slack - gap);
+    positionChild(_PlayerBand.transport, Offset(0, top));
+  }
+
+  @override
+  bool shouldRelayout(_PlayerLayout oldDelegate) => false;
+}
+
 class DesktopControls extends ConsumerStatefulWidget {
   final bool nextUpVisible;
 
@@ -323,8 +355,44 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     final large = size.width >= 1024 && size.height >= 540;
     final compact = size.height < 435;
     final inset = math.min(size.width * .047, 84.0);
-    final horizontal = EdgeInsets.only(left: safe.left + inset, right: safe.right + inset);
-    final bottom = safe.bottom + (compact ? 4 : (size.height * .035).clamp(12.0, 40.0));
+    final gutter = math.max(inset, math.max(safe.left, safe.right) + 8);
+    // On narrow split screens, keep the toolbar buttons rather than mirroring
+    // a large one-sided cutout into the opposite edge.
+    final horizontal = size.width - 2 * gutter < 280
+        ? EdgeInsets.only(left: safe.left + 8, right: safe.right + 8)
+        : EdgeInsets.symmetric(horizontal: gutter);
+    final bottom = safe.bottom + (compact ? 8 : (size.height * .035).clamp(12.0, 40.0));
+    final portraitHeight = size.height * .55 - bottom;
+    final compactPortrait = portraitHeight < 310 || MediaQuery.textScalerOf(context).scale(16) > 23;
+    final header = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // StatusBanners already accounts for the system bar on mobile.
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: safe.top),
+          child: const DefaultTitleBar(),
+        ),
+        Padding(
+          padding: horizontal.copyWith(top: compact ? 4 : (size.height * .024).clamp(6.0, 28.0)),
+          child: _header(portrait, large, size.width - horizontal.horizontal),
+        ),
+      ],
+    );
+    final transport = Padding(
+      padding: horizontal,
+      child: _transport(large: large),
+    );
+    final landscapeFooter = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _timeline(large),
+        SizedBox(height: compact ? 0 : 6),
+        _toolbar(),
+      ],
+    );
+    // With browser chrome or a split window there may not be room for
+    // three button rows plus the timeline. Keep them in one scroll view.
+    final scrollControls = size.height - safe.vertical < 224;
     final theme = Theme.of(context);
     return Theme(
       data: theme.copyWith(
@@ -342,69 +410,63 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         iconTheme: theme.iconTheme.copyWith(color: Colors.white),
         sliderTheme: theme.sliderTheme.copyWith(trackHeight: 5),
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Align(
-            alignment: Alignment.topCenter,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      child: scrollControls
+          ? SingleChildScrollView(
+              primary: false,
+              child: Column(
+                children: [
+                  header,
+                  SizedBox(height: kMinInteractiveDimension, child: transport),
+                  Padding(
+                    key: _bottomControlsKey,
+                    padding: horizontal.copyWith(bottom: bottom),
+                    child: landscapeFooter,
+                  ),
+                ],
+              ),
+            )
+          : CustomMultiChildLayout(
+              delegate: _PlayerLayout(),
               children: [
-                const DefaultTitleBar(),
-                Padding(
-                  padding: horizontal.copyWith(top: safe.top + (compact ? 4 : (size.height * .024).clamp(6.0, 28.0))),
-                  child: _header(portrait, large, size.width - horizontal.horizontal),
+                LayoutId(id: _PlayerBand.header, child: header),
+                if (!portrait) LayoutId(id: _PlayerBand.transport, child: transport),
+                LayoutId(
+                  id: _PlayerBand.footer,
+                  child: SingleChildScrollView(
+                    key: _bottomControlsKey,
+                    primary: false,
+                    reverse: true,
+                    child: Padding(
+                      padding: horizontal.copyWith(bottom: bottom),
+                      child: portrait
+                          ? ConstrainedBox(
+                              constraints: BoxConstraints(minHeight: math.max(256.0, portraitHeight)),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _title(
+                                          large: !compactPortrait,
+                                          short: compactPortrait && portraitHeight < 310,
+                                        ),
+                                      ),
+                                      _expandButton(),
+                                    ],
+                                  ),
+                                  _timeline(false),
+                                  _transport(portrait: true),
+                                  _toolbar(portrait: true),
+                                ],
+                              ),
+                            )
+                          : landscapeFooter,
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
-          if (!portrait)
-            Align(
-              alignment: Alignment(0, compact ? -.18 : -.07),
-              child: Padding(
-                padding: horizontal,
-                child: _transport(large: large),
-              ),
-            ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: SingleChildScrollView(
-              key: _bottomControlsKey,
-              primary: false,
-              reverse: true,
-              child: Padding(
-                padding: horizontal.copyWith(bottom: bottom),
-                child: portrait
-                    ? SizedBox(
-                        height: math.max(256, size.height * .55 - bottom),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(child: _title(large: true)),
-                                _expandButton(),
-                              ],
-                            ),
-                            _timeline(false),
-                            _transport(portrait: true),
-                            _toolbar(portrait: true),
-                          ],
-                        ),
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _timeline(large),
-                          SizedBox(height: compact ? 0 : 6),
-                          _toolbar(),
-                        ],
-                      ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -418,7 +480,12 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
           onPressed: () => minimizePlayer(context),
           icon: const Icon(IconsaxPlusLinear.arrow_down_1),
         ),
-        if (!portrait) Expanded(child: _title(large: large)) else const Spacer(),
+        if (!portrait)
+          Expanded(
+            child: _title(large: large, short: MediaQuery.sizeOf(context).height <= 320),
+          )
+        else
+          const Spacer(),
         const SyncPlayButton(),
         const RemoteControlEntry(),
         if (pipPlatformSupported && !portrait && width >= 440)
@@ -452,7 +519,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     shape: const CircleBorder(),
   );
 
-  Widget _title({required bool large}) => Consumer(
+  Widget _title({required bool large, bool short = false}) => Consumer(
     builder: (context, ref, _) {
       final model = ref.watch(playBackModel);
       final item = model?.item;
@@ -480,10 +547,12 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         child: InkWell(
           onTap: () => showVideoPlaybackInformation(context),
           borderRadius: BorderRadius.circular(12),
-          child: Padding(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (title.isNotEmpty)
@@ -493,12 +562,13 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.white, fontSize: large ? 23 : 17, fontWeight: FontWeight.w700),
                   ),
-                Text(
-                  details,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white70, fontSize: large ? 15 : 12, fontWeight: FontWeight.w500),
-                ),
+                if (!short || title.isEmpty)
+                  Text(
+                    details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white70, fontSize: large ? 15 : 12, fontWeight: FontWeight.w500),
+                  ),
               ],
             ),
           ),
@@ -535,8 +605,11 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       final previous = ref.watch(playBackModel.select((state) => state?.previousVideo));
       final next = ref.watch(playBackModel.select((state) => state?.nextVideo));
       final episodes = previous != null || next != null;
-      final size = large ? 94.0 : 70.0;
-      final skip = large ? 72.0 : 54.0;
+      final widthLimit = episodes
+          ? math.max(kMinInteractiveDimension, constraints.maxWidth - 176)
+          : constraints.maxWidth;
+      final size = math.min(large ? 94.0 : 70.0, math.min(constraints.maxHeight, widthLimit));
+      final skip = math.min(large ? 72.0 : 54.0, size);
       final gap = large
           ? 38.0
           : portrait
@@ -743,21 +816,24 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
               onPressed: () => openQualityOptions(context),
               icon: const Icon(IconsaxPlusLinear.speedometer),
             ),
-          Tooltip(
-            message: context.localized.playbackRate,
-            child: TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                fixedSize: const Size(72, 48),
-              ),
-              onPressed: () => showPlaybackSpeed(context),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(speedText, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          if (width < 264)
+            action(context.localized.speed, Icons.speed_rounded, () => showPlaybackSpeed(context))
+          else
+            Tooltip(
+              message: context.localized.playbackRate,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  fixedSize: const Size(72, 48),
+                ),
+                onPressed: () => showPlaybackSpeed(context),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(speedText, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
               ),
             ),
-          ),
           audioButton,
           subtitles,
           _expandButton(),
