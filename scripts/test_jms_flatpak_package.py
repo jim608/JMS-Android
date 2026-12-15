@@ -28,7 +28,10 @@ class FlatpakPackageTests(unittest.TestCase):
         (self.root / 'pubspec.yaml').write_text('version: 0.11.1-jms.35+37\n', encoding='utf-8')
         (self.root / 'LICENSE').write_text('Fixture license\n', encoding='utf-8')
         (self.root / 'flatpak').mkdir()
-        (self.root / 'flatpak/com.jim608.jms.yaml').write_text('id: com.jim608.jms\n', encoding='utf-8')
+        (self.root / 'flatpak/com.jim608.jms.yaml').write_text('id: com.jim608.jms\nbranch: beta\n', encoding='utf-8')
+        (self.root / 'flatpak/jms-origin.json').write_text(json.dumps({
+            'appId': 'com.jim608.jms', 'arch': 'x86_64', 'distributionBranch': 'beta',
+            'channels': {'beta': {'branch': 'beta'}, 'stable': {'branch': 'stable'}}}), encoding='utf-8')
         self.metainfo = self.root / 'flatpak/com.jim608.jms.metainfo.xml'
         self.metainfo.write_text(
             '<component type="desktop-application"><id>com.jim608.jms</id>'
@@ -58,6 +61,7 @@ class FlatpakPackageTests(unittest.TestCase):
     def accept_runtime(self, **changes):
         validation = self.output / 'validation/runtime-validation.json'
         validation.parent.mkdir(parents=True, exist_ok=True)
+        (validation.parent / 'installed-ref.txt').write_text('app/com.jim608.jms/x86_64/beta\n', encoding='utf-8')
         validation.write_text(json.dumps({'install': True, 'launch': True} | changes), encoding='utf-8')
 
     def inventory(self):
@@ -136,6 +140,27 @@ class FlatpakPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Escaping source bundle symlink'):
             package.stage(self.bundle, staged, self.commit)
         self.assertFalse(staged.exists())
+
+    def test_channel_is_bound_to_manifest_and_installed_ref(self):
+        self.assertEqual(package.distribution_branch(), 'beta')
+        self.accept_runtime()
+        (self.output / 'validation/installed-ref.txt').write_text(
+            'app/com.jim608.jms/x86_64/stable\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'Installed Flatpak ref'):
+            self.inventory()
+        path = self.root / 'flatpak/com.jim608.jms.yaml'
+        path.write_text('branch: stable\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'branch differs'):
+            package.distribution_branch()
+        cfg = self.root / 'flatpak/jms-origin.json'
+        settings = json.loads(cfg.read_bytes())
+        settings['distributionBranch'] = 'stable'
+        cfg.write_text(json.dumps(settings), encoding='utf-8')
+        self.assertEqual(package.distribution_branch(), 'stable')
+        settings['distributionBranch'] = 'nightly'
+        cfg.write_text(json.dumps(settings), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'channel identity'):
+            package.distribution_branch()
 
     def test_inventory_rejects_symlink_escaping_installed_payload(self):
         outside = self.workspace / 'outside-data'
@@ -251,7 +276,7 @@ class FlatpakPackageTests(unittest.TestCase):
 
     def test_application_source_review_selects_each_approved_version_only(self):
         review = json.loads(sources.APP_SOURCE_REVIEW.read_bytes())
-        for version in ('0.12.0-jms.60', '0.12.0-jms.61', '0.12.0-jms.62', '0.12.1-jms.63', '0.12.1-jms.64', '0.12.1-jms.65', '0.12.1-jms.66', '0.12.1-jms.69', '0.12.1-jms.70', '0.12.1-jms.71', '0.12.1-jms.72'):
+        for version in ('0.12.0-jms.60', '0.12.0-jms.61', '0.12.0-jms.62', '0.12.1-jms.63', '0.12.1-jms.64', '0.12.1-jms.65', '0.12.1-jms.66', '0.12.1-jms.69', '0.12.1-jms.70', '0.12.1-jms.71', '0.12.1-jms.72', '0.12.1-jms.73'):
             with self.subTest(version=version):
                 self.assertIn(version, review['versionNames'])
         for version in ('0.12.0-jms.6', '0.12.0-jms.9999'):

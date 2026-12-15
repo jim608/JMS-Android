@@ -56,11 +56,13 @@ jobs:
           import os, sys
           from pathlib import Path
           sys.path.insert(0, 'scripts')
-          from package_jms_flatpak import identity, validate_appstream_release
+          from package_jms_flatpak import distribution_branch, identity, validate_appstream_release
           from jms_release_notes import release_notes_for
           build = identity(os.environ['SOURCE_COMMIT'])
           validate_appstream_release(Path('flatpak/com.jim608.jms.metainfo.xml'), build['versionName'])
           release_notes_for(Path('CHANGELOG.md'), build['versionName'])
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as env:
+              print('JMS_FLATPAK_BRANCH=' + distribution_branch(), file=env)
           print('Canonical notes and AppStream version match the exact candidate.')
           PY
       - name: 建置鎖定的 Flutter Linux 來源
@@ -132,7 +134,7 @@ jobs:
           desktop-file-validate flatpak-build/files/share/applications/com.jim608.jms.SteamDeck.desktop
           ! grep -qx 'NoDisplay=true' flatpak-build/files/share/applications/com.jim608.jms.desktop
           grep -qx 'NoDisplay=true' flatpak-build/files/share/applications/com.jim608.jms.SteamDeck.desktop
-          flatpak build-bundle flatpak-repo "candidate/JMS-Linux-$VERSION-x86_64.flatpak" com.jim608.jms stable --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak build-bundle flatpak-repo "candidate/JMS-Linux-$VERSION-x86_64.flatpak" com.jim608.jms "$JMS_FLATPAK_BRANCH" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
       - name: 在隔離帳號驗證真正的 Flatpak 沙箱
         run: |
           set -Eeuo pipefail
@@ -151,7 +153,7 @@ jobs:
           install -m644 verification-tools/scripts/test_jms_flatpak.sh "$test_dir/validate.sh"
           install -m644 verification-tools/scripts/jms_flatpak_window.py "$test_dir/jms_flatpak_window.py"
           sudo install -d -m755 -o jms-flatpak-validation -g jms-flatpak-validation "$test_dir/validation"
-          if sudo -H -u jms-flatpak-validation env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u XAUTHORITY JMS_ISOLATED_FLATPAK_TEST=1 JMS_FLATPAK_BUNDLE="$test_dir/candidate.flatpak" JMS_FLATPAK_TEST_DIR="$test_dir" JMS_FLATPAK_OUTPUT="$test_dir/validation" bash "$test_dir/validate.sh"; then
+          if sudo -H -u jms-flatpak-validation env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u XAUTHORITY JMS_ISOLATED_FLATPAK_TEST=1 JMS_FLATPAK_BRANCH="$JMS_FLATPAK_BRANCH" JMS_FLATPAK_BUNDLE="$test_dir/candidate.flatpak" JMS_FLATPAK_TEST_DIR="$test_dir" JMS_FLATPAK_OUTPUT="$test_dir/validation" bash "$test_dir/validate.sh"; then
             :
           else
             validation_status=$?

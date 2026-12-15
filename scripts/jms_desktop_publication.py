@@ -469,12 +469,31 @@ def flatpak_application_members(expected, payload_names):
     return {name: digest for name, digest in expected.items() if name != 'files/.ref'}
 
 
+def flatpak_release_branch(directory, record):
+    # Up to build 83 the only signed distribution was the stable ref. New
+    # candidates must carry the channel policy from the exact archived source.
+    if record['versionCode'] < 84:
+        return 'stable'
+    try:
+        with zipfile.ZipFile(directory / record['flatpak']['source']) as source:
+            policy = json.loads(source.read('JMS/flatpak/jms-origin.json'))
+            branch = policy['distributionBranch']
+            recipe = source.read('JMS/flatpak/com.jim608.jms.yaml').decode('utf-8')
+            if (branch in ('beta', 'stable') and policy['channels'][branch]['branch'] == branch
+                    and re.findall(r'^branch:[ \t]*(\S+)[ \t]*$', recipe, re.M) == [branch]):
+                return branch
+    except (OSError, ValueError, TypeError, KeyError, zipfile.BadZipFile) as exc:
+        raise ReleaseError('Cannot verify Flatpak channel from source') from exc
+    raise ReleaseError('Flatpak distribution channel differs from its source manifest')
+
+
 def verify_flatpak_payload(directory, record, files):
     flatpak = record['flatpak']
     receipt = json.loads((directory / flatpak['receipt']).read_text(encoding='utf-8'))
+    branch = flatpak_release_branch(directory, record)
     identity = ('platform', 'packageFormat', 'versionName', 'versionCode', 'sourceCommit', 'buildId')
     if (receipt.get('schemaVersion') != 1 or receipt.get('applicationId') != 'com.jim608.jms'
-            or receipt.get('architecture') != 'x86_64' or receipt.get('branch') != 'stable'
+            or receipt.get('architecture') != 'x86_64' or receipt.get('branch') != branch
             or not re.fullmatch(r'[a-f0-9]{64}', receipt.get('ostreeCommit', ''))
             or any(receipt.get(field) != record[field] for field in identity)
             or any(receipt.get('validation', {}).get(field) is not True for field in ('install', 'launch'))):
@@ -487,6 +506,10 @@ def verify_flatpak_payload(directory, record, files):
             raise ReleaseError('Flatpak installed deployment is not bound to candidate assets')
     manifest = json.loads((directory / flatpak['buildManifest']).read_text(encoding='utf-8'))
     built = manifest.get('build', {})
+    if record['versionCode'] >= 84:
+        installed_ref = f'app/com.jim608.jms/x86_64/{branch}'
+        if receipt.get('installedRef') != installed_ref or manifest.get('installedRef') != installed_ref:
+            raise ReleaseError('Flatpak installed ref does not match the source distribution channel')
     if any(built.get(field) != record[field] for field in identity):
         raise ReleaseError('Flatpak build manifest differs from candidate identity')
     if (manifest.get('runtime') != receipt.get('runtime')
@@ -643,6 +666,10 @@ def publish_desktop(args):
     directory = Path(args.artifact_directory).resolve()
     record, files = (validate_web_inventory(directory) if args.platform == 'web'
                      else validate_inventory(directory, args.platform))
+    if args.platform == 'linux' and record.get('packageFormat') == 'flatpak' and record['versionCode'] >= 84:
+        expected = 'beta' if args.channel == 'prerelease' else 'stable'
+        if flatpak_release_branch(directory, record) != expected:
+            raise ReleaseError('Flatpak publication channel mismatch')
     if args.platform == 'windows' and args.channel == 'stable':
         if record.get('distribution') != 'installer-only':
             raise ReleaseError('Stable Windows release requires installer-only public assets')

@@ -32,6 +32,19 @@ def identity(commit):
             'buildId': f'JMS-{version}-flatpak-{commit[:12]}'}
 
 
+def distribution_branch():
+    """Resolve the reviewed branch before building, including resumed CI jobs."""
+    config = json.loads((ROOT / 'flatpak/jms-origin.json').read_text(encoding='utf-8'))
+    branch = config['distributionBranch']
+    if (branch not in ('stable', 'beta') or config['appId'] != APP_ID
+            or config['arch'] != 'x86_64' or config['channels'][branch]['branch'] != branch):
+        raise ValueError('Unexpected Flatpak channel identity')
+    manifest = (ROOT / 'flatpak/com.jim608.jms.yaml').read_text(encoding='utf-8')
+    if re.findall(r'^branch:[ \t]*(\S+)[ \t]*$', manifest, re.M) != [branch]:
+        raise ValueError('Flatpak build branch differs from distribution policy')
+    return branch
+
+
 def validate_appstream_release(path, version):
     try:
         component = ET.parse(path).getroot()
@@ -69,6 +82,10 @@ def inventory(deployment, bundle, output, commit, ostree_commit):
     build = identity(commit)
     if not re.fullmatch('[a-f0-9]{64}', ostree_commit):
         raise ValueError('Installed OSTree commit required')
+    branch = distribution_branch()
+    ref = (output / 'validation/installed-ref.txt').read_text(encoding='utf-8').strip()
+    if ref != f'app/{APP_ID}/x86_64/{branch}':
+        raise ValueError('Installed Flatpak ref differs from selected channel')
     metadata = configparser.ConfigParser(interpolation=None)
     metadata.read(deployment / 'metadata', encoding='utf-8')
     if metadata['Application']['name'] != APP_ID:
@@ -122,14 +139,14 @@ def inventory(deployment, bundle, output, commit, ostree_commit):
             else:
                 archive.addfile(info)
     verification = {
-        'schemaVersion': 1, **build, 'architecture': 'x86_64', 'branch': 'stable',
+        'schemaVersion': 1, **build, 'architecture': 'x86_64', 'branch': branch, 'installedRef': ref,
         'runtime': runtime, 'ostreeCommit': ostree_commit,
         'bundle': item(bundle), 'payload': item(payload), 'members': members,
         'validation': validation,
     }
     (output / 'flatpak-verification.json').write_text(json.dumps(verification, indent=2) + '\n', encoding='utf-8')
     (output / 'flatpak-build-manifest.json').write_text(json.dumps({
-        'build': build, 'runtime': runtime, 'ostreeCommit': ostree_commit,
+        'build': build, 'runtime': runtime, 'ostreeCommit': ostree_commit, 'installedRef': ref,
         'outputs': [item(bundle), item(payload)],
         'binaries': {name: sha for name, sha in members.items()
                      if re.search(r'\.so(?:\.\d+)*$', name)},

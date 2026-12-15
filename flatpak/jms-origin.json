@@ -11,5 +11,20 @@
   "publicKeyFingerprint": "D6E660D8B8FE38C675446512D18E33589A802783",
   "desktopCommand": "jms",
   "handheldCommand": "jms --handheld",
-  "privateKeyOrPassphraseInSource": false
+  "privateKeyOrPassphraseInSource": false,
+  "distributionBranch": "beta",
+  "channels": {
+    "stable": {
+      "branch": "stable",
+      "originName": "jms",
+      "repositoryUrl": "https://jim608.github.io/JMS-Linux/flatpak/repo/",
+      "flatpakref": "JMS.flatpakref"
+    },
+    "beta": {
+      "branch": "beta",
+      "originName": "jms-beta",
+      "repositoryUrl": "https://jim608.github.io/JMS-Linux/flatpak/beta/",
+      "flatpakref": "JMS-beta.flatpakref"
+    }
+  }
 }

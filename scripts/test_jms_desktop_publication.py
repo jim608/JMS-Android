@@ -331,6 +331,50 @@ class FlatpakPublicationTests(unittest.TestCase):
         self.write_json('desktop-publication.json', self.record)
         return desktop.prepared_assets(self.directory, self.record)
 
+    def test_archive_pins_release_channel_and_installed_ref(self):
+        self.assertEqual(desktop.flatpak_release_branch(self.directory, self.record), 'stable')
+        self.record['versionCode'] = 84
+        self.receipt.update(versionCode=84, branch='beta', installedRef='app/com.jim608.jms/x86_64/beta')
+        self.identity['versionCode'] = 84
+        name = 'files/share/jms/JMS_BUILD_INFO.json'
+        self.payload_members[name] = json.dumps(self.identity).encode()
+        self.receipt['members'][name] = self.digest(self.payload_members[name])
+        self.write_payload()
+        self.receipt['payload'] = self.asset(self.record['flatpak']['payload'])
+        self.write_json('flatpak-verification.json', self.receipt)
+        self.write_manifest()
+        manifest = json.loads((self.directory / 'flatpak-build-manifest.json').read_bytes())
+        manifest['installedRef'] = self.receipt['installedRef']
+        self.write_json('flatpak-build-manifest.json', manifest)
+        src = self.directory / self.record['flatpak']['source']
+        with zipfile.ZipFile(src) as original:
+            entries = {f: original.read(f) for f in original.namelist()}
+
+        def archive(branch):
+            with zipfile.ZipFile(src, 'w') as z:
+                for name, data in entries.items():
+                    z.writestr(name, data)
+                z.writestr('JMS/flatpak/jms-origin.json', json.dumps({
+                    'distributionBranch': 'beta', 'channels': {'beta': {'branch': 'beta'}}}))
+                z.writestr('JMS/flatpak/com.jim608.jms.yaml', f'branch: {branch}\n')
+
+        archive('stable')
+        with self.assertRaisesRegex(ReleaseError, 'distribution channel'):
+            desktop.flatpak_release_branch(self.directory, self.record)
+        archive('beta')
+        files = self.refresh_assets()
+        result = desktop.verify_flatpak_payload(self.directory, self.record, files)
+        self.assertEqual(result['branch'], 'beta')
+        args = SimpleNamespace(platform='linux', artifact_directory=str(self.directory),
+                               dry_run=True, channel='stable')
+        with patch.object(desktop, 'validate_inventory', return_value=(self.record, files)):
+            with self.assertRaisesRegex(ReleaseError, 'channel mismatch'):
+                desktop.publish_desktop(args)
+        manifest['installedRef'] = 'app/com.jim608.jms/x86_64/stable'
+        self.write_json('flatpak-build-manifest.json', manifest)
+        with self.assertRaisesRegex(ReleaseError, 'installed ref'):
+            desktop.verify_flatpak_payload(self.directory, self.record, self.refresh_assets())
+
     def validate(self):
         with patch.object(desktop, 'verify_flatpak_ci', return_value='c' * 64), \
                 patch.object(desktop, 'verify_source_archive') as source, \

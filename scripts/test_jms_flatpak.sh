@@ -42,6 +42,10 @@ mkdir -p "$JMS_FLATPAK_OUTPUT" "$HOME/.local/share"
 echo 'Flatpak validation phase: install'
 flatpak --user install --noninteractive --bundle "$JMS_FLATPAK_BUNDLE"
 LC_ALL=C flatpak --user info "$app" > "$JMS_FLATPAK_OUTPUT/installed-info.txt"
+ref=$(flatpak --user info --show-ref "$app")
+[[ "$JMS_FLATPAK_BRANCH" == beta || "$JMS_FLATPAK_BRANCH" == stable ]]
+guard installed-ref test "$ref" = "app/$app/x86_64/$JMS_FLATPAK_BRANCH"
+printf '%s\n' "$ref" > "$JMS_FLATPAK_OUTPUT/installed-ref.txt"
 deployment=$(flatpak --user info --show-location "$app")
 commit=$(flatpak --user info --show-commit "$app")
 printf '%s\n' "$deployment" > "$JMS_FLATPAK_OUTPUT/deployment-location.txt"
@@ -181,7 +185,7 @@ find "$app_data/config" "$app_data/data" -type f -print0 | sort -z | xargs -0 -r
 # Exercise an actual remove/install cycle without --delete-data instead of accepting
 # that error or pretending it is an upgrade from a previous published Flatpak.
 echo 'Flatpak validation phase: uninstall-retains-data'
-flatpak --user uninstall --noninteractive --keep-ref app/com.jim608.jms/x86_64/stable
+flatpak --user uninstall --noninteractive --keep-ref "$ref"
 if flatpak --user info com.jim608.jms >/dev/null 2>&1; then
   echo 'Flatpak application still installed after uninstall' >&2; exit 1
 fi

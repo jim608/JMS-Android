@@ -1,3 +1,15 @@
+# JMS 0.12.1-jms.73
+
+## Added
+
+- Linux Flatpak now has a separate prerelease channel. Settings shows the running branch and offers a link to switch channels.
+
+## Update notes
+
+- Existing bundle and stable installations keep their current branch. To opt in, open the [prerelease installer](https://jim608.github.io/JMS-Linux/JMS-beta.flatpakref) in your software center, then reopen JMS.
+- On systems with Flatpak update support, confirm future updates for the current branch in JMS. Reopen JMS after playback and watch parties finish.
+- Both branches share local data. Run one version at a time and back up settings before returning to an older version.
+
 # JMS 0.12.1-jms.72
 
 ## Changed
