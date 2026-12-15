@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 134 42" width="134" height="42" role="img" aria-label="Windows">
+  <rect x=".5" y=".5" width="133" height="41" rx="13" fill="#101c21" stroke="#39555e"/>
+  <g fill="none" stroke="#8de6e3" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" transform="translate(14 11) scale(.83)"><rect x="1" y="3" width="22" height="15" rx="2.5"/><path d="M12 18v4M7 22h10"/></g>
+  <text x="42" y="26" fill="#f5fbff" font-family="Arial, sans-serif" font-size="14" font-weight="600">Windows</text>
+  <path d="M112 16v10m-4-4 4 4 4-4" fill="none" stroke="#acd1d6" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

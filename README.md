@@ -1,41 +1,54 @@
-# JMS · Jellyfin 用戶端
+<h1 align="center">JMS</h1>
 
-**繁體中文** · [English](README.en.md)
+<p align="center">
+  <strong>在手機、電視、電腦和掌機上觀看你的 Jellyfin 媒體庫。</strong><br>
+  繁體中文 · <a href="README.en.md">English</a>
+</p>
 
-JMS（Jim608 Media Server）讓你在手機、電腦和電視介面上瀏覽自己的 Jellyfin 媒體庫、續播影片、選擇音軌與字幕。這個倉庫維護各平台共用的 Flutter 原始碼，也提供 Android ARM64 安裝包。使用前請向伺服器管理者取得 Jellyfin 網址與帳號。
+<p align="center">
+  <a href="https://github.com/jim608/JMS-Android/releases"><img src="docs/images/get-android.svg" width="126" alt="下載 Android"></a>
+  <a href="https://github.com/jim608/JMS-Android-TV/releases"><img src="docs/images/get-tv.svg" width="148" alt="下載 Android TV"></a>
+  <a href="https://github.com/jim608/JMS-Desktop/releases"><img src="docs/images/get-windows.svg" width="134" alt="下載 Windows"></a>
+  <a href="https://github.com/jim608/JMS-Linux/releases"><img src="docs/images/get-linux.svg" width="110" alt="下載 Linux"></a>
+  <a href="https://github.com/jim608/JMS-SteamDeck/releases"><img src="docs/images/get-deck.svg" width="152" alt="下載 Steam Deck"></a>
+</p>
 
-## 下載與安裝
+<p align="center">
+  <img src="docs/images/jms-player-desktop.png" width="75%" alt="JMS 桌面播放器，顯示章節、音軌和字幕控制">
+  <img src="docs/images/jms-player-portrait.png" width="21.6%" alt="JMS 手機直向播放器">
+</p>
 
-| 平台 | 安裝方式與下載入口 |
+[播放器預覽](docs/images/README.md)使用示範影片《霧港夜行》。JMS 是獨立維護的 Jellyfin 用戶端，使用前請準備自己的伺服器網址和帳號。
+
+## 選擇下載檔案
+
+上方按鈕會開啟各平台的發行頁。在標示 **Pre-release** 的版本下展開 **Assets**，依裝置選擇檔案。手機和電視各有自己的更新頻道，版號可能不同。
+
+| 裝置 | 下載與安裝 |
 | --- | --- |
-| Android TV / Google TV | 從[電視版發行頁](https://github.com/jim608/JMS-Android-TV/releases)取得支援 ARMv7 與 ARM64 的 `-universal.apk`。 |
-| Android ARM64 | 從 [Android 發行頁](https://github.com/jim608/JMS-Android/releases)下載 APK。[.66 預發行版](https://github.com/jim608/JMS-Android/releases/tag/v0.12.1-jms.66)沿用 JMS 測試簽章。 |
-| Windows x64 | 從 [Windows 發行頁](https://github.com/jim608/JMS-Desktop/releases)取得 Setup 安裝程式。[Windows 安裝指南](https://github.com/jim608/JMS-Desktop#readme) |
-| Linux x86_64 | 從 [Linux 發行頁](https://github.com/jim608/JMS-Linux/releases)取得簽署的 `-signed.flatpak`。使用軟體庫安裝的使用者請依[更新指南](https://github.com/jim608/JMS-Linux#readme)操作。 |
-| Steam Deck | [Steam Deck 指南](https://github.com/jim608/JMS-SteamDeck#readme)說明桌面模式安裝與控制器操作。[Deck 專用測試包](https://github.com/jim608/JMS-SteamDeck/releases)有獨立版號。 |
+| [Android 手機與平板](https://github.com/jim608/JMS-Android/releases) | ARM64 裝置請選 `-arm64-test-signed.apk`。更新時沿用相同簽章，保留原有安裝。 |
+| [Android TV 與 Google TV](https://github.com/jim608/JMS-Android-TV/releases) | 選 `-universal.apk`，支援 ARMv7 和 ARM64。使用遙控器的方向鍵與確認鍵操作。 |
+| [Windows](https://github.com/jim608/JMS-Desktop/releases) | x64 電腦請選 `-x64-setup.exe`。安裝程式未做程式碼簽章，請先核對發行頁提供的 SHA-256。[安裝指南](https://github.com/jim608/JMS-Desktop#readme) |
+| [Linux](https://github.com/jim608/JMS-Linux/releases) | x86_64 請選 `-signed.flatpak`。已透過軟體庫安裝的使用者請依[更新指南](https://github.com/jim608/JMS-Linux#readme)操作。 |
+| [Steam Deck](https://github.com/jim608/JMS-SteamDeck/releases) | 選 `JMS-SteamDeck-TEST-…tar.gz`。在桌面模式解壓縮，依[掌機指南](https://github.com/jim608/JMS-SteamDeck#readme)設定 Steam Input 鍵盤對應。 |
+| iPhone 與 iPad | 請用 Safari 開啟管理者提供的 JMS 網址。目前使用私人 Web 版，無需下載安裝包。 |
 
-**Android 首次使用**
+## 第一次使用
 
-1. 選擇該版本的 ARM64 APK，依發行頁的 `SHA256SUMS.txt` 核對檔案後安裝。
-2. 開啟 JMS，輸入 Jellyfin 伺服器網址並登入。選擇影片後可直接播放，或從上次的位置繼續觀看。
-3. 日後可在「設定 → 關於」檢查更新。若要接收預發行版，開啟「接收測試版」；下載完成後，Android 會請你確認安裝。
+1. 開啟 JMS，選擇伺服器或輸入 Jellyfin 網址，再用自己的帳號登入。私人 Web 版可由管理者預先設定伺服器。
+2. 從首頁選擇影片。播放時可切換音軌與字幕，並在支援的播放器中微調字幕時間。手機直向播放時可直接在字幕面板調整偏移。
+3. 想熟悉操作時，從「更多」或「設定」開啟使用教學。Android 手機可在「設定 → 關於」開啟「接收測試版」並檢查更新。
 
-## 觀看與點片
+## 接著看與重新觀看
 
-- **字幕校時**　支援的播放器可微調字幕偏移，並依帳號、影片版本與字幕軌記住設定。Windows／Linux 的 MPV 可分別調整主字幕與次字幕。
-- **離線觀看**　伺服器允許下載時，可將影片儲存在裝置。下載入列後即可查看狀態或取消，完成後可從離線媒體庫播放。
-- **一起看**　在支援 Jellyfin SyncPlay 的伺服器上建立或加入房間。電視版可從展開的頂部導覽列進入；可用操作依帳號權限而定。
-- **Seerr 點片與回報**　管理者配置 Jellyseerr／Seerr 後，可用自己的帳號搜尋尚未入庫的作品、追蹤申請或回報播放問題。
-- **播放偏好**　可切換深淺色、調整環境光或設定睡眠計時。桌面版的 Discord 播放狀態分享預設關閉，可自行開啟。
+在影集或單季詳情頁選「重新觀看」。即使整季都看過，重看完第 1 集，第 2 集仍會出現在「接著看」。原本的已看紀錄會保留，重看進度則依裝置、伺服器和帳號分開儲存。
 
-## 介面預覽
-
-![JMS 網頁版桌面首頁，使用示範媒體庫](docs/images/jms-desktop-home.png)
-
-上圖為 .44 網頁版的示範媒體庫。另見[手機寬度首頁](docs/images/jms-mobile-home.png)、[影片詳情](docs/images/jms-desktop-details.png)與[截圖來源](docs/images/README.md)。
+- **Seerr 點片**　登入時，JMS 會嘗試連線至已驗證的 Seerr。無法自動驗證時可手動登入。點片服務離線時，仍可觀看 Jellyfin 媒體庫。
+- **一起看與離線觀看**　伺服器支援 SyncPlay 時可建立或加入房間。具備下載權限的帳號可在支援的裝置上儲存影片。
+- **播放偏好**　依平台調整環境光、睡眠計時與字幕。Windows 和 Linux 的 MPV 播放器可分別調整主字幕和次字幕的時間。
 
 ## 原始碼與授權
 
-JMS 獨立維護 `jms` 分支、版本與更新頻道，按需審查並採用上游修正。JMS 源自 [Fladder](https://github.com/DonutWare/Fladder)，採用 [GNU GPLv3](LICENSE)。建置請依 [.fvmrc](.fvmrc) 選用 Flutter SDK，保留 [pubspec.lock](pubspec.lock) 鎖定的依賴。各版本的對應原始碼、第三方原生元件及授權材料可在該版發行頁取得。
+這裡維護 JMS 共用的 Flutter 原始碼及 Android 手機版發行檔。JMS 源自 [Fladder](https://github.com/DonutWare/Fladder)，採用 [GNU GPLv3](LICENSE)，自行維護 `jms` 分支、版本和更新頻道。建置請使用 [.fvmrc](.fvmrc) 指定的 Flutter SDK 與 [pubspec.lock](pubspec.lock) 鎖定的依賴。相應原始碼與第三方授權材料請見各版發行頁。
 
-[繁體中文版本紀錄](CHANGELOG.md) · [建置指南](DEVELOPEMENT.md) · [第三方來源與授權](docs/JMS_SOURCES.md) · [問題回報](https://github.com/jim608/JMS-Android/issues)
+[版本紀錄](CHANGELOG.md) · [建置指南](DEVELOPEMENT.md) · [第三方來源與授權](docs/JMS_SOURCES.md) · [回報問題](https://github.com/jim608/JMS-Android/issues)

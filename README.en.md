@@ -1,41 +1,54 @@
-# JMS · Jellyfin client
+<h1 align="center">JMS</h1>
 
-[繁體中文](README.md) · **English**
+<p align="center">
+  <strong>Watch your Jellyfin library on your phone, TV, computer or handheld.</strong><br>
+  <a href="README.md">繁體中文</a> · English
+</p>
 
-JMS (Jim608 Media Server) lets you browse your Jellyfin library, resume a film or episode, and choose audio and subtitle tracks on phones, computers, and TV interfaces. This repository hosts the shared Flutter application and distributes the Android ARM64 package. You will need a Jellyfin server address and an account from its administrator.
+<p align="center">
+  <a href="https://github.com/jim608/JMS-Android/releases"><img src="docs/images/get-android.svg" width="126" alt="Download Android"></a>
+  <a href="https://github.com/jim608/JMS-Android-TV/releases"><img src="docs/images/get-tv.svg" width="148" alt="Download Android TV"></a>
+  <a href="https://github.com/jim608/JMS-Desktop/releases"><img src="docs/images/get-windows.svg" width="134" alt="Download Windows"></a>
+  <a href="https://github.com/jim608/JMS-Linux/releases"><img src="docs/images/get-linux.svg" width="110" alt="Download Linux"></a>
+  <a href="https://github.com/jim608/JMS-SteamDeck/releases"><img src="docs/images/get-deck.svg" width="152" alt="Download Steam Deck"></a>
+</p>
 
-## Download and install
+<p align="center">
+  <img src="docs/images/jms-player-desktop.png" width="75%" alt="JMS desktop player with chapter, audio and subtitle controls">
+  <img src="docs/images/jms-player-portrait.png" width="21.6%" alt="JMS phone player in portrait mode">
+</p>
 
-| Platform | Where to get JMS |
+The [player previews](docs/images/README.md) use a sample title, *霧港夜行*. JMS is an independently maintained Jellyfin client. You will need a Jellyfin server address and an account.
+
+## Choose a download
+
+Each button above opens the releases for that platform. Expand **Assets** under a **Pre-release** and choose the file for your device. Phones and TVs have separate update channels and may show different version numbers.
+
+| Device | Download and installation |
 | --- | --- |
-| Android TV / Google TV | Download the `-universal.apk` for ARMv7 and ARM64 from [TV releases](https://github.com/jim608/JMS-Android-TV/releases). |
-| Android ARM64 | Download the APK from [Android releases](https://github.com/jim608/JMS-Android/releases). The [.66 prerelease](https://github.com/jim608/JMS-Android/releases/tag/v0.12.1-jms.66) uses the existing JMS test signing key. |
-| Windows x64 | Get the Setup installer from [Windows releases](https://github.com/jim608/JMS-Desktop/releases). [Windows installation guide](https://github.com/jim608/JMS-Desktop/blob/jms/README.en.md) |
-| Linux x86_64 | Get the signed `-signed.flatpak` bundle from [Linux releases](https://github.com/jim608/JMS-Linux/releases). If you installed from a Flatpak repository, follow the [update guide](https://github.com/jim608/JMS-Linux/blob/jms/README.en.md) for that source. |
-| Steam Deck | The [Steam Deck guide](https://github.com/jim608/JMS-SteamDeck/blob/jms/README.en.md) covers Desktop Mode installation and controller use. [Deck test builds](https://github.com/jim608/JMS-SteamDeck/releases) have their own version numbers. |
+| [Android phones and tablets](https://github.com/jim608/JMS-Android/releases) | Choose `-arm64-test-signed.apk` for ARM64 devices. Install updates over your existing copy with the same signing key. |
+| [Android TV and Google TV](https://github.com/jim608/JMS-Android-TV/releases) | Choose `-universal.apk` for ARMv7 or ARM64. Use the directional pad and OK button on your remote. |
+| [Windows](https://github.com/jim608/JMS-Desktop/releases) | Choose `-x64-setup.exe` for x64 PCs. The installer is unsigned. Check its SHA-256 against the release before installing. [Installation guide](https://github.com/jim608/JMS-Desktop#readme) |
+| [Linux](https://github.com/jim608/JMS-Linux/releases) | Choose `-signed.flatpak` for x86_64. If you installed from a repository, follow the [update guide](https://github.com/jim608/JMS-Linux#readme). |
+| [Steam Deck](https://github.com/jim608/JMS-SteamDeck/releases) | Choose `JMS-SteamDeck-TEST-…tar.gz`. Extract it in Desktop Mode and follow the [Deck guide](https://github.com/jim608/JMS-SteamDeck#readme) to map keyboard controls in Steam Input. |
+| iPhone and iPad | Open the private JMS web address provided by your administrator in Safari. No download is required. |
 
-**First run on Android**
+## Get started
 
-1. Download the ARM64 APK for your chosen release. Verify it against that release’s `SHA256SUMS.txt`, then install it.
-2. Open JMS, enter your Jellyfin server address, and sign in. Select a title to play it or resume where you left off.
-3. To check for updates, open **Settings → About**. Enable prerelease updates if you want test builds. Android asks you to confirm installation after the download.
+1. Choose a server or enter your Jellyfin address and sign in with your account. Your administrator can set the server in advance for the private web app.
+2. Pick a title on the home screen. During playback, switch audio tracks or subtitles and adjust timing where supported. On a phone in portrait mode, you can adjust the offset from the subtitle panel.
+3. Open the guide from More or Settings to learn the controls. On an Android phone, enable pre-release updates under Settings → About to check for new builds.
 
-## Watching and requesting media
+## Rewatch a series
 
-- **Subtitle timing.** Supported players can adjust the offset and remember it for the account, edition, and subtitle track. MPV on Windows and Linux lets you adjust the primary and secondary tracks independently.
-- **Offline viewing.** Download videos to the device when your server permits it. You can see or cancel a queued download, then play completed downloads from the offline library.
-- **Watch Together.** Create or join rooms on a Jellyfin server with SyncPlay support. On TV, open Watch Together from the expanded top navigation bar. Available room controls depend on your account permissions.
-- **Seerr requests and reports.** If your administrator has configured Jellyseerr or Seerr, use your account to find titles missing from the library, track requests, or report playback issues.
-- **Playback preferences.** Switch themes, adjust ambient lighting, or set a sleep timer. Desktop users can opt in to sharing playback status on Discord.
+Choose **Rewatch** on a series or season page. Even if you have finished the season, watching episode 1 again puts episode 2 in **Next Up**. Your original watch history stays intact. Each device stores rewatch progress separately for each server and account.
 
-## Interface preview
-
-![Desktop home screen of the JMS web app with a demo library](docs/images/jms-desktop-home.png)
-
-The screenshot shows the .44 web app with a demo library. See the [phone-width home screen](docs/images/jms-mobile-home.png), [title details](docs/images/jms-desktop-details.png), and [screenshot sources](docs/images/README.md).
+- **Seerr requests** — JMS tries to sign you in to a verified Seerr service when you log in. If verification fails, you can sign in manually. Your Jellyfin library remains available when Seerr is offline.
+- **Watch together or offline** — Join or create a room on servers with SyncPlay. If your account has download permission, you can save videos on supported devices.
+- **Playback preferences** — Adjust ambient light, the sleep timer and subtitles where supported. The MPV player on Windows and Linux has separate timing controls for primary and secondary subtitles.
 
 ## Source and license
 
-JMS maintains its own `jms` branch, release schedule and update channels. We review upstream changes individually. JMS is based on [Fladder](https://github.com/DonutWare/Fladder) and is licensed under the [GNU GPLv3](LICENSE). Use the Flutter SDK pinned in [.fvmrc](.fvmrc) and the dependencies in [pubspec.lock](pubspec.lock) when building from source. Each release provides the corresponding application source and third-party native component and license materials.
+This repository hosts the shared Flutter source and Android phone releases. JMS originated from [Fladder](https://github.com/DonutWare/Fladder) and is licensed under the [GNU GPLv3](LICENSE). JMS maintains its own `jms` branch, release schedule and update channels. Use the Flutter SDK pinned in [.fvmrc](.fvmrc) and the dependencies in [pubspec.lock](pubspec.lock). Each release includes the corresponding source and third-party licensing materials.
 
-[English changelog](CHANGELOG.en.md) · [Build guide](DEVELOPEMENT.md) · [Third-party sources and licenses](docs/JMS_SOURCES.md) · [Report an issue](https://github.com/jim608/JMS-Android/issues)
+[Changelog](CHANGELOG.en.md) · [Build guide](DEVELOPEMENT.md) · [Third-party sources and licenses](docs/JMS_SOURCES.md) · [Report an issue](https://github.com/jim608/JMS-Android/issues)
