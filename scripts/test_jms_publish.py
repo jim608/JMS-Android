@@ -419,7 +419,7 @@ class PublisherTests(unittest.TestCase):
              patch.object(publisher, 'apk_info', return_value=({'versionCode': 2008}, policy.SIGNER, True, '', '')), \
              patch.object(publisher, 'verify_legacy_checker'), \
              patch.object(publisher, 'committed_source', return_value='fixture'), \
-             patch.object(publisher, 'check_upstream'), \
+             patch.object(publisher, 'check_jms_lineage') as lineage, \
              patch.object(publisher, 'push_release'), \
              patch.object(publisher, 'Github', return_value=github), \
              patch.object(publisher, 'source_files', return_value={}), \
@@ -429,6 +429,7 @@ class PublisherTests(unittest.TestCase):
              patch.object(publisher, 'execute') as run:
             with self.assertRaisesRegex(policy.ReleaseError, 'missing exact sources'):
                 publisher.publish(argparse.Namespace(channel='prerelease', dry_run=False))
+            lineage.assert_called_once_with(publisher.REPOSITORY, online=True, expected='fixture')
             run.assert_called_once_with([publisher.sys.executable, 'scripts/check_jms_git_privacy.py', '--tree', 'fixture'])
             github.call.assert_not_called()
             github.api.assert_not_called()

@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /workspace
 COPY . .
 RUN flutter pub get --enforce-lockfile && \
-    flutter build web --release --no-wasm-dry-run --no-web-resources-cdn \
+    flutter build web --release --no-pub --no-wasm-dry-run --no-web-resources-cdn \
       --dart-define="JMS_BUILD_ID=$JMS_BUILD_ID" \
       --dart-define="JMS_SOURCE_COMMIT=$JMS_SOURCE_COMMIT" && \
     dart run scripts/prepare_jms_web_bootstrap.dart build/web

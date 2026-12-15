@@ -475,7 +475,7 @@ class FeedPreflightTests(unittest.TestCase):
         def gated(root, state, files, directory, execute, **kwargs):
             return feed.preflight_android_feed(root, state, files, directory, self.executor, reader=self.reader)
         patches = {'ROOT': self.root, 'PUBLICATION': self.state_dir.parent,
-                   'committed_source': Mock(return_value='a' * 40), 'check_upstream': Mock(),
+                   'committed_source': Mock(return_value='a' * 40), 'check_jms_lineage': Mock(),
                    'execute': Mock(return_value=b''), 'verify_legacy_checker': Mock(),
                    'Github': Mock(return_value=github), 'source_files': Mock(return_value={}),
                    'version_info': Mock(return_value=(self.state['version'], 2064)),

@@ -15,7 +15,7 @@ from jms_publication import (
 )
 from jms_release_notes import require_current_notes, release_body_for_candidate
 from jms_release_history import verify_published_version_codes
-from jms_git_release import committed_source, check_upstream, push_release, verify_build_record, GitReleaseError
+from jms_git_release import committed_source, check_jms_lineage, push_release, verify_build_record, GitReleaseError
 from prepare_jms_release import apk_info, require_bound_sources
 from verify_jms_snapshot import verify_snapshot
 from jms_legacy_verifier import prepare_legacy_verifier
@@ -219,7 +219,7 @@ def publish(args):
     PUBLICATION.mkdir(parents=True, exist_ok=True)
     with release_lock(PUBLICATION / 'publisher.lock'):
         publication_commit = committed_source()
-        check_upstream()
+        check_jms_lineage(REPOSITORY, online=True, expected=publication_commit)
         execute([sys.executable, 'scripts/check_jms_git_privacy.py', '--tree', publication_commit])
         policy = read_json(ROOT / 'config/jms_publication.json')
         baseline = ROOT / policy['baselineApk']
@@ -405,6 +405,7 @@ def main():
         if args.platform == 'android':
             publish(args)
         else:
+            check_jms_lineage(REPOSITORY, online=True)
             from jms_desktop_publication import publish_desktop
             publish_desktop(args)
     except (ReleaseError, GitReleaseError, OSError, KeyError, ValueError) as error:

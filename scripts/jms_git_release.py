@@ -1,8 +1,10 @@
 """Release Git operations preserve existing JMS commits and never update main."""
+import re
 import subprocess
 import json
 from pathlib import Path
 
+from check_jms_media_dependencies import verify_media_dependencies
 from check_jms_git_privacy import load_policy, outgoing_findings, tree_entries, blob_findings
 
 
@@ -36,10 +38,54 @@ def refs(remote):
     return {line.split()[1]: line.split()[0] for line in git('ls-remote', remote).splitlines()}
 
 
+# Each codebase has its own published baseline. Never infer the channel from
+# a local remote name, a user-supplied URL, or the latest Fladder commit.
+JMS_SOURCES = {
+    'jim608/JMS-Android': ('f11b2b9b5006547c0dbf3bb45307f1e15c1856b2', 'config/jms_updates.json'),
+    'jim608/JMS-Android-TV': ('fa2c74dc7a4c0d422b5019d5911087c860389b63', 'config/jms_android_tv_updates.json'),
+}
+JMS_BRANCH = 'refs/heads/jms'
+
+
+def check_jms_lineage(repository=None, *, online=False, expected=None):
+    """Validate the local release tree, optionally against JMS's public branch."""
+    if git('rev-parse', '--is-shallow-repository') != 'false':
+        raise GitReleaseError('Shallow history cannot establish JMS ancestry')
+    head = committed_source(expected)
+    source = 'jim608/JMS-Android-TV' if Path('config/jms_android_tv_updates.json').is_file() else 'jim608/JMS-Android'
+    if repository is not None and repository != source:
+        raise GitReleaseError('Wrong JMS source repository for this release channel')
+    baseline, update_file = JMS_SOURCES[source]
+    owner, repo = source.split('/')
+    if json.loads(git('show', head + ':' + update_file)) != {'owner': owner, 'repo': repo}:
+        raise GitReleaseError('JMS update feed does not match this source repository')
+
+    def require_ancestor(parent, child):
+        try:
+            git('--no-replace-objects', 'merge-base', '--is-ancestor', parent, child)
+        except GitReleaseError:
+            raise GitReleaseError('Missing or divergent JMS history; fetch and review the jms branch first') from None
+
+    require_ancestor(baseline, head)
+    if git('rev-parse', head + ':LICENSE') != git('rev-parse', baseline + ':LICENSE'):
+        raise GitReleaseError('The published JMS GPLv3 license changed; review required')
+    verify_media_dependencies(Path.cwd())
+    if online:
+        url = 'https://github.com/' + source + '.git'
+        if git('ls-remote', '--get-url', url) != url:
+            raise GitReleaseError('Unexpected JMS repository URL rewrite')
+        advertised = git('ls-remote', '--exit-code', '--refs', url, JMS_BRANCH).split()
+        if len(advertised) != 2 or advertised[1] != JMS_BRANCH or not re.fullmatch(r'[0-9a-f]{40}', advertised[0]):
+            raise GitReleaseError('Could not verify the published JMS branch')
+        require_ancestor(baseline, advertised[0])
+        require_ancestor(advertised[0], head)
+    return source, head
+
+
 def check_upstream():
+    """Optional review for maintainers selecting an upstream patch or merge."""
     if git('rev-parse', '--is-shallow-repository') == 'true':
         raise GitReleaseError('Shallow history cannot establish upstream ancestry; complete the selected lineage first')
-    # origin is the official upstream in this checkout; names alone are not trusted.
     official = 'https://github.com/DonutWare/Fladder.git'
     remotes = git('remote').splitlines()
     matches = [name for name in remotes if git('remote', 'get-url', name).rstrip('/') == official]
@@ -60,7 +106,7 @@ def check_upstream():
     try:
         git('merge-base', '--is-ancestor', upstream, 'HEAD')
     except GitReleaseError:
-        raise GitReleaseError('Reviewed upstream branch has unintegrated commits; merge it before release') from None
+        raise GitReleaseError('Reviewed upstream branch has unintegrated commits; review separately if desired') from None
     return remote, branch, upstream
 
 
@@ -115,6 +161,16 @@ def verify_build_record(record, commit):
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--verify-commit', required=True)
+    options = parser.add_mutually_exclusive_group(required=True)
+    options.add_argument('--verify-commit', help='Verify a committed JMS build source')
+    options.add_argument('--check-lineage', action='store_true', help='Check local JMS history, license, feed and player pins')
+    options.add_argument('--check-remote', action='store_true', help='Also check the public JMS branch without pushing')
+    options.add_argument('--review-fladder', action='store_true', help='Optional source review only, never part of publication')
     arguments = parser.parse_args()
-    committed_source(arguments.verify_commit)
+    try:
+        if arguments.review_fladder:
+            print(*check_upstream())
+        else:
+            print(*check_jms_lineage(expected=arguments.verify_commit, online=arguments.check_remote))
+    except (GitReleaseError, OSError, ValueError) as error:
+        parser.error(str(error))

@@ -1,0 +1,16 @@
+{
+  "resolvedGit": {
+    "https://github.com/DonutWare/media-kit.git": "cb56b5a6149f1e51086eba473c7e48041c54ab12",
+    "https://github.com/DonutWare/pip.git": "3eaa141d09dbd7fca995bf6c535c055aa173dba8"
+  },
+  "sha256": {
+    "dependency_overrides": "b7ce67fb69eee38d8dedb79585a5a9b58085b6b04fe6bc5acbbcebf036decb0f",
+    "pubspec.lock": "7df75c91b30a588ee1c5e69889ca991d5cf64dc6f1b7ff7fa96a8c7e8ed6b938",
+    "config/jms_native_materials.json": "a7d04934ed53d5556ae64e12cfe03c5d762c81a58f0ea3a9041d15dbfbdc9a77",
+    "config/jms_windows_native.json": "c6f14993add1fe241d9bcc3b23ec31277762215b7241707306c2a8ff9c3f9dc7",
+    "vendor/media_kit_video": "56b31b927e7ba8c8090c67a5b57c5574d98630d68e9f42d6bdb8ea52b5569e9d",
+    "third_party/fvp": "ceb38f7731d50999da1d1fd5a14bc84504acc59125195333cb4e7712165c35ec",
+    "third_party/background_downloader": "fbdcaca66f4d4c47ff4ba6be8b2d7484e59bad158dafb8f5b10935caaed8b174",
+    "third_party/screen_brightness_windows": "240cb4eea3400393850b98474e2a25840fe3a2e1f5b052abbcadf679af5fc147"
+  }
+}

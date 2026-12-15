@@ -3,10 +3,13 @@ from pathlib import Path
 import subprocess
 import tempfile
 import hashlib
+import json
 import unittest
 from unittest.mock import patch
 
-from jms_git_release import committed_source, push_release, verify_build_record, check_upstream, GitReleaseError
+from jms_git_release import (
+    GitReleaseError, check_jms_lineage, check_upstream, committed_source, git, push_release, verify_build_record,
+)
 
 
 class GitReleaseTests(unittest.TestCase):
@@ -146,6 +149,72 @@ class GitReleaseTests(unittest.TestCase):
         with self.assertRaises(GitReleaseError):
             push_release(self.remote, head, 'vfixture')
         self.assertNotIn('refs/heads/jms', self.run_git('ls-remote', self.remote))
+
+    def prepare_source(self, *, tv=False):
+        repository = 'jim608/JMS-Android-TV' if tv else 'jim608/JMS-Android'
+        path = 'config/jms_android_tv_updates.json' if tv else 'config/jms_updates.json'
+        Path('config').mkdir()
+        Path(path).write_text(json.dumps({'owner': 'jim608', 'repo': repository.split('/')[1]}))
+        Path('LICENSE').write_text('GPLv3 fixture')
+        self.run_git('add', path, 'LICENSE')
+        anchor = self.commit('chore: source anchor', 'app')
+        self.enterContext(patch.dict('jms_git_release.JMS_SOURCES', {repository: (anchor, path)}))
+        check = self.enterContext(patch('jms_git_release.verify_media_dependencies'))
+        return repository, anchor, check
+
+    def test_independent_local_build_without_network_or_fladder_remote(self):
+        repo, anchor, check = self.prepare_source()
+        with patch('jms_git_release.git', wraps=git) as calls:
+            self.assertEqual((repo, anchor), check_jms_lineage(expected=anchor))
+        check.assert_called_once_with(Path.cwd())
+        self.assertFalse(any(call.args[0] in ('fetch', 'ls-remote', 'remote') for call in calls.call_args_list))
+        check.side_effect = ValueError('player drift')
+        with self.assertRaisesRegex(ValueError, 'player drift'):
+            check_jms_lineage()
+
+    def test_wrong_channel_and_changed_update_feed_fail_closed(self):
+        self.prepare_source(tv=True)
+        with self.assertRaisesRegex(GitReleaseError, 'Wrong JMS source'):
+            check_jms_lineage('jim608/JMS-Android')
+        Path('config/jms_android_tv_updates.json').write_text('{"owner":"jim608","repo":"JMS-Android"}')
+        self.run_git('add', 'config/jms_android_tv_updates.json')
+        self.commit('chore: wrong feed', 'app')
+        with self.assertRaisesRegex(GitReleaseError, 'update feed'):
+            check_jms_lineage()
+
+    def test_license_and_shallow_history_are_guarded(self):
+        self.prepare_source()
+        with patch('jms_git_release.git', return_value='true'):
+            with self.assertRaisesRegex(GitReleaseError, 'Shallow history'):
+                check_jms_lineage()
+        Path('LICENSE').write_text('changed')
+        self.run_git('add', 'LICENSE')
+        self.commit('chore: replaced license', 'app')
+        with self.assertRaisesRegex(GitReleaseError, 'GPLv3'):
+            check_jms_lineage()
+
+    def test_online_gate_only_reads_verified_jms_and_rejects_unmerged_or_rewound_history(self):
+        repo, anchor, _ = self.prepare_source(tv=True)
+        url = 'https://github.com/' + repo + '.git'
+        head = self.commit('feat: new version', 'updated')
+        self.run_git('checkout', '-qb', 'elsewhere', anchor)
+        other = self.commit('feat: divergent history', 'elsewhere')
+        self.run_git('checkout', 'jms')
+        def local(*args):
+            if args[0] == 'ls-remote':
+                if args[1] == '--get-url':
+                    self.assertEqual(args[2], url)
+                    return url
+                self.assertEqual(args[1:], ('--exit-code', '--refs', url, 'refs/heads/jms'))
+                return remote
+            self.assertNotIn(args[0], ['fetch', 'push'])
+            return git(*args)
+        with patch('jms_git_release.git', side_effect=local):
+            remote = anchor + '\trefs/heads/jms'
+            self.assertEqual((repo, head), check_jms_lineage(repo, online=True))
+            for remote in ('', head + '\trefs/heads/main', other + '\trefs/heads/jms', self.first + '\trefs/heads/jms'):
+                with self.subTest(advertised=remote), self.assertRaises(GitReleaseError):
+                    check_jms_lineage(repo, online=True)
 
     def test_selected_lineage_does_not_follow_remote_default(self):
         Path('config').mkdir()
