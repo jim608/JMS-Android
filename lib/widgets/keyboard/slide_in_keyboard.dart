@@ -160,21 +160,38 @@ class _CustomKeyboardView extends StatefulWidget {
 class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
   final FocusScopeNode scope = FocusScopeNode();
 
-  ValueNotifier<List<String>> searchQueryResults = ValueNotifier([]);
+  final searchQueryResults = ValueNotifier<List<String>>(const []);
+  int _searchRevision = 0;
 
   final FocusNode internalTextField = FocusNode();
   final FocusNode keyboardOpenFocusNode = FocusNode();
 
-  Future<void> startUpdate(String text) async {
-    final newValues = await widget.searchQuery?.call(widget.controller.text) ?? [];
-    searchQueryResults.value = newValues;
+  Future<void> _updateSuggestions(String text) async {
+    final search = widget.searchQuery;
+    if (search == null) return;
+    final revision = ++_searchRevision;
+    if (text.isEmpty) {
+      searchQueryResults.value = const [];
+      return;
+    }
+    final values = await search(text);
+    if (!mounted || revision != _searchRevision || widget.controller.text != text) {
+      return;
+    }
+    searchQueryResults.value = values;
+  }
+
+  void _replaceInput(String value) {
+    widget.controller.text = value;
+    widget.onChanged();
+    _updateSuggestions(value);
   }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((value) {
-      startUpdate(widget.controller.text);
+      if (mounted) _updateSuggestions(widget.controller.text);
     });
   }
 
@@ -216,18 +233,14 @@ class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
                           textInputAction: widget.keyboardActionType,
                           obscureText: widget.keyboardType == TextInputType.visiblePassword,
                           onChanged: (value) {
-                            setState(() {
-                              widget.onChanged();
-                              startUpdate(value);
-                            });
+                            widget.onChanged();
+                            _updateSuggestions(value);
                           },
                           onSubmitted: (value) {
                             internalTextField.unfocus();
                             keyboardOpenFocusNode.requestFocus();
-                            setState(() {
-                              widget.onChanged();
-                              startUpdate(value);
-                            });
+                            widget.onChanged();
+                            _updateSuggestions(value);
                           },
                           decoration: const InputDecoration(
                             border: InputBorder.none,
@@ -251,33 +264,32 @@ class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
               ],
             ),
             if (widget.searchQuery != null)
-              ValueListenableBuilder(
-                valueListenable: searchQueryResults,
-                builder: (context, values, child) => _SearchResults(
-                  results: values,
-                  query: widget.controller.text,
-                  onTap: (value) {
-                    widget.controller.text = value;
-                    widget.onClose();
-                  },
+              Expanded(
+                child: ValueListenableBuilder(
+                  valueListenable: searchQueryResults,
+                  builder: (context, values, child) => _SearchResults(
+                    results: values,
+                    query: widget.controller.text,
+                    onTap: (value) {
+                      widget.controller.text = value;
+                      widget.onClose();
+                    },
+                  ),
                 ),
               ),
             Flexible(
+              flex: 2,
               child: AlphaNumericKeyboard(
-                onCharacter: (value) => setState(() {
-                  widget.controller.text += value;
-                  startUpdate(widget.controller.text);
-                }),
+                onCharacter: (value) => _replaceInput(widget.controller.text + value),
                 keyboardType: widget.keyboardType ?? TextInputType.name,
                 keyboardActionType: widget.keyboardActionType ?? TextInputAction.done,
                 onBackspace: () {
-                  setState(() {
-                    widget.controller.text = widget.controller.text.substring(0, widget.controller.text.length - 1);
-                    widget.onChanged();
-                  });
-                  startUpdate(widget.controller.text);
+                  final text = widget.controller.text;
+                  if (text.isNotEmpty) {
+                    _replaceInput(text.characters.skipLast(1).toString());
+                  }
                 },
-                onClear: () => setState(() => widget.controller.clear()),
+                onClear: () => _replaceInput(''),
                 onDone: widget.onClose,
               ),
             ),
@@ -300,12 +312,11 @@ class _SearchResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minHeight = MediaQuery.sizeOf(context).height * 0.25;
     return AnimatedFadeSize(
       alignment: Alignment.topCenter,
       child: results.isNotEmpty && query.isNotEmpty
-          ? ConstrainedBox(
-              constraints: BoxConstraints(minHeight: minHeight),
+          ? SingleChildScrollView(
+              primary: false,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
@@ -338,16 +349,19 @@ class _SearchResults extends StatelessWidget {
                 ],
               ),
             )
-          : SizedBox(
-              height: minHeight,
+          : Center(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 spacing: 8,
                 children: [
                   const Icon(IconsaxPlusLinear.search_status_1),
-                  Text(
-                    context.localized.noResults,
-                    style: Theme.of(context).textTheme.titleLarge,
+                  Flexible(
+                    child: Text(
+                      context.localized.noResults,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                   ),
                 ],
               ),

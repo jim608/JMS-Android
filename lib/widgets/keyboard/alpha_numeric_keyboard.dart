@@ -127,24 +127,26 @@ class _AlphaNumericKeyboardState extends ConsumerState<AlphaNumericKeyboard> {
         crossAxisAlignment: CrossAxisAlignment.center,
         spacing: 12,
         children: [
-          FittedBox(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (int r = 0; r < rows.length; r++)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      for (int c = 0; c < rows[r].length; c++)
-                        buildKey(
-                          rows[r][c],
-                          autofocus: r == 0 && c == 0,
-                        ),
-                    ],
-                  ),
-              ],
+          Flexible(
+            child: FittedBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (int r = 0; r < rows.length; r++)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        for (int c = 0; c < rows[r].length; c++)
+                          buildKey(
+                            rows[r][c],
+                            autofocus: r == 0 && c == 0,
+                          ),
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
           if (helperButtons.isNotEmpty) ...[
