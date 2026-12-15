@@ -25,6 +25,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.72" date="2026-12-15">
+      <description>
+        <p>Home navigation stays above playback controls when the window resizes or scrolls.</p>
+        <p>Controller navigation keeps the selected library card, title and year in view.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.71" date="2026-12-05">
       <description>
         <p>Playback controls stay clear of the timeline in short windows. Search suggestions scroll on handheld screens.</p>

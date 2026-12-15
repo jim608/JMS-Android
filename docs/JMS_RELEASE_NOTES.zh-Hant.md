@@ -1,17 +1,17 @@
-# JMS 0.12.1-jms.71
+# JMS 0.12.1-jms.72
 
 ## 繁體中文 / Traditional Chinese
 
 ### 調整
 
-- 橫向播放時，播放鍵會依畫面中心對齊並避開進度條。可用高度不足時可捲動控制列。
-- 手機放大字體後，章節、音訊、字幕與速度按鈕仍可使用。沒有封面的卡片會優先顯示片名。
+- 桌機和瀏覽器在高解析度或變更顯示縮放後保留桌面導覽。手動指定電視模式的設定仍然有效。
+- 手機橫放且高度不足時，首頁優先顯示片名與播放按鈕。掌機使用手把瀏覽媒體庫時，選取的封面、片名與年份會一起捲入畫面。
 
 ### 修正
 
-- 修正部分短視窗無法點按暫停、單側瀏海導致播放鍵偏移，以及鍵盤遮住診斷設定輸入框的問題。
-- 掌機可捲動查看搜尋建議。清除輸入後不再顯示過期結果，退格可完整刪除表情符號。
-- 修正開啟空相簿時的錯誤，以及閱讀設定、收藏、播放清單、直播、管理頁與離線刪除提示在窄螢幕上的排版。
+- 修正首頁導覽列掉到畫面中央、JMS 標誌擋住繼續播放，以及捲動內容和導覽文字重疊的問題。
+- 修正部分中文分頁缺字，以及在瀏覽器使用輔助功能時點按導覽列可能開啟後方影片的問題。
+- 修正媒體庫清單在大字體下溢出，以及瀑布流缺少封面時片名重複的問題。
 
 ### 更新注意事項
 
@@ -21,14 +21,14 @@
 
 ### Changed
 
-- Landscape playback controls stay centered when space allows and clear the timeline. Scroll the controls in very short windows.
-- Chapters, audio, subtitles and speed remain accessible with larger text on phones. Cards without artwork give the title priority.
+- Large desktop and browser windows keep their navigation when you resize the window or change display scaling. You can still select TV mode manually.
+- Short landscape screens prioritize the title and playback controls. With a controller, scrolling the library now keeps the selected artwork, title and year together.
 
 ### Fixed
 
-- Fixed missed pause taps in short windows, off-center controls on phones with a camera cutout, and the keyboard covering the diagnostics field.
-- Handheld users can scroll through search suggestions. Clearing the field dismisses stale results, and backspace removes a whole emoji.
-- Fixed an error when opening an empty photo album and improved narrow layouts for reading settings, collections, playlists, live TV, administration and offline deletion messages.
+- Fixed the home navigation appearing in the middle of the screen and blocking Resume. Scrolling content no longer shows through the navigation labels.
+- Restored missing Chinese tab labels and fixed taps on browser navigation opening the featured movie when accessibility is enabled.
+- Fixed large text overflowing library rows and duplicate titles on masonry cards without artwork.
 
 ### Update notes
 
