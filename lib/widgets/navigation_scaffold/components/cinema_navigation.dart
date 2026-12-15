@@ -237,7 +237,7 @@ class CinemaHeader extends ConsumerWidget {
                 minimumSize: const Size(50, 48),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 21),
-                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
               ).copyWith(
                 side: WidgetStateProperty.resolveWith(
                   (s) => s.contains(WidgetState.focused)

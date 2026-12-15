@@ -9,6 +9,7 @@ import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
+import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/cinema_navigation.dart';
@@ -16,6 +17,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_b
 import 'package:fladder/widgets/navigation_scaffold/components/top_navigation_bar.dart';
 import 'package:fladder/widgets/shared/back_intent_dpad.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 
 class NavigationBody extends ConsumerStatefulWidget {
   final BuildContext parentContext;
@@ -111,10 +113,33 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
         ),
       );
       if (widget.currentIndex == 0 && !ref.watch(musicDashboardModeProvider)) {
+        final scroll = AdaptiveLayout.scrollOf(context, HomeTabs.dashboard);
         final feed = Stack(
           children: [
-            Positioned.fill(child: paddedChild()),
-            header,
+            // Keep the carousel's web accessibility targets below the header.
+            Positioned.fill(
+              child: Semantics(container: true, explicitChildNodes: true, child: paddedChild()),
+            ),
+            // Let the header measure its own height so its gradient and hit area
+            // end above the banner controls, even in a maximized window.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: ListenableBuilder(
+                listenable: scroll,
+                child: header,
+                builder: (context, child) {
+                  final position = scroll.positions.lastOrNull;
+                  final offset = position != null && position.hasPixels ? position.pixels : 0.0;
+                  return ColoredBox(
+                    key: const Key('home-header-background'),
+                    color: JmsCinematicStyle.canvasColor.withValues(alpha: (offset / 48).clamp(0.0, 1.0)),
+                    child: child!,
+                  );
+                },
+              ),
+            ),
           ],
         );
         if (!AdaptiveLayout.of(context).controllerMode || MediaQuery.sizeOf(context).height < 470) return feed;

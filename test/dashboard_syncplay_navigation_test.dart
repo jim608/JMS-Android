@@ -199,6 +199,7 @@ void main() {
     bool? classic,
     bool withSearch = false,
     bool deck = false,
+    double textScale = 1,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -294,6 +295,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
             padding: EdgeInsets.only(top: phone ? 24 : 35),
             viewPadding: EdgeInsets.only(top: phone ? 24 : 35),
           ),
@@ -344,6 +346,81 @@ void main() {
   Finder entry() => find.byType(SyncPlayNavigationButton).hitTestable();
 
   FocusNode headerTab(WidgetTester tester) =>tester.widget<CinemaHeader>(find.byType(CinemaHeader)).homeFocus;
+
+  for (final scale in [1.25, 2.0]) {
+    testWidgets('short landscape phone keeps play above the dock at $scale text scale', (tester) async {
+      final container = await dashboard(
+        tester,
+        size: const Size(568, 320),
+        phone: true,
+        classic: false,
+        withSearch: true,
+        textScale: scale,
+      );
+      (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
+      await tester.pumpAndSettle();
+      final play = find.byType(MediaPlayButton).first;
+      final dock = tester.getRect(find.byType(CinemaDock));
+      final title = tester.getRect(find.text('Film 0').first);
+      expect(title.top, greaterThanOrEqualTo(tester.getRect(find.byType(CinemaWordmark)).bottom));
+      expect(title.height, greaterThan(0));
+      expect(title.bottom, lessThanOrEqualTo(tester.getRect(play).top));
+      expect(tester.getRect(play).bottom, lessThanOrEqualTo(dock.top));
+      expect(play.hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Search').hitTestable(), findsOneWidget);
+    });
+  }
+
+  for (final (size, deck) in [
+    (const Size(2560, 1392), false),
+    (const Size(1024, 768), false),
+    (const Size(844, 390), false),
+    (const Size(853, 533), true),
+  ]) {
+    testWidgets('cinema header stays above the interactive home banner at $size', (tester) async {
+      final container = await dashboard(
+        tester,
+        size: size,
+        classic: false,
+        controller: deck,
+        deck: deck,
+        withSearch: true,
+      );
+      (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
+      await tester.pumpAndSettle();
+
+      final header = find.byType(CinemaHeader);
+      final search = find.byTooltip('Search');
+      final play = find.byType(MediaPlayButton).first;
+      final wordmark = find.byType(CinemaWordmark);
+      final bounds = tester.getRect(header);
+      double backdropOpacity() =>
+          tester.widget<ColoredBox>(find.byKey(const Key('home-header-background'))).color.a;
+      expect(backdropOpacity(), 0);
+      expect(bounds.bottom, lessThanOrEqualTo(tester.getRect(play).top));
+      expect(tester.getRect(wordmark).top, greaterThanOrEqualTo(35));
+      expect(tester.getCenter(search).dy, closeTo(tester.getCenter(wordmark).dy, 1));
+      expect(play.hitTestable(), findsOneWidget);
+      expect(wordmark.hitTestable(), findsOneWidget);
+
+      final feed = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(CustomScrollView)).first;
+      await tester.dragFrom(Offset(size.width / 2, size.height * .8), const Offset(0, -240));
+      await tester.pumpAndSettle();
+      expect(tester.widget<CustomScrollView>(feed).controller!.offset, greaterThan(0));
+      expect(backdropOpacity(), 1);
+      expect(tester.getRect(header), bounds);
+      await tester.tap(search);
+      await tester.pumpAndSettle();
+      expect(find.text('Search route fixture'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(header), bounds);
+      expect(search.hitTestable(), findsOneWidget);
+      tester.widget<CustomScrollView>(feed).controller!.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(backdropOpacity(), 0);
+    });
+  }
 
   testWidgets('loading recommendations does not steal focus from the Deck header', (tester) async {
     final container = await dashboard(tester, deck: true, controller: true);

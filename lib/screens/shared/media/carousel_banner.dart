@@ -213,11 +213,17 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     final inlinePager = cinematic && AdaptiveLayout.of(context).controllerMode && contentWidth >= 720;
     final viewport = MediaQuery.sizeOf(context);
     final extraText = (MediaQuery.textScalerOf(context).scale(84) - 84).clamp(0.0, 220.0);
-    final height = !cinematic
-        ? widget.maxHeight - 6
-        : contentWidth >= 720
+    final phone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
+    final preferredHeight = contentWidth >= 720
         ? (viewport.height * .665).clamp(370.0, 800.0) + extraText
         : (viewport.height * .71).clamp(345.0, 665.0) + extraText;
+    // In landscape, reserve space for the phone dock and keep the actions
+    // reachable even when large text would normally grow the banner.
+    final height = !cinematic
+        ? widget.maxHeight - 6
+        : phone && viewport.width > viewport.height
+        ? (viewport.height * .71 + extraText).clamp(244.0, math.max(244.0, viewport.height - 56)).toDouble()
+        : math.min(preferredHeight, math.max(300.0, viewport.height));
     return Padding(
       padding: cinematic ? EdgeInsets.zero : const EdgeInsetsDirectional.fromSTEB(10, 6, 10, 0),
       child: Column(
@@ -597,9 +603,13 @@ class _SpotlightCaption extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     final compact = cinematic && !wide;
+    final shortBanner = cinematic && size.height < 345 + math.max(0, scaler.scale(64) - 64);
+    final phone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
     final width = size.width - (cinematic ? AdaptiveLayout.of(context).sideBarWidth : 0);
     final inset = cinematic ? JmsCinematicStyle.contentInset(width) : (wide ? 32.0 : 18.0);
-    final headingSize = cinematic
+    final headingSize = shortBanner
+        ? 28.0
+        : cinematic
         ? (width * (wide ? .057 : .093)).clamp(32.0, wide ? 86.0 : 46.0)
         : wide
         ? (size.width * 0.042).clamp(32.0, 48.0)
@@ -622,7 +632,7 @@ class _SpotlightCaption extends ConsumerWidget {
     final title = Text(
       item.title,
       textAlign: compact ? TextAlign.center : TextAlign.start,
-      maxLines: 2,
+      maxLines: shortBanner ? 1 : 2,
       overflow: TextOverflow.ellipsis,
       style: text.headlineMedium?.copyWith(
         fontSize: headingSize,
@@ -646,12 +656,31 @@ class _SpotlightCaption extends ConsumerWidget {
         AdaptiveLayout.of(context).controllerMode &&
         FocusProvider.canAutoFocus(context) &&
         FocusScope.of(context).focusedChild == null;
+    Widget actions(List<Widget> buttons) {
+      if (shortBanner) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            if (canPlay) Flexible(child: buttons.first),
+            ...buttons.skip(canPlay ? 1 : 0),
+          ],
+        );
+      }
+      return Wrap(
+        alignment: compact ? WrapAlignment.center : WrapAlignment.start,
+        spacing: 12,
+        runSpacing: 8,
+        children: buttons,
+      );
+    }
+
     return Padding(
       padding: cinematic
           ? AdaptiveLayout.adaptivePadding(
               context,
               horizontalPadding: inset,
-            ).copyWith(top: MediaQuery.paddingOf(context).top + (compact ? 64 : 36), bottom: hasPager ? 52 : 28)
+            ).copyWith(top: MediaQuery.paddingOf(context).top + (phone ? 64 : 78), bottom: hasPager ? 52 : 28)
           : EdgeInsets.all(inset),
       child: Align(
         alignment: compact
@@ -700,7 +729,7 @@ class _SpotlightCaption extends ConsumerWidget {
                         ),
                 ),
               ),
-              if (cinematic)
+              if (cinematic && !shortBanner)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: IgnorePointer(
@@ -727,44 +756,39 @@ class _SpotlightCaption extends ConsumerWidget {
                     ),
                   ),
                 ),
-              SizedBox(height: wide ? 23 : 17),
-              Wrap(
-                alignment: compact ? WrapAlignment.center : WrapAlignment.start,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  if (canPlay)
-                    Theme(
-                      data: cinematic
-                          ? Theme.of(context).copyWith(
-                              colorScheme: Theme.of(context).colorScheme.copyWith(
-                                primary: const Color(0xFFF8FAF8),
-                                onPrimary: JmsCinematicStyle.canvasColor,
-                              ),
-                            )
-                          : Theme.of(context),
-                      child: MergeSemantics(
-                        child: MediaPlayButton(
-                          item: item,
-                          autofocusOnDpad: autofocus,
-                          cinematic: cinematic,
-                          showRestartOption: false,
-                          onPressed: (_) => item.play(context, ref),
-                        ),
+              SizedBox(height: shortBanner ? 8 : wide ? 23 : 17),
+              actions([
+                if (canPlay)
+                  Theme(
+                    data: cinematic
+                        ? Theme.of(context).copyWith(
+                            colorScheme: Theme.of(context).colorScheme.copyWith(
+                              primary: const Color(0xFFF8FAF8),
+                              onPrimary: JmsCinematicStyle.canvasColor,
+                            ),
+                          )
+                        : Theme.of(context),
+                    child: MergeSemantics(
+                      child: MediaPlayButton(
+                        item: item,
+                        autofocusOnDpad: autofocus,
+                        cinematic: cinematic,
+                        showRestartOption: false,
+                        onPressed: (_) => item.play(context, ref),
                       ),
                     ),
-                  if (cinematic) ...[
-                    if (width > 338 && scaler.scale(16) < 21) _SpotlightFavorite(key: ValueKey(item.id), item: item),
-                    IconButton.filled(
-                      autofocus: autofocus && !canPlay,
-                      tooltip: context.localized.showDetails,
-                      style: _spotlightStyle,
-                      onPressed: () => item.navigateTo(context, ref: ref),
-                      icon: const Icon(Icons.info_outline_rounded),
-                    ),
-                  ],
+                  ),
+                if (cinematic) ...[
+                  if (width > 338 && scaler.scale(16) < 21) _SpotlightFavorite(key: ValueKey(item.id), item: item),
+                  IconButton.filled(
+                    autofocus: autofocus && !canPlay,
+                    tooltip: context.localized.showDetails,
+                    style: _spotlightStyle,
+                    onPressed: () => item.navigateTo(context, ref: ref),
+                    icon: const Icon(Icons.info_outline_rounded),
+                  ),
                 ],
-              ),
+              ]),
             ],
           ),
         ),
