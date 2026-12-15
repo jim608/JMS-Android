@@ -1,3 +1,16 @@
+# JMS 0.12.1-jms.74
+
+## Changed
+
+- JMS uses the current account’s settings first. If none are available, it copies supported preferences from the same account and preserves the originals.
+- Linux keeps your previous rendering preference. Future changes in JMS apply only to JMS.
+- JMS now maintains the player and picture-in-picture components alongside its source code, retaining the existing versions and licenses.
+
+## Update notes
+
+- Update Android in place and open JMS once to register content notifications again.
+- This is a prerelease. Linux Flatpak uses the beta channel. Steam Deck has a separate test build.
+
 # JMS 0.12.1-jms.73
 
 ## Added
