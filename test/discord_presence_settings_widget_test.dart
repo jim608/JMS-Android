@@ -88,7 +88,7 @@ void main() {
       ],
       child: MaterialApp(
         locale: locale,
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(body: SettingsDiscordPresence()),
       ),

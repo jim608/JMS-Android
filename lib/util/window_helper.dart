@@ -9,7 +9,7 @@ import 'package:jms/models/settings/client_settings_model.dart';
 import 'package:jms/util/string_extensions.dart';
 
 extension WindowHelperSetup on WindowManager {
-  Future<void> setupFladderWindowChrome(
+  Future<void> setupJmsWindowChrome(
     ArgumentsModel startupArguments,
     ClientSettingsModel clientSettings,
     PackageInfo packageInfo,

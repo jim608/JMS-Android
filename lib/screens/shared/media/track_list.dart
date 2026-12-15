@@ -434,7 +434,7 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
     final durationText = widget.track.overview.runTime?.readAbleDuration;
     final playCountText = widget.track.userData.playCount > 0 ? 'x${widget.track.userData.playCount}' : '-';
 
-    final radius = FladderTheme.smallShape.borderRadius;
+    final radius = JmsTheme.smallShape.borderRadius;
 
     return LayoutBuilder(builder: (context, constraints) {
       final compactLayout = constraints.maxWidth < 550;

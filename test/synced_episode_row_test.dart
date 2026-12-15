@@ -90,7 +90,7 @@ void main() {
         child: MaterialApp(
           locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           home: MediaQuery(
             data: const MediaQueryData(size: Size(320, 844), textScaler: TextScaler.linear(2)),
             child: AdaptiveLayout(
@@ -135,7 +135,7 @@ void main() {
       child: MaterialApp(
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         home: AdaptiveLayout(
           data: _phone,
           child: Scaffold(body: SyncedEpisodeItem(episode: episode, syncedItem: item)),
@@ -177,7 +177,7 @@ void main() {
       ProviderScope(
         overrides: [for (final row in rows) syncedItemProvider(row.itemModel).overrideWith((ref) => Stream.value(row))],
         child: MaterialApp(
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           home: AdaptiveLayout(
             data: _phone,
             child: Scaffold(

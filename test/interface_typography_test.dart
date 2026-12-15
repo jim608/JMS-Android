@@ -98,7 +98,7 @@ void main() {
       const Locale('zh', 'HK'),
       const Locale('zh', 'MO'),
     ]) {
-      final theme = FladderFonts.interfaceTextTheme(ThemeData.light().textTheme,
+      final theme = JmsFonts.interfaceTextTheme(ThemeData.light().textTheme,
           locale: locale);
       expect(_styles(theme).every((style) => style.fontFamily == 'NotoSansTC'),
           isTrue,
@@ -111,7 +111,7 @@ void main() {
       const Locale.fromSubtags(
           languageCode: 'zh', scriptCode: 'Hans', countryCode: 'TW'),
     ]) {
-      final theme = FladderFonts.interfaceTextTheme(ThemeData.light().textTheme,
+      final theme = JmsFonts.interfaceTextTheme(ThemeData.light().textTheme,
           locale: locale);
       expect(_styles(theme).every((style) => style.fontFamily == 'OpenSans'),
           isTrue,
@@ -129,7 +129,7 @@ void main() {
             inherit: false,
           ),
         );
-    final theme = FladderFonts.interfaceTextTheme(base);
+    final theme = JmsFonts.interfaceTextTheme(base);
     final before = _styles(base).toList();
     final after = _styles(theme).toList();
     for (var index = 0; index < after.length; index++) {
@@ -148,8 +148,8 @@ void main() {
 
   testWidgets('Artwork colors retain the Traditional Chinese interface family',
       (tester) async {
-    final parent = FladderTheme.theme(
-        FladderTheme.defaultScheme(Brightness.light),
+    final parent = JmsTheme.theme(
+        JmsTheme.defaultScheme(Brightness.light),
         DynamicSchemeVariant.tonalSpot,
         locale: const Locale('zh', 'TW'));
     ThemeData? derived;
@@ -163,7 +163,7 @@ void main() {
         theme: parent,
         locale: const Locale('zh', 'TW'),
         supportedLocales: const [Locale('zh', 'TW')],
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         home: ThemeOverwrite(
           color: Colors.teal,
           child: (context) {
@@ -183,7 +183,7 @@ void main() {
   for (final brightness in Brightness.values) {
     test('$brightness retains readable colors in both Material text themes',
         () {
-      final theme = FladderTheme.theme(FladderTheme.defaultScheme(brightness),
+      final theme = JmsTheme.theme(JmsTheme.defaultScheme(brightness),
           DynamicSchemeVariant.tonalSpot,
           locale: const Locale('zh', 'TW'));
       final base =
@@ -214,7 +214,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        final theme = FladderTheme.theme(FladderTheme.defaultScheme(brightness),
+        final theme = JmsTheme.theme(JmsTheme.defaultScheme(brightness),
             DynamicSchemeVariant.tonalSpot,
             locale: const Locale('zh', 'TW'));
         await tester.pumpWidget(MaterialApp(

@@ -38,7 +38,6 @@ exceptions = {
         'nl.jknaapen.fladder.update_notifications_check_debug': 'Must match existing registered worker identifier'},
     'lib/services/notification_service.dart': {'fladder_updates': 'Persistent notification channel id', 'fladder_group_$groupId': 'Internal notification grouping key'},
     'lib/wrappers/media_control_wrapper.dart': {'nl.jknaapen.fladder.channel.playback': 'Persistent playback notification channel id'},
-    'lib/screens/shared/file_picker.dart': {'FladderFile(name: $name, path: $path, data: ${data?.length})': 'Diagnostic name of retained internal data type'},
     'android/app/src/test/kotlin/com/jim608/jms/updates/UpdateWorkerCompatibilityTest.kt': {
         'nl.jknaapen.fladder.updates.AndroidUpdateWorker': 'WorkManager upgrade compatibility regression test'},
     'android/app/src/main/AndroidManifest.xml': {

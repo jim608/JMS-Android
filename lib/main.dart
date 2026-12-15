@@ -66,7 +66,7 @@ class Main extends ConsumerWidget {
     if (!kIsWeb) ref.watch(updateProvider.select((value) => value.ready));
     return PlatformAppWrapper(
       builder: (context, autoRouter) {
-        return _FladderApp(
+        return _JmsApp(
           autoRouter: autoRouter,
         );
       },
@@ -74,8 +74,8 @@ class Main extends ConsumerWidget {
   }
 }
 
-class _FladderApp extends ConsumerWidget {
-  const _FladderApp({
+class _JmsApp extends ConsumerWidget {
+  const _JmsApp({
     required this.autoRouter,
   });
 
@@ -108,7 +108,7 @@ class _FladderApp extends ConsumerWidget {
               mouseDrag ? PointerDeviceKind.mouse : null,
             }.nonNulls.toSet(),
           ),
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: language,
           localeResolutionCallback: resolveSupportedLocale,

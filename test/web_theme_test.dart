@@ -12,8 +12,8 @@ void main() {
   testWidgets('Web themes preserve browser font fallback without native file access', (tester) async {
     final lightTheme = ThemeData.light();
     final darkTheme = ThemeData.dark();
-    final resolvedLight = FladderTheme.applyChineseFontToTheme(lightTheme: lightTheme, darkTheme: darkTheme);
-    final resolvedDark = FladderTheme.applyChineseFontToDarkTheme(darkTheme: darkTheme);
+    final resolvedLight = JmsTheme.applyChineseFontToTheme(lightTheme: lightTheme, darkTheme: darkTheme);
+    final resolvedDark = JmsTheme.applyChineseFontToDarkTheme(darkTheme: darkTheme);
 
     await tester.pumpWidget(MaterialApp(theme: resolvedLight, darkTheme: resolvedDark, home: const Text('繁體中文')));
     await tester.pumpAndSettle();
@@ -28,7 +28,7 @@ void main() {
       await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
         child: const MaterialApp(
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: LocalizationContextWrapper(currentLocale: Locale('zh', 'TW'), child: Text('JMS')),
         ),

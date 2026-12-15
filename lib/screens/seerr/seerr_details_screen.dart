@@ -146,9 +146,9 @@ class SeerrDetailsScreen extends ConsumerWidget {
                                       },
                                       child: Container(
                                         decoration: BoxDecoration(
-                                          borderRadius: FladderTheme.defaultPosterDecoration.borderRadius,
+                                          borderRadius: JmsTheme.defaultPosterDecoration.borderRadius,
                                         ),
-                                        foregroundDecoration: FladderTheme.defaultPosterDecoration,
+                                        foregroundDecoration: JmsTheme.defaultPosterDecoration,
                                         clipBehavior: Clip.hardEdge,
                                         child: JmsImage(
                                           image: currentPoster.images.primary,
@@ -499,7 +499,7 @@ class _SeasonCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.secondaryContainer,
-        borderRadius: FladderTheme.smallShape.borderRadius,
+        borderRadius: JmsTheme.smallShape.borderRadius,
       ),
       child: Column(
         children: [
@@ -677,9 +677,9 @@ class _EpisodeCard extends StatelessWidget {
             if (posterImage != null)
               Container(
                 decoration: BoxDecoration(
-                  borderRadius: FladderTheme.defaultPosterDecoration.borderRadius,
+                  borderRadius: JmsTheme.defaultPosterDecoration.borderRadius,
                 ),
-                foregroundDecoration: FladderTheme.defaultPosterDecoration,
+                foregroundDecoration: JmsTheme.defaultPosterDecoration,
                 clipBehavior: Clip.hardEdge,
                 child: SizedBox(
                   width: 175,

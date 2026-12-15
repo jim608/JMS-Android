@@ -395,7 +395,7 @@ class LibraryRow extends ConsumerWidget {
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: isSelected ? scheme.secondaryContainer : scheme.surfaceContainerHigh,
-                    borderRadius: FladderTheme.smallShape.borderRadius,
+                    borderRadius: JmsTheme.smallShape.borderRadius,
                   ),
                   child: Stack(
                     fit: StackFit.expand,
@@ -468,7 +468,7 @@ class LibraryRow extends ConsumerWidget {
                     duration: const Duration(milliseconds: 150),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.surface,
-                      borderRadius: FladderTheme.smallShape.borderRadius,
+                      borderRadius: JmsTheme.smallShape.borderRadius,
                       border: Border.all(
                         color: Theme.of(context).colorScheme.primary.withValues(alpha: isSelected ? 1.0 : 0.0),
                         width: isSelected ? 3 : 0,
@@ -476,7 +476,7 @@ class LibraryRow extends ConsumerWidget {
                     ),
                     clipBehavior: Clip.hardEdge,
                     child: ClipRRect(
-                      borderRadius: FladderTheme.smallShape.borderRadius,
+                      borderRadius: JmsTheme.smallShape.borderRadius,
                       child: JmsImage(
                         image: view.imageData?.primary,
                         fit: BoxFit.cover,

@@ -73,7 +73,7 @@ void main() {
         ProviderScope(
           overrides: [classicInterfaceProvider.overrideWithValue(classic)],
           child: MaterialApp(
-            localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            localizationsDelegates: JmsLocalizations.localizationsDelegates,
             home: AdaptiveLayout(
               data: const AdaptiveLayoutModel(
                 viewSize: ViewSize.phone,

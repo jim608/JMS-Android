@@ -160,9 +160,9 @@ class _GuideOverviewState extends ConsumerState<_GuideOverview> {
                                 aspectRatio: 0.75,
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    borderRadius: FladderTheme.defaultPosterDecoration.borderRadius,
+                                    borderRadius: JmsTheme.defaultPosterDecoration.borderRadius,
                                   ),
-                                  foregroundDecoration: FladderTheme.defaultPosterDecoration,
+                                  foregroundDecoration: JmsTheme.defaultPosterDecoration,
                                   clipBehavior: Clip.hardEdge,
                                   child: JmsImage(
                                     image: currentProgram?.images?.primary,

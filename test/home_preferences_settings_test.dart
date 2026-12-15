@@ -161,7 +161,7 @@ void main() {
       container: container,
       child: MaterialApp(
         locale: locale,
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: AdaptiveLayout(
           data: const AdaptiveLayoutModel(

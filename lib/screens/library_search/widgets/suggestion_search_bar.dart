@@ -92,7 +92,7 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
             ? DecoratedBox(
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.secondaryContainer,
-                  borderRadius: FladderTheme.smallShape.borderRadius,
+                  borderRadius: JmsTheme.smallShape.borderRadius,
                 ),
                 child: child,
               )

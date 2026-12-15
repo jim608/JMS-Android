@@ -299,7 +299,7 @@ void main() {
       MaterialApp(
         locale: zh ? const Locale('zh', 'TW') : const Locale('en'),
         supportedLocales: const [Locale('en'), Locale('zh', 'TW')],
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(

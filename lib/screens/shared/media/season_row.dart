@@ -86,10 +86,10 @@ class SeasonPoster extends ConsumerWidget {
               child: FocusButton(
                 child: Container(
                   decoration: BoxDecoration(
-                    borderRadius: FladderTheme.smallShape.borderRadius,
+                    borderRadius: JmsTheme.smallShape.borderRadius,
                     color: Theme.of(context).colorScheme.surfaceContainer,
                   ),
-                  foregroundDecoration: FladderTheme.defaultPosterDecoration,
+                  foregroundDecoration: JmsTheme.defaultPosterDecoration,
                   child: JmsImage(
                     image: season.getPosters?.primary ??
                         season.parentImages?.backDrop?.firstOrNull ??

@@ -523,7 +523,7 @@ class _StudioSearchDialogState extends ConsumerState<_StudioSearchDialog> {
                                 padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
                                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                  borderRadius: FladderTheme.smallShape.borderRadius,
+                                  borderRadius: JmsTheme.smallShape.borderRadius,
                                 ),
                                 child: CachedNetworkImage(
                                   imageUrl: studio.logoUrl!,

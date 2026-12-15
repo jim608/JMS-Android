@@ -91,8 +91,8 @@ Future<RootStackRouter> _mount(
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   const locale = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
-  final theme = FladderTheme.theme(
-    FladderTheme.defaultScheme(Brightness.dark),
+  final theme = JmsTheme.theme(
+    JmsTheme.defaultScheme(Brightness.dark),
     DynamicSchemeVariant.tonalSpot,
     locale: locale,
     useClassicInterface: classic,
@@ -140,7 +140,7 @@ Future<RootStackRouter> _mount(
         locale: locale,
         theme: theme,
         supportedLocales: const [locale],
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         routerConfig: router.config(),
         builder: (context, child) => AdaptiveLayout(
           data: AdaptiveLayoutModel(

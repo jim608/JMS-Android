@@ -112,7 +112,7 @@ Future<void> _pumpTouchControls(WidgetTester tester, {bool largeChinese = false}
     ],
     child: MaterialApp(
       supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: FladderLocalizations.localizationsDelegates,
+      localizationsDelegates: JmsLocalizations.localizationsDelegates,
       locale: largeChinese ? const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant') : const Locale('en'),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(largeChinese ? 2 : 1)),

@@ -66,7 +66,7 @@ class _DesktopAppWrapperState extends BaseAppWrapperState<DesktopAppWrapper>
     final packageInfo = await PackageInfo.fromPlatform();
     final clientSettings = ref.read(clientSettingsProvider);
     final startupArguments = ref.read(argumentsStateProvider);
-    await windowManager.setupFladderWindowChrome(startupArguments, clientSettings, packageInfo);
+    await windowManager.setupJmsWindowChrome(startupArguments, clientSettings, packageInfo);
     await toggleMacTrafficLights(await windowManager.isFullScreen());
   }
 

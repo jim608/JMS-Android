@@ -64,10 +64,10 @@ Future<TextEditingController> _open(
       ],
       child: MaterialApp.router(
         locale: locale,
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        theme: FladderTheme.theme(
-          FladderTheme.defaultScheme(Brightness.dark),
+        theme: JmsTheme.theme(
+          JmsTheme.defaultScheme(Brightness.dark),
           DynamicSchemeVariant.tonalSpot,
           locale: locale,
         ),

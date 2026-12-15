@@ -11,11 +11,11 @@ import 'package:intl/intl.dart' as intl;
 
 import 'package:jms/l10n/generated/app_localizations.dart';
 
-class FladderLocalizations {
+class JmsLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     AppLocalizations.delegate,
-    FladderMaterialLocalizationsDelegate(),
-    FladderCupertinoLocalizationsDelegate(),
+    JmsMaterialLocalizationsDelegate(),
+    JmsCupertinoLocalizationsDelegate(),
     ...legacyDelegates,
   ];
 
@@ -24,7 +24,7 @@ class FladderLocalizations {
     _FallbackLocalizationsDelegate(legacy.GlobalMaterialLocalizations.delegate),
     // ignore: deprecated_member_use
     _FallbackLocalizationsDelegate(legacy.GlobalCupertinoLocalizations.delegate),
-    FladderWidgetsLocalizationsDelegate(),
+    JmsWidgetsLocalizationsDelegate(),
   ];
 }
 
@@ -46,8 +46,8 @@ class _FallbackLocalizationsDelegate<T> extends LocalizationsDelegate<T> {
   bool shouldReload(covariant LocalizationsDelegate<T> old) => false;
 }
 
-class FladderMaterialLocalizationsDelegate extends LocalizationsDelegate<MaterialLocalizations> {
-  const FladderMaterialLocalizationsDelegate();
+class JmsMaterialLocalizationsDelegate extends LocalizationsDelegate<MaterialLocalizations> {
+  const JmsMaterialLocalizationsDelegate();
 
   @override
   bool isSupported(Locale locale) => true;
@@ -136,14 +136,14 @@ class FladderMaterialLocalizationsDelegate extends LocalizationsDelegate<Materia
   }
 
   @override
-  bool shouldReload(FladderMaterialLocalizationsDelegate old) => false;
+  bool shouldReload(JmsMaterialLocalizationsDelegate old) => false;
 
   @override
   String toString() => 'GlobalMaterialLocalizations.delegate(${kMaterialSupportedLanguages.length} locales)';
 }
 
-class FladderWidgetsLocalizationsDelegate extends LocalizationsDelegate<WidgetsLocalizations> {
-  const FladderWidgetsLocalizationsDelegate();
+class JmsWidgetsLocalizationsDelegate extends LocalizationsDelegate<WidgetsLocalizations> {
+  const JmsWidgetsLocalizationsDelegate();
 
   @override
   bool isSupported(Locale locale) => true;
@@ -166,8 +166,8 @@ class FladderWidgetsLocalizationsDelegate extends LocalizationsDelegate<WidgetsL
   bool shouldReload(covariant LocalizationsDelegate<WidgetsLocalizations> old) => false;
 }
 
-class FladderCupertinoLocalizationsDelegate extends LocalizationsDelegate<CupertinoLocalizations> {
-  const FladderCupertinoLocalizationsDelegate();
+class JmsCupertinoLocalizationsDelegate extends LocalizationsDelegate<CupertinoLocalizations> {
+  const JmsCupertinoLocalizationsDelegate();
 
   @override
   bool isSupported(Locale locale) => true;
@@ -242,7 +242,7 @@ class FladderCupertinoLocalizationsDelegate extends LocalizationsDelegate<Cupert
   }
 
   @override
-  bool shouldReload(FladderCupertinoLocalizationsDelegate old) => false;
+  bool shouldReload(JmsCupertinoLocalizationsDelegate old) => false;
 
   @override
   String toString() => 'GlobalCupertinoLocalizations.delegate(${kCupertinoSupportedLanguages.length} locales)';

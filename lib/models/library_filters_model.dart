@@ -193,7 +193,7 @@ abstract class LibraryFiltersModel with _$LibraryFiltersModel {
     return usePostersForLibrary
         ? Container(
             decoration: BoxDecoration(
-              borderRadius: FladderTheme.smallShape.borderRadius,
+              borderRadius: JmsTheme.smallShape.borderRadius,
             ),
             clipBehavior: Clip.hardEdge,
             child: SizedBox.square(

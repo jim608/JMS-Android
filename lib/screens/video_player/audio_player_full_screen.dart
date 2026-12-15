@@ -434,7 +434,7 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                borderRadius: FladderTheme.smallShape.borderRadius,
+                borderRadius: JmsTheme.smallShape.borderRadius,
                 color: Theme.of(context).colorScheme.surfaceContainer,
               ),
               clipBehavior: Clip.hardEdge,

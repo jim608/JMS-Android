@@ -15,7 +15,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           locale: zh ? const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant') : const Locale('en'),
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) =>
               MediaQuery.withClampedTextScaling(minScaleFactor: compact ? 1.5 : 1, child: child!),

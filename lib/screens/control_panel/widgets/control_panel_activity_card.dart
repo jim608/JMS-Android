@@ -60,7 +60,7 @@ class _ControlPanelActivityCardState extends State<ControlPanelActivityCard> {
         duration: const Duration(milliseconds: 125),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: FladderTheme.defaultPosterDecoration.borderRadius,
+          borderRadius: JmsTheme.defaultPosterDecoration.borderRadius,
         ),
         clipBehavior: Clip.hardEdge,
         child: AnimatedSize(
@@ -268,7 +268,7 @@ class _ControlPanelActivityCardState extends State<ControlPanelActivityCard> {
                           child: FocusButton(
                             onTap: () => nowPlayingItem.navigateTo(context),
                             child: Container(
-                              decoration: FladderTheme.defaultPosterDecoration,
+                              decoration: JmsTheme.defaultPosterDecoration,
                               clipBehavior: Clip.hardEdge,
                               child: JmsImage(image: nowPlayingItem.getPosters?.primary),
                             ),

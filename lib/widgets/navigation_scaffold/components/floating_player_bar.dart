@@ -143,7 +143,7 @@ class _CurrentlyPlayingBarState extends ConsumerState<FloatingPlayerBar> {
             clipBehavior: Clip.hardEdge,
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerLow,
-              borderRadius: FladderTheme.defaultShape.borderRadius,
+              borderRadius: JmsTheme.defaultShape.borderRadius,
             ),
             child: LayoutBuilder(builder: (context, constraints) {
               return switch (item) {

@@ -84,7 +84,7 @@ void main() {
           syncedItemProvider(audio).overrideWith((_) => const Stream.empty()),
         ],
         child: MaterialApp(
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           home: Scaffold(
             body: ValueListenableBuilder<SyncedItem>(
               valueListenable: selected,
@@ -119,7 +119,7 @@ void main() {
           network.connectivityStatusProvider.overrideWithValue(network.ConnectionState.offline),
         ],
         child: MaterialApp(
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           builder: (_, child) => AdaptiveLayout(
             data: const AdaptiveLayoutModel(
               viewSize: ViewSize.phone,

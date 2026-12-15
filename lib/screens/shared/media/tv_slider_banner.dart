@@ -109,7 +109,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final radius = FladderTheme.largeShape.borderRadius;
+    final radius = JmsTheme.largeShape.borderRadius;
 
     final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
 

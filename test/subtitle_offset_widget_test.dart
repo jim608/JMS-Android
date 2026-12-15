@@ -37,7 +37,7 @@ Future<void> _pumpControls(
   await tester.pumpWidget(MaterialApp(
     locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: FladderLocalizations.localizationsDelegates,
+    localizationsDelegates: JmsLocalizations.localizationsDelegates,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context)
           .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -258,7 +258,7 @@ class _EmbeddedFixture {
       child: MaterialApp(
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         navigatorObservers: [routes],
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)

@@ -8,8 +8,8 @@ import 'package:flutter/scheduler.dart';
 /// Holding the middle button marks an origin. While it is held, the nearest horizontal and
 /// the nearest vertical scrollable under the pointer scroll towards wherever the pointer is
 /// relative to that origin, faster the further away it is. Releasing the button stops it.
-class FladderScrollBehavior extends MaterialScrollBehavior {
-  const FladderScrollBehavior();
+class JmsScrollBehavior extends MaterialScrollBehavior {
+  const JmsScrollBehavior();
 
   @override
   Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {

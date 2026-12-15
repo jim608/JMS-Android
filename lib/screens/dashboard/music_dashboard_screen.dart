@@ -179,7 +179,7 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
                                         aspectRatio: 1.0,
                                         child: Container(
                                           decoration: BoxDecoration(
-                                            borderRadius: FladderTheme.defaultPosterDecoration.borderRadius,
+                                            borderRadius: JmsTheme.defaultPosterDecoration.borderRadius,
                                             color: Theme.of(context).colorScheme.surface,
                                           ),
                                           child: Column(

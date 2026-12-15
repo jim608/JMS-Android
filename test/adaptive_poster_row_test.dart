@@ -83,7 +83,7 @@ Future<void> mountShelf(
     ProviderScope(
       overrides: [classicInterfaceProvider.overrideWithValue(classic)],
       child: MaterialApp(
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,

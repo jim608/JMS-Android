@@ -32,7 +32,7 @@ class SeerrRequestBannerCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final radius = FladderTheme.smallShape.borderRadius;
+    final radius = JmsTheme.smallShape.borderRadius;
 
     ImageData? backgroundImage = poster.images.backDrop?.firstOrNull;
     backgroundImage ??= poster.images.backDrop?.lastOrNull;

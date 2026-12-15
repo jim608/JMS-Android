@@ -121,7 +121,7 @@ void main() {
             navigatorKey: navigator,
             navigatorObservers: [focusObserver],
             supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            localizationsDelegates: JmsLocalizations.localizationsDelegates,
             locale: const Locale('en'),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
@@ -210,7 +210,7 @@ void main() {
           ],
           child: MaterialApp(
             supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            localizationsDelegates: JmsLocalizations.localizationsDelegates,
             locale: const Locale('en'),
             home: AdaptiveLayout(
               data: AdaptiveLayoutModel(

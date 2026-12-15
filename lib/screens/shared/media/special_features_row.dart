@@ -128,10 +128,10 @@ class SpecialFeaturePoster extends ConsumerWidget {
                 tag: heroTag ?? UniqueKey(),
                 child: Container(
                   decoration: BoxDecoration(
-                    borderRadius: FladderTheme.smallShape.borderRadius,
+                    borderRadius: JmsTheme.smallShape.borderRadius,
                     color: Theme.of(context).colorScheme.surfaceContainer,
                   ),
-                  foregroundDecoration: FladderTheme.defaultPosterDecoration,
+                  foregroundDecoration: JmsTheme.defaultPosterDecoration,
                   child: JmsImage(
                     image: specialFeature.images?.primary,
                     placeHolder: placeHolder,

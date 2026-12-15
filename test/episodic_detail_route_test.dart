@@ -126,7 +126,7 @@ void main() {
             child: MaterialApp(
               locale: locale,
               supportedLocales: const [locale],
-              localizationsDelegates: FladderLocalizations.localizationsDelegates,
+              localizationsDelegates: JmsLocalizations.localizationsDelegates,
               builder: (context, child) => AdaptiveLayout(
                 data: const AdaptiveLayoutModel(
                   viewSize: ViewSize.phone,

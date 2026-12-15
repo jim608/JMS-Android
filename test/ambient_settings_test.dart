@@ -115,7 +115,7 @@ void main() {
       container: container,
       child: const MaterialApp(
         locale: Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: AdaptiveLayout(
           data: AdaptiveLayoutModel(

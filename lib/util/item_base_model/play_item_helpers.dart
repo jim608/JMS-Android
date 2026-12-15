@@ -973,7 +973,7 @@ class _LoadIndicatorCancelable extends StatelessWidget {
                   if (item != null)
                     Flexible(
                       child: Container(
-                        decoration: FladderTheme.defaultPosterDecoration,
+                        decoration: JmsTheme.defaultPosterDecoration,
                         clipBehavior: Clip.hardEdge,
                         height: 175,
                         child: AspectRatio(

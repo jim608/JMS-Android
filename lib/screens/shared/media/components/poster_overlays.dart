@@ -170,7 +170,7 @@ class VideoDurationOverlay extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
-            borderRadius: FladderTheme.smallShape.borderRadius,
+            borderRadius: JmsTheme.smallShape.borderRadius,
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),

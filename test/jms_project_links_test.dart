@@ -30,7 +30,7 @@ Future<void> _mount(
       child: MaterialApp(
         locale: locale,
         supportedLocales: [locale],
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         home: AdaptiveLayout(
           data: AdaptiveLayoutModel(
             viewSize: tv ? ViewSize.television : ViewSize.phone,

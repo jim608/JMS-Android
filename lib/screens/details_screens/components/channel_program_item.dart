@@ -113,9 +113,9 @@ class _ChannelProgramItemState extends State<ChannelProgramItem> with SingleTick
                             child: Container(
                               decoration: BoxDecoration(
                                 color: Theme.of(context).colorScheme.primaryContainer.withAlpha(175),
-                                borderRadius: FladderTheme.defaultPosterDecoration.borderRadius,
+                                borderRadius: JmsTheme.defaultPosterDecoration.borderRadius,
                               ),
-                              foregroundDecoration: FladderTheme.defaultPosterDecoration,
+                              foregroundDecoration: JmsTheme.defaultPosterDecoration,
                             ),
                           ),
                         ),
@@ -164,7 +164,7 @@ class _ChannelProgramItemState extends State<ChannelProgramItem> with SingleTick
                                 SizedBox(
                                   width: 100,
                                   child: Container(
-                                    decoration: FladderTheme.defaultPosterDecoration,
+                                    decoration: JmsTheme.defaultPosterDecoration,
                                     clipBehavior: Clip.hardEdge,
                                     child: AspectRatio(
                                       aspectRatio: 0.75,

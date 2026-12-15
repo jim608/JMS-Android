@@ -71,7 +71,7 @@ Future<void> mountUpdateUi(WidgetTester tester, UpdateController controller,
       ],
       child: const MaterialApp(
         locale: Locale('en'),
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
             body: SingleChildScrollView(child: SettingsUpdateInformation())),
@@ -302,7 +302,7 @@ void main() {
       overrides: [updateProvider.overrideWith((ref) => controller)],
       child: const MaterialApp(
         locale: Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
             body: SingleChildScrollView(child: SettingsUpdateInformation())),
@@ -341,7 +341,7 @@ void main() {
             ThemeData(fontFamily: 'JmsTestCjk', colorSchemeSeed: Colors.teal),
         locale:
             const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: RepaintBoundary(
             key: key,
@@ -385,7 +385,7 @@ void main() {
         overrides: [updateProvider.overrideWith((ref) => controller)],
         child: const MaterialApp(
           locale: Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
               body: SingleChildScrollView(child: SettingsUpdateInformation())),

@@ -114,7 +114,7 @@ class MusicPlaylistRow extends ConsumerWidget {
                   },
                   onLongPress: () => showBottomSheet(context, ref, playlist),
                   onSecondaryTapDown: (globalPos) => showContextMenu(context, ref, globalPos.localPosition, playlist),
-                  borderRadius: FladderTheme.smallShape.borderRadius,
+                  borderRadius: JmsTheme.smallShape.borderRadius,
                   overlays: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -130,7 +130,7 @@ class MusicPlaylistRow extends ConsumerWidget {
                                   context.ensureVisible();
                                 }
                               },
-                              borderRadius: FladderTheme.smallShape.borderRadius,
+                              borderRadius: JmsTheme.smallShape.borderRadius,
                               focusedOverlays: [
                                 Align(
                                   alignment: Alignment.center,
@@ -144,7 +144,7 @@ class MusicPlaylistRow extends ConsumerWidget {
                                 ),
                               ],
                               child: ClipRRect(
-                                borderRadius: FladderTheme.smallShape.borderRadius,
+                                borderRadius: JmsTheme.smallShape.borderRadius,
                                 child: JmsImage(
                                   image: playlist.images?.primary,
                                   fit: BoxFit.cover,
@@ -179,7 +179,7 @@ class MusicPlaylistRow extends ConsumerWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.surface,
-                      borderRadius: FladderTheme.smallShape.borderRadius,
+                      borderRadius: JmsTheme.smallShape.borderRadius,
                     ),
                     padding: const EdgeInsets.all(8),
                   ),

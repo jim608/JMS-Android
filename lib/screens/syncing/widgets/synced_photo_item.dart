@@ -43,7 +43,7 @@ class SyncedPhotoItem extends ConsumerWidget {
           child: Container(
             width: 64,
             height: 64,
-            decoration: FladderTheme.defaultPosterDecoration,
+            decoration: JmsTheme.defaultPosterDecoration,
             clipBehavior: Clip.hardEdge,
             child: JmsImage(
               image: photo.thumbnail?.primary,

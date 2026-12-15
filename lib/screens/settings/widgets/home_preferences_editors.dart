@@ -21,7 +21,7 @@ class HomePreferencesEditor extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        borderRadius: FladderTheme.largeShape.borderRadius,
+        borderRadius: JmsTheme.largeShape.borderRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

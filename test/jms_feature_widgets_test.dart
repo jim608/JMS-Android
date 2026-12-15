@@ -124,7 +124,7 @@ void main() {
         child: MaterialApp(
           theme: ThemeData(fontFamily: 'JmsTestCjk', colorSchemeSeed: Colors.teal),
           locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: body),
         ),

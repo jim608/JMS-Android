@@ -63,13 +63,13 @@ class PlaylistModel extends ItemBaseModel with PlaylistModelMappable {
         dimension: 45,
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: FladderTheme.smallShape.borderRadius,
+            borderRadius: JmsTheme.smallShape.borderRadius,
             color: backgroundColor,
           ),
           clipBehavior: Clip.hardEdge,
           padding: const EdgeInsets.all(2),
           child: ClipRRect(
-            borderRadius: FladderTheme.smallShape.borderRadius,
+            borderRadius: JmsTheme.smallShape.borderRadius,
             child: JmsImage(
               image: images?.primary,
               placeHolder: Container(

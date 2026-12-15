@@ -230,7 +230,7 @@ class CombinedViewNavigationItem extends ConsumerWidget {
           ? null
           : Container(
               decoration: BoxDecoration(
-                borderRadius: FladderTheme.smallShape.borderRadius,
+                borderRadius: JmsTheme.smallShape.borderRadius,
                 color: Theme.of(context).colorScheme.surface,
               ),
               child: Padding(
@@ -295,7 +295,7 @@ class FilterNavigationItem extends ConsumerWidget {
     return CustomTooltip(
       tooltipContent: Container(
         decoration: BoxDecoration(
-          borderRadius: FladderTheme.smallShape.borderRadius,
+          borderRadius: JmsTheme.smallShape.borderRadius,
           color: Theme.of(context).colorScheme.surface,
         ),
         child: Padding(
@@ -383,7 +383,7 @@ class ViewNavigationItem extends ConsumerWidget {
           ? null
           : Container(
               decoration: BoxDecoration(
-                borderRadius: FladderTheme.smallShape.borderRadius,
+                borderRadius: JmsTheme.smallShape.borderRadius,
                 color: Theme.of(context).colorScheme.surface,
               ),
               child: Padding(

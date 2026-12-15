@@ -90,14 +90,14 @@ class AdaptiveColorState extends ConsumerState<AdaptiveColor> with WidgetsBindin
     final themeColor = ref.watch(clientSettingsProvider.select((value) => value.themeColor));
     final schemeVariant = ref.watch(clientSettingsProvider.select((value) => value.schemeVariant));
     final classic = ref.watch(classicInterfaceProvider);
-    final baseLightTheme = FladderTheme.theme(
-      themeColor?.schemeLight ?? _light ?? FladderTheme.defaultScheme(Brightness.light),
+    final baseLightTheme = JmsTheme.theme(
+      themeColor?.schemeLight ?? _light ?? JmsTheme.defaultScheme(Brightness.light),
       schemeVariant,
       locale: locale,
       useClassicInterface: classic,
     );
-    final baseDarkTheme = FladderTheme.theme(
-      themeColor?.schemeDark ?? _dark ?? FladderTheme.defaultScheme(Brightness.dark),
+    final baseDarkTheme = JmsTheme.theme(
+      themeColor?.schemeDark ?? _dark ?? JmsTheme.defaultScheme(Brightness.dark),
       schemeVariant,
       locale: locale,
       useClassicInterface: classic,
@@ -106,11 +106,11 @@ class AdaptiveColorState extends ConsumerState<AdaptiveColor> with WidgetsBindin
     // Apply fonts
     final lightTheme = isLinux
         ? baseLightTheme
-        : FladderTheme.applyChineseFontToTheme(lightTheme: baseLightTheme, darkTheme: baseDarkTheme, locale: locale);
+        : JmsTheme.applyChineseFontToTheme(lightTheme: baseLightTheme, darkTheme: baseDarkTheme, locale: locale);
 
     final darkWithFont = isLinux
         ? baseDarkTheme
-        : FladderTheme.applyChineseFontToDarkTheme(darkTheme: baseDarkTheme, locale: locale);
+        : JmsTheme.applyChineseFontToDarkTheme(darkTheme: baseDarkTheme, locale: locale);
     final darkTheme = ref.watch(adaptiveCinematicInterfaceProvider)
         ? JmsCinematicStyle.theme(darkWithFont)
         : darkWithFont;

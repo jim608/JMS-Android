@@ -33,13 +33,13 @@ ColorScheme _insertAdditionalColours(ColorScheme scheme) => scheme.copyWith(
       surfaceContainerHighest: scheme.surfaceContainerHighest,
     );
 
-class FladderTheme {
+class JmsTheme {
   static RoundedRectangleBorder get smallShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   static RoundedRectangleBorder get defaultShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
   static RoundedRectangleBorder get largeShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(32));
 
   static BoxDecoration get defaultPosterDecoration => BoxDecoration(
-        borderRadius: FladderTheme.smallShape.borderRadius,
+        borderRadius: JmsTheme.smallShape.borderRadius,
         border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
       );
 
@@ -60,7 +60,7 @@ class FladderTheme {
     );
 
     final typography = ThemeData(useMaterial3: true, colorScheme: scheme);
-    final textTheme = FladderFonts.interfaceTextTheme(
+    final textTheme = JmsFonts.interfaceTextTheme(
       typography.textTheme,
       locale: locale,
     );
@@ -77,7 +77,7 @@ class FladderTheme {
       ),
       colorScheme: scheme,
       fontFamily: textTheme.bodyMedium?.fontFamily,
-      primaryTextTheme: FladderFonts.interfaceTextTheme(typography.primaryTextTheme, locale: locale),
+      primaryTextTheme: JmsFonts.interfaceTextTheme(typography.primaryTextTheme, locale: locale),
       sliderTheme: SliderThemeData(
         trackHeight: 8,
         thumbColor: colorScheme?.onSurface,
@@ -100,8 +100,8 @@ class FladderTheme {
               border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
             ),
       expansionTileTheme: ExpansionTileThemeData(
-        shape: RoundedRectangleBorder(borderRadius: FladderTheme.defaultShape.borderRadius),
-        collapsedShape: RoundedRectangleBorder(borderRadius: FladderTheme.defaultShape.borderRadius),
+        shape: RoundedRectangleBorder(borderRadius: JmsTheme.defaultShape.borderRadius),
+        collapsedShape: RoundedRectangleBorder(borderRadius: JmsTheme.defaultShape.borderRadius),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -111,7 +111,7 @@ class FladderTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: scheme?.secondary,
         behavior: SnackBarBehavior.fixed,
-        shape: RoundedRectangleBorder(borderRadius: FladderTheme.defaultShape.borderRadius),
+        shape: RoundedRectangleBorder(borderRadius: JmsTheme.defaultShape.borderRadius),
         elevation: 5,
         dismissDirection: DismissDirection.horizontal,
       ),

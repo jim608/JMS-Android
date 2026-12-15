@@ -48,7 +48,7 @@ Future<void> _openLibrary(
         }),
       ],
       child: MaterialApp(
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(handheld ? 1 : 2)),
           child: AdaptiveLayout(

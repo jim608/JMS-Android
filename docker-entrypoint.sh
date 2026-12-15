@@ -39,8 +39,8 @@ cat > /usr/share/nginx/html/assets/config/config.json <<EOF
 }
 EOF
 
-# Normalize FLADDER_WEBPATH (e.g. /fladder/)
-WEBPATH=$(echo "${FLADDER_WEBPATH:-/}" | sed 's|^/*|/|; s|/*$|/|')
+# Keep legacy deployments working when JMS_WEBPATH is unset.
+WEBPATH=$(printf '%s\n' "${JMS_WEBPATH:-${FLADDER_WEBPATH:-/}}" | sed 's|^/*|/|; s|/*$|/|')
 
 # Update base href in index.html (always at root of build/web)
 if [ -f "/usr/share/nginx/html/index.html" ]; then
@@ -55,7 +55,7 @@ else
 fi
 
 if [ "$WEBPATH" = "/" ]; then
-    echo "Configuring Fladder at root path"
+    echo "Configuring JMS at root path"
     cat > /etc/nginx/conf.d/default.conf <<EOF
 server {
     listen $PORT;
@@ -71,7 +71,7 @@ server {
 }
 EOF
 else
-    echo "Configuring Fladder on subpath: $WEBPATH"
+    echo "Configuring JMS on subpath: $WEBPATH"
     WEBPATH_NO_SLASH=$(echo "$WEBPATH" | sed 's|/*$||')
     
     cat > /etc/nginx/conf.d/default.conf <<EOF

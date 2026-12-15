@@ -46,7 +46,7 @@ Future<void> showBottomSheetPill({
           padding: const EdgeInsets.symmetric(horizontal: 8).add(MediaQuery.paddingOf(context)),
           child: Card(
             shape: RoundedRectangleBorder(
-              borderRadius: FladderTheme.largeShape.borderRadius,
+              borderRadius: JmsTheme.largeShape.borderRadius,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -59,7 +59,7 @@ Future<void> showBottomSheetPill({
                       width: 35,
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.onSurface,
-                        borderRadius: FladderTheme.largeShape.borderRadius,
+                        borderRadius: JmsTheme.largeShape.borderRadius,
                       ),
                     ),
                   )

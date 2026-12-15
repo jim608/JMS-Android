@@ -10,10 +10,10 @@ void main() {
   test(
       'Windows Traditional Chinese has a consistent TC fallback across both text themes',
       () {
-    final light = FladderTheme.theme(
-        FladderTheme.defaultScheme(Brightness.light),
+    final light = JmsTheme.theme(
+        JmsTheme.defaultScheme(Brightness.light),
         DynamicSchemeVariant.tonalSpot);
-    final dark = FladderTheme.theme(FladderTheme.defaultScheme(Brightness.dark),
+    final dark = JmsTheme.theme(JmsTheme.defaultScheme(Brightness.dark),
         DynamicSchemeVariant.tonalSpot);
     for (final locale in [
       const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
@@ -22,9 +22,9 @@ void main() {
       const Locale('zh', 'MO'),
     ]) {
       final themes = [
-        FladderTheme.applyChineseFontToTheme(
+        JmsTheme.applyChineseFontToTheme(
             lightTheme: light, darkTheme: dark, locale: locale),
-        FladderTheme.applyChineseFontToDarkTheme(
+        JmsTheme.applyChineseFontToDarkTheme(
             darkTheme: dark, locale: locale),
       ];
       for (final theme in themes) {
@@ -47,11 +47,11 @@ void main() {
       'Switching from Traditional to Simplified does not retain the TC fallback',
       () {
     final base = ThemeData.light();
-    final traditional = FladderTheme.applyChineseFontToTheme(
+    final traditional = JmsTheme.applyChineseFontToTheme(
         lightTheme: base,
         darkTheme: ThemeData.dark(),
         locale: const Locale('zh', 'TW'));
-    final simplified = FladderTheme.applyChineseFontToTheme(
+    final simplified = JmsTheme.applyChineseFontToTheme(
         lightTheme: base,
         darkTheme: ThemeData.dark(),
         locale: const Locale('zh', 'CN'));
@@ -67,7 +67,7 @@ void main() {
       'Explicit Simplified script takes precedence over a Traditional Chinese region',
       () {
     final base = ThemeData.light();
-    final theme = FladderTheme.applyChineseFontToTheme(
+    final theme = JmsTheme.applyChineseFontToTheme(
         lightTheme: base,
         darkTheme: ThemeData.dark(),
         locale: const Locale.fromSubtags(

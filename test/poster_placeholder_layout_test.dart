@@ -23,7 +23,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: MediaQuery(
             data: const MediaQueryData(textScaler: TextScaler.linear(2)),

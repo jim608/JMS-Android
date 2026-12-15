@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-class FladderFonts {
+class JmsFonts {
   /// A restrained UI scale with real weights so widget-level emphasis still works.
   static TextTheme interfaceTextTheme(TextTheme base, {Locale? locale}) {
     final traditionalChinese = locale?.languageCode == 'zh' &&

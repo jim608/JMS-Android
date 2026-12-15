@@ -71,7 +71,7 @@ class _ThemeOverwriteState extends ConsumerState<ThemeOverwrite> {
         dynamicSchemeVariant: schemeVariant,
       );
       _cachedThemeKey = themeKey;
-      _cachedTheme = FladderTheme.theme(newColorScheme, schemeVariant, locale: locale, useClassicInterface: classic).copyWith(
+      _cachedTheme = JmsTheme.theme(newColorScheme, schemeVariant, locale: locale, useClassicInterface: classic).copyWith(
         scaffoldBackgroundColor: amoledOverwrite,
         cardColor: amoledOverwrite,
         canvasColor: amoledOverwrite,

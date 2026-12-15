@@ -50,7 +50,7 @@ Future<void> _openSearch(
       child: MaterialApp(
         locale: locale,
         supportedLocales: const [locale],
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         home: Builder(
           builder: (context) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)),
@@ -108,7 +108,7 @@ void main() {
           classicInterfaceProvider.overrideWithValue(false),
         ],
         child: MaterialApp(
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           builder: (context, child) => AdaptiveLayout(
             data: const AdaptiveLayoutModel(
               viewSize: ViewSize.tablet,

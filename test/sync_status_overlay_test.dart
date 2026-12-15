@@ -53,9 +53,9 @@ void main() {
           child: MaterialApp(
             locale: locale,
             supportedLocales: [locale],
-            localizationsDelegates: FladderLocalizations.localizationsDelegates,
-            theme: FladderTheme.theme(
-              FladderTheme.defaultScheme(Brightness.dark),
+            localizationsDelegates: JmsLocalizations.localizationsDelegates,
+            theme: JmsTheme.theme(
+              JmsTheme.defaultScheme(Brightness.dark),
               DynamicSchemeVariant.tonalSpot,
               locale: locale,
             ),

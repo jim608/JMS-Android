@@ -11,11 +11,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class FladderFile {
+class JmsFile {
   final String name;
   final String? path;
   final Uint8List? data;
-  FladderFile({
+  JmsFile({
     required this.name,
     this.path,
     this.data,
@@ -30,11 +30,11 @@ class FladderFile {
   };
 
   @override
-  String toString() => 'FladderFile(name: $name, path: $path, data: ${data?.length})';
+  String toString() => 'JmsFile(name: $name, path: $path, data: ${data?.length})';
 }
 
 class FilePickerBar extends ConsumerStatefulWidget {
-  final Function(List<FladderFile> file)? onFilesPicked;
+  final Function(List<JmsFile> file)? onFilesPicked;
   final Function(String url)? urlPicked;
   final Set<String> extensions;
   final bool multipleFiles;
@@ -67,11 +67,11 @@ class _FilePickerBarState extends ConsumerState<FilePickerBar> {
       onDragEntered: (details) => setState(() => dragStart = true),
       onDragDone: (details) async {
         if (widget.multipleFiles) {
-          List<FladderFile> newFiles = [];
+          List<JmsFile> newFiles = [];
           await Future.forEach(details.files, (element) async {
             if (widget.extensions.contains(p.extension(element.path).substring(1))) {
               newFiles.add(
-                FladderFile(
+                JmsFile(
                   name: element.name,
                   path: element.path,
                   data: await element.readAsBytes(),
@@ -84,7 +84,7 @@ class _FilePickerBarState extends ConsumerState<FilePickerBar> {
           final file = details.files.lastOrNull;
           if (file != null) {
             widget.onFilesPicked?.call([
-              FladderFile(
+              JmsFile(
                 name: file.name,
                 path: file.path,
                 data: await file.readAsBytes(),
@@ -156,10 +156,10 @@ class _FilePickerBarState extends ConsumerState<FilePickerBar> {
                                               allowedExtensions: extensions, type: FileType.custom)
                                     ];
                               if (files.isNotEmpty) {
-                                List<FladderFile> newFiles = [];
+                                List<JmsFile> newFiles = [];
                                 await Future.forEach(files, (element) async {
                                   newFiles.add(
-                                    FladderFile(
+                                    JmsFile(
                                       name: element.name,
                                       path: element.path,
                                       data: await element.readAsBytes(),

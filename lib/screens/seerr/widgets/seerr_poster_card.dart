@@ -34,7 +34,7 @@ class SeerrPosterCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final radius = FladderTheme.smallShape.borderRadius;
+    final radius = JmsTheme.smallShape.borderRadius;
 
     ImageData? image = poster.images.primary;
     image ??= poster.images.backDrop?.lastOrNull;

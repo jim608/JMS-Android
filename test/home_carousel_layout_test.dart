@@ -52,8 +52,8 @@ Future<void> _mount(
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final desktop = size.width > 600;
-  final theme = FladderTheme.theme(
-    FladderTheme.defaultScheme(Brightness.dark),
+  final theme = JmsTheme.theme(
+    JmsTheme.defaultScheme(Brightness.dark),
     DynamicSchemeVariant.tonalSpot,
     locale: _locale,
   );
@@ -97,7 +97,7 @@ Future<void> _mount(
       child: MaterialApp(
         locale: _locale,
         supportedLocales: const [_locale],
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         theme: theme,
         home: Builder(
           builder: (context) => MediaQuery(

@@ -29,7 +29,7 @@ void main() {
             diagnosticsProvider.overrideWith((ref) => settings),
           ],
           child: MaterialApp(
-            theme: FladderTheme.theme(FladderTheme.defaultScheme(Brightness.dark), DynamicSchemeVariant.tonalSpot),
+            theme: JmsTheme.theme(JmsTheme.defaultScheme(Brightness.dark), DynamicSchemeVariant.tonalSpot),
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,

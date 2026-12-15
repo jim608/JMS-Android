@@ -107,7 +107,7 @@ void main() {
     final scheme = ColorScheme.fromSeed(
         seedColor: Colors.teal,
         brightness: dark ? Brightness.dark : Brightness.light);
-    final theme = FladderTheme.theme(scheme, DynamicSchemeVariant.tonalSpot);
+    final theme = JmsTheme.theme(scheme, DynamicSchemeVariant.tonalSpot);
     final router = RootStackRouter.build(routes: [
       NamedRouteDef(
           name: 'SeerrProof', path: '/', builder: (context, data) => child)
@@ -119,7 +119,7 @@ void main() {
           routerConfig: router.config(),
           locale:
               const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: theme.copyWith(
               textTheme: theme.textTheme.apply(fontFamily: 'JmsProofCjk')),

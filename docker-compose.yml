@@ -5,4 +5,4 @@ services:
     ports:
       - 80:80
     environment:
-      - FLADDER_WEBPATH=/
+      - JMS_WEBPATH

@@ -85,7 +85,7 @@ class PosterImage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final image = _resolveImage();
-    final radius = cinematicShelf ? BorderRadius.circular(14) : FladderTheme.smallShape.borderRadius;
+    final radius = cinematicShelf ? BorderRadius.circular(14) : JmsTheme.smallShape.borderRadius;
     final padding = const EdgeInsets.all(5);
     final myKey = key ?? UniqueKey();
     final isPending = ref.watch(pendingItemsProvider.select((items) => items.contains(poster.id)));

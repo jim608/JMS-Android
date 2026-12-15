@@ -404,7 +404,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                 color: backGroundColor,
                                 borderRadius: darkCinematic
                                     ? BorderRadius.circular(28)
-                                    : FladderTheme.defaultShape.borderRadius),
+                                    : JmsTheme.defaultShape.borderRadius),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

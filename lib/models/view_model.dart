@@ -162,7 +162,7 @@ class ViewModel {
   }) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: rounded ? FladderTheme.smallShape.borderRadius : BorderRadius.zero,
+        borderRadius: rounded ? JmsTheme.smallShape.borderRadius : BorderRadius.zero,
       ),
       clipBehavior: Clip.hardEdge,
       child: SizedBox.square(

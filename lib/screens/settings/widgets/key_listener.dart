@@ -209,7 +209,7 @@ class KeyListenerWidgetState extends ConsumerState<KeyListenerWidget> {
         onEnter: (event) => showClearButton(true),
         onExit: (event) => showClearButton(false),
         child: ClipRRect(
-          borderRadius: FladderTheme.smallShape.borderRadius,
+          borderRadius: JmsTheme.smallShape.borderRadius,
           child: InkWell(
             focusNode: buttonFocus,
             canRequestFocus: false,
@@ -223,7 +223,7 @@ class KeyListenerWidgetState extends ConsumerState<KeyListenerWidget> {
             child: Container(
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.primaryContainer,
-                borderRadius: FladderTheme.smallShape.borderRadius,
+                borderRadius: JmsTheme.smallShape.borderRadius,
                 border: BoxBorder.all(
                   width: 2.0,
                   strokeAlign: BorderSide.strokeAlignInside,

@@ -42,8 +42,8 @@ import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 
 const previewLocale = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
 final previewTheme = JmsCinematicStyle.theme(
-  FladderTheme.theme(
-    FladderTheme.defaultScheme(Brightness.dark),
+  JmsTheme.theme(
+    JmsTheme.defaultScheme(Brightness.dark),
     DynamicSchemeVariant.tonalSpot,
     locale: previewLocale,
   ),
@@ -174,7 +174,7 @@ void main() {
               debugShowCheckedModeBanner: false,
               theme: previewTheme,
               supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: FladderLocalizations.localizationsDelegates,
+              localizationsDelegates: JmsLocalizations.localizationsDelegates,
               locale: lang == 'zh' ? previewLocale : const Locale('en'),
               builder: (context, child) => AdaptiveLayout(
                 data: AdaptiveLayoutModel(

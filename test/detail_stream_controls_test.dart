@@ -50,7 +50,7 @@ void main() {
           navigatorKey: navigator,
           navigatorObservers: [ControllerFocusObserver(enabled: () => true)],
           theme: ThemeData.dark(),
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           builder: (context, child) => AdaptiveLayout(
             data: AdaptiveLayoutModel(
               viewSize: ViewSize.tablet,
@@ -176,7 +176,7 @@ void main() {
             theme: cinematic ? ThemeData.dark() : null,
             locale: locale,
             supportedLocales: const [locale],
-            localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            localizationsDelegates: JmsLocalizations.localizationsDelegates,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
               child: AdaptiveLayout(

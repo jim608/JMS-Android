@@ -89,7 +89,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
       ?durationText,
     ].join(' • ');
 
-    final radius = FladderTheme.smallShape.borderRadius;
+    final radius = JmsTheme.smallShape.borderRadius;
 
     final smallScreen = AdaptiveLayout.viewSizeOf(context) <= ViewSize.phone;
 
