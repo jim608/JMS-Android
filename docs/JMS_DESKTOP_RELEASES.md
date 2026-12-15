@@ -1,14 +1,37 @@
 # JMS 桌面發布與更新來源
 
-Windows 與 Linux 共用 [JMS-Android 的 jms 分支](https://github.com/jim608/JMS-Android/tree/jms)，各發布倉庫只保存文件及發布記錄，不另維護 Flutter 原始碼。
+Windows 與 Linux 共用 [JMS-Android 的 jms 分支](https://github.com/jim608/JMS-Android/tree/jms)，各平台倉庫保存發行文件、發布記錄與更新來源。
 
 | 平台 | 發布倉庫 | 更新資訊 | 適用範圍 |
 | --- | --- | --- | --- |
 | Windows | [JMS-Desktop](https://github.com/jim608/JMS-Desktop/releases) | update.json | Windows x64 |
-| Linux | [JMS-Linux](https://github.com/jim608/JMS-Linux/releases) | update-linux.json | EndeavourOS／Arch x86_64 |
+| Linux Flatpak | [JMS-Linux 安裝頁](https://jim608.github.io/JMS-Linux/) | Flatpak Portal | x86_64 正式／預發行頻道 |
+| Linux 舊版 pacman | [JMS-Linux](https://github.com/jim608/JMS-Linux/releases) | update-linux.json | EndeavourOS／Arch x86_64 |
 | Android | [JMS-Android](https://github.com/jim608/JMS-Android/releases) | 既有 Android 格式 | 維持既有渠道 |
 
 自動檢查不會自動安裝。安裝前核對平台、架構、版本、檔案大小及 SHA256；穩定版不接收測試版，不同平台不得互相作為備援。
+
+## Linux Flatpak 更新
+
+[安裝頁](https://jim608.github.io/JMS-Linux/) 提供正式版 `JMS.flatpakref` 與預發行版 `JMS-beta.flatpakref`。Linux x86_64 的兩個頻道共用應用程式 ID `com.jim608.jms`。安裝另一個分支前先關閉 JMS，切回較舊版本前先備份個人資料。舊版單檔即使標為預發行版，也可能使用 `stable` 分支。首次加入 `beta` 需要開啟對應的安裝連結並在系統確認。
+
+- 在支援更新的桌面環境，JMS 透過 Flatpak Portal 查詢目前安裝來源的版本，由使用者確認後交給系統安裝。完成後重新開啟 JMS。分支名稱只代表執行中的版本，無法保證已連上官方來源。
+- 若兩個分支皆已由目前使用者安裝，執行 `flatpak make-current --user com.jim608.jms beta` 可將預設分支改成預發行版。將最後一個參數改為 `stable` 可切回正式版。
+- 若桌面未提供更新對話框，可用 `flatpak update --user com.jim608.jms//beta` 更新相同分支。此指令適用於已加入該來源的個人安裝。
+
+### 全平台發布時同步 Linux 來源
+
+每次包含 Linux 的發布都要完成來源同步。預發行使用 `beta`，正式發布使用 `stable`。簽署、獨立驗簽、安裝和升級測試在擁有者的發行環境完成，私鑰不進入 CI 或 Pages。先將同版本執行檔、完整對應來源、驗證回執與公鑰發布至 JMS-Linux 並完成匿名下載驗證，再讓更新來源指向它。
+
+1. 從完成驗簽的封存目錄匯出 `<channel>-pages`，保留原始 summary 和簽章。在同層提供 `<channel>-origin-proof.json` 及 `upgrade-proof.json`。升級回執需包含清單雜湊、目標 commit、測試資料保留及另一個頻道未變的證據。用 `scripts/jms_flatpak_channel.py check` 可在發版前離線核對檔案。
+2. 將已啟用專案隱私檢查的 JMS-Linux 工作區快轉到含最新發布紀錄的 `jms` 分支。從共用來源執行以下命令，替換候選及工作區路徑。首次同步首頁或說明文件時可另加 `--site` 指向三個已審查的檔案所在目錄。
+
+```sh
+python3 scripts/sync_jms_flatpak_release.py check --channel beta --candidate <path-to-beta-pages> --checkout <path-to-JMS-Linux>
+python3 scripts/sync_jms_flatpak_release.py sync --channel beta --candidate <path-to-beta-pages> --checkout <path-to-JMS-Linux>
+```
+
+3. 同步工具會核對公開 tag、附件、簽署和升級回執，檢查候選與既有來源，執行隱私掃描，提交並推送已核對的檔案。Pages 更新後會匿名讀回新頻道的候選檔案、首頁與另一頻道的關鍵檔案。若推送後網站尚未同步，僅以 `verify` 取代 `sync` 重查。最後使用乾淨的 Flatpak 使用者目錄從公開網址重新安裝，核對公鑰、分支與實際 commit。保留查驗結果，分開記錄桌面授權對話框的實機測試。
 
 ## Linux 0.11.1-jms.21
 
