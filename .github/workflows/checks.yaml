@@ -1,4 +1,4 @@
-name: Flutter checks
+name: JMS Flutter checks
 
 on:
   push:
@@ -6,18 +6,31 @@ on:
       - jms
   pull_request:
     branches:
-      - develop
+      - jms
   workflow_dispatch:
 
 jobs:
   linting:
-    name: Linting & Formatting
+    name: Analyze and test JMS
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4.1.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate JMS dependency pins
+        run: python3 scripts/check_jms_media_dependencies.py
+      - name: Test JMS CI boundaries
+        run: |
+          python3 -m pip install PyYAML==6.0.2
+          python3 -m unittest discover -s scripts -p test_jms_independent_ci.py
+          python3 -m unittest discover -s scripts -p test_jms_media_dependencies.py
+          python3 scripts/check_jms_brand.py
 
       - name: Fetch version info
         run: |
@@ -38,6 +51,9 @@ jobs:
       - name: Get dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Confirm the resolved media dependencies
+        run: python3 scripts/check_jms_media_dependencies.py
+
       - name: Generate localizations
         run: flutter gen-l10n
 
@@ -56,3 +72,10 @@ jobs:
         run: >-
           flutter test test/jms_seerr_ui_test.dart --no-pub --reporter expanded
           --dart-define=JMS_SEERR_SOURCE=https://jellyseerr.jms.example.invalid
+
+      - name: Verify JMS login and playback workflows
+        run: >-
+          flutter test test/jms_entry_login_test.dart test/rewatch_test.dart test/jms_project_links_test.dart
+          test/jms_guide_test.dart test/jms_seerr_restore_test.dart --no-pub --reporter expanded
+          --dart-define=JMS_SEERR_SOURCE=https://jellyseerr.jms.example.invalid
+          --dart-define=JMS_LEGACY_SEERR_SOURCE=https://jellyseer.jms.example.invalid

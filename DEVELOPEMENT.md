@@ -1,12 +1,30 @@
 # JMS development
 
-Use the version in `.fvmrc` (Flutter 3.35.7 / Dart 3.9.2) and `pubspec.lock`; do not run a blanket upgrade. Android requires JDK 21 and `platforms;android-37.0`, build-tools 35.0.0, NDK 27.0.12077973 and CMake 3.22.1. SDK tools are installed locally for this workspace under `.jms-tools`.
+## Maintaining JMS
+
+Start from the `jms` branch of [JMS-Android](https://github.com/jim608/JMS-Android/tree/jms) for the shared client or [JMS-Android-TV](https://github.com/jim608/JMS-Android-TV/tree/jms) for TV. Each ships on its own schedule. Use the version and build number in the selected tree's `pubspec.yaml`.
+
+Run these checks from a clean, full checkout before preparing a candidate.
+
+```sh
+python scripts/jms_git_release.py --check-lineage
+python scripts/jms_git_release.py --check-remote
+python scripts/check_jms_brand.py
+```
+
+The first command checks local JMS ancestry, the GPLv3 license, the matching update channel and reviewed player dependencies. The second also compares the public JMS branch without publishing anything. The third checks branding and the reviewed Android artwork. Review dependency and license changes before updating `config/jms_media_dependencies.json`. New builds still need access to external sources on a cold cache. The publisher checks the packaged binaries and corresponding source separately.
+
+JMS can choose individual changes from Fladder. It has no release requirement to merge the latest Fladder branch. Retain copyright notices and attribution when adapting changes. The Dart package name, native namespaces and existing storage keys remain compatible with installed clients.
+
+## Building JMS
+
+Use the SDK selected by `.fvmrc` and keep `pubspec.lock`. Android requires JDK 21 and `platforms;android-37.0`, build-tools 35.0.0, NDK 27.0.12077973 and CMake 3.22.1. SDK tools are installed locally for this workspace under `.jms-tools`.
 
 ```powershell
 rtk proxy .\.jms-tools\flutter\bin\flutter.bat pub get --enforce-lockfile
 rtk proxy .\.jms-tools\flutter\bin\flutter.bat gen-l10n
-rtk proxy .\.jms-tools\flutter\bin\flutter.bat analyze
-rtk proxy .\.jms-tools\flutter\bin\flutter.bat test
+rtk proxy .\.jms-tools\flutter\bin\flutter.bat analyze --no-pub
+rtk proxy .\.jms-tools\flutter\bin\flutter.bat test --no-pub
 rtk proxy powershell -NoProfile -File scripts/build_jms_android.ps1
 ```
 

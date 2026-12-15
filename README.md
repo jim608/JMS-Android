@@ -8,6 +8,7 @@ JMS（Jim608 Media Server）讓你在手機、電腦和電視介面上瀏覽自�
 
 | 平台 | 安裝方式與下載入口 |
 | --- | --- |
+| Android TV / Google TV | 從[電視版發行頁](https://github.com/jim608/JMS-Android-TV/releases)取得支援 ARMv7 與 ARM64 的 `-universal.apk`。 |
 | Android ARM64 | 從 [Android 發行頁](https://github.com/jim608/JMS-Android/releases)下載 APK。[.66 預發行版](https://github.com/jim608/JMS-Android/releases/tag/v0.12.1-jms.66)沿用 JMS 測試簽章。 |
 | Windows x64 | 從 [Windows 發行頁](https://github.com/jim608/JMS-Desktop/releases)取得 Setup 安裝程式。[Windows 安裝指南](https://github.com/jim608/JMS-Desktop#readme) |
 | Linux x86_64 | 從 [Linux 發行頁](https://github.com/jim608/JMS-Linux/releases)取得簽署的 `-signed.flatpak`。使用軟體庫安裝的使用者請依[更新指南](https://github.com/jim608/JMS-Linux#readme)操作。 |
@@ -35,6 +36,6 @@ JMS（Jim608 Media Server）讓你在手機、電腦和電視介面上瀏覽自�
 
 ## 原始碼與授權
 
-JMS 源自 [Fladder](https://github.com/DonutWare/Fladder)，採用 [GNU GPLv3](LICENSE)。建置請依 [.fvmrc](.fvmrc) 選用 Flutter SDK，保留 [pubspec.lock](pubspec.lock) 鎖定的依賴。各版本的對應原始碼、第三方原生元件及授權材料可在該版發行頁取得。
+JMS 獨立維護 `jms` 分支、版本與更新頻道，按需審查並採用上游修正。JMS 源自 [Fladder](https://github.com/DonutWare/Fladder)，採用 [GNU GPLv3](LICENSE)。建置請依 [.fvmrc](.fvmrc) 選用 Flutter SDK，保留 [pubspec.lock](pubspec.lock) 鎖定的依賴。各版本的對應原始碼、第三方原生元件及授權材料可在該版發行頁取得。
 
 [繁體中文版本紀錄](CHANGELOG.md) · [建置指南](DEVELOPEMENT.md) · [第三方來源與授權](docs/JMS_SOURCES.md) · [問題回報](https://github.com/jim608/JMS-Android/issues)

@@ -1,0 +1,29 @@
+name: "JMS 功能建議 / Feature request"
+description: "說明你在 JMS 想完成的操作。Describe what you want to do in JMS."
+body:
+  - type: markdown
+    attributes:
+      value: |
+        請勿貼上登入資訊、伺服器網址或私人媒體資料。
+        Keep account details, private server addresses and media information out of this public issue.
+  - type: input
+    id: platform
+    attributes:
+      label: "使用平台 / Platform"
+      placeholder: "Android, Android TV, Windows, Linux, Steam Deck, Web (iOS)"
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: "使用情境 / What are you trying to do?"
+      description: "目前在哪一步遇到困難？Which step is difficult today?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "預期操作 / How should JMS work?"
+      description: "描述你希望看到的結果。Give an example of the expected result."
+    validations:
+      required: true

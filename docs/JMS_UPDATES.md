@@ -52,9 +52,9 @@ M13 補充：本機候選建置與對外發布分開。可先執行 `scripts/bui
 
 ## 來源
 
-- Fladder 上游 origin = https://github.com/DonutWare/Fladder.git，僅來源追溯，更新器拒絕它。
-- 公開來源及更新 repository：**https://github.com/jim608/JMS-Android**，初始為空庫；最新是否已發布以 JMS_STATUS.md M12 與 publisher state 為準。不能把 upstream origin 當 JMS 來源，不改任何既有私人庫公開性。
-- 唯一來源設定：config/jms_updates.json 的 owner、repo；不要填 URL、Token 或私人庫。建置時寫入 Dart defines 並納入 build ID。
+- 手機使用 [JMS-Android](https://github.com/jim608/JMS-Android) 和 `config/jms_updates.json`。電視使用 [JMS-Android-TV](https://github.com/jim608/JMS-Android-TV) 和電視倉庫的 `config/jms_android_tv_updates.json`。兩邊都從各自的 `jms` 分支發布。
+- 更新器拒絕將 Fladder 當成 JMS 更新來源。保留原始專案的署名與授權，版本與來源檢查見 [JMS Git 與發布規範](JMS_GIT_WORKFLOW.md)。
+- 以下為手機更新紀錄。來源設定使用 config/jms_updates.json 的 owner、repo，不要填 URL、Token 或私人庫。建置時寫入 Dart defines 並納入 build ID。
 - `.6` 不支援執行時填 owner/repo。`.7` 由集中設定編入已確認來源，須手動安裝一次（不卸載、不清資料）；日後新版本才可走 feed。沒有第二套更新器。
 - 首版只支援 ARM64 完整 APK，預設排除 draft/prerelease；測試版開關預設關閉。取 Releases list API 最近 20 筆中最大的相容整数 versionCode，正式版本須保留在此範圍。不支援 AAB/split-only。
 - update.json、APK、source 必須為同一 release 的 uploaded assets。不完整資料拒絕，不拼接其他 release。200 空清單表示已連線但本頻道無發布版本；401/403/404 表示不存在或無權限；403 的限流 header／429 表示限流。均不報「最新版」。

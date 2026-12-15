@@ -8,6 +8,7 @@ JMS (Jim608 Media Server) lets you browse your Jellyfin library, resume a film o
 
 | Platform | Where to get JMS |
 | --- | --- |
+| Android TV / Google TV | Download the `-universal.apk` for ARMv7 and ARM64 from [TV releases](https://github.com/jim608/JMS-Android-TV/releases). |
 | Android ARM64 | Download the APK from [Android releases](https://github.com/jim608/JMS-Android/releases). The [.66 prerelease](https://github.com/jim608/JMS-Android/releases/tag/v0.12.1-jms.66) uses the existing JMS test signing key. |
 | Windows x64 | Get the Setup installer from [Windows releases](https://github.com/jim608/JMS-Desktop/releases). [Windows installation guide](https://github.com/jim608/JMS-Desktop/blob/jms/README.en.md) |
 | Linux x86_64 | Get the signed `-signed.flatpak` bundle from [Linux releases](https://github.com/jim608/JMS-Linux/releases). If you installed from a Flatpak repository, follow the [update guide](https://github.com/jim608/JMS-Linux/blob/jms/README.en.md) for that source. |
@@ -35,6 +36,6 @@ The screenshot shows the .44 web app with a demo library. See the [phone-width h
 
 ## Source and license
 
-JMS is based on [Fladder](https://github.com/DonutWare/Fladder) and is licensed under the [GNU GPLv3](LICENSE). Use the Flutter SDK pinned in [.fvmrc](.fvmrc) and the dependencies in [pubspec.lock](pubspec.lock) when building from source. Each release provides the corresponding application source and third-party native component and license materials.
+JMS maintains its own `jms` branch, release schedule and update channels. We review upstream changes individually. JMS is based on [Fladder](https://github.com/DonutWare/Fladder) and is licensed under the [GNU GPLv3](LICENSE). Use the Flutter SDK pinned in [.fvmrc](.fvmrc) and the dependencies in [pubspec.lock](pubspec.lock) when building from source. Each release provides the corresponding application source and third-party native component and license materials.
 
 [English changelog](CHANGELOG.en.md) · [Build guide](DEVELOPEMENT.md) · [Third-party sources and licenses](docs/JMS_SOURCES.md) · [Report an issue](https://github.com/jim608/JMS-Android/issues)

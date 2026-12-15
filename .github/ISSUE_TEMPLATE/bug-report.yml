@@ -1,8 +1,11 @@
-name: "🐛 Bug Report"
-description: Create a new ticket for a bug.
-title: "<TITLE>"
-type: "Bug"
+name: "JMS 問題回報 / Bug report"
+description: 回報 JMS 的錯誤。Report a problem with JMS.
 body:
+  - type: markdown
+    attributes:
+      value: |
+        請先遮蔽帳號、密碼、權杖、伺服器網址和私人片名。
+        Remove usernames, passwords, tokens, private URLs and media titles from screenshots and logs before posting.
   - type: textarea
     id: description
     attributes:
@@ -21,7 +24,6 @@ body:
         2. Click on '....'
         3. Scroll down to '....'
         4. See error
-      render: bash
     validations:
       required: true
   - type: textarea
@@ -49,7 +51,8 @@ body:
       options:
         - Android
         - Android TV
-        - iOS
+        - Steam Deck
+        - iOS (Web)
         - Linux
         - Windows
         - macOS
@@ -60,13 +63,13 @@ body:
     id: version
     attributes:
       label: App Version
-      description: What version of Fladder are you using?
-      placeholder: e.g. v0.7.0 (267)
+      description: Which JMS version and build are shown in Settings?
+      placeholder: e.g. 0.12.1-jms.69+80
   - type: input
     id: server
     attributes:
       label: Jellyfin server
-      description: What is your Jellyfin setup
+      description: Jellyfin version and server platform (omit the server address)
       placeholder: e.g. 10.11.2 on docker,windows,macos
     validations:
       required: true

@@ -1,4 +1,4 @@
-## Pull Request Description
+## JMS changes
 
 <!--- Please describe what was changed -->
 
@@ -6,7 +6,7 @@
 
 <!-- Please describe the problem that is being fixed and, if applicable, reference a GitHub issue -->
 
-Resolves #issue-number
+<!-- Link an issue from this JMS repository, if applicable. -->
 
 ## Screenshots / Recordings
 
@@ -18,7 +18,8 @@ Resolves #issue-number
 
 - [ ] Android
 - [ ] Android TV
-- [ ] iOS
+- [ ] Steam Deck
+- [ ] iOS (Web)
 - [ ] Linux
 - [ ] Windows
 - [ ] macOS
@@ -28,3 +29,5 @@ Resolves #issue-number
 
 - [ ] If a new package was added, did you ensure it works for all supported platforms? Is the package well maintained
 - [ ] Check that any changes are related to the issue at hand.
+- [ ] Check that private server details, tokens and signing materials are absent.
+- [ ] Preserve GPLv3 notices, credits and source availability for redistributed code.

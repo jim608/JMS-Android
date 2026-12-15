@@ -8,9 +8,24 @@
 
 commit、push、Release 是三件事。小批次 commit 不觸發 APK 建置；依授權在里程碑 push；實際新版本及所有 gate 通過後才發布。純規則／文件維護不增加 App 版本。
 
-開始工作與準備發布時核對 remote URL、`git ls-remote --symref <upstream> HEAD`、共同祖先與新增提交。官方來源為 [DonutWare/Fladder](https://github.com/DonutWare/Fladder)。remote 名称不代表身分；本機的 `origin` 目前指向官方來源，不是 JMS 發布庫。
+## 以 JMS 的版本為準
 
-2026-09-27 核對：官方 HEAD 指向 `develop`。本庫原為 shallow clone，補齊官方 `main` 歷史後，確認與 `develop` 有共同祖先，兩側分別有 74／7 筆提交，不能宣稱不相關歷史。既有追蹤的 `main` 沒有待合併更新；改採官方預設 `develop` 是來源分支決策，不能在大量 dirty App 成果上逕自切換／合併。本輪不建立假的 master，不使用 unrelated-histories、ours 或強制推送。正常且可追溯的更新才合併至 `jms`，保留 JMS 修改並測試受影響範圍；沒有更新不建立空合併、不輪詢。發布器對未整合的官方預設分支更新會停止。
+共用程式使用 [JMS-Android 的 jms 分支](https://github.com/jim608/JMS-Android/tree/jms)，電視版本使用 [JMS-Android-TV 的 jms 分支](https://github.com/jim608/JMS-Android-TV/tree/jms)。兩者各自決定發版時間，從各自的 `pubspec.yaml` 取得版本和建置號。核對公開來源時使用完整倉庫名稱，不能只依賴 `origin` 這類本機名稱。
+
+在完整且乾淨的 `jms` 分支執行下列檢查。第一個命令只檢查本機，第二個命令另讀公開分支，第三個命令核對品牌與 Android 圖示。
+
+```sh
+python scripts/jms_git_release.py --check-lineage
+python scripts/jms_git_release.py --check-remote
+python scripts/check_jms_brand.py
+```
+
+- `scripts/jms_git_release.py` 記錄兩條 JMS 開發線各自的起始提交。HEAD 必須包含對應歷史並保留 GPLv3 授權。遠端檢查還會拒絕遺失、回退至基準之前或尚未整合至本機的 JMS 分支。若缺少物件，先從正確 JMS 倉庫抓取完整歷史並審查，不要改寫標籤。
+- `config/jms_media_dependencies.json` 記錄播放器來源、Git 修訂、原生材料與本地套件的雜湊。更新任何依賴時，核對授權、建置來源、差異和測試結果，再一併審查鎖檔與雜湊。以 `flutter pub get --enforce-lockfile` 安裝並在後續建置使用 `--no-pub`。此檢查無法替代實際 APK、原生二進位與來源封存驗證。
+- 改動圖示時，核對產生結果與品牌檢查輸出的各檔雜湊，確認後才更新腳本內的圖示清單摘要。保留原作者署名、第三方 notices 和對應原始碼。
+- [Fladder](https://github.com/DonutWare/Fladder) 是受 GPLv3 授權的原始專案。選用修正時，另行審查提交、相依變更、授權與測試。保留完整上游歷史且設有已核對上游 remote 的工作樹，可自選執行 `python scripts/jms_git_release.py --review-fladder` 比較 `config/jms_upstream.json` 指定的來源。這個選用命令會抓取參考分支，沒有合併或發布動作。日常建置和發布不要求追上 Fladder。舊公開提交的隱私例外仍須另外驗證公開來源。
+
+GitHub 的準備流程只讀取並核對選定的 JMS 提交、版本及雙語發行說明。簽署、推送與發布仍須分別執行。
 
 ## 新 clone 的 hook 安裝
 
@@ -54,7 +69,7 @@ flutter test test/jms_seerr_private_source_test.dart --no-pub
 
 既有入口 `scripts/publish_jms_android.ps1` 呼叫發布器：
 
-1. 要求乾淨的 `jms` HEAD、index 和非忽略工作檔；依 `config/jms_upstream.json` 核對已選定的官方 `main` 分支及祖先關係，必要更新尚未合併就停止。上游預設 `develop` 不會在發布時自動取代既有來源線；變更追蹤線需另行審查。
+1. 使用乾淨的 `jms` 分支，核對 JMS 已發表的歷史、授權、更新來源和依賴。電視版另用 `scripts/prepare_jms_android_tv.py` 檢查專屬 APK 與來源。
 2. 在建置前檢查 outgoing history、tag 和非快轉條件。測試、簽章、原生授權及版本 gate 保留。
 3. 使用真實 HEAD 建置；build record 的 sourceCommit、workspaceCommit 與 gitSourceVerified 必須一致，逐一核對建置輸入雜湊。舊 dirty APK 不得重新綁定乾淨 commit；換行轉換造成輸入 bytes 不符也必須停止，不能偽稱同一來源。
 4. 保留完整核准來源 ZIP、輸入 manifest、Build ID 與 APK metadata；來源包直接讀該 commit，不生成 commit-tree 或另一條 snapshot 歷史。ZIP 包含 hooks；不附帶可能重現被刪秘密的歷史 patch。
