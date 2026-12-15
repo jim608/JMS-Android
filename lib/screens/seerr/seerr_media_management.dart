@@ -1,23 +1,23 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
 import 'package:auto_route/auto_route.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:jms/routes/auto_router.gr.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_user_provider.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/media/external_urls.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
-import 'package:fladder/widgets/shared/modal_side_sheet.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_user_provider.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/media/external_urls.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/widgets/shared/modal_side_sheet.dart';
 
 Future<void> showMediaManagementSheet({
   required BuildContext context,
@@ -204,7 +204,7 @@ class _MediaManagementActionsState extends ConsumerState<_MediaManagementActions
     try {
       await action();
       if (mounted) {
-        FladderSnack.show(successMessage);
+        JmsSnack.show(successMessage);
         Navigator.of(context).pop();
         widget.onActionComplete();
       }

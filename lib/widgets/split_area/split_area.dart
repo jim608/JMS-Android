@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:collection/collection.dart';
 
-import 'package:fladder/util/list_padding.dart';
+import 'package:jms/util/list_padding.dart';
 
 class Area {
   final double initialArea;

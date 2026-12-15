@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
-import 'package:fladder/util/poster_defaults.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
 
 void main() {
   testWidgets('a desktop poster row offers paging only while it overflows', (tester) async {

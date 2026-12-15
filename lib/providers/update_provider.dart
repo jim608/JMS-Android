@@ -4,19 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/providers/syncplay_provider.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/services/flatpak_update_portal.dart';
-import 'package:fladder/util/flatpak_update_controller.dart';
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_controller.dart';
-import 'package:fladder/util/update_source.dart';
-import 'package:fladder/util/windows_update_bridge.dart';
-import 'package:fladder/util/linux_update_bridge.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/providers/syncplay_provider.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/flatpak_update_portal.dart';
+import 'package:jms/util/flatpak_update_controller.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_controller.dart';
+import 'package:jms/util/update_source.dart';
+import 'package:jms/util/windows_update_bridge.dart';
+import 'package:jms/util/linux_update_bridge.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 final updateBridgeProvider = Provider<UpdateBridge>((ref) {
   final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;

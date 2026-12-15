@@ -1,7 +1,7 @@
 import 'package:http/http.dart' as http;
 
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_cookie_jar.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_cookie_jar.dart';
 
 /// Transport-local CSRF state, discarded when the account or source changes.
 /// Authentication cookies remain owned by the identity-verified session store.

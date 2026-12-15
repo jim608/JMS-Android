@@ -3,7 +3,7 @@ library;
 
 import 'dart:io';
 
-import 'package:fladder/util/seerr_http_client.dart';
+import 'package:jms/util/seerr_http_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 

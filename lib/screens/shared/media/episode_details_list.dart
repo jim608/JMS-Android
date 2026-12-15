@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/screens/shared/media/episode_posters.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/humanize_duration.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/screens/shared/media/episode_posters.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/humanize_duration.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
 
 enum EpisodeDetailsViewType {
   list(icon: IconsaxPlusBold.grid_6),

@@ -58,7 +58,7 @@ def verify_legacy_checker(policy):
     packages = prepare_legacy_verifier(ROOT, baseline)
     fixture = ROOT / 'artifacts/releases' / baseline['buildId'] / 'update.json'
     execute([ROOT / '.jms-tools/flutter/bin/dart.bat', '--packages=' + str(packages),
-             'scripts/check_jms_legacy_feed.dart', '--fixture=' + str(fixture), '--expected-code=2008'],
+             str(packages.parent / 'check_jms_legacy_feed.dart'), '--fixture=' + str(fixture), '--expected-code=2008'],
             log=PUBLICATION / 'legacy-checker-fixture.log', timeout=120)
 
 
@@ -173,7 +173,7 @@ def verify_remote(github, state, files, state_directory, policy):
         try:
             execute([ROOT / '.jms-tools/flutter/bin/dart.bat',
                      '--packages=' + str(PUBLICATION / 'legacy-checker/package_config.json'),
-                     'scripts/check_jms_legacy_feed.dart', f'--expected-code={state["versionCode"]}'],
+                     str(PUBLICATION / 'legacy-checker/check_jms_legacy_feed.dart'), f'--expected-code={state["versionCode"]}'],
                     environment=environment, log=state_directory / 'legacy-anonymous-check.log', timeout=120)
             execute([ROOT / '.jms-tools/flutter/bin/dart.bat', 'run', 'scripts/check_jms_feed.dart',
                      '--prerelease' if state['prerelease'] else '--stable', f'--expected-code={state["versionCode"]}'],

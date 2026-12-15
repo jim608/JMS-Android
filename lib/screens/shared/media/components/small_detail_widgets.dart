@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/screens/shared/media/components/chip_button.dart';
-import 'package:fladder/util/string_extensions.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/screens/shared/media/components/chip_button.dart';
+import 'package:jms/util/string_extensions.dart';
 
 class Ratings extends StatelessWidget {
   final double? communityRating;

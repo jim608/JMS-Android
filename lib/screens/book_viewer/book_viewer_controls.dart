@@ -8,19 +8,19 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'package:fladder/models/book_model.dart';
-import 'package:fladder/providers/book_viewer_provider.dart';
-import 'package:fladder/providers/items/book_details_provider.dart';
-import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
-import 'package:fladder/screens/book_viewer/book_viewer_chapters.dart';
-import 'package:fladder/screens/book_viewer/book_viewer_settings.dart';
-import 'package:fladder/screens/shared/default_title_bar.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/input_handler.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/throttler.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
+import 'package:jms/models/book_model.dart';
+import 'package:jms/providers/book_viewer_provider.dart';
+import 'package:jms/providers/items/book_details_provider.dart';
+import 'package:jms/providers/settings/book_viewer_settings_provider.dart';
+import 'package:jms/screens/book_viewer/book_viewer_chapters.dart';
+import 'package:jms/screens/book_viewer/book_viewer_settings.dart';
+import 'package:jms/screens/shared/default_title_bar.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/input_handler.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/throttler.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
 
 class BookViewController {
   bool controlsVisible = true;
@@ -317,7 +317,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                                                 },
                                               );
                                             }
-                                          : () => FladderSnack.show("No other chapters", context: context),
+                                          : () => JmsSnack.show("No other chapters", context: context),
                                       icon: const Icon(IconsaxPlusLinear.bookmark_2),
                                     )
                                   ],
@@ -389,7 +389,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
             flipX: bookViewerSettings.readDirection == ReadDirection.rightToLeft,
             child: SizedBox(
               height: 40,
-              child: FladderSlider(
+              child: JmsSlider(
                 value: clampedCurrentPage.toDouble(),
                 divisions: details.pages.length - 1,
                 min: 1,

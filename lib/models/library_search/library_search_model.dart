@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/library_filter_model.dart';
-import 'package:fladder/models/view_model.dart';
-import 'package:fladder/util/list_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/map_bool_helper.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/library_filter_model.dart';
+import 'package:jms/models/view_model.dart';
+import 'package:jms/util/list_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/map_bool_helper.dart';
 
 part 'library_search_model.freezed.dart';
 

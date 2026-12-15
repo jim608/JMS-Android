@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/util/fladder_image.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/util/jms_image.dart';
 
 class MediaHeader extends ConsumerWidget {
   final String name;
@@ -59,7 +59,7 @@ class MediaHeader extends ConsumerWidget {
       child: Stack(
         children: [
           logo != null
-              ? FladderImage(
+              ? JmsImage(
                   image: logo,
                   disableBlur: true,
                   alignment: alignment,

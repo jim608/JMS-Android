@@ -1,19 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/seerr_service_provider.dart';
-import 'package:fladder/providers/seerr/seerr_issue_draft_provider.dart';
-import 'package:fladder/screens/crash_screen/crash_screen.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/screens/seerr/seerr_link_panel.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_issue_models.dart';
-import 'package:fladder/seerr/seerr_models.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/seerr_service_provider.dart';
+import 'package:jms/providers/seerr/seerr_issue_draft_provider.dart';
+import 'package:jms/screens/crash_screen/crash_screen.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/screens/seerr/seerr_link_panel.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_issue_models.dart';
+import 'package:jms/seerr/seerr_models.dart';
 
 Future<void> openSeerrReport(BuildContext context, WidgetRef ref,
     {ItemBaseModel? item,

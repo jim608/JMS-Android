@@ -1,4 +1,4 @@
-import 'package:fladder/services/syncplay/syncplay_prebuffer.dart';
+import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

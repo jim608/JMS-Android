@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_poster_card.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/screens/seerr/widgets/seerr_poster_card.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
 
 class SeerrPosterRow extends ConsumerWidget {
   final List<SeerrDashboardPosterModel> posters;

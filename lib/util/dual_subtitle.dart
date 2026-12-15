@@ -1,4 +1,4 @@
-import 'package:fladder/models/items/media_streams_model.dart';
+import 'package:jms/models/items/media_streams_model.dart';
 
 bool isPlainTextSubtitle(String codec) =>
     const {'srt', 'subrip', 'webvtt', 'vtt', 'text'}.contains(codec.trim().toLowerCase());

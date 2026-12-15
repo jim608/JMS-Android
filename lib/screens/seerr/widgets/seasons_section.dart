@@ -2,16 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/providers/seerr/seerr_request_provider.dart';
-import 'package:fladder/screens/seerr/widgets/season_download_progress_widget.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/providers/seerr/seerr_request_provider.dart';
+import 'package:jms/screens/seerr/widgets/season_download_progress_widget.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
 
 class SeerrSeasonsSection extends ConsumerWidget {
   final SeerrDashboardPosterModel model;
@@ -135,7 +135,7 @@ class SeerrSeasonsSection extends ConsumerWidget {
                             height: 100,
                             child: AspectRatio(
                               aspectRatio: 0.67,
-                              child: FladderImage(
+                              child: JmsImage(
                                 image: season.posterUrl == null
                                     ? null
                                     : ImageData(path: season.posterUrl!, key: 'id${season.id}_season$seasonNumber'),

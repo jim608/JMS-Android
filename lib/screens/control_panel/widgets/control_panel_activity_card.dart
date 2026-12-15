@@ -2,16 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/providers/control_panel/control_activity_provider.dart';
-import 'package:fladder/screens/shared/user_icon.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/humanize_duration.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
-import 'package:fladder/widgets/shared/trick_play_image.dart';
+import 'package:jms/providers/control_panel/control_activity_provider.dart';
+import 'package:jms/screens/shared/user_icon.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/humanize_duration.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
+import 'package:jms/widgets/shared/trick_play_image.dart';
 
 class ControlPanelActivityCard extends StatefulWidget {
   final ControlActivityModel activity;
@@ -75,7 +75,7 @@ class _ControlPanelActivityCardState extends State<ControlPanelActivityCard> {
                     if (nowPlayingItem != null)
                       Positioned.fill(
                         child: trickPlayModel == null
-                            ? FladderImage(
+                            ? JmsImage(
                                 image: nowPlayingItem.images?.primary,
                               )
                             : TrickPlayImage(
@@ -270,7 +270,7 @@ class _ControlPanelActivityCardState extends State<ControlPanelActivityCard> {
                             child: Container(
                               decoration: FladderTheme.defaultPosterDecoration,
                               clipBehavior: Clip.hardEdge,
-                              child: FladderImage(image: nowPlayingItem.getPosters?.primary),
+                              child: JmsImage(image: nowPlayingItem.getPosters?.primary),
                             ),
                           ),
                         ),

@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:fladder/util/mpv_hdr_tonemap.dart';
-import 'package:fladder/util/mpv_render_capabilities.dart';
+import 'package:jms/util/mpv_hdr_tonemap.dart';
+import 'package:jms/util/mpv_render_capabilities.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

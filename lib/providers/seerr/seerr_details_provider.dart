@@ -1,15 +1,15 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_service_provider.dart';
-import 'package:fladder/providers/seerr_user_provider.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/util/seerr_helpers.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_service_provider.dart';
+import 'package:jms/providers/seerr_user_provider.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/util/seerr_helpers.dart';
 
 part 'seerr_details_provider.freezed.dart';
 part 'seerr_details_provider.g.dart';

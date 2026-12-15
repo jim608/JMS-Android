@@ -10,12 +10,12 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:local_auth/local_auth.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/library_filters_model.dart';
-import 'package:fladder/models/seerr_credentials_model.dart';
-import 'package:fladder/models/settings/home_settings_model.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/library_filters_model.dart';
+import 'package:jms/models/seerr_credentials_model.dart';
+import 'package:jms/models/settings/home_settings_model.dart';
+import 'package:jms/util/localization_helper.dart';
 
 part 'account_model.freezed.dart';
 part 'account_model.g.dart';

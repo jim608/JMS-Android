@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    package="nl.jknaapen.fladder">
+    package="com.jim608.jms">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -80,6 +80,19 @@
             android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTop"
+            android:exported="true" />
+
+        <!-- Keep explicit intents and pinned shortcuts from releases before the namespace migration. -->
+        <activity-alias
+            android:name="nl.jknaapen.fladder.MainActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="true">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/NormalTheme" />
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
+        </activity-alias>
+        <activity-alias
+            android:name="nl.jknaapen.fladder.VideoPlayerActivity"
+            android:targetActivity=".VideoPlayerActivity"
             android:exported="true" />
 
         <service

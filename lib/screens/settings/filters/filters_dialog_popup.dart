@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/library_filters_model.dart';
-import 'package:fladder/providers/library_filters_provider.dart';
-import 'package:fladder/screens/library_search/widgets/library_saved_filters.dart';
-import 'package:fladder/screens/shared/adaptive_dialog.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/alert_content.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/sortable_item_list.dart';
+import 'package:jms/models/library_filters_model.dart';
+import 'package:jms/providers/library_filters_provider.dart';
+import 'package:jms/screens/library_search/widgets/library_saved_filters.dart';
+import 'package:jms/screens/shared/adaptive_dialog.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/alert_content.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/sortable_item_list.dart';
 
 Future<void> showFiltersDialogue(BuildContext context) {
   return showDialogAdaptive(

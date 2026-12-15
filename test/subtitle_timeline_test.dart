@@ -1,4 +1,4 @@
-import 'package:fladder/util/subtitle_timeline.dart';
+import 'package:jms/util/subtitle_timeline.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/models/home_model.dart';
-import 'package:fladder/models/library_filters_model.dart';
-import 'package:fladder/providers/jellyfin_websocket_provider.dart';
-import 'package:fladder/providers/library_filters_provider.dart';
+import 'package:jms/models/home_model.dart';
+import 'package:jms/models/library_filters_model.dart';
+import 'package:jms/providers/jellyfin_websocket_provider.dart';
+import 'package:jms/providers/library_filters_provider.dart';
 
 mixin DashboardFiltersMixin<T> on StateNotifier<T> {
   static const _limit = 15;

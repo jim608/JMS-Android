@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/list_extensions.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/list_extensions.dart';
 
 class SortableItemList<T> extends StatelessWidget {
   final T? selected;

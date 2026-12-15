@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/util/fladder_image.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/util/jms_image.dart';
 
 class ItemLogo extends StatelessWidget {
   final ItemBaseModel item;
@@ -35,7 +35,7 @@ class ItemLogo extends StatelessWidget {
     return logo != null
         ? ConstrainedBox(
             constraints: BoxConstraints(maxWidth: size.width * 0.25, maxHeight: maxHeight),
-            child: FladderImage(
+            child: JmsImage(
               image: logo,
               disableBlur: true,
               stackFit: StackFit.passthrough,

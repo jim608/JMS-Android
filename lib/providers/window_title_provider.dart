@@ -1,12 +1,12 @@
-import 'package:fladder/util/brand.dart';
+import 'package:jms/util/brand.dart';
 
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/providers/dashboard_mode_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/providers/dashboard_mode_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// Manages the context-aware window title.

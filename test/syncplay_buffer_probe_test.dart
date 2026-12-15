@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fladder/util/syncplay_buffer_probe.dart';
+import 'package:jms/util/syncplay_buffer_probe.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

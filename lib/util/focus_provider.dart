@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:fladder/screens/shared/flat_button.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
+import 'package:jms/screens/shared/flat_button.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/widgets/navigation_scaffold/components/navigation_body.dart';
 
 final acceptKeys = {
   LogicalKeyboardKey.enter,

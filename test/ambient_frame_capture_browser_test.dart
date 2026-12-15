@@ -1,7 +1,7 @@
 @TestOn('browser')
 library;
 
-import 'package:fladder/util/ambient_frame_capture.dart';
+import 'package:jms/util/ambient_frame_capture.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' as mpv;
 import 'package:web/web.dart' as web;

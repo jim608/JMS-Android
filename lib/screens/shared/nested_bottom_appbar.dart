@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 
 class NestedBottomAppBar extends ConsumerWidget {
   final Widget child;

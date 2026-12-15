@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class BannerPlayButton extends ConsumerWidget {
   final ItemBaseModel item;

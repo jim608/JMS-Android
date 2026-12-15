@@ -6,8 +6,8 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:fladder/util/ambient_interval.dart';
-import 'package:fladder/widgets/shared/ambient_geometry.dart';
+import 'package:jms/util/ambient_interval.dart';
+import 'package:jms/widgets/shared/ambient_geometry.dart';
 
 enum AmbientComposition { direct, previous, legacy }
 

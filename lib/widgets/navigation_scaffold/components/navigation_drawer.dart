@@ -5,16 +5,16 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/view_model.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_buttons.dart';
-import 'package:fladder/widgets/shared/custom_tooltip.dart';
+import 'package:jms/models/view_model.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/widgets/navigation_scaffold/components/destination_model.dart';
+import 'package:jms/widgets/navigation_scaffold/components/navigation_button.dart';
+import 'package:jms/widgets/navigation_scaffold/components/settings_user_icon.dart';
+import 'package:jms/widgets/navigation_scaffold/components/side_navigation_buttons.dart';
+import 'package:jms/widgets/shared/custom_tooltip.dart';
 
 class NestedNavigationDrawer extends ConsumerWidget {
   final bool isExpanded;

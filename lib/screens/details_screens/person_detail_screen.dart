@@ -4,20 +4,20 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/providers/items/person_details_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_poster_row.dart';
-import 'package:fladder/screens/shared/detail_scaffold.dart';
-import 'package:fladder/screens/shared/media/external_urls.dart';
-import 'package:fladder/screens/shared/media/poster_row.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/list_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/string_extensions.dart';
-import 'package:fladder/util/widget_extensions.dart';
-import 'package:fladder/widgets/shared/selectable_icon_button.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/providers/items/person_details_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/seerr/widgets/seerr_poster_row.dart';
+import 'package:jms/screens/shared/detail_scaffold.dart';
+import 'package:jms/screens/shared/media/external_urls.dart';
+import 'package:jms/screens/shared/media/poster_row.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/list_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/string_extensions.dart';
+import 'package:jms/util/widget_extensions.dart';
+import 'package:jms/widgets/shared/selectable_icon_button.dart';
 
 class PersonDetailScreen extends ConsumerStatefulWidget {
   final Person person;
@@ -60,7 +60,7 @@ class _PersonDetailScreenState extends ConsumerState<PersonDetailScreen> {
                     : MediaQuery.of(context).size.width / 3.5,
                 child: AspectRatio(
                   aspectRatio: 0.70,
-                  child: FladderImage(
+                  child: JmsImage(
                     fit: BoxFit.cover,
                     placeHolder: placeHolder(details?.name ?? ""),
                     image: details?.images?.primary,

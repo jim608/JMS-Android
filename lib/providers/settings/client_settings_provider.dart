@@ -7,17 +7,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/bootstrap/app_bootstrap.dart';
-import 'package:fladder/models/settings/arguments_model.dart';
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/models/settings/key_combinations.dart';
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/providers/update_notifications_provider.dart';
-import 'package:fladder/src/directory_bookmark.g.dart';
-import 'package:fladder/util/custom_color_themes.dart';
-import 'package:fladder/util/debouncer.dart';
+import 'package:jms/bootstrap/app_bootstrap.dart';
+import 'package:jms/models/settings/arguments_model.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/models/settings/key_combinations.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/update_notifications_provider.dart';
+import 'package:jms/src/directory_bookmark.g.dart';
+import 'package:jms/util/custom_color_themes.dart';
+import 'package:jms/util/debouncer.dart';
 
 final clientSettingsProvider = StateNotifierProvider<ClientSettingsNotifier, ClientSettingsModel>((ref) {
   return ClientSettingsNotifier(ref);

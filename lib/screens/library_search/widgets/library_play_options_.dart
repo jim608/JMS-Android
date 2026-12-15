@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
 
 Future<void> showLibraryPlayOptions(
   BuildContext context,

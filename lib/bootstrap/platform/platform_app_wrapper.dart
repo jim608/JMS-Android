@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/bootstrap/platform/base_app_wrapper.dart';
-import 'package:fladder/bootstrap/platform/desktop_platform_wrapper.dart';
-import 'package:fladder/bootstrap/platform/mobile_app_wrapper.dart';
-import 'package:fladder/bootstrap/platform/web_app_wrapper.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/bootstrap/platform/base_app_wrapper.dart';
+import 'package:jms/bootstrap/platform/desktop_platform_wrapper.dart';
+import 'package:jms/bootstrap/platform/mobile_app_wrapper.dart';
+import 'package:jms/bootstrap/platform/web_app_wrapper.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 
 class PlatformAppWrapper extends ConsumerStatefulWidget {
   const PlatformAppWrapper({super.key, required this.builder});

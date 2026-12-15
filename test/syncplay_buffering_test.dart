@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/services/syncplay/syncplay_buffering.dart';
-import 'package:fladder/services/syncplay/syncplay_clock.dart';
+import 'package:jms/services/syncplay/syncplay_buffering.dart';
+import 'package:jms/services/syncplay/syncplay_clock.dart';
 
 class _Job implements SyncPlayCancellation {
   _Job(this.when, this.callback);

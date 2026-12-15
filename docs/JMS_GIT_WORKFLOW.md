@@ -92,3 +92,13 @@ flutter test test/jms_seerr_private_source_test.dart --no-pub
 Windows 原生相應來源包含 `.src.tar.zst`；發布環境需安裝 `zstandard==0.25.0`，檢查器以串流展開並遞迴掃描內容。缺少解壓套件、格式損壞、展開成員超過 512 MiB 或巢狀封存超過限制時應停止發布，不得將未展開的封存視為已檢查。
 
 公開上游文件的精確核對記錄位於 `config/jms_public_privacy_reviews.json`，必須同時符合檔名、內容 SHA256 與核對類型。私人網域比對仍採本機清單，不能被公開文件核對記錄豁免。
+
+## JMS 的套件識別與既有資料
+
+共用版和 Android TV 版都使用 Dart 套件 `jms`。新程式以 `package:jms/` 匯入。Android 原生程式使用 `com.jim608.jms`，保留已安裝版本的 applicationId、舊捷徑及排程類別入口。更動跨平台通訊名稱時，請同步驗證兩端及現有的背景工作。舊版 Android 更新驗證器仍以原來的套件名稱解析封存檔，與目前的程式分開驗證。
+
+使用者升級後可繼續使用既有的資料目錄和安全儲存。Jellyfin 顯示偏好會優先讀取同一帳號的 `jms` 設定。若沒有可用欄位，才讀取舊版 `fladder` 設定，重新確認帳號和新設定後複製已知欄位。保留原本的偏好供舊版使用。寫入失敗時仍可讀取舊值，後續讀取時會再嘗試。
+
+Linux 的渲染設定和啟動程式共用 `com.jim608.jms` 目錄。使用者未設定新偏好時，會讀取舊的 `disable_impeller` 旗標。新版的明確啟用選項可覆蓋舊旗標，無需刪除舊檔。環境變數優先使用 `JMS_DISABLE_IMPELLER`，相容舊的 `FLADDER_DISABLE_IMPELLER`。
+
+播放器、視訊平台外掛和子母畫面套件使用本倉庫的 `vendor/` 來源。原始修訂及雜湊見 [播放器依賴清單](../config/jms_media_dependencies.json)。更新後請執行 `python scripts/check_jms_media_dependencies.py` 和 `python scripts/check_jms_brand.py`。對應授權、原生材料及來源封存方式見 [JMS 來源說明](JMS_SOURCES.md)。

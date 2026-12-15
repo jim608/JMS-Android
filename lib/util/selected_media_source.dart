@@ -1,4 +1,4 @@
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 
 enum PlaybackSourceBindingIssue {
   missingSources,

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/string_extensions.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/string_extensions.dart';
 
 class SeasonDownloadProgressWidget extends StatelessWidget {
   final List<SeerrDownloadStatus> downloads;

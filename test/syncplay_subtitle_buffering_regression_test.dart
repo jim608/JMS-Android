@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fladder/util/syncplay_buffer_probe.dart';
+import 'package:jms/util/syncplay_buffer_probe.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Native events only: these fixtures do not claim an actual subtitle decoder,

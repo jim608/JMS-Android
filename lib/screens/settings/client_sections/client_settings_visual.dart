@@ -2,17 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
-import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
-import 'package:fladder/screens/shared/input_fields.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
+import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/screens/shared/input_fields.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 List<Widget> buildClientSettingsVisual(
   BuildContext context,
@@ -179,7 +179,7 @@ List<Widget> buildClientSettingsVisual(
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: FladderSlider(
+            child: JmsSlider(
               min: 0.5,
               max: 1.5,
               value: clientSettings.posterSize,

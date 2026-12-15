@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/util/debouncer.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/util/debouncer.dart';
 
 enum ReadDirection {
   leftToRight,

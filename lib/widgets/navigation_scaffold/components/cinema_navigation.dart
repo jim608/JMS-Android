@@ -1,26 +1,26 @@
-import 'package:fladder/widgets/shared/jms_guide.dart';
+import 'package:jms/widgets/shared/jms_guide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' show CollectionType;
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/view_model.dart';
-import 'package:fladder/providers/views_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/video_player/components/syncplay_dialog.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
-import 'package:fladder/widgets/shared/remote_control_entry.dart';
-import 'package:fladder/widgets/shared/syncplay_home_entry.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' show CollectionType;
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/view_model.dart';
+import 'package:jms/providers/views_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/navigation_scaffold/components/destination_model.dart';
+import 'package:jms/widgets/navigation_scaffold/components/navigation_button.dart';
+import 'package:jms/widgets/navigation_scaffold/components/settings_user_icon.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/widgets/shared/remote_control_entry.dart';
+import 'package:jms/widgets/shared/syncplay_home_entry.dart';
 
 enum CinemaSection {
   movies,

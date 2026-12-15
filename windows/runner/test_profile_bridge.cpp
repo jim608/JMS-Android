@@ -15,7 +15,7 @@ class TestProfileBridge : public flutter::Plugin {
  public:
   explicit TestProfileBridge(flutter::BinaryMessenger* messenger) {
     channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-        messenger, "nl.jknaapen.fladder/test_profile",
+        messenger, "com.jim608.jms/test_profile",
         &flutter::StandardMethodCodec::GetInstance());
     channel_->SetMethodCallHandler([](
         const flutter::MethodCall<flutter::EncodableValue>& call,

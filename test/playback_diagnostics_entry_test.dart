@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fladder/screens/video_player/components/playback_diagnostics.dart';
-import 'package:fladder/widgets/shared/ambient_blur.dart';
+import 'package:jms/screens/video_player/components/playback_diagnostics.dart';
+import 'package:jms/widgets/shared/ambient_blur.dart';
 
 void main() {
   testWidgets('diagnostics has no floating launcher or collection before menu activation', (tester) async {

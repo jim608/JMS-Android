@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/providers/segment_skip_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/syncplay_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/services/playback/segment_skip_policy.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/providers/segment_skip_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/syncplay_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/services/playback/segment_skip_policy.dart';
+import 'package:jms/util/localization_helper.dart';
 
 /// The prompt has its own lifetime, independent of the touch controls timer.
 /// It never requests focus and only its visible card intercepts pointer input.

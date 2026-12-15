@@ -4,16 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
 
-import 'package:fladder/models/boxset_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/providers/collections_provider.dart';
-import 'package:fladder/screens/shared/adaptive_dialog.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/alert_content.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/models/boxset_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/collections_provider.dart';
+import 'package:jms/screens/shared/adaptive_dialog.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/alert_content.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
 Future<void> addItemToCollection(BuildContext context, List<ItemBaseModel> item) {
   return showDialogAdaptive(
@@ -159,7 +159,7 @@ class _AddToCollectionState extends ConsumerState<AddToCollection> {
     if (value == true) {
       final response = await ref.read(provider.notifier).addToCollection(boxSet: boxSet, add: false);
       if (context.mounted) {
-        FladderSnack.show(
+        JmsSnack.show(
             response.isSuccessful
                 ? context.localized.removedFromCollection(boxSet.name)
                 : '${context.localized.somethingWentWrong} - (${response.statusCode}) - ${response.base.reasonPhrase}',
@@ -168,7 +168,7 @@ class _AddToCollectionState extends ConsumerState<AddToCollection> {
     } else {
       final response = await ref.read(provider.notifier).addToCollection(boxSet: boxSet, add: true);
       if (context.mounted) {
-        FladderSnack.show(
+        JmsSnack.show(
             response.isSuccessful
                 ? context.localized.addedToCollection(boxSet.name)
                 : '${context.localized.somethingWentWrong} - (${response.statusCode}) - ${response.base.reasonPhrase}',

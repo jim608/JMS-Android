@@ -1,4 +1,4 @@
-import 'package:fladder/util/brand.dart';
+import 'package:jms/util/brand.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';

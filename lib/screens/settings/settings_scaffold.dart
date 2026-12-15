@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/screens/shared/user_icon.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/jms_smooth_scroll.dart';
-import 'package:fladder/util/router_extension.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/shared/user_icon.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_smooth_scroll.dart';
+import 'package:jms/util/router_extension.dart';
 
 class SettingsScaffold extends ConsumerWidget {
   final String label;

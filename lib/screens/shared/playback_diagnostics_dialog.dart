@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:fladder/services/playback_diagnostics.dart' as diagnostics;
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/services/playback_diagnostics.dart' as diagnostics;
+import 'package:jms/util/localization_helper.dart';
 
 /// Opens an in-memory, redacted snapshot. Export requires a separate user action.
 Future<void> showPlaybackDiagnostics(BuildContext context) {

@@ -6,17 +6,17 @@ import 'package:chopper/chopper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/models/seerr/seerr_item_models.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/seerr/seerr_chopper_service.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/seerr/seerr_issue_models.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_cookie_jar.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/models/seerr/seerr_item_models.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/seerr/seerr_chopper_service.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/seerr/seerr_issue_models.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_cookie_jar.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
 
 part '../seerr/seerr_issue_service.dart';
 part '../seerr/seerr_link_service.dart';

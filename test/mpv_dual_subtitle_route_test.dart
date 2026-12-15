@@ -1,4 +1,4 @@
-import 'package:fladder/util/mpv_subtitle_route.dart';
+import 'package:jms/util/mpv_subtitle_route.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

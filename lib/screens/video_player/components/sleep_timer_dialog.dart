@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/sleep_timer_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/sleep_timer.dart';
+import 'package:jms/providers/sleep_timer_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/sleep_timer.dart';
 
 class SleepTimerTile extends ConsumerWidget {
   const SleepTimerTile({super.key});

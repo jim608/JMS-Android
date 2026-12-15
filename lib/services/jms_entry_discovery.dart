@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fladder/services/jms_entry_cache.dart';
-import 'package:fladder/util/jms_entry_http_client.dart';
-import 'package:fladder/util/jms_service_config.dart';
+import 'package:jms/services/jms_entry_cache.dart';
+import 'package:jms/util/jms_entry_http_client.dart';
+import 'package:jms/util/jms_service_config.dart';
 import 'package:http/http.dart' as http;
 
 enum JmsEntryResolutionKind { configured, direct, cached, error }

@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/providers/control_panel/control_active_tasks_provider.dart';
-import 'package:fladder/providers/control_panel/control_livetv_provider.dart';
-import 'package:fladder/screens/control_panel/control_livetv/listing_provider_edit_dialog.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/control_panel/control_active_tasks_provider.dart';
+import 'package:jms/providers/control_panel/control_livetv_provider.dart';
+import 'package:jms/screens/control_panel/control_livetv/listing_provider_edit_dialog.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
 
 class RefreshGuideButton extends ConsumerWidget {
   static const String refreshGuideTaskId = 'bea9b218c97bbf98c5dc1303bdb9a0ca';
@@ -45,7 +45,7 @@ class RefreshGuideButton extends ConsumerWidget {
                   builder: (context) => ListingProviderEditDialog(availableTuners: tunerHosts),
                 );
                 if (result != null && context.mounted) {
-                  final response = await FladderSnack.showResponse<ListingsProviderInfo>(
+                  final response = await JmsSnack.showResponse<ListingsProviderInfo>(
                     ref.read(controlLiveTvProvider.notifier).addListingProvider(result),
                     successTitle: context.localized.epgProviderAddedSuccessfully,
                     errorTitle: (err) => context.localized.failedToAddEpgProvider(err),

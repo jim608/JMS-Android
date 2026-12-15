@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:fladder/services/syncplay/syncplay_controller.dart';
-import 'package:fladder/services/syncplay/syncplay_clock.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/syncplay/syncplay_controller.dart';
+import 'package:jms/services/syncplay/syncplay_clock.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'syncplay_controller_test.dart' as fixture;

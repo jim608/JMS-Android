@@ -6,23 +6,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/pip_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/video_player/video_player_controls.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
-import 'package:fladder/util/input_detector.dart';
-import 'package:fladder/util/poster_defaults.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
-import 'package:fladder/wrappers/players/lib_mpv.dart';
-import 'package:fladder/wrappers/players/player_states.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/pip_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/video_player_controls.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/input_detector.dart';
+import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/wrappers/players/lib_mpv.dart';
+import 'package:jms/wrappers/players/player_states.dart';
 
 // Test-only browser entrypoint. The actual player surface and controls use only
 // generated loopback media; account, server and playback-reporting paths are

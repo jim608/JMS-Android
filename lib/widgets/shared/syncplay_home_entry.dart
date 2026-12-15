@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/video_player/components/syncplay_dialog.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
 
 /// The home entry is available before a player or a playback model exists.
 class SyncPlayHomeEntry extends ConsumerStatefulWidget {

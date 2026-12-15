@@ -2,17 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/screens/details_screens/person_detail_screen.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/string_extensions.dart';
-import 'package:fladder/widgets/shared/clickable_text.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/screens/details_screens/person_detail_screen.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/string_extensions.dart';
+import 'package:jms/widgets/shared/clickable_text.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
 
 class PeopleRow extends ConsumerWidget {
   final List<Person> people;
@@ -77,7 +77,7 @@ class PeopleRow extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                    child: FladderImage(
+                    child: JmsImage(
                       image: person.image,
                       placeHolder: placeHolder(person.name),
                       fit: BoxFit.cover,

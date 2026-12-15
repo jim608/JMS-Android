@@ -6,15 +6,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/seerr_credentials_model.dart';
-import 'package:fladder/seerr/seerr_source.dart';
-import 'package:fladder/providers/diagnostics_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/services/jms_entry_cache.dart';
-import 'package:fladder/services/jms_entry_discovery.dart';
-import 'package:fladder/util/jms_service_config.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/seerr_credentials_model.dart';
+import 'package:jms/seerr/seerr_source.dart';
+import 'package:jms/providers/diagnostics_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/jms_entry_cache.dart';
+import 'package:jms/services/jms_entry_discovery.dart';
+import 'package:jms/util/jms_service_config.dart';
 
 /// Hosted Web always obtains service addresses from its deployment.
 final jmsHostedWebProvider = Provider<bool>((ref) => kIsWeb);

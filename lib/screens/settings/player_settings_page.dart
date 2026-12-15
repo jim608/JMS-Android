@@ -1,37 +1,37 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:fladder/widgets/shared/ambient_controls.dart';
+import 'package:jms/widgets/shared/ambient_controls.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/settings/settings_scaffold.dart';
-import 'package:fladder/screens/settings/widgets/key_listener.dart';
-import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
-import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
-import 'package:fladder/screens/settings/widgets/settings_message_box.dart';
-import 'package:fladder/screens/settings/widgets/subtitle_editor.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
-import 'package:fladder/screens/shared/input_fields.dart';
-import 'package:fladder/screens/shared/playback_diagnostics_dialog.dart';
-import 'package:fladder/screens/video_player/components/video_player_options_sheet.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/bitrate_helper.dart';
-import 'package:fladder/util/box_fit_extension.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/segment_skip_settings.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/wrappers/pip_manager.dart';
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/settings/settings_scaffold.dart';
+import 'package:jms/screens/settings/widgets/key_listener.dart';
+import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
+import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/screens/settings/widgets/settings_message_box.dart';
+import 'package:jms/screens/settings/widgets/subtitle_editor.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/screens/shared/input_fields.dart';
+import 'package:jms/screens/shared/playback_diagnostics_dialog.dart';
+import 'package:jms/screens/video_player/components/video_player_options_sheet.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/bitrate_helper.dart';
+import 'package:jms/util/box_fit_extension.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/segment_skip_settings.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/wrappers/pip_manager.dart';
 
 String _segmentSkipLabel(BuildContext context, MediaSegmentType type, SegmentSkip value) {
   if (!usesOpeningEndingModes(type)) return value.label(context);
@@ -327,7 +327,7 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                     Row(
                       children: [
                         Expanded(
-                          child: FladderSlider(
+                          child: JmsSlider(
                             min: 0.25,
                             max: 3.0,
                             value: videoSettings.speedBoostRate,
@@ -605,7 +605,7 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                       Row(
                         children: [
                           Expanded(
-                            child: FladderSlider(
+                            child: JmsSlider(
                               min: 200,
                               max: 3000,
                               value: videoSettings.crossfadeDurationMs.toDouble(),

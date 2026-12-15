@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/widgets/navigation_scaffold/components/navigation_body.dart';
+import 'package:jms/widgets/navigation_scaffold/components/side_navigation_bar.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
 
 class FocusRow extends StatefulWidget {
   final Widget child;

@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/syncplay_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/services/syncplay/syncplay_prebuffer.dart';
-import 'package:fladder/widgets/shared/controller_navigation.dart';
+import 'package:jms/providers/syncplay_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
 
 /// Consume held-controller repeats locally before Flutter's default shortcuts.
 /// The shared app navigation continues to handle the initial activation.

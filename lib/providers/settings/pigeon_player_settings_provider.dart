@@ -6,13 +6,13 @@ import 'package:flutter/widgets.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/low_resource_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/src/player_settings_helper.g.dart' as pigeon;
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/src/player_settings_helper.g.dart' as pigeon;
 
 final pigeonPlayerSettingsSyncProvider = Provider<void>((ref) {
   void sendSettings() {

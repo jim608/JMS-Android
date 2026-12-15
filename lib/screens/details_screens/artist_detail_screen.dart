@@ -4,24 +4,24 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/items/artist_model.dart';
-import 'package:fladder/models/playback/playback_queue_source.dart';
-import 'package:fladder/providers/items/artist_details_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/details_screens/tracks_detail_screen.dart';
-import 'package:fladder/screens/shared/detail_scaffold.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/media/poster_row.dart';
-import 'package:fladder/screens/shared/media/track_list.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/color_extensions.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/selectable_icon_button.dart';
+import 'package:jms/models/items/artist_model.dart';
+import 'package:jms/models/playback/playback_queue_source.dart';
+import 'package:jms/providers/items/artist_details_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/details_screens/tracks_detail_screen.dart';
+import 'package:jms/screens/shared/detail_scaffold.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/media/poster_row.dart';
+import 'package:jms/screens/shared/media/track_list.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/color_extensions.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/selectable_icon_button.dart';
 
 class ArtistDetailScreen extends ConsumerStatefulWidget {
   final ArtistModel item;
@@ -80,7 +80,7 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
               height: 200,
               width: double.infinity,
               alignment: Alignment.center,
-              child: FladderImage(
+              child: JmsImage(
                 image: artist?.getPosters?.logo,
                 placeHolder: placeHolder,
                 disableBlur: true,
@@ -169,7 +169,7 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
                             onAddToQueueSelected: (selected) async {
                               await ref.read(videoPlayerProvider.notifier).addToTemporaryQueue(selected);
                               if (detailsContext.mounted) {
-                                FladderSnack.show(
+                                JmsSnack.show(
                                   detailsContext.localized.addedToQueue(selected.length),
                                   context: detailsContext,
                                 );

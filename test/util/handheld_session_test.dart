@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/util/handheld_session.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/util/handheld_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,4 +1,4 @@
-import 'package:fladder/screens/shared/outlined_text_field.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

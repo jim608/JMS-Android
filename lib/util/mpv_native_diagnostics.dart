@@ -1,4 +1,4 @@
-import 'package:fladder/services/playback_diagnostics.dart';
+import 'package:jms/services/playback_diagnostics.dart';
 
 /// Pure policy: only a positively confirmed native software texture permits
 /// this per-player override. Unknown capabilities and unrelated media errors

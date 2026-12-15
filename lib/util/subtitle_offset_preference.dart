@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/playback/offline_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/util/selected_media_source.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/playback/offline_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/util/selected_media_source.dart';
 
 const subtitleOffsetLimit = Duration(seconds: 60);
 

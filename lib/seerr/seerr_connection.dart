@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:fladder/seerr/seerr_cookie_jar.dart';
+import 'package:jms/seerr/seerr_cookie_jar.dart';
 
 class SeerrFailure implements Exception {
   final String code;

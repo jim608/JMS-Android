@@ -3,19 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/library_filter_model.dart';
-import 'package:fladder/models/library_filters_model.dart';
-import 'package:fladder/providers/library_filters_provider.dart';
-import 'package:fladder/providers/library_search_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/views_provider.dart';
-import 'package:fladder/screens/shared/default_alert_dialog.dart';
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/map_bool_helper.dart';
-import 'package:fladder/util/option_dialogue.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/models/library_filter_model.dart';
+import 'package:jms/models/library_filters_model.dart';
+import 'package:jms/providers/library_filters_provider.dart';
+import 'package:jms/providers/library_search_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/views_provider.dart';
+import 'package:jms/screens/shared/default_alert_dialog.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/map_bool_helper.dart';
+import 'package:jms/util/option_dialogue.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 Future<void> showSavedFilters(
   BuildContext context,

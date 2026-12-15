@@ -5,11 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/models/settings/key_combinations.dart';
-import 'package:fladder/screens/video_player/components/player_controller_navigation.dart';
-import 'package:fladder/util/input_handler.dart';
-import 'package:fladder/util/input_detector.dart';
-import 'package:fladder/widgets/shared/controller_navigation.dart';
+import 'package:jms/models/settings/key_combinations.dart';
+import 'package:jms/screens/video_player/components/player_controller_navigation.dart';
+import 'package:jms/util/input_handler.dart';
+import 'package:jms/util/input_detector.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
 
 class _Harness extends StatefulWidget {
   const _Harness({required this.enabled, this.initiallyVisible = true, this.dialogClosesOnAccept = true, super.key});

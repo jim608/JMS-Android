@@ -1,40 +1,40 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:fladder/screens/seerr/seerr_media_actions.dart';
+import 'package:jms/screens/seerr/seerr_media_actions.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/providers/seerr/seerr_details_provider.dart';
-import 'package:fladder/providers/discord_browsing_provider.dart';
-import 'package:fladder/providers/discord_presence_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/services/discord/discord_activity.dart';
-import 'package:fladder/screens/details_screens/components/overview_header.dart';
-import 'package:fladder/screens/seerr/seerr_media_management.dart';
-import 'package:fladder/screens/seerr/widgets/download_status_label.dart';
-import 'package:fladder/screens/seerr/widgets/season_download_progress_widget.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_poster_row.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_request_popup.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_requests_sheet.dart';
-import 'package:fladder/screens/shared/detail_scaffold.dart';
-import 'package:fladder/screens/shared/media/expanding_text.dart';
-import 'package:fladder/screens/shared/media/external_urls.dart';
-import 'package:fladder/screens/shared/media/people_row.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/util/widget_extensions.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/providers/seerr/seerr_details_provider.dart';
+import 'package:jms/providers/discord_browsing_provider.dart';
+import 'package:jms/providers/discord_presence_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/discord/discord_activity.dart';
+import 'package:jms/screens/details_screens/components/overview_header.dart';
+import 'package:jms/screens/seerr/seerr_media_management.dart';
+import 'package:jms/screens/seerr/widgets/download_status_label.dart';
+import 'package:jms/screens/seerr/widgets/season_download_progress_widget.dart';
+import 'package:jms/screens/seerr/widgets/seerr_poster_row.dart';
+import 'package:jms/screens/seerr/widgets/seerr_request_popup.dart';
+import 'package:jms/screens/seerr/widgets/seerr_requests_sheet.dart';
+import 'package:jms/screens/shared/detail_scaffold.dart';
+import 'package:jms/screens/shared/media/expanding_text.dart';
+import 'package:jms/screens/shared/media/external_urls.dart';
+import 'package:jms/screens/shared/media/people_row.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/util/widget_extensions.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
 
 @RoutePage()
 class SeerrDetailsScreen extends ConsumerWidget {
@@ -150,7 +150,7 @@ class SeerrDetailsScreen extends ConsumerWidget {
                                         ),
                                         foregroundDecoration: FladderTheme.defaultPosterDecoration,
                                         clipBehavior: Clip.hardEdge,
-                                        child: FladderImage(
+                                        child: JmsImage(
                                           image: currentPoster.images.primary,
                                           fit: BoxFit.cover,
                                         ),
@@ -685,7 +685,7 @@ class _EpisodeCard extends StatelessWidget {
                   width: 175,
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: FladderImage(
+                    child: JmsImage(
                       image: posterImage,
                       fit: BoxFit.cover,
                       placeHolder: Container(

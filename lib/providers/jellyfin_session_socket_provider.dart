@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/services/jellyfin_session_socket.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/jellyfin_session_socket.dart';
 
 /// A hub is retired on every login or credential change, including A -> B -> A.
 /// Creating/reading this provider never opens a socket.

@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/providers/control_panel/control_libraries_provider.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
-import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/control_panel/control_libraries_provider.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
+import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class ChapterImagesSection extends ConsumerWidget {
   final LibraryOptions? currentOptions;

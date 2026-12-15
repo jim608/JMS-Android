@@ -2,13 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:collection/collection.dart';
 
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/util/dual_subtitle.dart';
-import 'package:fladder/util/local_subtitle_selection.dart';
-import 'package:fladder/util/subtitle_selection_failure.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/util/dual_subtitle.dart';
+import 'package:jms/util/local_subtitle_selection.dart';
+import 'package:jms/util/subtitle_selection_failure.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 bool _sameSession(PlaybackModel? a, PlaybackModel? b) =>
     a != null &&

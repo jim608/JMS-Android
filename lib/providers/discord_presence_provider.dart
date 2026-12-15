@@ -7,26 +7,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/incognito_mode_provider.dart';
-import 'package:fladder/providers/discord_browsing_provider.dart';
-import 'package:fladder/screens/login/lock_screen.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/services/discord/discord_activity.dart';
-import 'package:fladder/services/discord/discord_artwork.dart';
-import 'package:fladder/services/discord/discord_ipc_client.dart';
-import 'package:fladder/services/discord/discord_presence_controller.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/providers/discord_browsing_provider.dart';
+import 'package:jms/screens/login/lock_screen.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/services/discord/discord_activity.dart';
+import 'package:jms/services/discord/discord_artwork.dart';
+import 'package:jms/services/discord/discord_ipc_client.dart';
+import 'package:jms/services/discord/discord_presence_controller.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
-export 'package:fladder/services/discord/discord_presence_client.dart'
+export 'package:jms/services/discord/discord_presence_client.dart'
     show DiscordConnectionState;
 
 final discordPresenceClientProvider = Provider<DiscordPresenceClient>(

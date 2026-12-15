@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_source.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_source.dart';
 
 const androidSource = UpdateSource(owner: 'jim608', repo: 'JMS-Android');
 const manualTag = 'test-0.11.1-jms.46-syncplay-hdr-test.20261024';

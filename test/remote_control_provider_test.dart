@@ -1,17 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/providers/jellyfin_session_socket_provider.dart';
-import 'package:fladder/providers/remote_control_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/services/jellyfin_session_socket.dart';
-import 'package:fladder/services/remote_control/remote_control_models.dart';
-import 'package:fladder/services/remote_control/remote_receiver.dart';
-import 'package:fladder/util/application_info.dart';
-import 'package:fladder/util/brand.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/providers/jellyfin_session_socket_provider.dart';
+import 'package:jms/providers/remote_control_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/jellyfin_session_socket.dart';
+import 'package:jms/services/remote_control/remote_control_models.dart';
+import 'package:jms/services/remote_control/remote_receiver.dart';
+import 'package:jms/util/application_info.dart';
+import 'package:jms/util/brand.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

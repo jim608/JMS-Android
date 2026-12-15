@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/screens/seerr/seerr_report_dialog.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/seerr/seerr_report_dialog.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
 
 final _playableProvider = FutureProvider.autoDispose
     .family<ItemBaseModel?, (int, bool)>((ref, target) async {

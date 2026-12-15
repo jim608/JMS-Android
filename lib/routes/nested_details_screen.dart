@@ -3,17 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/items/item_details_provider.dart';
-import 'package:fladder/providers/discord_browsing_provider.dart';
-import 'package:fladder/providers/discord_presence_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/services/discord/discord_activity.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/shared/detail_load_state.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/router_extension.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/items/item_details_provider.dart';
+import 'package:jms/providers/discord_browsing_provider.dart';
+import 'package:jms/providers/discord_presence_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/discord/discord_activity.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/shared/detail_load_state.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/router_extension.dart';
 
 @RoutePage()
 class DetailsScreen extends ConsumerStatefulWidget {
@@ -121,7 +121,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
             ),
             child: Transform.translate(
                 offset: const Offset(0, -5),
-                child: FladderImage(image: widget.item?.getPosters?.primary)),
+                child: JmsImage(image: widget.item?.getPosters?.primary)),
           ),
         ),
         AnimatedSwitcher(

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:fladder/widgets/shared/ambient_blur.dart';
+import 'package:jms/widgets/shared/ambient_blur.dart';
 
 class AmbientPreviewPainter extends CustomPainter {
   final AmbientSamplePreview sample;

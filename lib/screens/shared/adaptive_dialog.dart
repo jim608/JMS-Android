@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 
 Future<void> showDialogAdaptive({
   required BuildContext context,

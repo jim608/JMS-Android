@@ -5,19 +5,19 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/providers/sync/sync_provider_helpers.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/screens/shared/default_alert_dialog.dart';
-import 'package:fladder/screens/shared/flat_button.dart';
-import 'package:fladder/screens/shared/media/episode_posters.dart';
-import 'package:fladder/screens/syncing/sync_widgets.dart';
-import 'package:fladder/screens/syncing/widgets/sync_file_button.dart';
-import 'package:fladder/screens/syncing/widgets/sync_item_poster.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/size_formatting.dart';
-import 'package:fladder/widgets/shared/icon_button_await.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/providers/sync/sync_provider_helpers.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/screens/shared/default_alert_dialog.dart';
+import 'package:jms/screens/shared/flat_button.dart';
+import 'package:jms/screens/shared/media/episode_posters.dart';
+import 'package:jms/screens/syncing/sync_widgets.dart';
+import 'package:jms/screens/syncing/widgets/sync_file_button.dart';
+import 'package:jms/screens/syncing/widgets/sync_item_poster.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/size_formatting.dart';
+import 'package:jms/widgets/shared/icon_button_await.dart';
 
 class SyncedEpisodeItem extends ConsumerWidget {
   const SyncedEpisodeItem({super.key, required this.episode, required this.syncedItem});

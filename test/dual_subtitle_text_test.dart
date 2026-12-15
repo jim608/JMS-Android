@@ -1,5 +1,5 @@
-import 'package:fladder/models/settings/subtitle_settings_model.dart';
-import 'package:fladder/widgets/dual_subtitle_text.dart';
+import 'package:jms/models/settings/subtitle_settings_model.dart';
+import 'package:jms/widgets/dual_subtitle_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

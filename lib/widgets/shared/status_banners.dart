@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart' hide ConnectionState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/incognito_mode_provider.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class StatusBanners extends ConsumerWidget {
   const StatusBanners({super.key});

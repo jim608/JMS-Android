@@ -1,4 +1,4 @@
-import 'package:fladder/models/items/media_segments_model.dart';
+import 'package:jms/models/items/media_segments_model.dart';
 
 bool usesOpeningEndingModes(MediaSegmentType type) => type == MediaSegmentType.intro || type == MediaSegmentType.outro;
 

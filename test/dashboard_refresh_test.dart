@@ -1,16 +1,16 @@
 import 'dart:async';
 
 import 'package:chopper/chopper.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/home_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/view_model.dart';
-import 'package:fladder/models/views_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/dashboard_provider.dart';
-import 'package:fladder/providers/jellyfin_websocket_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/views_provider.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/home_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/view_model.dart';
+import 'package:jms/models/views_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/dashboard_provider.dart';
+import 'package:jms/providers/jellyfin_websocket_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/views_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';

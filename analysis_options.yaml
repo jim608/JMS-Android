@@ -8,6 +8,9 @@ analyzer:
     - artifacts/**
     - pubspec.yaml
     - packages/**
+    - vendor/media_kit/**
+    - vendor/media_kit_libs_*/**
+    - vendor/pip/**
     - lib/jellyfin/**
     - lib/**/**.g.dart
     - lib/**/**.gr.dart

@@ -9,25 +9,25 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
 
-import 'package:fladder/providers/low_resource_provider.dart';
-import 'package:fladder/providers/deep_link_provider.dart';
-import 'package:fladder/background/update_notifications_worker.dart' as update_worker;
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/discord_presence_provider.dart';
-import 'package:fladder/providers/discord_browsing_provider.dart';
-import 'package:fladder/services/discord/discord_activity.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/update_notifications_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/routes/auto_router.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/login/lock_screen.dart';
-import 'package:fladder/services/notification_service.dart';
-import 'package:fladder/wrappers/players/native_player.dart';
+import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/deep_link_provider.dart';
+import 'package:jms/background/update_notifications_worker.dart' as update_worker;
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/discord_presence_provider.dart';
+import 'package:jms/providers/discord_browsing_provider.dart';
+import 'package:jms/services/discord/discord_activity.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/update_notifications_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/routes/auto_router.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/login/lock_screen.dart';
+import 'package:jms/services/notification_service.dart';
+import 'package:jms/wrappers/players/native_player.dart';
 
 typedef PlatformAppBuilder = Widget Function(
   BuildContext context,

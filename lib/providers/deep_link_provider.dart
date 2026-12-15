@@ -5,18 +5,18 @@ import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/login/lock_screen.dart';
-import 'package:fladder/screens/login/login_screen_credentials.dart';
-import 'package:fladder/screens/shared/deep_link_account_dialog.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/util/deep_link_helper.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/login/lock_screen.dart';
+import 'package:jms/screens/login/login_screen_credentials.dart';
+import 'package:jms/screens/shared/deep_link_account_dialog.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/util/deep_link_helper.dart';
+import 'package:jms/util/localization_helper.dart';
 
 final deepLinkProvider = NotifierProvider<DeepLinkNotifier, DeepLinkTarget?>(DeepLinkNotifier.new);
 
@@ -141,7 +141,7 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
     if (accountsWithAccess.isEmpty) {
       final context = router.navigatorKey.currentContext;
       if (context != null && context.mounted) {
-        FladderSnack.show(context.localized.deepLinkItemNotFound, context: context);
+        JmsSnack.show(context.localized.deepLinkItemNotFound, context: context);
       }
       return;
     }

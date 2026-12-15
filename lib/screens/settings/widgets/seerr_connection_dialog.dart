@@ -3,18 +3,18 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/providers/jms_entry_provider.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/screens/seerr/seerr_link_panel.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/screens/shared/adaptive_dialog.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_source.dart';
-import 'package:fladder/util/fladder_config.dart';
+import 'package:jms/providers/auth_provider.dart';
+import 'package:jms/providers/jms_entry_provider.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/seerr/seerr_link_panel.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/screens/shared/adaptive_dialog.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_source.dart';
+import 'package:jms/util/jms_config.dart';
 
 Future<void> showSeerrConnectionDialog(BuildContext context) {
   return showDialogAdaptive(
@@ -198,11 +198,11 @@ class _SeerrConnectionDialogState extends ConsumerState<SeerrConnectionDialog> {
     final credentials = account?.seerrCredentials;
     final busy = processing || status == 'connecting';
     final source = account == null
-        ? normalizeConfiguredSeerrSource(FladderConfig.seerrBaseUrl) ??
+        ? normalizeConfiguredSeerrSource(JmsConfig.seerrBaseUrl) ??
             normalizeConfiguredSeerrSource(jmsSeerrSource)
         : JmsEntrySettings(ref.read(sharedPreferencesProvider))
             .effectiveSeerrCredentials(account,
-                configuredSource: FladderConfig.seerrBaseUrl)
+                configuredSource: JmsConfig.seerrBaseUrl)
             .serverUrl;
     final needsVerification = {
       'needs_auth',

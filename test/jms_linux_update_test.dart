@@ -6,11 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/util/linux_update_bridge_io.dart';
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_controller.dart';
-import 'package:fladder/util/update_source.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/util/linux_update_bridge_io.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_controller.dart';
+import 'package:jms/util/update_source.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 

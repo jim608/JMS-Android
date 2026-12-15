@@ -5,11 +5,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/providers/discord_presence_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/providers/discord_presence_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

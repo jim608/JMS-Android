@@ -4,14 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/channel_model.dart';
-import 'package:fladder/models/items/channel_program.dart';
-import 'package:fladder/providers/live_tv_provider.dart';
-import 'package:fladder/screens/live_tv/widgets/channel_row.dart';
-import 'package:fladder/screens/live_tv/widgets/guide_constants.dart';
-import 'package:fladder/screens/live_tv/widgets/timeline_header.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/jms_smooth_scroll.dart';
+import 'package:jms/models/items/channel_model.dart';
+import 'package:jms/models/items/channel_program.dart';
+import 'package:jms/providers/live_tv_provider.dart';
+import 'package:jms/screens/live_tv/widgets/channel_row.dart';
+import 'package:jms/screens/live_tv/widgets/guide_constants.dart';
+import 'package:jms/screens/live_tv/widgets/timeline_header.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/jms_smooth_scroll.dart';
 
 class LiveTvGuide extends ConsumerStatefulWidget {
   final ChannelModel? currentChannel;
@@ -218,7 +218,7 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
                                       child: channel.images != null
                                           ? AspectRatio(
                                               aspectRatio: 1,
-                                              child: FladderImage(
+                                              child: JmsImage(
                                                 image: channel.images?.primary,
                                                 fit: BoxFit.contain,
                                               ),

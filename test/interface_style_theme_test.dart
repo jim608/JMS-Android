@@ -3,12 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/widgets/shared/adaptive_color.dart';
-import 'package:fladder/widgets/shared/theme_overwrite.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/widgets/shared/adaptive_color.dart';
+import 'package:jms/widgets/shared/theme_overwrite.dart';
 
 void main() {
   testWidgets('the interface choice updates the light, dark and cached artwork themes together', (tester) async {

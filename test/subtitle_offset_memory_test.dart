@@ -1,17 +1,17 @@
 import 'dart:async';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/playback/offline_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/playback/offline_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/syncing/sync_item.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/util/subtitle_offset.dart';
-import 'package:fladder/util/subtitle_offset_preference.dart';
+import 'package:jms/util/subtitle_offset.dart';
+import 'package:jms/util/subtitle_offset_preference.dart';
 
 class _Item extends Fake implements ItemBaseModel {
   _Item(this.streamModel);

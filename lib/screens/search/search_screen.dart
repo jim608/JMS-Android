@@ -1,15 +1,15 @@
-import 'package:fladder/providers/search_provider.dart';
-import 'package:fladder/screens/shared/media/poster_grid.dart';
-import 'package:fladder/util/debouncer.dart';
-import 'package:fladder/util/string_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/providers/search_provider.dart';
+import 'package:jms/screens/shared/media/poster_grid.dart';
+import 'package:jms/util/debouncer.dart';
+import 'package:jms/util/string_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_route/auto_route.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/providers/seerr_search_provider.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/providers/seerr_search_provider.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});

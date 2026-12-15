@@ -5,31 +5,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:palette_generator_master/palette_generator_master.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/providers/sync/sync_provider_helpers.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/window_title_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/syncing/sync_button.dart';
-import 'package:fladder/screens/syncing/sync_item_details.dart';
-import 'package:fladder/shaders/fade_edges.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/jms_smooth_scroll.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/util/router_extension.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
-import 'package:fladder/widgets/shared/theme_overwrite.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/providers/sync/sync_provider_helpers.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/window_title_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/syncing/sync_button.dart';
+import 'package:jms/screens/syncing/sync_item_details.dart';
+import 'package:jms/shaders/fade_edges.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/jms_smooth_scroll.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/util/router_extension.dart';
+import 'package:jms/widgets/navigation_scaffold/components/settings_user_icon.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/widgets/shared/theme_overwrite.dart';
 
 Future<Color?> getDominantColor(ImageProvider imageProvider) async {
   final paletteGenerator = await PaletteGeneratorMaster.fromImageProvider(
@@ -228,7 +228,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                       SizedBox(
                         height: immersiveArt ? artHeight : maxHeight,
                         width: size.width,
-                        child: FladderImage(
+                        child: JmsImage(
                           image: backgroundImage,
                           blurOnly: !widget.posterFillsContent && !immersiveArt,
                         ),

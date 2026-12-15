@@ -5,16 +5,16 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/providers/settings/subtitle_settings_provider.dart';
-import 'package:fladder/models/settings/subtitle_settings_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/widget_extensions.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
+import 'package:jms/providers/settings/subtitle_settings_provider.dart';
+import 'package:jms/models/settings/subtitle_settings_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/widget_extensions.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
 
 Future<void> showSubtitleControls({
   required BuildContext context,
@@ -176,7 +176,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
                                 children: [
                                   const Icon(Icons.format_size_rounded),
                                   Flexible(
-                                    child: FladderSlider(
+                                    child: JmsSlider(
                                       min: 8.0,
                                       max: 160.0,
                                       onChangeStart: (value) => setOpacity(const Key('fontSize')),
@@ -205,7 +205,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
                                 children: [
                                   const Icon(Icons.height_rounded),
                                   Flexible(
-                                    child: FladderSlider(
+                                    child: JmsSlider(
                                       min: 0.0,
                                       max: 1.0,
                                       divisions: 80,
@@ -290,7 +290,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
                                 children: [
                                   const Icon(Icons.border_style),
                                   Flexible(
-                                    child: FladderSlider(
+                                    child: JmsSlider(
                                       min: 1,
                                       max: 25,
                                       divisions: 24,
@@ -322,7 +322,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
                                 children: [
                                   const Icon(Icons.square_rounded),
                                   Flexible(
-                                    child: FladderSlider(
+                                    child: JmsSlider(
                                       min: 0,
                                       max: 1,
                                       divisions: 20,
@@ -378,7 +378,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
                                 children: [
                                   const Icon(Icons.blur_circular_rounded),
                                   Flexible(
-                                    child: FladderSlider(
+                                    child: JmsSlider(
                                       min: 0,
                                       max: 1,
                                       divisions: 20,

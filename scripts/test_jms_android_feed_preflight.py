@@ -80,7 +80,8 @@ class FeedPreflightTests(unittest.TestCase):
         for path, checkout in ((self.root / '.dart_tool/package_config.json', self.root),
                                (frozen / 'package_config.json', frozen)):
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(encoded({'packages': [{'name': 'fladder', 'rootUri': checkout.as_uri() + '/'}]}))
+            path.write_bytes(encoded({'packages': [{'name': 'jms' if checkout == self.root else 'fladder',
+                                                    'rootUri': checkout.as_uri() + '/'}]}))
         baseline = self.root / 'artifacts/checks/build-8-inputs.json'
         baseline.parent.mkdir(parents=True, exist_ok=True)
         baseline.write_bytes(encoded({'version': '0.11.1-jms.8', 'baseVersionCode': 8, 'inputs': inputs}))
@@ -93,7 +94,8 @@ class FeedPreflightTests(unittest.TestCase):
         config.write_bytes(encoded(self.policy))
         harness = self.root / 'scripts/check_jms_legacy_feed.dart'
         harness.parent.mkdir()
-        harness.write_text('synthetic harness bytes')
+        harness.write_bytes(b"import 'package:jms/util/update_source.dart';")
+        (frozen / harness.name).write_bytes(b"import 'package:fladder/util/update_source.dart';")
 
     def test_hash_pinned_frozen_record_accepts_utf8_bom_without_mutation(self):
         baseline = self.root / self.policy['baselineBuildRecord']
@@ -105,6 +107,22 @@ class FeedPreflightTests(unittest.TestCase):
                     'current': self.root / '.dart_tool/package_config.json'}
         feed.checker_tool_bindings(self.root, packages, self.root / 'scripts/check_jms_legacy_feed.dart')
         self.assertEqual(baseline.read_bytes(), raw)
+
+    def test_rejects_legacy_harness_drift_and_shadow_application(self):
+        legacy = self.root / 'artifacts/publication/legacy-checker'
+        current = self.root / '.dart_tool/package_config.json'
+        packages = {'legacy8': legacy / 'package_config.json', 'current': current}
+        harness = self.root / 'scripts/check_jms_legacy_feed.dart'
+        data = json.loads(current.read_bytes())
+        original = current.read_bytes()
+        data['packages'].append(dict(data['packages'][0], name='fladder'))
+        current.write_bytes(encoded(data))
+        with self.assertRaisesRegex(feed.ReleaseError, 'checker package'):
+            feed.checker_tool_bindings(self.root, packages, harness)
+        current.write_bytes(original)
+        (legacy / harness.name).write_bytes(b'unrelated harness')
+        with self.assertRaisesRegex(feed.ReleaseError, 'Legacy harness'):
+            feed.checker_tool_bindings(self.root, packages, harness)
 
     def manual_release(self, tag=MANUAL_TAG):
         return {'id': 46, 'tag_name': tag, 'name': 'Historical manual TEST', 'body': 'Preserve history',

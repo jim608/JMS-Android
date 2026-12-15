@@ -3,8 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import 'package:fladder/util/diagnostics_http_client.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/util/diagnostics_http_client.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 enum DiagnosticCategory { flutterFramework, unhandledAsync, slowFrames }
 

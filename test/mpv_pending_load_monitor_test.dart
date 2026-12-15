@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:fladder/util/mpv_hdr_tonemap.dart';
-import 'package:fladder/util/mpv_pending_load_monitor.dart';
+import 'package:jms/util/mpv_hdr_tonemap.dart';
+import 'package:jms/util/mpv_pending_load_monitor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

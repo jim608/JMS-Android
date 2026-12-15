@@ -4,14 +4,14 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/subtitle_settings_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/services/playback_diagnostics.dart';
-import 'package:fladder/wrappers/players/player_states.dart';
-import 'package:fladder/util/dual_subtitle.dart';
-import 'package:fladder/util/subtitle_offset.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/subtitle_settings_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/services/playback_diagnostics.dart';
+import 'package:jms/wrappers/players/player_states.dart';
+import 'package:jms/util/dual_subtitle.dart';
+import 'package:jms/util/subtitle_offset.dart';
 
 const libassFallbackFont = "assets/subtitle_fonts/NotoSansCJKtc-Regular.otf";
 const libassFallbackFontName = "Noto Sans CJK TC";

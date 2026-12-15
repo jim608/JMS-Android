@@ -1,13 +1,13 @@
 import 'package:extended_image/extended_image.dart';
-import 'package:fladder/models/book_model.dart';
-import 'package:fladder/providers/book_viewer_provider.dart';
-import 'package:fladder/providers/items/book_details_provider.dart';
-import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
-import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
-import 'package:fladder/screens/book_viewer/book_viewer_reader.dart'
-    if (dart.library.js_interop) 'package:fladder/screens/book_viewer/book_viewer_reader_web.dart';
-import 'package:fladder/util/themes_data.dart';
-import 'package:fladder/util/throttler.dart';
+import 'package:jms/models/book_model.dart';
+import 'package:jms/providers/book_viewer_provider.dart';
+import 'package:jms/providers/items/book_details_provider.dart';
+import 'package:jms/providers/settings/book_viewer_settings_provider.dart';
+import 'package:jms/screens/book_viewer/book_viewer_controls.dart';
+import 'package:jms/screens/book_viewer/book_viewer_reader.dart'
+    if (dart.library.js_interop) 'package:jms/screens/book_viewer/book_viewer_reader_web.dart';
+import 'package:jms/util/themes_data.dart';
+import 'package:jms/util/throttler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';

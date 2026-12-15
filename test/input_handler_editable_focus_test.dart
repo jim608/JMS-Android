@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/models/settings/key_combinations.dart';
-import 'package:fladder/util/input_handler.dart';
+import 'package:jms/models/settings/key_combinations.dart';
+import 'package:jms/util/input_handler.dart';
 
 Future<void> _pumpInputHandler(
   WidgetTester tester, {

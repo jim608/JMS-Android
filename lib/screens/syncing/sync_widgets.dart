@@ -4,21 +4,21 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/items/album_model.dart';
-import 'package:fladder/models/items/artist_model.dart';
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/items/playlist_model.dart';
-import 'package:fladder/models/items/season_model.dart';
-import 'package:fladder/models/items/series_model.dart';
-import 'package:fladder/models/syncing/download_stream.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/providers/sync/background_download_provider.dart';
-import 'package:fladder/providers/sync/sync_provider_helpers.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/size_formatting.dart';
+import 'package:jms/models/items/album_model.dart';
+import 'package:jms/models/items/artist_model.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/items/playlist_model.dart';
+import 'package:jms/models/items/season_model.dart';
+import 'package:jms/models/items/series_model.dart';
+import 'package:jms/models/syncing/download_stream.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/providers/sync/background_download_provider.dart';
+import 'package:jms/providers/sync/sync_provider_helpers.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/size_formatting.dart';
 
 class SyncMediaRow extends StatelessWidget {
   const SyncMediaRow({super.key, required this.poster, required this.information, required this.actions});

@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/update_checker.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/update_checker.dart';
 
 class AdaptiveRangeInput extends StatefulWidget {
   const AdaptiveRangeInput({

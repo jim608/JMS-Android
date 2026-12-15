@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fladder/services/discord/discord_ipc_client.dart';
-import 'package:fladder/services/discord/discord_transport.dart';
+import 'package:jms/services/discord/discord_ipc_client.dart';
+import 'package:jms/services/discord/discord_transport.dart';
 
 const applicationId = '123456789012345678';
 

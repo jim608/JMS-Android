@@ -1,12 +1,12 @@
-import 'package:fladder/models/seerr_credentials_model.dart';
-import 'package:fladder/seerr/seerr_source.dart';
+import 'package:jms/models/seerr_credentials_model.dart';
+import 'package:jms/seerr/seerr_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 import 'fixtures/seerr_test_scope.dart';
-import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/auth_provider.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:http/testing.dart';
 
 void main() {

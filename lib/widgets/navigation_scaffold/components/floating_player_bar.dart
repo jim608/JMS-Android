@@ -5,20 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/video_player/video_player.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/music_player_bar_content.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/video_player_bar_content.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/video_player/video_player.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/widgets/navigation_scaffold/components/music_player_bar_content.dart';
+import 'package:jms/widgets/navigation_scaffold/components/video_player_bar_content.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 double floatingPlayerHeight(BuildContext context) => switch (AdaptiveLayout.viewSizeOf(context)) {
       ViewSize.phone => 75,
@@ -137,7 +137,7 @@ class _CurrentlyPlayingBarState extends ConsumerState<FloatingPlayerBar> {
         },
         direction: DismissDirection.vertical,
         child: InkWell(
-          onLongPress: () => FladderSnack.show("Swipe up/down to open/close the player", context: context),
+          onLongPress: () => JmsSnack.show("Swipe up/down to open/close the player", context: context),
           child: Container(
             height: floatingPlayerHeight(context),
             clipBehavior: Clip.hardEdge,

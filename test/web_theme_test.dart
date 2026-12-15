@@ -1,8 +1,8 @@
-import 'package:fladder/theme.dart';
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/providers/sync/background_download_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/providers/sync/background_download_provider.dart';
+import 'package:jms/util/localization_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';

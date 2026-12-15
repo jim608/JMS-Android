@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/items/chapters_model.dart';
-import 'package:fladder/screens/video_player/components/chapter_navigation_controls.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/items/chapters_model.dart';
+import 'package:jms/screens/video_player/components/chapter_navigation_controls.dart';
 
 Chapter _chapter(int seconds) => Chapter(
       name: 'Chapter $seconds',

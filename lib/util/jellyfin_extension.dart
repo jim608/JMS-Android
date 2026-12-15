@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:chopper/chopper.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/util/localization_helper.dart';
 
 extension JellyApiExtension on JellyfinOpenApi {
   Future<Response<dynamic>?> itemIdImagesImageTypePost(

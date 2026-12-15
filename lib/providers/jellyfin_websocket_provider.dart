@@ -5,15 +5,15 @@ import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/jellyfin_session_socket_provider.dart';
-import 'package:fladder/providers/pending_items_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/services/jellyfin_session_socket.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/jellyfin_session_socket_provider.dart';
+import 'package:jms/providers/pending_items_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/jellyfin_session_socket.dart';
 
 sealed class JellyfinWebSocketEvent {}
 

@@ -1,6 +1,6 @@
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/widgets/shared/jms_guide.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/widgets/shared/jms_guide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

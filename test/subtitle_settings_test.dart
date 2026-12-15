@@ -1,4 +1,4 @@
-import 'package:fladder/models/settings/subtitle_settings_model.dart';
+import 'package:jms/models/settings/subtitle_settings_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

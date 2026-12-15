@@ -1,5 +1,5 @@
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
-import 'package:fladder/services/remote_control/remote_control_models.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
+import 'package:jms/services/remote_control/remote_control_models.dart';
 
 class RemoteControlCommand {
   const RemoteControlCommand({

@@ -6,46 +6,46 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/playback/direct_playback_model.dart';
-import 'package:fladder/models/playback/offline_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/transcode_playback_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/primary_subtitle_selection_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/video_player/components/sleep_timer_dialog.dart';
-import 'package:fladder/screens/video_player/components/subtitle_offset_dialog.dart';
-import 'package:fladder/screens/video_player/components/playback_diagnostics.dart';
-import 'package:fladder/screens/seerr/seerr_report_dialog.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/screens/collections/add_to_collection.dart';
-import 'package:fladder/screens/metadata/info_screen.dart';
-import 'package:fladder/screens/playlists/add_to_playlists.dart';
-import 'package:fladder/screens/video_player/components/video_player_quality_controls.dart';
-import 'package:fladder/screens/video_player/components/video_player_queue.dart';
-import 'package:fladder/screens/video_player/components/video_subtitle_controls.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/dual_subtitle.dart';
-import 'package:fladder/util/device_orientation_extension.dart';
-import 'package:fladder/util/input_handler.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/map_bool_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/util/string_extensions.dart';
-import 'package:fladder/widgets/shared/enum_selection.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/util/jms_smooth_scroll.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
-import 'package:fladder/widgets/shared/spaced_list_tile.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/playback/direct_playback_model.dart';
+import 'package:jms/models/playback/offline_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/transcode_playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/sleep_timer_dialog.dart';
+import 'package:jms/screens/video_player/components/subtitle_offset_dialog.dart';
+import 'package:jms/screens/video_player/components/playback_diagnostics.dart';
+import 'package:jms/screens/seerr/seerr_report_dialog.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/screens/collections/add_to_collection.dart';
+import 'package:jms/screens/metadata/info_screen.dart';
+import 'package:jms/screens/playlists/add_to_playlists.dart';
+import 'package:jms/screens/video_player/components/video_player_quality_controls.dart';
+import 'package:jms/screens/video_player/components/video_player_queue.dart';
+import 'package:jms/screens/video_player/components/video_subtitle_controls.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/dual_subtitle.dart';
+import 'package:jms/util/device_orientation_extension.dart';
+import 'package:jms/util/input_handler.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/map_bool_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/util/string_extensions.dart';
+import 'package:jms/widgets/shared/enum_selection.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/util/jms_smooth_scroll.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/widgets/shared/spaced_list_tile.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 const _panelColor = JmsCinematicStyle.panelColor;
 const _selectedColor = Color(0x20A8EAF0);
@@ -853,7 +853,7 @@ Future<void> showPlaybackSpeed(BuildContext context) {
                   Expanded(
                     child: SizedBox(
                       height: 48,
-                      child: FladderSlider(min: .25, max: 3, value: speed, divisions: 55, onChanged: setRate),
+                      child: JmsSlider(min: .25, max: 3, value: speed, divisions: 55, onChanged: setRate),
                     ),
                   ),
                   Text('${speed.toStringAsFixed(2)}×', style: const TextStyle(fontWeight: FontWeight.bold)),

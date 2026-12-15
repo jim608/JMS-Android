@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/services/discord/discord_activity.dart';
+import 'package:jms/services/discord/discord_activity.dart';
 
 final discordBrowsingProvider =
     StateNotifierProvider<DiscordBrowsingRoute, DiscordBrowsingRouteState>((ref) => DiscordBrowsingRoute());

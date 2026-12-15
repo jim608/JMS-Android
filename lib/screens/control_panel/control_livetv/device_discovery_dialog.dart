@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/providers/control_panel/control_device_discovery_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/control_panel/control_device_discovery_provider.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class DeviceDiscoveryDialog extends ConsumerStatefulWidget {
   final Future<List<TunerHostInfo>> Function() onDiscover;

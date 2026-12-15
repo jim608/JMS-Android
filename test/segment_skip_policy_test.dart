@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/services/playback/segment_skip_policy.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/services/playback/segment_skip_policy.dart';
 
 MediaSegment _segment(int start, int end, {MediaSegmentType type = MediaSegmentType.intro}) => MediaSegment(
       type: type,

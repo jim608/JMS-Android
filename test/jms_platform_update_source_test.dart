@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fladder/util/update_source.dart';
-import 'package:fladder/util/linux_update_bridge_io.dart';
-import 'package:fladder/util/windows_update_bridge_io.dart';
+import 'package:jms/util/update_source.dart';
+import 'package:jms/util/linux_update_bridge_io.dart';
+import 'package:jms/util/windows_update_bridge_io.dart';
 
 void main() {
   test('platform feeds and downloader trust have independent repositories', () {

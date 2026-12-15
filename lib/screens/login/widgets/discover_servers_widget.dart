@@ -4,14 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/providers/discovery_provider.dart';
-import 'package:fladder/providers/jms_entry_provider.dart';
-import 'package:fladder/services/local_network_permission.dart';
-import 'package:fladder/util/fladder_config.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/theme_extensions.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/providers/discovery_provider.dart';
+import 'package:jms/providers/jms_entry_provider.dart';
+import 'package:jms/services/local_network_permission.dart';
+import 'package:jms/util/jms_config.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/theme_extensions.dart';
 
 class DiscoverServersWidget extends ConsumerWidget {
   final List<CredentialsModel> serverCredentials;
@@ -24,7 +24,7 @@ class DiscoverServersWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(jmsHostedWebProvider) || FladderConfig.baseUrl?.isNotEmpty == true) {
+    if (ref.watch(jmsHostedWebProvider) || JmsConfig.baseUrl?.isNotEmpty == true) {
       return const SizedBox.shrink();
     }
     final existingServers = serverCredentials

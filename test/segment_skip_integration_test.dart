@@ -4,21 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/segment_skip_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/syncplay_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/video_player/components/segment_skip_overlay.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/services/syncplay/syncplay_player_commands.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/segment_skip_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/syncplay_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/segment_skip_overlay.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/syncplay/syncplay_player_commands.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 class _User extends User {
   @override

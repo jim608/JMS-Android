@@ -10,23 +10,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/sleep_timer_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/settings/widgets/settings_backup_tile.dart';
-import 'package:fladder/screens/video_player/components/sleep_timer_dialog.dart';
-import 'package:fladder/util/settings_backup.dart';
-import 'package:fladder/util/settings_backup_files.dart';
-import 'package:fladder/util/sleep_timer.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
-import 'package:fladder/wrappers/players/player_states.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/sleep_timer_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/settings/widgets/settings_backup_tile.dart';
+import 'package:jms/screens/video_player/components/sleep_timer_dialog.dart';
+import 'package:jms/util/settings_backup.dart';
+import 'package:jms/util/settings_backup_files.dart';
+import 'package:jms/util/sleep_timer.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/wrappers/players/player_states.dart';
 
 class FixtureItem implements ItemBaseModel {
   @override

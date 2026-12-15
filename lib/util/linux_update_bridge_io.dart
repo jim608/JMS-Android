@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-import 'package:fladder/util/brand.dart';
-import 'package:fladder/util/flatpak_update_capability.dart';
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_controller.dart';
-import 'package:fladder/util/update_source.dart';
-import 'package:fladder/util/windows_update_bridge_io.dart';
+import 'package:jms/util/brand.dart';
+import 'package:jms/util/flatpak_update_capability.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_controller.dart';
+import 'package:jms/util/update_source.dart';
+import 'package:jms/util/windows_update_bridge_io.dart';
 
 UpdateBridge createLinuxUpdateBridge({
   Map<String, String>? environment,

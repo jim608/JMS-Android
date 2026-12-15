@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fladder/services/jms_entry_cache.dart';
-import 'package:fladder/services/jms_entry_discovery.dart';
-import 'package:fladder/util/jms_service_config.dart';
+import 'package:jms/services/jms_entry_cache.dart';
+import 'package:jms/services/jms_entry_discovery.dart';
+import 'package:jms/util/jms_service_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

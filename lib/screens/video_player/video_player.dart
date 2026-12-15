@@ -6,23 +6,23 @@ import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/tv_playback_model.dart';
-import 'package:fladder/providers/pip_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/video_player/components/video_player_guide_wrapper.dart';
-import 'package:fladder/screens/video_player/components/playback_diagnostics.dart';
-import 'package:fladder/screens/video_player/components/centered_video_viewport.dart';
-import 'package:fladder/screens/video_player/components/video_player_next_wrapper.dart';
-import 'package:fladder/screens/video_player/video_player_controls.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/ambient_interval.dart';
-import 'package:fladder/util/themes_data.dart';
-import 'package:fladder/widgets/shared/ambient_blur.dart';
-import 'package:fladder/widgets/shared/back_intent_dpad.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/tv_playback_model.dart';
+import 'package:jms/providers/pip_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/video_player_guide_wrapper.dart';
+import 'package:jms/screens/video_player/components/playback_diagnostics.dart';
+import 'package:jms/screens/video_player/components/centered_video_viewport.dart';
+import 'package:jms/screens/video_player/components/video_player_next_wrapper.dart';
+import 'package:jms/screens/video_player/video_player_controls.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/ambient_interval.dart';
+import 'package:jms/util/themes_data.dart';
+import 'package:jms/widgets/shared/ambient_blur.dart';
+import 'package:jms/widgets/shared/back_intent_dpad.dart';
 
 class VideoPlayer extends ConsumerStatefulWidget {
   const VideoPlayer({super.key});

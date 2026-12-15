@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/screens/shared/flat_button.dart';
+import 'package:jms/screens/shared/flat_button.dart';
 
 class StickyHeaderText extends ConsumerStatefulWidget {
   final String label;

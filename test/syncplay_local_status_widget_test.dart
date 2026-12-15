@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/providers/syncplay_provider.dart';
-import 'package:fladder/screens/video_player/components/syncplay_dialog.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/services/syncplay/syncplay_prebuffer.dart';
+import 'package:jms/providers/syncplay_provider.dart';
+import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
 
 SyncPlayPrebufferDecision _decision(
         {SyncPlayPrebufferStatus status = SyncPlayPrebufferStatus.needsBuffer,

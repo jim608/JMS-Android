@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/util/localization_helper.dart';
 
 part 'seerr_models.freezed.dart';
 part 'seerr_models.g.dart';

@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:fladder/screens/shared/fladder_logo.dart';
-import 'package:fladder/util/application_info.dart';
-import 'package:fladder/util/brand.dart';
+import 'package:jms/screens/shared/jms_logo.dart';
+import 'package:jms/util/application_info.dart';
+import 'package:jms/util/brand.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -27,7 +27,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: ThemeData(brightness: brightness, colorSchemeSeed: Colors.teal, fontFamily: 'Rubik'),
-          home: RepaintBoundary(key: boundaryKey, child: const Scaffold(body: Center(child: FladderLogo()))),
+          home: RepaintBoundary(key: boundaryKey, child: const Scaffold(body: Center(child: JmsLogo()))),
         ),
       ));
       await tester.pumpAndSettle();

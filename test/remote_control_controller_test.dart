@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:fladder/services/remote_control/remote_control_controller.dart';
-import 'package:fladder/services/remote_control/remote_control_models.dart';
+import 'package:jms/services/remote_control/remote_control_controller.dart';
+import 'package:jms/services/remote_control/remote_control_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final clock = DateTime.utc(2026, 11, 2, 12);

@@ -4,16 +4,16 @@ import 'package:auto_route/auto_route.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/season_model.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/providers/sync/sync_provider_helpers.dart';
-import 'package:fladder/screens/shared/flat_button.dart';
-import 'package:fladder/screens/syncing/sync_widgets.dart';
-import 'package:fladder/screens/syncing/widgets/sync_options_button.dart';
-import 'package:fladder/screens/syncing/widgets/sync_progress_builder.dart';
-import 'package:fladder/screens/syncing/widgets/synced_episode_item.dart';
-import 'package:fladder/util/fladder_image.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/season_model.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/providers/sync/sync_provider_helpers.dart';
+import 'package:jms/screens/shared/flat_button.dart';
+import 'package:jms/screens/syncing/sync_widgets.dart';
+import 'package:jms/screens/syncing/widgets/sync_options_button.dart';
+import 'package:jms/screens/syncing/widgets/sync_progress_builder.dart';
+import 'package:jms/screens/syncing/widgets/synced_episode_item.dart';
+import 'package:jms/util/jms_image.dart';
 
 class SyncedSeasonPoster extends ConsumerStatefulWidget {
   const SyncedSeasonPoster({
@@ -54,7 +54,7 @@ class _SyncedSeasonPosterState extends ConsumerState<SyncedSeasonPoster> {
                       return context.maybePop();
                     },
                     child: Card(
-                      child: FladderImage(
+                      child: JmsImage(
                         image: season.getPosters?.primary ??
                             season.parentImages?.backDrop?.firstOrNull ??
                             season.parentImages?.primary,

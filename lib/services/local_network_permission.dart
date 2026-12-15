@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:permission_handler/permission_handler.dart';
 
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/src/local_network_permission_pigeon.g.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/src/local_network_permission_pigeon.g.dart';
+import 'package:jms/util/localization_helper.dart';
 
 enum LocalNetworkPermissionStatus {
   granted,
@@ -65,7 +65,7 @@ Future<LocalNetworkPermissionStatus> checkLocalNetworkPermission() async {
 
 void showLocalNetworkPermissionDenied(BuildContext? context) {
   final localized = context?.localized;
-  FladderSnack.show(
+  JmsSnack.show(
     localized?.localNetworkPermissionDenied ?? 'Local network access is required. Enable it in system settings.',
     context: context,
     actionLabel: localized?.openSettings ?? 'Open Settings',

@@ -2,14 +2,14 @@ import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/providers/diagnostics_provider.dart';
-import 'package:fladder/providers/jms_entry_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/services/jms_entry_discovery.dart';
-import 'package:fladder/util/jms_service_config.dart';
+import 'package:jms/providers/auth_provider.dart';
+import 'package:jms/providers/diagnostics_provider.dart';
+import 'package:jms/providers/jms_entry_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/services/jms_entry_discovery.dart';
+import 'package:jms/util/jms_service_config.dart';
 
 String jmsEntryErrorText(BuildContext context, JmsEntryError? error) {
   final (english, chinese) = switch (error) {

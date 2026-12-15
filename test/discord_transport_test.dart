@@ -7,10 +7,10 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:win32/win32.dart';
-import 'package:fladder/services/discord/discord_ipc_client.dart';
-import 'package:fladder/services/discord/discord_transport.dart';
-import 'package:fladder/services/discord/discord_transport_io.dart' as io;
-import 'package:fladder/services/discord/discord_transport_windows.dart';
+import 'package:jms/services/discord/discord_ipc_client.dart';
+import 'package:jms/services/discord/discord_transport.dart';
+import 'package:jms/services/discord/discord_transport_io.dart' as io;
+import 'package:jms/services/discord/discord_transport_windows.dart';
 
 class SyntheticNamedPipe {
   SyntheticNamedPipe() {

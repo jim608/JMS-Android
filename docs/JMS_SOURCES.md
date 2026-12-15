@@ -1,5 +1,18 @@
 # JMS 對應原始碼與授權材料
 
+## JMS 播放套件來源
+
+JMS 從專案內的 `vendor/` 讀取下列套件。使用 JMS 原始碼封存即可取得這些檔案與授權，安裝 Dart 相依套件時無須從 GitHub 取得這兩個儲存庫。其餘 pub.dev 套件、Flutter SDK 與各平台的原生建置材料仍須另備。
+
+| 固定來源 | 隨 JMS 提供的內容 | 授權 |
+|---|---|---|
+| [media-kit cb56b5a](https://github.com/DonutWare/media-kit/tree/cb56b5a6149f1e51086eba473c7e48041c54ab12) | `media_kit`、`media_kit_libs_video` 及 Android、iOS、macOS、Windows、Linux 五個平台的原生外掛原始碼 | 各套件的 MIT 授權 |
+| [pip 3eaa141](https://github.com/DonutWare/pip/tree/3eaa141d09dbd7fca995bf6c535c055aa173dba8) | `pip` 的 Dart、Android、iOS 實作與作者名單 | BSD-3-Clause |
+
+這些副本省略範例、測試、開發設定與宣傳圖片，清理三個文字檔的行尾空白與多餘空行，並移除 `media_kit/pubspec.yaml` 中的截圖清單。兩個播放器檔案中的九處註解範例統一使用一般媒體目錄，避免在來源包裡出現個人目錄路徑。既有的 `vendor/media_kit_video` 另行維護。Web 播放沿用 media-kit 版本內修改過匯出方式的 [hls.js 1.4.10](https://github.com/video-dev/hls.js/tree/v1.4.10)，[原始聲明](https://github.com/video-dev/hls.js/blob/v1.4.10/LICENSE) 和 [Apache 2.0 授權](https://www.apache.org/licenses/LICENSE-2.0.txt) 已附於 `vendor/media_kit/LICENSE`。
+
+`config/jms_media_dependencies.json` 記錄每個版本的來源提交、原始路徑與目前目錄的 SHA-256。執行 `python scripts/check_jms_media_dependencies.py` 可離線比對根目錄的套件覆寫、鎖檔、原始碼、資產及授權。Linux Flatpak 的 `media_kit_libs_linux` 對應原始碼隨同版 JMS 原始碼 ZIP 提供。JMS 已調整 Windows 外掛的 CMake，改由同一份經 SHA-256 核對的 MSYS2 套件取得 MPV 標頭、匯入程式庫與 DLL。詳見 [Windows 原生依賴](JMS_WINDOWS_NATIVE.md)。
+
 ## Android `0.12.0-jms.60` 來源與授權資料
 
 - Flutter 3.50.0 stable／Dart 3.14.0，Flutter 提交 `ab2912035e160d9cad6306df307576da6128ebdb`，Android engine `371f77202a73e8dff57a8b3bff75bca55c090aee`。新增官方 sky_engine 綜合授權與 Android arm64-release JAR 的來源說明。 [Flutter SDK archive](https://docs.flutter.dev/install/archive) · [Flutter engine materials](https://storage.googleapis.com/flutter_infra_release/flutter/371f77202a73e8dff57a8b3bff75bca55c090aee/sky_engine.zip)

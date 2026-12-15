@@ -49,7 +49,7 @@ android {
             ]
         }
     }
-    namespace = "nl.jknaapen.fladder"
+    namespace = "com.jim608.jms"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 

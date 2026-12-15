@@ -3,7 +3,7 @@ import 'dart:developer';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/screens/shared/animated_fade_size.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
 
 class FilledButtonAwait extends StatefulWidget {
   final FutureOr<dynamic> Function()? onPressed;

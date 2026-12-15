@@ -5,22 +5,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/providers/discord_browsing_provider.dart';
-import 'package:fladder/providers/discord_presence_provider.dart';
-import 'package:fladder/providers/incognito_mode_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/login/lock_screen.dart';
-import 'package:fladder/services/discord/discord_activity.dart';
-import 'package:fladder/services/discord/discord_artwork.dart';
-import 'package:fladder/services/discord/discord_presence_controller.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/providers/discord_browsing_provider.dart';
+import 'package:jms/providers/discord_presence_provider.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/login/lock_screen.dart';
+import 'package:jms/services/discord/discord_activity.dart';
+import 'package:jms/services/discord/discord_artwork.dart';
+import 'package:jms/services/discord/discord_presence_controller.dart';
 
 import 'fixtures/discord_fake_client.dart';
 

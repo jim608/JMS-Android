@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/settings/subtitle_settings_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/util/color_extensions.dart';
+import 'package:jms/providers/settings/subtitle_settings_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/util/color_extensions.dart';
 
 enum SubtitleEncoding {
   automatic('auto'),

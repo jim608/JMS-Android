@@ -4,20 +4,20 @@ import 'package:flutter/services.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/providers/dashboard_mode_provider.dart';
-import 'package:fladder/providers/views_provider.dart';
-import 'package:fladder/routes/auto_router.dart';
-import 'package:fladder/screens/home_screen.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/cinema_navigation.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/top_navigation_bar.dart';
-import 'package:fladder/widgets/shared/back_intent_dpad.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/providers/dashboard_mode_provider.dart';
+import 'package:jms/providers/views_provider.dart';
+import 'package:jms/routes/auto_router.dart';
+import 'package:jms/screens/home_screen.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/widgets/navigation_scaffold/components/destination_model.dart';
+import 'package:jms/widgets/navigation_scaffold/components/cinema_navigation.dart';
+import 'package:jms/widgets/navigation_scaffold/components/side_navigation_bar.dart';
+import 'package:jms/widgets/navigation_scaffold/components/top_navigation_bar.dart';
+import 'package:jms/widgets/shared/back_intent_dpad.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 
 class NavigationBody extends ConsumerStatefulWidget {
   final BuildContext parentContext;

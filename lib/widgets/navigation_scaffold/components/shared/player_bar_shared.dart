@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:overflow_view/overflow_view.dart';
 
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/shared/flat_button.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/duration_extensions.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/shared/flat_button.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/duration_extensions.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 const videoPlayerHeroTag = "HeroPlayer";
 
@@ -193,7 +193,7 @@ class _FloatingPlayerBarProgressState extends ConsumerState<FloatingPlayerBarPro
     return AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer
         ? SizedBox(
             height: 8,
-            child: FladderSlider(
+            child: JmsSlider(
               value: position.inMilliseconds.toDouble(),
               min: 0.0,
               max: playback.duration.inMilliseconds.toDouble(),

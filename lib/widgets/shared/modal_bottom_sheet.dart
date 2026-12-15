@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/jms_smooth_scroll.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/jms_smooth_scroll.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 Future<void> showItemContextMenu(
     BuildContext context, WidgetRef ref, Offset globalPos, List<ItemAction> actions) async {
@@ -106,7 +106,7 @@ class ItemBottomSheetPreview extends ConsumerWidget {
                 height: 90,
                 child: AspectRatio(
                   aspectRatio: 1,
-                  child: FladderImage(
+                  child: JmsImage(
                     image: item.images?.primary,
                     fit: BoxFit.contain,
                   ),

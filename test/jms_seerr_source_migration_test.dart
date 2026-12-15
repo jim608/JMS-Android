@@ -4,11 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fladder/models/seerr_credentials_model.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
-import 'package:fladder/seerr/seerr_source.dart';
-import 'package:fladder/util/fladder_config.dart';
+import 'package:jms/models/seerr_credentials_model.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
+import 'package:jms/seerr/seerr_source.dart';
+import 'package:jms/util/jms_config.dart';
 
 import 'fixtures/seerr_test_scope.dart';
 
@@ -59,16 +59,16 @@ void main() {
                 configuredSource: 'https://custom.invalid')
             .serverUrl,
         'https://custom.invalid');
-    FladderConfig.seerrBaseUrl = legacyJmsSeerrSource;
-    expect(FladderConfig.seerrBaseUrl, jmsSeerrSource);
-    FladderConfig.fromJson({
+    JmsConfig.seerrBaseUrl = legacyJmsSeerrSource;
+    expect(JmsConfig.seerrBaseUrl, jmsSeerrSource);
+    JmsConfig.fromJson({
       'baseUrl': 'https://jellyfin.invalid',
       'seerrBaseUrl': legacyJmsSeerrSource
     });
-    expect(FladderConfig.seerrBaseUrl, jmsSeerrSource);
-    expect(FladderConfig.baseUrl, 'https://jellyfin.invalid');
-    FladderConfig.seerrBaseUrl = null;
-    FladderConfig.baseUrl = null;
+    expect(JmsConfig.seerrBaseUrl, jmsSeerrSource);
+    expect(JmsConfig.baseUrl, 'https://jellyfin.invalid');
+    JmsConfig.seerrBaseUrl = null;
+    JmsConfig.baseUrl = null;
   });
 
   test(

@@ -6,17 +6,17 @@ import 'dart:ui' show Locale, IsolateNameServer;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/last_seen_notifications_model.dart';
-import 'package:fladder/models/notification_model.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/seerr/seerr_chopper_service.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/services/notification_service.dart';
-import 'package:fladder/util/notification_helpers.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/last_seen_notifications_model.dart';
+import 'package:jms/models/notification_model.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/seerr/seerr_chopper_service.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/services/notification_service.dart';
+import 'package:jms/util/notification_helpers.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 const String updateTaskName = 'nl.jknaapen.fladder.update_notifications_check';
 const String updateTaskNameDebug =

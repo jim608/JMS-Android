@@ -2,15 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/control_panel/control_users_provider.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
-import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/widgets/shared/filled_button_await.dart';
+import 'package:jms/providers/control_panel/control_users_provider.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
+import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/widgets/shared/filled_button_await.dart';
 
 class ControlUserEditPassword extends ConsumerStatefulWidget {
   const ControlUserEditPassword({super.key});
@@ -72,12 +72,12 @@ class _ControlUserEditPasswordState extends ConsumerState<ControlUserEditPasswor
                   onPressed: () async {
                     final success = await ref.read(controlUsersProvider.notifier).resetUserPassword();
                     if (success) {
-                      FladderSnack.show(
+                      JmsSnack.show(
                         context.localized.passwordResetSuccess,
                         context: context,
                       );
                     } else {
-                      FladderSnack.show(
+                      JmsSnack.show(
                         context.localized.passwordResetFailed,
                         context: context,
                       );
@@ -89,7 +89,7 @@ class _ControlUserEditPasswordState extends ConsumerState<ControlUserEditPasswor
                 FilledButtonAwait(
                   onPressed: () async {
                     if (newPasswordController.text != confirmPasswordController.text) {
-                      FladderSnack.show(
+                      JmsSnack.show(
                         context.localized.passwordMismatch,
                         context: context,
                       );
@@ -102,7 +102,7 @@ class _ControlUserEditPasswordState extends ConsumerState<ControlUserEditPasswor
                           confirmPassword: confirmPasswordController.text,
                         );
                     if (responseMessage == null) {
-                      FladderSnack.show(
+                      JmsSnack.show(
                         context.localized.passwordChangeSuccess,
                         context: context,
                       );
@@ -110,7 +110,7 @@ class _ControlUserEditPasswordState extends ConsumerState<ControlUserEditPasswor
                       newPasswordController.clear();
                       confirmPasswordController.clear();
                     } else {
-                      FladderSnack.show(
+                      JmsSnack.show(
                         responseMessage,
                         context: context,
                       );

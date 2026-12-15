@@ -5,20 +5,20 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/providers/seerr_user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_request_popup.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/clickable_text.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/providers/seerr_user_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/seerr/widgets/seerr_request_popup.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/clickable_text.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
 class SeerrPosterCard extends ConsumerWidget {
   final SeerrDashboardPosterModel poster;
@@ -100,7 +100,7 @@ class SeerrPosterCard extends ConsumerWidget {
                 border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
               ),
               clipBehavior: Clip.hardEdge,
-              child: FladderImage(
+              child: JmsImage(
                 image: image,
                 placeHolder: Center(
                   child: Text(

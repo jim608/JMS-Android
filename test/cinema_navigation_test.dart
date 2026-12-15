@@ -1,8 +1,8 @@
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' show CollectionType;
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/view_model.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/cinema_navigation.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' show CollectionType;
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/view_model.dart';
+import 'package:jms/widgets/navigation_scaffold/components/cinema_navigation.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

@@ -22,6 +22,14 @@ def prepare_legacy_verifier(root, baseline):
             output.write_bytes(content)
     current = root / '.dart_tool/package_config.json'
     config = json.loads(current.read_text(encoding='utf-8'))
+    # Keep the archived sources and their package URIs byte-for-byte intact.
+    apps = [p for p in config['packages'] if p['name'] in ('jms', 'fladder')]
+    if len(apps) != 1 or apps[0]['name'] != 'jms':
+        raise ValueError('Expected one JMS application package')
+    apps[0]['name'] = 'fladder'
+    harness = root / 'scripts/check_jms_legacy_feed.dart'
+    content = harness.read_bytes().replace(b'package:jms/', b'package:fladder/')
+    (directory / harness.name).write_bytes(content)
     for package in config['packages']:
         package['rootUri'] = (directory.as_uri() + '/' if package['name'] == 'fladder'
                               else urljoin(current.as_uri(), package['rootUri']))

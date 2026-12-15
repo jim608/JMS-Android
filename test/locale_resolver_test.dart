@@ -1,5 +1,5 @@
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/util/locale_resolver.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/util/locale_resolver.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

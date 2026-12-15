@@ -6,9 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/models/settings/subtitle_settings_model.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/src/video_player_helper.g.dart' as pigeon;
+import 'package:jms/models/settings/subtitle_settings_model.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/src/video_player_helper.g.dart' as pigeon;
 
 final subtitleSettingsProvider = StateNotifierProvider<SubtitleSettingsNotifier, SubtitleSettingsModel>((ref) {
   return SubtitleSettingsNotifier(ref);

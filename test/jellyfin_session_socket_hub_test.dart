@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/providers/jellyfin_session_socket_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/services/jellyfin_session_socket.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/providers/jellyfin_session_socket_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/jellyfin_session_socket.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

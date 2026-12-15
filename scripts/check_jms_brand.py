@@ -6,19 +6,20 @@ import re
 root = pathlib.Path(__file__).resolve().parents[1]
 old_brand = re.compile(r'fladder|tjilp', re.I)
 exceptions = {
-    'lib/bootstrap/windows_test_profile.dart': {'nl.jknaapen.fladder/test_profile': 'Native Windows test profile channel'},
-    'lib/providers/linux_impeller_provider.dart': {'nl.jknaapen.fladder': 'Legacy renderer preference directory'},
+    'lib/providers/linux_impeller_provider.dart': {
+        'nl.jknaapen.fladder': 'Read the legacy renderer preference when the JMS preference is absent',
+        'FLADDER_DISABLE_IMPELLER': 'Read the legacy renderer environment override'},
     'lib/util/update_source.dart': {'donutware/fladder': 'Reject the upstream update feed'},
     'lib/wrappers/multi_window_media_session.dart': {
-        'fladder/media_session/hub': 'Existing multi-window IPC',
-        'fladder/media_session/$windowId': 'Existing multi-window IPC',
         'nl.jknaapen.fladder.channel.playback': 'Persistent playback notification channel id'},
-    'android/app/src/main/kotlin/nl/jknaapen/fladder/updates/UpdatePolicy.kt': {
+    'android/app/src/main/kotlin/com/jim608/jms/updates/UpdatePolicy.kt': {
         'donutware/fladder': 'Reject the upstream update feed in the native installer'},
-    'android/app/src/test/kotlin/nl/jknaapen/fladder/updates/UpdatePolicyTest.kt': {
+    'android/app/src/test/kotlin/com/jim608/jms/updates/UpdatePolicyTest.kt': {
         'https://github.com/DonutWare/Fladder/releases/download/v6/Fladder.apk': 'Rejected source test case',
         'DonutWare/Fladder': 'Rejected repository test case'},
-    'linux/my_application.cc': {'g_getenv("FLADDER_DISABLE_IMPELLER")': 'Existing Linux renderer override'},
+    'linux/my_application.cc': {
+        'g_getenv("FLADDER_DISABLE_IMPELLER")': 'Existing Linux renderer override',
+        'nl.jknaapen.fladder': 'Read only the legacy renderer flag during migration'},
     'flatpak/com.jim608.jms.metainfo.xml': {
         'It is based on Fladder and includes Seerr media requests and issue reports.</p>': 'Project attribution',
         '<li>Includes Fladder 0.12.1 translation and MPV looping updates.</li>': 'Historical release attribution',
@@ -38,8 +39,11 @@ exceptions = {
     'lib/services/notification_service.dart': {'fladder_updates': 'Persistent notification channel id', 'fladder_group_$groupId': 'Internal notification grouping key'},
     'lib/wrappers/media_control_wrapper.dart': {'nl.jknaapen.fladder.channel.playback': 'Persistent playback notification channel id'},
     'lib/screens/shared/file_picker.dart': {'FladderFile(name: $name, path: $path, data: ${data?.length})': 'Diagnostic name of retained internal data type'},
-    'android/app/build.gradle': {'nl.jknaapen.fladder': 'Kotlin namespace retained; applicationId is independently com.jim608.jms'},
-    'android/app/src/main/AndroidManifest.xml': {'nl.jknaapen.fladder': 'Activity namespace, not applicationId or display label'},
+    'android/app/src/test/kotlin/com/jim608/jms/updates/UpdateWorkerCompatibilityTest.kt': {
+        'nl.jknaapen.fladder.updates.AndroidUpdateWorker': 'WorkManager upgrade compatibility regression test'},
+    'android/app/src/main/AndroidManifest.xml': {
+        'nl.jknaapen.fladder.MainActivity': 'Compatibility alias for existing Android launcher shortcuts',
+        'nl.jknaapen.fladder.VideoPlayerActivity': 'Compatibility alias for existing Android playback intents'},
 }
 failures = []
 allowed = []
@@ -55,8 +59,6 @@ for path in source_files:
                 continue
             checked += 1
             reason = exceptions.get(name, {}).get(literal)
-            if literal.startswith('package:fladder/'):
-                reason = 'Retained Dart package import, not product UI; package name stays stable'
             if reason:
                 allowed.append({'path': name, 'line': number, 'value': literal, 'reason': reason})
             else:

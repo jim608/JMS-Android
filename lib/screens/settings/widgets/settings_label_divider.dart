@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
 
 class SettingsLabelDivider extends ConsumerWidget {
   final String label;

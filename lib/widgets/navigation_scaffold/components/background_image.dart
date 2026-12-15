@@ -4,12 +4,12 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/util/fladder_image.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/util/jms_image.dart';
 
 final _backgroundImageProvider = StateProvider<ImageData?>((ref) => null);
 
@@ -89,7 +89,7 @@ class _BackgroundImageState extends ConsumerState<BackgroundImage> {
           foregroundDecoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: backgroundOpacity),
           ),
-          child: FladderImage(
+          child: JmsImage(
             image: image,
             fit: BoxFit.cover,
             decodeHeight: 64,

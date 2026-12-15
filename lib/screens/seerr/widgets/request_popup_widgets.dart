@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
 
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class AutoApproveBanner extends StatelessWidget {
   final SeerrUserModel? user;

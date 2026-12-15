@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/providers/discord_browsing_provider.dart';
-import 'package:fladder/services/discord/discord_activity.dart';
+import 'package:jms/providers/discord_browsing_provider.dart';
+import 'package:jms/services/discord/discord_activity.dart';
 
 const _resolved = DiscordBrowsingSnapshot.details(
   title: 'Synthetic resolved movie',

@@ -6,16 +6,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/providers/update_provider.dart';
-import 'package:fladder/screens/settings/widgets/settings_update_information.dart';
-import 'package:fladder/services/flatpak_update_portal.dart';
-import 'package:fladder/util/flatpak_update_capability.dart';
-import 'package:fladder/util/flatpak_update_controller.dart';
-import 'package:fladder/util/linux_update_bridge_io.dart';
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_controller.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/providers/update_provider.dart';
+import 'package:jms/screens/settings/widgets/settings_update_information.dart';
+import 'package:jms/services/flatpak_update_portal.dart';
+import 'package:jms/util/flatpak_update_capability.dart';
+import 'package:jms/util/flatpak_update_controller.dart';
+import 'package:jms/util/linux_update_bridge_io.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_controller.dart';
 
 class _Portal implements FlatpakUpdatePortal {
   _Portal({this.sendSnapshot = true, this.hasUpdate = true});

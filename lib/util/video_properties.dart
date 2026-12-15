@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/screens/shared/flat_button.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/screens/shared/flat_button.dart';
 
 enum Resolution {
   sd("SD"),

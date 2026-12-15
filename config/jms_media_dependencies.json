@@ -1,16 +1,41 @@
 {
-  "resolvedGit": {
-    "https://github.com/DonutWare/media-kit.git": "cb56b5a6149f1e51086eba473c7e48041c54ab12",
-    "https://github.com/DonutWare/pip.git": "3eaa141d09dbd7fca995bf6c535c055aa173dba8"
+  "vendoredGit": {
+    "https://github.com/DonutWare/media-kit.git": {
+      "commit": "cb56b5a6149f1e51086eba473c7e48041c54ab12",
+      "packages": {
+        "media_kit": "media_kit",
+        "media_kit_libs_video": "libs/universal/media_kit_libs_video",
+        "media_kit_libs_android_video": "libs/android/media_kit_libs_android_video",
+        "media_kit_libs_ios_video": "libs/ios/media_kit_libs_ios_video",
+        "media_kit_libs_macos_video": "libs/macos/media_kit_libs_macos_video",
+        "media_kit_libs_windows_video": "libs/windows/media_kit_libs_windows_video",
+        "media_kit_libs_linux": "libs/linux/media_kit_libs_linux"
+      }
+    },
+    "https://github.com/DonutWare/pip.git": {
+      "commit": "3eaa141d09dbd7fca995bf6c535c055aa173dba8",
+      "packages": {
+        "pip": "."
+      }
+    }
   },
   "sha256": {
-    "dependency_overrides": "b7ce67fb69eee38d8dedb79585a5a9b58085b6b04fe6bc5acbbcebf036decb0f",
-    "pubspec.lock": "7df75c91b30a588ee1c5e69889ca991d5cf64dc6f1b7ff7fa96a8c7e8ed6b938",
+    "dependency_overrides": "7f9c6424c0d0d0cac17d35f0841062d9ad9ce95e9224f5fca068fae803685111",
+    "pubspec.lock": "9dc9d12ca09815712da48a5891787f1f0a542ae8074d01121c8e8109d143a727",
     "config/jms_native_materials.json": "a7d04934ed53d5556ae64e12cfe03c5d762c81a58f0ea3a9041d15dbfbdc9a77",
     "config/jms_windows_native.json": "c6f14993add1fe241d9bcc3b23ec31277762215b7241707306c2a8ff9c3f9dc7",
     "vendor/media_kit_video": "56b31b927e7ba8c8090c67a5b57c5574d98630d68e9f42d6bdb8ea52b5569e9d",
     "third_party/fvp": "ceb38f7731d50999da1d1fd5a14bc84504acc59125195333cb4e7712165c35ec",
     "third_party/background_downloader": "fbdcaca66f4d4c47ff4ba6be8b2d7484e59bad158dafb8f5b10935caaed8b174",
-    "third_party/screen_brightness_windows": "240cb4eea3400393850b98474e2a25840fe3a2e1f5b052abbcadf679af5fc147"
+    "third_party/screen_brightness_windows": "240cb4eea3400393850b98474e2a25840fe3a2e1f5b052abbcadf679af5fc147",
+    "vendor/media_kit": "5d5c5081da806f13263ccd84f55b54353359602c4b2fafe57d4b46f2d45ed461",
+    "vendor/media_kit_libs_video": "12844daecb4488d29917ed80e1b26f758e0b9b58386838f19a2cf4606050a0b4",
+    "vendor/media_kit_libs_android_video": "a01ba04c842c6f78cbc2b3ef02400f2ad806c9f65d70ecea28ab05d677e04429",
+    "vendor/media_kit_libs_ios_video": "5b56cd76db8b69e6417ffb38f9b9791c2af638b230ae90165f90cc6913e69aa9",
+    "vendor/media_kit_libs_macos_video": "38a6e8219752dbc08c8867450557836e4d39f01d3340b0af5e9c9cee5ce9012c",
+    "vendor/media_kit_libs_windows_video": "62607a655d2fc94de164e34e8d86ac96d7b1bb7a60f3611709ff935d4b59dfa2",
+    "vendor/media_kit_libs_linux": "1f986f71402cb5aa9192db3ac2d774772a3e5748cc3c034558ce289fc1e4bfd4",
+    "vendor/pip": "2c24f4492f9b47c3231b41ea1673839a8d6a2eaad5cf94413bb19473330f5ab1",
+    "scripts/jms_windows_mpv.cmake": "9a4765e813c79dca01a1225d9f0b83a63aa53ca3bc9a03d6448e9fe5ece159e7"
   }
 }

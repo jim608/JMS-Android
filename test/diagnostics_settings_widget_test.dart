@@ -1,7 +1,7 @@
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/providers/diagnostics_provider.dart';
-import 'package:fladder/screens/settings/widgets/settings_diagnostics_information.dart';
-import 'package:fladder/theme.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/providers/diagnostics_provider.dart';
+import 'package:jms/screens/settings/widgets/settings_diagnostics_information.dart';
+import 'package:jms/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';

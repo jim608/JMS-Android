@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:fladder/util/jms_service_config.dart';
+import 'package:jms/util/jms_service_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Local, per-entry addresses. This key prefix is excluded from settings export.

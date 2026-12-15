@@ -7,25 +7,25 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/channel_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/providers/low_resource_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/screens/details_screens/components/overview_header.dart';
-import 'package:fladder/screens/shared/media/components/media_header.dart';
-import 'package:fladder/screens/shared/media/components/poster_overlays.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/animated_visibility.dart';
-import 'package:fladder/widgets/shared/clickable_text.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/channel_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/screens/details_screens/components/overview_header.dart';
+import 'package:jms/screens/shared/media/components/media_header.dart';
+import 'package:jms/screens/shared/media/components/poster_overlays.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/animated_visibility.dart';
+import 'package:jms/widgets/shared/clickable_text.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
 const Duration _kAnimationDuration = Duration(milliseconds: 200);
 
@@ -235,7 +235,7 @@ class _TVPosterItem extends ConsumerWidget {
           child: Stack(
             children: [
               if (showLarge)
-                FladderImage(
+                JmsImage(
                   key: ValueKey(poster.tvPosterLarge?.key ?? "${poster.id}_large"),
                   image: poster.tvPosterLarge,
                   placeHolder: const _TVPosterPlaceholder(),
@@ -243,7 +243,7 @@ class _TVPosterItem extends ConsumerWidget {
               AnimatedOpacity(
                 duration: _kAnimationDuration,
                 opacity: focused ? 0 : 1,
-                child: FladderImage(
+                child: JmsImage(
                   key: ValueKey(poster.tvPosterSmall?.key ?? "${poster.id}_small"),
                   image: poster.tvPosterSmall,
                   placeHolder: const _TVPosterPlaceholder(),

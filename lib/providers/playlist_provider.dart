@@ -2,12 +2,12 @@ import 'package:chopper/chopper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/playlist_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/util/map_bool_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/playlist_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/util/map_bool_helper.dart';
 
 final playlistStateProvider = StateProvider<List<PlaylistModel>>((ref) => []);
 

@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/screens/photo_viewer/media_viewer/media_gesture_viewer.dart';
-import 'package:fladder/screens/photo_viewer/media_viewer/zoomable_media.dart';
-import 'package:fladder/util/custom_cache_manager.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/screens/photo_viewer/media_viewer/media_gesture_viewer.dart';
+import 'package:jms/screens/photo_viewer/media_viewer/zoomable_media.dart';
+import 'package:jms/util/custom_cache_manager.dart';
+import 'package:jms/util/localization_helper.dart';
 
 ImageProvider photoImageProvider(String? path) {
   final imagePath = path ?? "";

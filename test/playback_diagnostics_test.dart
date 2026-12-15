@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:fladder/util/playback_diagnostics.dart';
+import 'package:jms/util/playback_diagnostics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

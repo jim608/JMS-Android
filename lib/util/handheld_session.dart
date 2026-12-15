@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:fladder/models/settings/client_settings_model.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
 
 /// Auto mode deliberately requires both the host OS and this process's session
 /// to identify Steam Deck Gaming Mode. A controller alone is not sufficient.

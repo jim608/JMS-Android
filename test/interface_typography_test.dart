@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/theme/fonts.dart';
-import 'package:fladder/widgets/shared/theme_overwrite.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/theme/fonts.dart';
+import 'package:jms/widgets/shared/theme_overwrite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';

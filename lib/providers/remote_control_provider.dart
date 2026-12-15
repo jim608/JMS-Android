@@ -2,19 +2,19 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/jellyfin_session_socket_provider.dart';
-import 'package:fladder/providers/remote_playback_port_provider.dart';
-import 'package:fladder/providers/syncplay_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/services/remote_control/remote_control_controller.dart';
-import 'package:fladder/services/remote_control/remote_control_models.dart';
-import 'package:fladder/services/remote_control/remote_control_transport.dart';
-import 'package:fladder/services/remote_control/remote_receiver.dart';
-import 'package:fladder/util/brand.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/jellyfin_session_socket_provider.dart';
+import 'package:jms/providers/remote_playback_port_provider.dart';
+import 'package:jms/providers/syncplay_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/services/remote_control/remote_control_controller.dart';
+import 'package:jms/services/remote_control/remote_control_models.dart';
+import 'package:jms/services/remote_control/remote_control_transport.dart';
+import 'package:jms/services/remote_control/remote_receiver.dart';
+import 'package:jms/util/brand.dart';
 
 export 'remote_playback_port_provider.dart' show remotePlaybackPortProvider;
 

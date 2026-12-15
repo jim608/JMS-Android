@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:chinese_font_library/chinese_font_library.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 
-import 'package:fladder/theme/fonts.dart';
-import 'package:fladder/theme/rounded_predictive_back.dart';
-import 'package:fladder/util/custom_color_themes.dart';
+import 'package:jms/theme/fonts.dart';
+import 'package:jms/theme/rounded_predictive_back.dart';
+import 'package:jms/util/custom_color_themes.dart';
 
 ColorScheme? generateDynamicColourSchemes(ColorScheme? theme, DynamicSchemeVariant dynamicSchemeVariant) {
   if (theme == null) return null;

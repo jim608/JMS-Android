@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:logging/logging.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'package:fladder/models/error_log_model.dart';
+import 'package:jms/models/error_log_model.dart';
 
 final crashLogProvider = StateNotifierProvider<CrashLogNotifier, List<ErrorLogModel>>((ref) => CrashLogNotifier());
 

@@ -5,25 +5,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/providers/sleep_timer_provider.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
-import 'package:fladder/screens/shared/default_title_bar.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/shared/player_bar_shared.dart';
-import 'package:fladder/widgets/shared/progress_floating_button.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/providers/sleep_timer_provider.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/screens/shared/default_title_bar.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/full_screen_helpers/full_screen_wrapper.dart';
+import 'package:jms/widgets/navigation_scaffold/components/shared/player_bar_shared.dart';
+import 'package:jms/widgets/shared/progress_floating_button.dart';
 
 class VideoPlayerNextWrapper extends ConsumerStatefulWidget {
   final Widget video;
@@ -371,7 +371,7 @@ class _NextUpInformation extends StatelessWidget {
                     child: AspectRatio(
                       aspectRatio: 0.67,
                       child: Card(
-                        child: FladderImage(
+                        child: JmsImage(
                           image: item.images?.primary,
                         ),
                       ),
@@ -420,7 +420,7 @@ class _NextUpInformation extends StatelessWidget {
               child: AspectRatio(
                 aspectRatio: 2.1,
                 child: Card(
-                  child: FladderImage(
+                  child: JmsImage(
                     image: item.images?.primary,
                   ),
                 ),

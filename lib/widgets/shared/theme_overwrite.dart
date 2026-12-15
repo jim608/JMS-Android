@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/screens/shared/detail_scaffold.dart';
-import 'package:fladder/theme.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/screens/shared/detail_scaffold.dart';
+import 'package:jms/theme.dart';
 
 class ThemeOverwrite extends ConsumerStatefulWidget {
   const ThemeOverwrite({

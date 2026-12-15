@@ -8,18 +8,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/playback_queue_state.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/low_resource_provider.dart';
-import 'package:fladder/providers/primary_subtitle_selection_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/services/playback_diagnostics.dart';
-import 'package:fladder/util/subtitle_selection_failure.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/services/playback_diagnostics.dart';
+import 'package:jms/util/subtitle_selection_failure.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 final mediaPlaybackProvider =
     StateProvider<MediaPlaybackModel>((ref) => MediaPlaybackModel());

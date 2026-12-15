@@ -10,32 +10,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/collection_types.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/folder_model.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/photo_queue_source.dart';
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/items/playlist_model.dart';
-import 'package:fladder/models/library_filter_model.dart';
-import 'package:fladder/models/library_filters_model.dart';
-import 'package:fladder/models/library_search/library_search_model.dart';
-import 'package:fladder/models/library_search/library_search_options.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/view_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/library_filters_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
-import 'package:fladder/util/list_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/map_bool_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/collection_types.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/folder_model.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/photo_queue_source.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/items/playlist_model.dart';
+import 'package:jms/models/library_filter_model.dart';
+import 'package:jms/models/library_filters_model.dart';
+import 'package:jms/models/library_search/library_search_model.dart';
+import 'package:jms/models/library_search/library_search_options.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/view_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/library_filters_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/util/list_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/map_bool_helper.dart';
 
 final librarySearchProvider =
     StateNotifierProvider.family.autoDispose<LibrarySearchNotifier, LibrarySearchModel, Key>((ref, id) {
@@ -699,7 +699,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     if (itemsToPlay.isNotEmpty) {
       await itemsToPlay.playLibraryItems(context, ref, shuffle: shuffle);
     } else {
-      FladderSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+      JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
     }
   }
 
@@ -711,7 +711,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         if (started) {
           return;
         } else {
-          FladderSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+          JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
         }
       }
     } else {
@@ -728,7 +728,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       if (itemsToPlay.isNotEmpty) {
         await itemsToPlay.playMusicItems(context, ref, shuffle: shuffle);
       } else {
-        FladderSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+        JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
       }
     }
   }
@@ -945,7 +945,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         ),
       );
     } else {
-      FladderSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+      JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
     }
   }
 

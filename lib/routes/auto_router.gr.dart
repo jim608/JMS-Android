@@ -12,52 +12,52 @@
 
 import 'package:auto_route/auto_route.dart' as _i31;
 import 'package:collection/collection.dart' as _i39;
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as _i37;
-import 'package:fladder/models/item_base_model.dart' as _i33;
-import 'package:fladder/models/items/item_shared_models.dart' as _i36;
-import 'package:fladder/models/items/photo_queue_source.dart' as _i41;
-import 'package:fladder/models/items/photos_model.dart' as _i40;
-import 'package:fladder/models/library_search/library_search_options.dart'
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' as _i37;
+import 'package:jms/models/item_base_model.dart' as _i33;
+import 'package:jms/models/items/item_shared_models.dart' as _i36;
+import 'package:jms/models/items/photo_queue_source.dart' as _i41;
+import 'package:jms/models/items/photos_model.dart' as _i40;
+import 'package:jms/models/library_search/library_search_options.dart'
     as _i35;
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart' as _i42;
-import 'package:fladder/routes/nested_details_screen.dart' as _i13;
-import 'package:fladder/screens/control_panel/control_active_tasks_page.dart'
+import 'package:jms/models/seerr/seerr_dashboard_model.dart' as _i42;
+import 'package:jms/routes/nested_details_screen.dart' as _i13;
+import 'package:jms/screens/control_panel/control_active_tasks_page.dart'
     as _i3;
-import 'package:fladder/screens/control_panel/control_dashboard_page.dart'
+import 'package:jms/screens/control_panel/control_dashboard_page.dart'
     as _i4;
-import 'package:fladder/screens/control_panel/control_libraries_page.dart'
+import 'package:jms/screens/control_panel/control_libraries_page.dart'
     as _i5;
-import 'package:fladder/screens/control_panel/control_livetv_page.dart' as _i6;
-import 'package:fladder/screens/control_panel/control_panel_screen.dart' as _i7;
-import 'package:fladder/screens/control_panel/control_panel_selection_screen.dart'
+import 'package:jms/screens/control_panel/control_livetv_page.dart' as _i6;
+import 'package:jms/screens/control_panel/control_panel_screen.dart' as _i7;
+import 'package:jms/screens/control_panel/control_panel_selection_screen.dart'
     as _i8;
-import 'package:fladder/screens/control_panel/control_server_page.dart' as _i9;
-import 'package:fladder/screens/control_panel/control_user_edit_page.dart'
+import 'package:jms/screens/control_panel/control_server_page.dart' as _i9;
+import 'package:jms/screens/control_panel/control_user_edit_page.dart'
     as _i10;
-import 'package:fladder/screens/control_panel/control_users_page.dart' as _i11;
-import 'package:fladder/screens/dashboard/dashboard_screen.dart' as _i12;
-import 'package:fladder/screens/favourites/favourites_screen.dart' as _i14;
-import 'package:fladder/screens/home_screen.dart' as _i15;
-import 'package:fladder/screens/library/library_screen.dart' as _i16;
-import 'package:fladder/screens/library_search/library_search_screen.dart'
+import 'package:jms/screens/control_panel/control_users_page.dart' as _i11;
+import 'package:jms/screens/dashboard/dashboard_screen.dart' as _i12;
+import 'package:jms/screens/favourites/favourites_screen.dart' as _i14;
+import 'package:jms/screens/home_screen.dart' as _i15;
+import 'package:jms/screens/library/library_screen.dart' as _i16;
+import 'package:jms/screens/library_search/library_search_screen.dart'
     as _i17;
-import 'package:fladder/screens/live_tv/live_tv_screen.dart' as _i18;
-import 'package:fladder/screens/login/lock_screen.dart' as _i19;
-import 'package:fladder/screens/login/login_screen.dart' as _i20;
-import 'package:fladder/screens/photo_viewer/photo_viewer_screen.dart' as _i21;
-import 'package:fladder/screens/seerr/seerr_details_screen.dart' as _i24;
-import 'package:fladder/screens/seerr/seerr_screen.dart' as _i25;
-import 'package:fladder/screens/seerr/seerr_search_screen.dart' as _i26;
-import 'package:fladder/screens/settings/about_settings_page.dart' as _i1;
-import 'package:fladder/screens/settings/client_settings_page.dart' as _i2;
-import 'package:fladder/screens/settings/player_settings_page.dart' as _i22;
-import 'package:fladder/screens/settings/profile_settings_page.dart' as _i23;
-import 'package:fladder/screens/settings/settings_screen.dart' as _i27;
-import 'package:fladder/screens/settings/settings_selection_screen.dart'
+import 'package:jms/screens/live_tv/live_tv_screen.dart' as _i18;
+import 'package:jms/screens/login/lock_screen.dart' as _i19;
+import 'package:jms/screens/login/login_screen.dart' as _i20;
+import 'package:jms/screens/photo_viewer/photo_viewer_screen.dart' as _i21;
+import 'package:jms/screens/seerr/seerr_details_screen.dart' as _i24;
+import 'package:jms/screens/seerr/seerr_screen.dart' as _i25;
+import 'package:jms/screens/seerr/seerr_search_screen.dart' as _i26;
+import 'package:jms/screens/settings/about_settings_page.dart' as _i1;
+import 'package:jms/screens/settings/client_settings_page.dart' as _i2;
+import 'package:jms/screens/settings/player_settings_page.dart' as _i22;
+import 'package:jms/screens/settings/profile_settings_page.dart' as _i23;
+import 'package:jms/screens/settings/settings_screen.dart' as _i27;
+import 'package:jms/screens/settings/settings_selection_screen.dart'
     as _i28;
-import 'package:fladder/screens/splash_screen.dart' as _i29;
-import 'package:fladder/screens/syncing/synced_screen.dart' as _i30;
-import 'package:fladder/seerr/seerr_models.dart' as _i43;
+import 'package:jms/screens/splash_screen.dart' as _i29;
+import 'package:jms/screens/syncing/synced_screen.dart' as _i30;
+import 'package:jms/seerr/seerr_models.dart' as _i43;
 import 'package:flutter/foundation.dart' as _i38;
 import 'package:flutter/material.dart' as _i34;
 import 'package:material_ui/material_ui.dart' as _i32;

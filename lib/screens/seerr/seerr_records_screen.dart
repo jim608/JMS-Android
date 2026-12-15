@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_route/auto_route.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_service_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/screens/seerr/seerr_link_panel.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_issue_models.dart';
-import 'package:fladder/seerr/seerr_models.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_service_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/screens/seerr/seerr_link_panel.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_issue_models.dart';
+import 'package:jms/seerr/seerr_models.dart';
 
 Future<void> openSeerrRecords(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).push(

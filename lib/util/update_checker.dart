@@ -3,8 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import 'package:fladder/util/brand.dart';
-import 'package:fladder/util/update_source.dart';
+import 'package:jms/util/brand.dart';
+import 'package:jms/util/update_source.dart';
 
 extension DownloadLabelFormatter on String {
   String capitalize() =>

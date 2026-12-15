@@ -7,26 +7,26 @@ import 'package:flutter/services.dart';
 import 'package:smtc_windows/src/rust/api/api.dart';
 import 'package:smtc_windows/src/rust/frb_generated.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart'
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart'
     show PlaybackProgressInfo, PlaybackStopInfo;
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/video_stream_model.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/services/playback_diagnostics.dart';
-import 'package:fladder/services/playback_reporting_scope.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/models/settings/subtitle_settings_model.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/providers/sleep_timer_provider.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
-import 'package:fladder/util/poster_defaults.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
-import 'package:fladder/wrappers/players/base_player.dart';
-import 'package:fladder/wrappers/players/player_states.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/video_stream_model.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/services/playback_diagnostics.dart';
+import 'package:jms/services/playback_reporting_scope.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/models/settings/subtitle_settings_model.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/providers/sleep_timer_provider.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/wrappers/players/base_player.dart';
+import 'package:jms/wrappers/players/player_states.dart';
 
 class _Notifier extends VideoPlayerNotifier {
   _Notifier(super.ref, MediaControlsWrapper wrapper) {

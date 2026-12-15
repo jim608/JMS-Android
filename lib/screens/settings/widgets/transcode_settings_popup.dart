@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/models/syncing/transcode_download_model.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/util/bitrate_helper.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/models/syncing/transcode_download_model.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/util/bitrate_helper.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 Future<void> showTranscodeSettingsPopup({
   required BuildContext context,

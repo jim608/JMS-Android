@@ -4,19 +4,19 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/providers/control_panel/control_livetv_provider.dart';
-import 'package:fladder/screens/control_panel/control_livetv/listing_provider_card.dart';
-import 'package:fladder/screens/control_panel/control_livetv/listing_provider_edit_dialog.dart';
-import 'package:fladder/screens/control_panel/control_livetv/refresh_guide_button.dart';
-import 'package:fladder/screens/control_panel/control_livetv/tuner_host_card.dart';
-import 'package:fladder/screens/control_panel/control_livetv/tuner_host_edit_dialog.dart';
-import 'package:fladder/screens/control_panel/widgets/control_panel_card.dart';
-import 'package:fladder/screens/settings/settings_scaffold.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/control_panel/control_livetv_provider.dart';
+import 'package:jms/screens/control_panel/control_livetv/listing_provider_card.dart';
+import 'package:jms/screens/control_panel/control_livetv/listing_provider_edit_dialog.dart';
+import 'package:jms/screens/control_panel/control_livetv/refresh_guide_button.dart';
+import 'package:jms/screens/control_panel/control_livetv/tuner_host_card.dart';
+import 'package:jms/screens/control_panel/control_livetv/tuner_host_edit_dialog.dart';
+import 'package:jms/screens/control_panel/widgets/control_panel_card.dart';
+import 'package:jms/screens/settings/settings_scaffold.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 @RoutePage()
 class ControlLiveTvPage extends ConsumerWidget {
@@ -102,7 +102,7 @@ class ControlLiveTvPage extends ConsumerWidget {
     );
 
     if (result != null && context.mounted) {
-      final response = await FladderSnack.showResponse<TunerHostInfo>(
+      final response = await JmsSnack.showResponse<TunerHostInfo>(
         ref.read(controlLiveTvProvider.notifier).addTunerHost(result),
         successTitle: context.localized.tunerHostAddedSuccessfully,
         errorTitle: (err) => context.localized.failedToAddTunerHost(err),
@@ -120,7 +120,7 @@ class ControlLiveTvPage extends ConsumerWidget {
     );
 
     if (result != null && context.mounted) {
-      final response = await FladderSnack.showResponse<TunerHostInfo>(
+      final response = await JmsSnack.showResponse<TunerHostInfo>(
         ref.read(controlLiveTvProvider.notifier).updateTunerHost(tunerHost, result),
         successTitle: context.localized.tunerHostUpdatedSuccessfully,
         errorTitle: (err) => context.localized.failedToUpdateTunerHost(err),
@@ -151,7 +151,7 @@ class ControlLiveTvPage extends ConsumerWidget {
     );
 
     if (confirmed == true && tunerHost.id != null && context.mounted) {
-      final response = await FladderSnack.showResponse<dynamic>(
+      final response = await JmsSnack.showResponse<dynamic>(
         ref.read(controlLiveTvProvider.notifier).deleteTunerHost(tunerHost.id!),
         successTitle: context.localized.tunerHostDeletedSuccessfully,
         errorTitle: (err) => context.localized.failedToDeleteTunerHost(err),
@@ -170,7 +170,7 @@ class ControlLiveTvPage extends ConsumerWidget {
     );
 
     if (result != null && context.mounted) {
-      final response = await FladderSnack.showResponse<ListingsProviderInfo>(
+      final response = await JmsSnack.showResponse<ListingsProviderInfo>(
         ref.read(controlLiveTvProvider.notifier).updateListingProvider(provider, result),
         successTitle: context.localized.epgProviderUpdatedSuccessfully,
         errorTitle: (err) => context.localized.failedToUpdateEpgProvider(err),
@@ -201,7 +201,7 @@ class ControlLiveTvPage extends ConsumerWidget {
     );
 
     if (confirmed == true && provider.id != null && context.mounted) {
-      final response = await FladderSnack.showResponse<dynamic>(
+      final response = await JmsSnack.showResponse<dynamic>(
         ref.read(controlLiveTvProvider.notifier).deleteListingProvider(provider.id!),
         successTitle: context.localized.epgProviderDeletedSuccessfully,
         errorTitle: (err) => context.localized.failedToDeleteEpgProvider(err),

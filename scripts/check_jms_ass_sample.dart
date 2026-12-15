@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fladder/util/subtitle_delivery.dart';
+import 'package:jms/util/subtitle_delivery.dart';
 
 Future<void> main(List<String> arguments) async {
   final path = arguments.single;

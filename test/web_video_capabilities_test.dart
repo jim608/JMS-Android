@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/profiles/web_profile.dart';
-import 'package:fladder/util/web_video_capabilities.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/profiles/web_profile.dart';
+import 'package:jms/util/web_video_capabilities.dart';
 
 void main() {
   test('unverified browser output advertises SDR for each HDR-capable codec',

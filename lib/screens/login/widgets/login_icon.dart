@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/screens/shared/flat_button.dart';
-import 'package:fladder/screens/shared/user_icon.dart';
-import 'package:fladder/util/list_padding.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/screens/shared/flat_button.dart';
+import 'package:jms/screens/shared/user_icon.dart';
+import 'package:jms/util/list_padding.dart';
 
 class LoginIcon extends ConsumerWidget {
   final AccountModel user;

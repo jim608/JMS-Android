@@ -6,14 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/video_player/components/subtitle_offset_dialog.dart';
-import 'package:fladder/util/input_handler.dart';
-import 'package:fladder/util/subtitle_offset.dart';
-import 'package:fladder/util/subtitle_offset_preference.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/subtitle_offset_dialog.dart';
+import 'package:jms/util/input_handler.dart';
+import 'package:jms/util/subtitle_offset.dart';
+import 'package:jms/util/subtitle_offset_preference.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 Future<void> _pumpControls(
   WidgetTester tester,

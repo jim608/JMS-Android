@@ -6,17 +6,17 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_search_provider.dart';
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/custom_cache_manager.dart';
-import 'package:fladder/util/debouncer.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/widgets/shared/adaptive_range_input.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_search_provider.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/custom_cache_manager.dart';
+import 'package:jms/util/debouncer.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/widgets/shared/adaptive_range_input.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
 
 String yearLabel(BuildContext context, (int? minYear, int? maxYear) yearRange) {
   final minYear = yearRange.$1;

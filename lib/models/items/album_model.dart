@@ -3,15 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/artist_model.dart';
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/overview_model.dart';
-import 'package:fladder/screens/details_screens/album_detail_screen.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/artist_model.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/overview_model.dart';
+import 'package:jms/screens/details_screens/album_detail_screen.dart';
 
 part 'album_model.mapper.dart';
 

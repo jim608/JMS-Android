@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:collection/collection.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/util/localization_helper.dart';
 
 enum MetadataRefresh {
   defaultRefresh(MetadataRefreshMode.$default),

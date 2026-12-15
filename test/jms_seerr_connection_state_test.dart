@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/screens/seerr/seerr_link_panel.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/seerr/seerr_link_panel.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

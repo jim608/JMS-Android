@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/util/localization_helper.dart';
 
 /// A detail page must remain usable before any item data is available.
 class DetailLoadState extends StatelessWidget {

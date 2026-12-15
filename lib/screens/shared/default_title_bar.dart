@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fladder/util/brand.dart';
+import 'package:jms/util/brand.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' hide ConnectionState;
@@ -8,10 +8,10 @@ import 'package:material_ui/material_ui.dart' hide ConnectionState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
-import 'package:fladder/widgets/shared/status_banners.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/widgets/full_screen_helpers/full_screen_wrapper.dart';
+import 'package:jms/widgets/shared/status_banners.dart';
 
 class DefaultTitleBar extends ConsumerStatefulWidget {
   final String? label;

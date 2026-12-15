@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:fladder/util/build_info.dart';
+import 'package:jms/util/build_info.dart';
 
 enum PlaybackStage {
   attempt,

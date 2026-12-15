@@ -1,9 +1,9 @@
 import 'package:chopper/chopper.dart';
-import 'package:fladder/models/search_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/models/search_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 

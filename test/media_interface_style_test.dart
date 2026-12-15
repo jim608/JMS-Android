@@ -4,19 +4,19 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:transparent_image/transparent_image.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as jelly;
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/screens/shared/media/components/media_header.dart';
-import 'package:fladder/screens/shared/media/components/media_play_button.dart';
-import 'package:fladder/screens/shared/media/poster_widget.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
-import 'package:fladder/util/poster_defaults.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/clickable_text.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jelly;
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/screens/shared/media/components/media_header.dart';
+import 'package:jms/screens/shared/media/components/media_play_button.dart';
+import 'package:jms/screens/shared/media/poster_widget.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/clickable_text.dart';
 
 class _MemoryLogo extends ImageData {
   @override

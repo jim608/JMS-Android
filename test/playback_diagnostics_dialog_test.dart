@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/screens/shared/playback_diagnostics_dialog.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/screens/shared/playback_diagnostics_dialog.dart';
 
 class _Picker extends FilePickerPlatform {
   Uri? result;

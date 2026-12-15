@@ -7,14 +7,14 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/util/build_info.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/playback_diagnostics.dart';
-import 'package:fladder/widgets/shared/ambient_blur.dart';
-import 'package:fladder/widgets/shared/ambient_controls.dart';
-import 'package:fladder/widgets/shared/ambient_sample_preview.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/util/build_info.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/playback_diagnostics.dart';
+import 'package:jms/widgets/shared/ambient_blur.dart';
+import 'package:jms/widgets/shared/ambient_controls.dart';
+import 'package:jms/widgets/shared/ambient_sample_preview.dart';
 
 final playbackDiagnosticsVisibleProvider =
     StateProvider.autoDispose<bool>((ref) => false);

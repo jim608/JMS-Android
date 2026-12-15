@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:chopper/chopper.dart' show Response;
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as enums;
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' as enums;
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
 
 import 'remote_control_models.dart';
 import 'remote_control_protocol.dart';

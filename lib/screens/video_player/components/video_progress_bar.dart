@@ -5,16 +5,16 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/chapters_model.dart';
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/util/duration_extensions.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/string_extensions.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
-import 'package:fladder/widgets/gapped_container_shape.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
-import 'package:fladder/widgets/shared/trick_play_image.dart';
+import 'package:jms/models/items/chapters_model.dart';
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/util/duration_extensions.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/string_extensions.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/widgets/gapped_container_shape.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
+import 'package:jms/widgets/shared/trick_play_image.dart';
 
 class VideoProgressBar extends ConsumerStatefulWidget {
   final VoidCallback timerReset;
@@ -177,7 +177,7 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
                   },
                   child: Opacity(
                     opacity: widget.buffering ? 0 : 1.0,
-                    child: FladderSlider(
+                    child: JmsSlider(
                       min: 0.0,
                       max: widget.duration.inMilliseconds.toDouble(),
                       animation: Duration.zero,

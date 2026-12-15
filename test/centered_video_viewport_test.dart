@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fladder/screens/video_player/components/centered_video_viewport.dart';
+import 'package:jms/screens/video_player/components/centered_video_viewport.dart';
 
 void main() {
   testWidgets(

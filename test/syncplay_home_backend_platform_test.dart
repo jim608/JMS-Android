@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/models/settings/arguments_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/profiles/default_profile.dart';
-import 'package:fladder/profiles/web_profile.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
-import 'package:fladder/wrappers/players/lib_mdk.dart'
-    if (dart.library.html) 'package:fladder/stubs/web/lib_mdk_web.dart';
+import 'package:jms/models/settings/arguments_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/profiles/default_profile.dart';
+import 'package:jms/profiles/web_profile.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/wrappers/players/lib_mdk.dart'
+    if (dart.library.html) 'package:jms/stubs/web/lib_mdk_web.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

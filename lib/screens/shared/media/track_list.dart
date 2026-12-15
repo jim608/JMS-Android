@@ -5,19 +5,19 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/providers/sync/sync_provider_helpers.dart';
-import 'package:fladder/screens/syncing/sync_button.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/duration_extensions.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/clickable_text.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/providers/sync/sync_provider_helpers.dart';
+import 'package:jms/screens/syncing/sync_button.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/duration_extensions.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/clickable_text.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
 typedef TrackTapCallback = void Function(AudioModel track);
 typedef TrackArtistTapCallback = void Function(AudioModel track);
@@ -521,7 +521,7 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                                       border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
                                     ),
                                     clipBehavior: Clip.hardEdge,
-                                    child: FladderImage(
+                                    child: JmsImage(
                                       image: widget.track.images?.primary,
                                       fit: BoxFit.cover,
                                     ),

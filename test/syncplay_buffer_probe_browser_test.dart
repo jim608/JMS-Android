@@ -4,7 +4,7 @@ library;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:fladder/util/web_syncplay_buffer_probe_web.dart';
+import 'package:jms/util/web_syncplay_buffer_probe_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' as mpv;
 import 'package:web/web.dart' as web;

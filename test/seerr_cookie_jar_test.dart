@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fladder/seerr/seerr_cookie_jar.dart';
+import 'package:jms/seerr/seerr_cookie_jar.dart';
 
 void main() {
   final login = Uri.parse('https://jellyseerr.jms.example.invalid/api/v1/auth/jellyfin');

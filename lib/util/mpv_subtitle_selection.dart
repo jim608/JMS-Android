@@ -1,4 +1,4 @@
-import 'package:fladder/util/mpv_subtitle_route.dart';
+import 'package:jms/util/mpv_subtitle_route.dart';
 
 bool useExternalSubtitleSource({
   required bool isExternal,

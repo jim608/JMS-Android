@@ -1,13 +1,13 @@
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart'
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart'
     hide SyncPlayQueueItem;
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/playback/direct_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/transcode_playback_model.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/services/syncplay/syncplay_player.dart';
-import 'package:fladder/util/mpv_hdr_tonemap.dart';
-import 'package:fladder/l10n/generated/app_localizations.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/playback/direct_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/transcode_playback_model.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/syncplay/syncplay_player.dart';
+import 'package:jms/util/mpv_hdr_tonemap.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,8 +1,8 @@
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
-import 'package:fladder/util/poster_defaults.dart';
-import 'package:fladder/widgets/shared/focus_row.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/widgets/shared/focus_row.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';

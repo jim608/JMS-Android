@@ -9,14 +9,14 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
 
-import 'package:fladder/models/items/chapters_model.dart';
-import 'package:fladder/models/settings/key_combinations.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/segment_skip_provider.dart';
-import 'package:fladder/providers/syncplay_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/util/ambient_interval.dart';
+import 'package:jms/models/items/chapters_model.dart';
+import 'package:jms/models/settings/key_combinations.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/segment_skip_provider.dart';
+import 'package:jms/providers/syncplay_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/util/ambient_interval.dart';
 
 final videoPlayerSettingsProvider =
     StateNotifierProvider<VideoPlayerSettingsProviderNotifier, VideoPlayerSettingsModel>((ref) {

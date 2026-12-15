@@ -6,18 +6,18 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart'
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart'
     show UserPolicy;
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/providers/remote_control_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/services/remote_control/remote_control_models.dart';
-import 'package:fladder/services/remote_control/remote_receiver.dart';
-import 'package:fladder/util/application_info.dart';
-import 'package:fladder/widgets/shared/remote_control_entry.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/providers/remote_control_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/remote_control/remote_control_models.dart';
+import 'package:jms/services/remote_control/remote_receiver.dart';
+import 'package:jms/util/application_info.dart';
+import 'package:jms/widgets/shared/remote_control_entry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

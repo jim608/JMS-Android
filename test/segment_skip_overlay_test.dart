@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/screens/video_player/components/player_controller_navigation.dart';
-import 'package:fladder/screens/video_player/components/segment_skip_overlay.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/screens/video_player/components/player_controller_navigation.dart';
+import 'package:jms/screens/video_player/components/segment_skip_overlay.dart';
 
 class _CardHarness extends StatefulWidget {
   const _CardHarness({this.showInitially = true, this.authorized = true, this.group = false});

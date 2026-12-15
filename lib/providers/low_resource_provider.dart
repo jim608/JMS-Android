@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
 
 final lowResourceModeProvider = Provider<bool>((ref) {
   final lowResourceDevice = ref.watch(argumentsStateProvider.select((value) => value.lowResourceDevice));

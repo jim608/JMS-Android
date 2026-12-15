@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:fladder/util/brand.dart';
+import 'package:jms/util/brand.dart';
 
 /// The running ref doesn't establish a remote. In particular, older standalone
 /// prerelease bundles also used the stable branch.

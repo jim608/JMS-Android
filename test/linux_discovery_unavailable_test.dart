@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/providers/discovery_provider.dart';
-import 'package:fladder/services/local_network_permission.dart';
+import 'package:jms/providers/discovery_provider.dart';
+import 'package:jms/services/local_network_permission.dart';
 
 class _SyntheticSocket extends Fake implements RawDatagramSocket {
   final events = StreamController<RawSocketEvent>();

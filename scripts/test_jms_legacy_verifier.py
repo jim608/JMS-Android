@@ -12,10 +12,12 @@ class LegacyVerifierTests(unittest.TestCase):
     def test_preserves_bytes_and_isolates_package_resolution(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
+            (root / 'scripts').mkdir()
+            (root / 'scripts/check_jms_legacy_feed.dart').write_bytes(b"import 'package:jms/util/brand.dart';")
             (root / '.dart_tool').mkdir()
             (root / '.dart_tool/package_config.json').write_text(json.dumps({
                 'configVersion': 2, 'packages': [
-                    {'name': 'fladder', 'rootUri': '../', 'packageUri': 'lib/'},
+                    {'name': 'jms', 'rootUri': '../', 'packageUri': 'lib/'},
                     {'name': 'http', 'rootUri': '../../http/', 'packageUri': 'lib/'},
                 ]}))
             release = root / 'artifacts/releases/fixture-build'
@@ -31,6 +33,10 @@ class LegacyVerifierTests(unittest.TestCase):
             target = prepare_legacy_verifier(root, baseline)
             config = json.loads(target.read_text())
             self.assertEqual(target.parent.as_uri() + '/', config['packages'][0]['rootUri'])
+            self.assertEqual('fladder', config['packages'][0]['name'])
+            self.assertEqual((target.parent / 'check_jms_legacy_feed.dart').read_bytes(),
+                             b"import 'package:fladder/util/brand.dart';")
+            self.assertIn(b'package:jms/', (root / 'scripts/check_jms_legacy_feed.dart').read_bytes())
             self.assertTrue(config['packages'][1]['rootUri'].startswith('file:'))
             for entry in inputs:
                 self.assertEqual(entry['sha256'], hashlib.sha256((target.parent / entry['path']).read_bytes()).hexdigest())

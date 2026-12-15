@@ -2,17 +2,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/jms_entry_provider.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_service_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_diagnostic.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
-import 'package:fladder/util/fladder_config.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/jms_entry_provider.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_service_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_diagnostic.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
+import 'package:jms/util/jms_config.dart';
 
 final seerrJellyfinLinkFactoryProvider =
     Provider<JellyfinOpenApi Function(AccountModel, {bool anonymous})>((ref) =>
@@ -294,7 +294,7 @@ class SeerrLink extends StateNotifier<String> {
         final entry = ref.read(jmsEntrySettingsProvider).forAccount(account);
         final paired = entry != null
             ? entry.config.seerrBaseUrl == serviceUrl
-            : FladderConfig.baseUrl == account.credentials.url && FladderConfig.seerrBaseUrl == serviceUrl;
+            : JmsConfig.baseUrl == account.credentials.url && JmsConfig.seerrBaseUrl == serviceUrl;
         if (!paired || media.scheme != 'https' || media.origin != meUri.origin) {
           throw const SeerrFailure('binding_unverified');
         }

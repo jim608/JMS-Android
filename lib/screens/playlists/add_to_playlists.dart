@@ -4,15 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/providers/playlist_provider.dart';
-import 'package:fladder/screens/shared/adaptive_dialog.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/alert_content.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/playlist_provider.dart';
+import 'package:jms/screens/shared/adaptive_dialog.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/alert_content.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
 Future<void> addItemToPlaylist(BuildContext context, List<ItemBaseModel> item) {
   return showDialogAdaptive(context: context, builder: (context) => AddToPlaylist(items: item));
@@ -83,7 +83,7 @@ class _AddToPlaylistState extends ConsumerState<AddToPlaylist> {
                                 name: controller.text,
                               );
                           if (context.mounted) {
-                            FladderSnack.show(
+                            JmsSnack.show(
                                 response.isSuccessful
                                     ? context.localized.addedToPlaylist(controller.text)
                                     : '${context.localized.somethingWentWrong} - (${response.statusCode}) - ${response.base.reasonPhrase}',
@@ -111,7 +111,7 @@ class _AddToPlaylistState extends ConsumerState<AddToPlaylist> {
                           if (containsItem) {
                             final response = await ref.read(provider.notifier).removeFromPlaylist(playlist: e.key);
                             if (context.mounted) {
-                              FladderSnack.show(
+                              JmsSnack.show(
                                   response.isSuccessful
                                       ? context.localized.removedFromPlaylist(e.key.name)
                                       : '${context.localized.somethingWentWrong} - (${response.statusCode}) - ${response.base.reasonPhrase}',
@@ -120,7 +120,7 @@ class _AddToPlaylistState extends ConsumerState<AddToPlaylist> {
                           } else {
                             final response = await ref.read(provider.notifier).addToPlaylist(playlist: e.key);
                             if (context.mounted) {
-                              FladderSnack.show(
+                              JmsSnack.show(
                                   response.isSuccessful
                                       ? context.localized.addedToPlaylist(controller.text)
                                       : '${context.localized.somethingWentWrong} - (${response.statusCode}) - ${response.base.reasonPhrase}',
@@ -156,7 +156,7 @@ class _AddToPlaylistState extends ConsumerState<AddToPlaylist> {
                                         final response =
                                             await ref.read(provider.notifier).removeFromPlaylist(playlist: e.key);
                                         if (context.mounted) {
-                                          FladderSnack.show(
+                                          JmsSnack.show(
                                               response.isSuccessful
                                                   ? context.localized.removedFromPlaylist(e.key.name)
                                                   : '${context.localized.somethingWentWrong} - (${response.statusCode}) - ${response.base.reasonPhrase}',
@@ -166,7 +166,7 @@ class _AddToPlaylistState extends ConsumerState<AddToPlaylist> {
                                         final response =
                                             await ref.read(provider.notifier).addToPlaylist(playlist: e.key);
                                         if (context.mounted) {
-                                          FladderSnack.show(
+                                          JmsSnack.show(
                                               response.isSuccessful
                                                   ? context.localized.addedToPlaylist(controller.text)
                                                   : '${context.localized.somethingWentWrong} - (${response.statusCode}) - ${response.base.reasonPhrase}',

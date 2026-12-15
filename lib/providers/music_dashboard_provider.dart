@@ -4,19 +4,19 @@ import 'package:chopper/chopper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/models/home_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/playlist_model.dart';
-import 'package:fladder/models/library_filters_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/dashboard_filters_mixin.dart';
-import 'package:fladder/providers/jellyfin_websocket_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/views_provider.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/models/home_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/playlist_model.dart';
+import 'package:jms/models/library_filters_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/dashboard_filters_mixin.dart';
+import 'package:jms/providers/jellyfin_websocket_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/views_provider.dart';
 
 final musicDashboardProvider = StateNotifierProvider<MusicDashboardNotifier, MusicDashboardModel>((ref) {
   return MusicDashboardNotifier(ref);

@@ -1,5 +1,5 @@
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/profiles/web_profile.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/profiles/web_profile.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

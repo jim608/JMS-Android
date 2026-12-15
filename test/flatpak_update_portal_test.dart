@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/services/flatpak_update_portal.dart';
-import 'package:fladder/services/flatpak_update_portal_dbus.dart'
+import 'package:jms/services/flatpak_update_portal.dart';
+import 'package:jms/services/flatpak_update_portal_dbus.dart'
     show decodeFlatpakPortalDbusSignal;
 
 const _monitorPath = '/org/freedesktop/portal/Flatpak/update_monitor/1_2/test';

@@ -6,48 +6,48 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:share_plus/share_plus.dart';
 
-import 'package:fladder/models/book_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/album_model.dart';
-import 'package:fladder/models/items/artist_model.dart';
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/items/series_model.dart';
-import 'package:fladder/models/playback/playback_queue_source.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/audio_lyrics_provider.dart';
-import 'package:fladder/providers/dashboard_provider.dart';
-import 'package:fladder/providers/music_dashboard_provider.dart';
-import 'package:fladder/providers/pending_items_provider.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/collections/add_to_collection.dart';
-import 'package:fladder/screens/details_screens/tracks_detail_screen.dart';
-import 'package:fladder/screens/metadata/edit_item.dart';
-import 'package:fladder/screens/metadata/identifty_screen.dart';
-import 'package:fladder/screens/metadata/info_screen.dart';
-import 'package:fladder/screens/metadata/refresh_metadata.dart';
-import 'package:fladder/screens/playlists/add_to_playlists.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/syncing/sync_button.dart';
-import 'package:fladder/screens/syncing/sync_item_details.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/screens/seerr/seerr_report_dialog.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/src/wallpaper_api.g.dart';
-import 'package:fladder/util/clipboard_helper.dart';
-import 'package:fladder/util/custom_cache_manager.dart';
-import 'package:fladder/util/file_downloader.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/widgets/pop_up/delete_file.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/models/book_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/album_model.dart';
+import 'package:jms/models/items/artist_model.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/items/series_model.dart';
+import 'package:jms/models/playback/playback_queue_source.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/audio_lyrics_provider.dart';
+import 'package:jms/providers/dashboard_provider.dart';
+import 'package:jms/providers/music_dashboard_provider.dart';
+import 'package:jms/providers/pending_items_provider.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/collections/add_to_collection.dart';
+import 'package:jms/screens/details_screens/tracks_detail_screen.dart';
+import 'package:jms/screens/metadata/edit_item.dart';
+import 'package:jms/screens/metadata/identifty_screen.dart';
+import 'package:jms/screens/metadata/info_screen.dart';
+import 'package:jms/screens/metadata/refresh_metadata.dart';
+import 'package:jms/screens/playlists/add_to_playlists.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/syncing/sync_button.dart';
+import 'package:jms/screens/syncing/sync_item_details.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/screens/seerr/seerr_report_dialog.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/src/wallpaper_api.g.dart';
+import 'package:jms/util/clipboard_helper.dart';
+import 'package:jms/util/custom_cache_manager.dart';
+import 'package:jms/util/file_downloader.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/widgets/pop_up/delete_file.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 Future<T> _trackPending<T>(WidgetRef ref, String id, Future<T> Function() action) async {
   final pendingItems = ref.read(pendingItemsProvider.notifier)..add(id);
@@ -454,7 +454,7 @@ extension ItemBaseModelExtensions on ItemBaseModel {
             ),
           ),
           action: () async {
-            final response = await FladderSnack.showResponse(
+            final response = await JmsSnack.showResponse(
               showDeleteDialog(context, this, ref),
               successTitle: context.localized.deletedItem(name),
             );

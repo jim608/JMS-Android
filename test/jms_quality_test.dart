@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/search_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/search_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 class PendingSearch implements JellyService {
   int requests = 0;

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/discord_presence_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/providers/discord_presence_provider.dart';
+import 'package:jms/util/localization_helper.dart';
 
 enum _DiscordPresenceSetting { status, title, artwork }
 

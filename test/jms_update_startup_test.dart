@@ -4,8 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_controller.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_controller.dart';
 
 import 'jms_update_flow_test.dart' show FlowBridge, FlowChecker;
 

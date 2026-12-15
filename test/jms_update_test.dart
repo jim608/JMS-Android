@@ -6,10 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fladder/util/brand.dart';
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_controller.dart';
-import 'package:fladder/util/update_source.dart';
+import 'package:jms/util/brand.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_controller.dart';
+import 'package:jms/util/update_source.dart';
 
 const source = UpdateSource(owner: 'fixture-owner', repo: 'jms-fixture');
 const device = UpdateDevice('com.jim608.jms', 2005, 35, ['arm64-v8a']);

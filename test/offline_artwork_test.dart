@@ -4,9 +4,9 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/providers/sync/sync_provider_media.dart';
-import 'package:fladder/providers/sync_provider.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/providers/sync/sync_provider_media.dart';
+import 'package:jms/providers/sync_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

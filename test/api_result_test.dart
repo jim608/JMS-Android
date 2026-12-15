@@ -1,5 +1,5 @@
 import 'package:chopper/chopper.dart';
-import 'package:fladder/models/api_result.dart';
+import 'package:jms/models/api_result.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 

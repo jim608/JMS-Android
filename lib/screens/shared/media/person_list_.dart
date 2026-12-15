@@ -1,5 +1,5 @@
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/screens/details_screens/details_screens.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/screens/details_screens/details_screens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

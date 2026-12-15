@@ -15,44 +15,44 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/api_result.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/album_model.dart';
-import 'package:fladder/models/items/artist_model.dart';
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/items/playlist_model.dart';
-import 'package:fladder/models/items/season_model.dart';
-import 'package:fladder/models/items/series_model.dart';
-import 'package:fladder/models/items/trick_play_model.dart';
-import 'package:fladder/models/syncing/database_item.dart';
-import 'package:fladder/models/syncing/download_stream.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/models/syncing/sync_settings_model.dart';
-import 'package:fladder/models/syncing/transcode_download_model.dart';
-import 'package:fladder/models/syncing/transcode_music_download_model.dart';
-import 'package:fladder/models/video_stream_model.dart';
-import 'package:fladder/profiles/default_profile.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/sync/background_download_provider.dart';
-import 'package:fladder/providers/sync/sync_provider_media.dart';
-import 'package:fladder/providers/sync/sync_provider_overlay.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/util/duration_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/string_extensions.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/api_result.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/album_model.dart';
+import 'package:jms/models/items/artist_model.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/items/playlist_model.dart';
+import 'package:jms/models/items/season_model.dart';
+import 'package:jms/models/items/series_model.dart';
+import 'package:jms/models/items/trick_play_model.dart';
+import 'package:jms/models/syncing/database_item.dart';
+import 'package:jms/models/syncing/download_stream.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/models/syncing/sync_settings_model.dart';
+import 'package:jms/models/syncing/transcode_download_model.dart';
+import 'package:jms/models/syncing/transcode_music_download_model.dart';
+import 'package:jms/models/video_stream_model.dart';
+import 'package:jms/profiles/default_profile.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/sync/background_download_provider.dart';
+import 'package:jms/providers/sync/sync_provider_media.dart';
+import 'package:jms/providers/sync/sync_provider_overlay.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/util/duration_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/string_extensions.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 final syncProvider = StateNotifierProvider<SyncNotifier, SyncSettingsModel>((ref) => throw UnimplementedError());
 
@@ -390,14 +390,14 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
       if (saveDirectory == null) {
         final selectedDirectory = await pickSyncDirectory(dialogTitle: context.localized.syncSelectDownloadsFolder);
         if (selectedDirectory?.isEmpty == true && context.mounted) {
-          FladderSnack.show(context.localized.syncNoFolderSetup, context: context);
+          JmsSnack.show(context.localized.syncNoFolderSetup, context: context);
           return;
         }
         ref.read(clientSettingsProvider.notifier).setSyncPath(selectedDirectory);
       }
 
       if (context.mounted) {
-        FladderSnack.show(context.localized.syncAddItemForSyncing(item.detailedName(context.localized) ?? "Unknown"),
+        JmsSnack.show(context.localized.syncAddItemForSyncing(item.detailedName(context.localized) ?? "Unknown"),
             context: context);
       }
       final newSync = switch (item) {
@@ -414,7 +414,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
         _ => null
       };
       if (context.mounted) {
-        FladderSnack.show(
+        JmsSnack.show(
             newSync != null
                 ? context.localized.startedSyncingItem(item.detailedName(context.localized) ?? "Unknown")
                 : context.localized.unableToSyncItem(item.detailedName(context.localized) ?? "Unknown"),
@@ -425,7 +425,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     } catch (e) {
       log('Error adding sync item: ${e.toString()}');
       if (context?.mounted == true) {
-        FladderSnack.show(context!.localized.somethingWentWrong, context: context);
+        JmsSnack.show(context!.localized.somethingWentWrong, context: context);
       }
     }
   }
@@ -467,7 +467,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     } catch (e) {
       log('Error deleting synced item ${e.toString()}');
       state = state.copyWith(items: state.items.map((e) => e.copyWith(markedForDelete: false)).toList());
-      FladderSnack.show(context.localized.syncRemoveUnableToDeleteItem, context: context);
+      JmsSnack.show(context.localized.syncRemoveUnableToDeleteItem, context: context);
       return false;
     }
   }
@@ -504,7 +504,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     } catch (e) {
       log('Error deleting synced playlist ${e.toString()}');
       state = state.copyWith(items: state.items.map((e) => e.copyWith(markedForDelete: false)).toList());
-      FladderSnack.show(context.localized.syncRemoveUnableToDeleteItem, context: context);
+      JmsSnack.show(context.localized.syncRemoveUnableToDeleteItem, context: context);
       return false;
     }
   }
@@ -765,7 +765,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
             : ref.read(videoProfileProvider))
         : (effectiveTranscodeModel.enabled ? effectiveTranscodeModel.deviceProfile : ref.read(videoProfileProvider));
 
-    final playbackResponse = await FladderSnack.showResponse(
+    final playbackResponse = await JmsSnack.showResponse(
       api
           .itemsItemIdPlaybackInfoPost(
             itemId: syncItem.id,

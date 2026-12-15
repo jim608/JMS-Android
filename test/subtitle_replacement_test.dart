@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:fladder/util/subtitle_replacement.dart';
-import 'package:fladder/util/subtitle_selection_failure.dart';
-import 'package:fladder/util/subtitle_timeline.dart';
+import 'package:jms/util/subtitle_replacement.dart';
+import 'package:jms/util/subtitle_selection_failure.dart';
+import 'package:jms/util/subtitle_timeline.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Track {

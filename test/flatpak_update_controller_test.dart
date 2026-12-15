@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/services/flatpak_update_portal.dart';
-import 'package:fladder/util/flatpak_update_capability.dart';
-import 'package:fladder/util/flatpak_update_controller.dart';
+import 'package:jms/services/flatpak_update_portal.dart';
+import 'package:jms/util/flatpak_update_capability.dart';
+import 'package:jms/util/flatpak_update_controller.dart';
 
 FlatpakPortalUpdate _snapshot({String remote = 'b', String local = 'a'}) =>
     FlatpakPortalUpdate(

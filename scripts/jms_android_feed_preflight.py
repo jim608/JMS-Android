@@ -284,8 +284,16 @@ def checker_tool_bindings(root, packages, harness):
                 'publicationPolicy': sha256(policy_path), 'baselineBuildRecord': sha256(record_path)}
     for verifier, config_path in packages.items():
         config = json_bytes(config_path.read_bytes())
-        matches = [p for p in config['packages'] if p.get('name') == 'fladder']
-        require(len(matches) == 1, 'Exactly one checker package binding required')
+        expected_package = 'jms' if verifier == 'current' else 'fladder'
+        matches = [p for p in config['packages'] if p.get('name') in ('jms', 'fladder')]
+        require(len(matches) == 1 and matches[0]['name'] == expected_package,
+                'Exactly one checker package binding required')
+        if verifier != 'current':
+            legacy_harness = config_path.parent / harness.name
+            require(legacy_harness.is_file() and not legacy_harness.is_symlink()
+                    and legacy_harness.read_bytes() == harness.read_bytes().replace(b'package:jms/', b'package:fladder/'),
+                    'Legacy harness differs from the current feed check')
+            bindings['legacyHarness'] = sha256(legacy_harness)
         uri = urllib.parse.urlsplit(urllib.parse.urljoin(config_path.resolve().as_uri(), matches[0]['rootUri']))
         require(uri.scheme == 'file' and not uri.netloc and not uri.query and not uri.fragment,
                 'Checker package root must be a local file URI')
@@ -348,7 +356,8 @@ def preflight_android_feed(root, state, files, state_directory, execute, *, read
         for channel in ('stable', 'prerelease'):
             case = verifier + '-' + channel
             command = [root / '.jms-tools/flutter/bin/dart.bat', '--packages=' + str(package),
-                       'scripts/check_jms_legacy_feed.dart', '--history-fixture=' + str(fixture_path),
+                       str(package.parent / harness.name if verifier == 'legacy8' else harness),
+                       '--history-fixture=' + str(fixture_path),
                        '--' + channel, '--report-only']
             raw = execute(command, environment=environment, log=output / (case + '.log'), timeout=120)
             row = json_bytes(raw.strip())

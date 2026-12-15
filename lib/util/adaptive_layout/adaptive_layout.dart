@@ -5,24 +5,24 @@ import 'package:material_ui/material_ui.dart' hide ConnectionState;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/bootstrap/app_bootstrap.dart';
-import 'package:fladder/models/settings/home_settings_model.dart';
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/incognito_mode_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/screens/home_screen.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
-import 'package:fladder/util/debug_banner.dart';
-import 'package:fladder/util/input_detector.dart';
-import 'package:fladder/util/handheld_layout.dart';
-import 'package:fladder/util/handheld_session.dart';
-import 'package:fladder/util/jms_smooth_scroll.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/poster_defaults.dart';
-import 'package:fladder/util/resolution_checker.dart';
-import 'package:fladder/widgets/keyboard/slide_in_keyboard.dart';
+import 'package:jms/bootstrap/app_bootstrap.dart';
+import 'package:jms/models/settings/home_settings_model.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/screens/home_screen.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/debug_banner.dart';
+import 'package:jms/util/input_detector.dart';
+import 'package:jms/util/handheld_layout.dart';
+import 'package:jms/util/handheld_session.dart';
+import 'package:jms/util/jms_smooth_scroll.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/util/resolution_checker.dart';
+import 'package:jms/widgets/keyboard/slide_in_keyboard.dart';
 
 enum InputDevice {
   touch,

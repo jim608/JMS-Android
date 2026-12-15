@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:chopper/chopper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_diagnostic.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_diagnostic.dart';
 
 SeerrAssessment assess(String path, int status, Object body,
     {String contentType = 'application/json',

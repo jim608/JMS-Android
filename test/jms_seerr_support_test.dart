@@ -6,16 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_service_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/seerr/seerr_chopper_service.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_issue_models.dart';
-import 'package:fladder/seerr/seerr_json_converter.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
-import 'package:fladder/util/seerr_http_client.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_service_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/seerr/seerr_chopper_service.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_issue_models.dart';
+import 'package:jms/seerr/seerr_json_converter.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
+import 'package:jms/util/seerr_http_client.dart';
 import 'fixtures/seerr_test_scope.dart';
 
 void main() {

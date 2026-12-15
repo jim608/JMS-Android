@@ -2,31 +2,31 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chopper/chopper.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/login_screen_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/discovery_provider.dart';
-import 'package:fladder/providers/image_provider.dart';
-import 'package:fladder/providers/jms_entry_provider.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/screens/login/login_screen_credentials.dart';
-import 'package:fladder/screens/settings/widgets/jms_entry_config_tile.dart';
-import 'package:fladder/services/jms_entry_cache.dart';
-import 'package:fladder/services/jms_entry_discovery.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_config.dart';
-import 'package:fladder/util/jms_service_config.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/login_screen_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/auth_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/discovery_provider.dart';
+import 'package:jms/providers/image_provider.dart';
+import 'package:jms/providers/jms_entry_provider.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/login/login_screen_credentials.dart';
+import 'package:jms/screens/settings/widgets/jms_entry_config_tile.dart';
+import 'package:jms/services/jms_entry_cache.dart';
+import 'package:jms/services/jms_entry_discovery.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_config.dart';
+import 'package:jms/util/jms_service_config.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -365,14 +365,14 @@ void main() {
   String? originalSeerr;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    originalBaseUrl = FladderConfig.baseUrl;
-    originalSeerr = FladderConfig.seerrBaseUrl;
-    FladderConfig.baseUrl = null;
-    FladderConfig.seerrBaseUrl = null;
+    originalBaseUrl = JmsConfig.baseUrl;
+    originalSeerr = JmsConfig.seerrBaseUrl;
+    JmsConfig.baseUrl = null;
+    JmsConfig.seerrBaseUrl = null;
   });
   tearDown(() {
-    FladderConfig.baseUrl = originalBaseUrl;
-    FladderConfig.seerrBaseUrl = originalSeerr;
+    JmsConfig.baseUrl = originalBaseUrl;
+    JmsConfig.seerrBaseUrl = originalSeerr;
   });
 
   testWidgets('large text leaves room for the server address and auth link', (tester) async {
@@ -433,7 +433,7 @@ void main() {
   });
 
   testWidgets('hosted Web runtime base URL keeps credential login available', (tester) async {
-    FladderConfig.baseUrl = _mediaA;
+    JmsConfig.baseUrl = _mediaA;
     final fixture = await _fixture(hostedWeb: true);
     await fixture.auth.initModel();
     await _pumpLogin(tester, fixture);

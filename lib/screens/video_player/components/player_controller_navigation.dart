@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:fladder/util/input_handler.dart';
-import 'package:fladder/util/input_detector.dart';
+import 'package:jms/util/input_handler.dart';
+import 'package:jms/util/input_detector.dart';
 
 /// Keeps controller navigation separate from the user's playback hotkeys.
 ///

@@ -3,16 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/models/item_editing_model.dart';
-import 'package:fladder/providers/edit_item_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/shared/file_picker.dart';
-import 'package:fladder/util/custom_cache_manager.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/models/item_editing_model.dart';
+import 'package:jms/providers/edit_item_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/shared/file_picker.dart';
+import 'package:jms/util/custom_cache_manager.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class EditImageContent extends ConsumerStatefulWidget {
   final ImageType type;

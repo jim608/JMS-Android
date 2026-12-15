@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
 import 'fixtures/seerr_test_scope.dart';
 
 void main() {

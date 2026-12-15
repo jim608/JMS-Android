@@ -3,17 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/providers/edit_item_provider.dart';
-import 'package:fladder/screens/metadata/edit_screens/edit_fields.dart';
-import 'package:fladder/screens/metadata/edit_screens/edit_image_content.dart';
-import 'package:fladder/screens/shared/adaptive_dialog.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/edit_item_provider.dart';
+import 'package:jms/screens/metadata/edit_screens/edit_fields.dart';
+import 'package:jms/screens/metadata/edit_screens/edit_image_content.dart';
+import 'package:jms/screens/shared/adaptive_dialog.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
 
 enum MetaEditOptions {
   general,
@@ -175,7 +175,7 @@ class _EditDialogSwitcherState extends ConsumerState<EditDialogSwitcher> with Ti
                 onPressed: saving
                     ? null
                     : () async {
-                        final response = await FladderSnack.showResponse(
+                        final response = await JmsSnack.showResponse(
                           ref.read(editItemProvider.notifier).saveInformation(widgets.keys.toSet()),
                           successTitle: context.localized.metaDataSavedFor(
                             currentItem?.detailedName(context.localized) ?? currentItem?.name ?? "",

@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:intl/intl.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/util/localization_helper.dart';
 
 extension DayOfWeekLocalization on DayOfWeek {
   bool get isUnknown => this == DayOfWeek.swaggerGeneratedUnknown;

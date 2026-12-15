@@ -4,20 +4,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/incognito_mode_provider.dart';
-import 'package:fladder/providers/linux_impeller_provider.dart';
-import 'package:fladder/providers/low_resource_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
-import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
-import 'package:fladder/screens/settings/widgets/settings_message_box.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/option_dialogue.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/providers/linux_impeller_provider.dart';
+import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
+import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/screens/settings/widgets/settings_message_box.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/option_dialogue.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 String _handheldModeLabel(BuildContext context, HandheldModePreference value) => switch (value) {
       HandheldModePreference.auto => context.localized.jmsInterfaceModeAuto,

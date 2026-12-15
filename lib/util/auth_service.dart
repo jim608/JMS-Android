@@ -1,4 +1,4 @@
-import 'package:fladder/util/brand.dart';
+import 'package:jms/util/brand.dart';
 
 // ignore_for_file: depend_on_referenced_packages
 
@@ -10,8 +10,8 @@ import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:local_auth_darwin/local_auth_darwin.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class AuthService {
   static Future<bool> authenticateUser(

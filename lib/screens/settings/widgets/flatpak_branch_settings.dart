@@ -2,9 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:fladder/util/flatpak_update_capability.dart';
-import 'package:fladder/util/flatpak_update_controller.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/util/flatpak_update_capability.dart';
+import 'package:jms/util/flatpak_update_controller.dart';
+import 'package:jms/util/localization_helper.dart';
 
 /// The host controls installations. Only a new JMS process can observe a
 /// changed running branch, even when a .flatpakref opens successfully.

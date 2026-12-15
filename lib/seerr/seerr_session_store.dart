@@ -3,8 +3,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/seerr/seerr_cookie_jar.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/seerr/seerr_cookie_jar.dart';
 import 'package:intl/intl.dart';
 
 final seerrSessionStoreProvider = Provider((ref) => SeerrSessionStore());

@@ -1,9 +1,9 @@
 import 'package:async/async.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/service_provider.dart';
 
 part 'control_active_tasks_provider.g.dart';
 

@@ -5,19 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/playback/playback_queue_state.dart';
-import 'package:fladder/providers/rewatch_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/widgets/shared/rewatch_controls.dart';
-import 'package:fladder/src/video_player_helper.g.dart' show PlaybackState;
-import 'package:fladder/wrappers/players/native_player.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
+import 'package:jms/providers/rewatch_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/widgets/shared/rewatch_controls.dart';
+import 'package:jms/src/video_player_helper.g.dart' show PlaybackState;
+import 'package:jms/wrappers/players/native_player.dart';
 
 EpisodeModel _episode(
   int episode, {

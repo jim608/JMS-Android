@@ -1,4 +1,4 @@
-import 'package:fladder/util/app_diagnostics.dart' as diagnostics;
+import 'package:jms/util/app_diagnostics.dart' as diagnostics;
 
 /// Only public service addresses; never an authentication or global config store.
 final class JmsServiceConfig {

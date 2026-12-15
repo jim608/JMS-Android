@@ -4,7 +4,7 @@ import 'dart:developer';
 
 import 'package:auto_route/auto_route.dart' show DeepLink, PageRouteInfo;
 
-import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:jms/routes/auto_router.gr.dart';
 
 const String deepLinkScheme = 'jms';
 

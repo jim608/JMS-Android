@@ -3,17 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/playlist_model.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
-import 'package:fladder/util/sticky_header_text.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/playlist_model.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/util/sticky_header_text.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
 class MusicPlaylistRow extends ConsumerWidget {
   const MusicPlaylistRow({
@@ -145,7 +145,7 @@ class MusicPlaylistRow extends ConsumerWidget {
                               ],
                               child: ClipRRect(
                                 borderRadius: FladderTheme.smallShape.borderRadius,
-                                child: FladderImage(
+                                child: JmsImage(
                                   image: playlist.images?.primary,
                                   fit: BoxFit.cover,
                                 ),

@@ -4,28 +4,28 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/sync/sync_provider_helpers.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/screens/shared/adaptive_dialog.dart';
-import 'package:fladder/screens/shared/default_alert_dialog.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/media/poster_widget.dart';
-import 'package:fladder/screens/syncing/sync_child_item.dart';
-import 'package:fladder/screens/syncing/sync_widgets.dart';
-import 'package:fladder/screens/syncing/widgets/sync_file_button.dart';
-import 'package:fladder/screens/syncing/widgets/sync_item_poster.dart';
-import 'package:fladder/screens/syncing/widgets/sync_options_button.dart';
-import 'package:fladder/screens/syncing/widgets/sync_progress_builder.dart';
-import 'package:fladder/screens/syncing/widgets/sync_status_overlay.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/widgets/shared/alert_content.dart';
-import 'package:fladder/widgets/shared/icon_button_await.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/sync/sync_provider_helpers.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/screens/shared/adaptive_dialog.dart';
+import 'package:jms/screens/shared/default_alert_dialog.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/media/poster_widget.dart';
+import 'package:jms/screens/syncing/sync_child_item.dart';
+import 'package:jms/screens/syncing/sync_widgets.dart';
+import 'package:jms/screens/syncing/widgets/sync_file_button.dart';
+import 'package:jms/screens/syncing/widgets/sync_item_poster.dart';
+import 'package:jms/screens/syncing/widgets/sync_options_button.dart';
+import 'package:jms/screens/syncing/widgets/sync_progress_builder.dart';
+import 'package:jms/screens/syncing/widgets/sync_status_overlay.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/widgets/shared/alert_content.dart';
+import 'package:jms/widgets/shared/icon_button_await.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 Future<void> showSyncItemDetails(
   BuildContext context,
@@ -80,7 +80,7 @@ class _SyncItemDetailsState extends ConsumerState<SyncItemDetails> {
           ref.invalidate(syncedNestedChildrenProvider);
         } catch (_) {
           if (!mounted || _selectedItem.id != syncedItem.id) return;
-          FladderSnack.show(context.localized.unableToSyncItem(baseItem?.name ?? syncedItem.id), context: context);
+          JmsSnack.show(context.localized.unableToSyncItem(baseItem?.name ?? syncedItem.id), context: context);
         }
       },
       child: (context) => Padding(

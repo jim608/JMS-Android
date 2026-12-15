@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/sync/background_download_provider.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/sync/background_download_provider.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 
 class _DownloadPaths extends PathProviderPlatform {
   _DownloadPaths(this.directory);

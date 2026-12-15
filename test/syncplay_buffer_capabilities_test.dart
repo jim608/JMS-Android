@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:fladder/util/mpv_syncplay_buffer.dart';
-import 'package:fladder/util/web_syncplay_buffer.dart';
+import 'package:jms/util/mpv_syncplay_buffer.dart';
+import 'package:jms/util/web_syncplay_buffer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

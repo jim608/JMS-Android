@@ -3,15 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/position_provider.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/position_provider.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class MediaPlayButton extends ConsumerWidget {
   final ItemBaseModel? item;

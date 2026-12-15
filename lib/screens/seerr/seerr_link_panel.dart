@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fladder/providers/jms_entry_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/screens/settings/widgets/seerr_connection_dialog.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/util/fladder_config.dart';
+import 'package:jms/providers/jms_entry_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/screens/settings/widgets/seerr_connection_dialog.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/util/jms_config.dart';
 
 Future<void> openSeerrAccountLink(BuildContext context, WidgetRef ref) async {
   final account = ref.read(userProvider);
@@ -17,7 +17,7 @@ Future<void> openSeerrAccountLink(BuildContext context, WidgetRef ref) async {
   final entrySettings = JmsEntrySettings(ref.read(sharedPreferencesProvider));
   final source = entrySettings
       .effectiveSeerrCredentials(account,
-          configuredSource: FladderConfig.seerrBaseUrl)
+          configuredSource: JmsConfig.seerrBaseUrl)
       .serverUrl;
   bool sameScopeAndSource() {
     final current = ref.read(userProvider);
@@ -26,7 +26,7 @@ Future<void> openSeerrAccountLink(BuildContext context, WidgetRef ref) async {
         current.credentials.url == account.credentials.url &&
         entrySettings
                 .effectiveSeerrCredentials(current,
-                    configuredSource: FladderConfig.seerrBaseUrl)
+                    configuredSource: JmsConfig.seerrBaseUrl)
                 .serverUrl ==
             source;
   }

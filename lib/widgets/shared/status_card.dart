@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/theme.dart';
+import 'package:jms/theme.dart';
 
 class StatusCard extends ConsumerWidget {
   final Color? color;

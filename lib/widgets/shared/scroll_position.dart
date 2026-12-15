@@ -1,4 +1,4 @@
-import 'package:fladder/util/jms_smooth_scroll.dart';
+import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

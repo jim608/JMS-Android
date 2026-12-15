@@ -4,9 +4,9 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/models/syncing/download_stream.dart';
-import 'package:fladder/providers/sync/background_download_provider.dart';
-import 'package:fladder/providers/sync_provider.dart';
+import 'package:jms/models/syncing/download_stream.dart';
+import 'package:jms/providers/sync/background_download_provider.dart';
+import 'package:jms/providers/sync_provider.dart';
 
 class _Backend extends Fake implements FileDownloader {
   Future<bool> Function(Task) accept = (_) async => true;

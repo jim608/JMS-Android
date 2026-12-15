@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
-import 'package:fladder/screens/shared/media/episode_posters.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/sticky_header_text.dart';
-import 'package:fladder/util/string_extensions.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/screens/details_screens/components/media_stream_information.dart';
+import 'package:jms/screens/shared/media/episode_posters.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/sticky_header_text.dart';
+import 'package:jms/util/string_extensions.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
 
 class NextUpEpisode extends ConsumerWidget {
   final EpisodeModel nextEpisode;

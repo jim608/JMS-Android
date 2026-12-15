@@ -5,16 +5,16 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/models/playback/playback_queue_state.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 typedef QueueSectionReorderCallback = Future<void> Function(
   AudioQueueSection section,
@@ -408,7 +408,7 @@ class _QueueTile extends StatelessWidget {
             color: Theme.of(context).colorScheme.surfaceContainer,
           ),
           clipBehavior: Clip.hardEdge,
-          child: FladderImage(
+          child: JmsImage(
             image: item.images?.primary,
             fit: BoxFit.cover,
             placeHolder: const Center(child: Icon(Icons.music_note_rounded, size: 20)),

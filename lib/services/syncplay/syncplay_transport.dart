@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chopper/chopper.dart' show Response;
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
-import 'package:fladder/services/jellyfin_session_socket.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
+import 'package:jms/services/jellyfin_session_socket.dart';
 
 import 'syncplay_clock.dart';
 import 'syncplay_models.dart';
 import 'syncplay_test_trace.dart';
 
-export 'package:fladder/services/jellyfin_session_socket.dart'
+export 'package:jms/services/jellyfin_session_socket.dart'
     show JellyfinSessionSocket, JellyfinSessionSocketFactory;
 
 /// Compatibility names for existing SyncPlay consumers and test doubles.

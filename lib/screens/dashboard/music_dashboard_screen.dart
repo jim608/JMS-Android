@@ -5,40 +5,40 @@ import 'package:material_ui/material_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/library_filters_model.dart';
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/home_settings_model.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/library_filters_provider.dart';
-import 'package:fladder/providers/music_dashboard_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/providers/views_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/dashboard/music_playlist_row.dart';
-import 'package:fladder/screens/home_screen.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/media/poster_row.dart';
-import 'package:fladder/screens/shared/media/track_list.dart';
-import 'package:fladder/screens/shared/nested_scaffold.dart';
-import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/sliver_list_padding.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_items.dart';
-import 'package:fladder/widgets/shared/button_group.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
-import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
-import 'package:fladder/widgets/shared/poster_size_slider.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/library_filters_model.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/home_settings_model.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/library_filters_provider.dart';
+import 'package:jms/providers/music_dashboard_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/providers/views_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/dashboard/music_playlist_row.dart';
+import 'package:jms/screens/home_screen.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/media/poster_row.dart';
+import 'package:jms/screens/shared/media/track_list.dart';
+import 'package:jms/screens/shared/nested_scaffold.dart';
+import 'package:jms/screens/shared/nested_sliver_appbar.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/sliver_list_padding.dart';
+import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:jms/widgets/navigation_scaffold/components/navigation_items.dart';
+import 'package:jms/widgets/shared/button_group.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
+import 'package:jms/widgets/shared/pinch_poster_zoom.dart';
+import 'package:jms/widgets/shared/poster_size_slider.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 class MusicDashboardScreen extends ConsumerStatefulWidget {
   const MusicDashboardScreen({super.key});
@@ -352,7 +352,7 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
 
     if (model == null) {
       if (mounted) {
-        FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+        JmsSnack.show(context.localized.unableToPlayMedia, context: context);
       }
       return;
     }

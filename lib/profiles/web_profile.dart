@@ -1,5 +1,5 @@
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/util/web_video_capabilities.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/util/web_video_capabilities.dart';
 
 const DeviceProfile webProfile = DeviceProfile(
   maxStreamingBitrate: 120000000,

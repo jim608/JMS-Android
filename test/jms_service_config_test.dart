@@ -1,4 +1,4 @@
-import 'package:fladder/util/jms_service_config.dart';
+import 'package:jms/util/jms_service_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

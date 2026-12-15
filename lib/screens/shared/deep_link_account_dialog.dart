@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/screens/shared/user_icon.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/screens/shared/user_icon.dart';
+import 'package:jms/util/localization_helper.dart';
 
 Future<AccountModel?> showDeepLinkAccountDialog(
   BuildContext context, {

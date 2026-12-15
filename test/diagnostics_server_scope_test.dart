@@ -1,4 +1,4 @@
-import 'package:fladder/providers/diagnostics_provider.dart';
+import 'package:jms/providers/diagnostics_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

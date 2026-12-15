@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/services/jellyfin_session_socket.dart';
-import 'package:fladder/services/remote_control/remote_control_models.dart';
-import 'package:fladder/services/remote_control/remote_control_protocol.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/services/jellyfin_session_socket.dart';
+import 'package:jms/services/remote_control/remote_control_models.dart';
+import 'package:jms/services/remote_control/remote_control_protocol.dart';
 
 class RemotePlaybackSnapshot {
   const RemotePlaybackSnapshot({

@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
 
 class VideoVolumeSlider extends ConsumerStatefulWidget {
   final double? width;
@@ -74,7 +74,7 @@ class _VideoVolumeSliderState extends ConsumerState<VideoVolumeSlider> {
               child: SizedBox(
                 height: 30,
                 width: 75,
-                child: FladderSlider(
+                child: JmsSlider(
                   min: 0,
                   max: 100,
                   value: volume,

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/util/localization_helper.dart';
 
 extension DeviceOrientationExtension on DeviceOrientation {
   String label(BuildContext context) => switch (this) {

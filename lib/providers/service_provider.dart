@@ -8,31 +8,125 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:fladder/fake/fake_jellyfin_open_api.dart';
-import 'package:fladder/jellyfin/enum_models.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as enums;
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/items/trick_play_model.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/image_provider.dart';
-import 'package:fladder/providers/incognito_mode_provider.dart';
-import 'package:fladder/providers/low_resource_provider.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/util/jellyfin_extension.dart';
+import 'package:jms/fake/fake_jellyfin_open_api.dart';
+import 'package:jms/jellyfin/enum_models.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' as enums;
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/items/trick_play_model.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/auth_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/image_provider.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/jellyfin_extension.dart';
 
-const _userSettings = "usersettings";
-const _client = "fladder";
+const _userSettings = 'usersettings';
+const _client = 'jms';
+const _legacyClient = 'fladder';
+
+/// One preference transaction is scoped to the account that started it.
+class JellyfinUserPreferences {
+  JellyfinUserPreferences(this._api, this._userId, this._isCurrent, {UserSettings? cached}) : _cached = cached;
+
+  final JellyfinOpenApi _api;
+  final String _userId;
+  final bool Function() _isCurrent;
+  final UserSettings? _cached;
+
+  void _checkAccount() {
+    if (_userId.isEmpty || !_isCurrent()) throw StateError('User settings account changed');
+  }
+
+  Future<Response<DisplayPreferencesDto>> _get(String client) async {
+    _checkAccount();
+    final response = await _api.displayPreferencesDisplayPreferencesIdGet(
+      displayPreferencesId: _userSettings,
+      userId: _userId,
+      $client: client,
+    );
+    _checkAccount();
+    return response;
+  }
+
+  static final _keys = UserSettings().toJson().keys.toSet();
+
+  static bool _hasSettings(DisplayPreferencesDto? prefs) => prefs?.customPrefs?.keys.any(_keys.contains) ?? false;
+
+  Response<UserSettings> _decode(Response<DisplayPreferencesDto> response) {
+    final prefs = response.body?.customPrefs;
+    final settings = response.isSuccessful && prefs != null
+        ? UserSettings.fromJson(prefs.parseValues())
+        : _cached ?? UserSettings();
+    return response.copyWith(body: settings);
+  }
+
+  Future<Response<UserSettings>> read() async {
+    final current = await _get(_client);
+    if (_hasSettings(current.body) || (!current.isSuccessful && current.statusCode != 404)) {
+      return _decode(current);
+    }
+
+    final legacy = await _get(_legacyClient);
+    if (!legacy.isSuccessful || !_hasSettings(legacy.body)) {
+      if (!legacy.isSuccessful && legacy.statusCode != 404) return _decode(legacy);
+      return _decode(current);
+    }
+
+    // Copy only recognized JMS settings. Leave unrelated legacy fields and
+    // the original client's display preferences entirely untouched.
+    final previous = _decode(legacy);
+    try {
+      // Another device may have saved JMS preferences during the fallback.
+      final latest = await _get(_client);
+      if (_hasSettings(latest.body)) return _decode(latest);
+      if (latest.isSuccessful || latest.statusCode == 404) {
+        await _post(latest.body, previous.body!);
+      }
+    } on Exception {
+      // A read-only server or offline transition must not hide saved settings.
+      // A missing destination is retried on the next successful read.
+      _checkAccount();
+    }
+    return previous;
+  }
+
+  Future<Response<dynamic>> write(UserSettings settings) async {
+    final current = await _get(_client);
+    if (!current.isSuccessful && current.statusCode != 404) return current;
+    return _post(current.body, settings);
+  }
+
+  Future<Response<dynamic>> _post(DisplayPreferencesDto? current, UserSettings settings) async {
+    _checkAccount();
+    final preferences = current ?? const DisplayPreferencesDto(id: _userSettings);
+    final response = await _api.displayPreferencesDisplayPreferencesIdPost(
+      displayPreferencesId: _userSettings,
+      userId: _userId,
+      $client: _client,
+      body: preferences.copyWith(
+        $Client: _client,
+        customPrefs: {
+          ...?preferences.customPrefs,
+          for (final entry in settings.toJson().entries)
+            entry.key: entry.value is String ? entry.value : jsonEncode(entry.value),
+        },
+      ),
+    );
+    _checkAccount();
+    return response;
+  }
+}
 
 class ServerQueryResult {
   final List<ItemBaseModel> items;
@@ -1112,38 +1206,18 @@ class JellyService {
         body: triggers,
       );
 
-  Future<Response<UserSettings>> getCustomConfig() async {
-    final response = await api.displayPreferencesDisplayPreferencesIdGet(
-      displayPreferencesId: _userSettings,
-      userId: account?.id ?? "",
-      $client: _client,
-    );
-    final customPrefs = response.body?.customPrefs?.parseValues();
-    final userPrefs = customPrefs != null ? UserSettings.fromJson(customPrefs) : UserSettings();
-    return response.copyWith(
-      body: userPrefs,
-    );
+  JellyfinUserPreferences get _preferences {
+    final owner = account;
+    if (owner == null) throw StateError('No signed-in user');
+    return JellyfinUserPreferences(api, owner.id, () {
+      final active = account;
+      return active != null && active.id == owner.id && active.credentials == owner.credentials;
+    }, cached: owner.userSettings);
   }
 
-  Future<Response<dynamic>> setCustomConfig(UserSettings currentSettings) async {
-    final currentDisplayPreferences = await api.displayPreferencesDisplayPreferencesIdGet(
-      displayPreferencesId: _userSettings,
-      $client: _client,
-    );
-    return api.displayPreferencesDisplayPreferencesIdPost(
-      displayPreferencesId: 'usersettings',
-      userId: account?.id ?? "",
-      $client: _client,
-      body: currentDisplayPreferences.body?.copyWith(
-        customPrefs: currentSettings.toJson().map(
-              (key, value) => MapEntry(
-                key,
-                value is String ? value : jsonEncode(value),
-              ),
-            ),
-      ),
-    );
-  }
+  Future<Response<UserSettings>> getCustomConfig() => _preferences.read();
+
+  Future<Response<dynamic>> setCustomConfig(UserSettings currentSettings) => _preferences.write(currentSettings);
 
   Future<Response> sessionsLogoutPost() => api.sessionsLogoutPost();
 

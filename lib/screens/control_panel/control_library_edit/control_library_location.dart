@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/providers/directory_browser_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/directory_browser_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 class ControlLibraryLocationEditor extends StatelessWidget {
   final VirtualFolderInfo library;

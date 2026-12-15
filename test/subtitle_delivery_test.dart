@@ -1,4 +1,4 @@
-import 'package:fladder/util/subtitle_delivery.dart';
+import 'package:jms/util/subtitle_delivery.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

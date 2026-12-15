@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class PosterPlaceholder extends StatelessWidget {
   final ItemBaseModel item;

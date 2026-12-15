@@ -7,31 +7,31 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/providers/jms_entry_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/login/lock_screen.dart';
-import 'package:fladder/screens/login/login_code_dialog.dart';
-import 'package:fladder/screens/login/login_user_grid.dart';
-import 'package:fladder/screens/login/widgets/advanced_login_options_dialog.dart';
-import 'package:fladder/screens/login/widgets/connect_link_dialog.dart';
-import 'package:fladder/screens/login/widgets/discover_servers_widget.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/screens/shared/passcode_input.dart';
-import 'package:fladder/screens/settings/widgets/jms_entry_config_tile.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/services/local_network_permission.dart';
-import 'package:fladder/util/auth_service.dart';
-import 'package:fladder/util/deep_link_helper.dart';
-import 'package:fladder/util/fladder_config.dart';
-import 'package:fladder/seerr/seerr_source.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/auth_provider.dart';
+import 'package:jms/providers/jms_entry_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/login/lock_screen.dart';
+import 'package:jms/screens/login/login_code_dialog.dart';
+import 'package:jms/screens/login/login_user_grid.dart';
+import 'package:jms/screens/login/widgets/advanced_login_options_dialog.dart';
+import 'package:jms/screens/login/widgets/connect_link_dialog.dart';
+import 'package:jms/screens/login/widgets/discover_servers_widget.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/screens/shared/passcode_input.dart';
+import 'package:jms/screens/settings/widgets/jms_entry_config_tile.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/services/local_network_permission.dart';
+import 'package:jms/util/auth_service.dart';
+import 'package:jms/util/deep_link_helper.dart';
+import 'package:jms/util/jms_config.dart';
+import 'package:jms/seerr/seerr_source.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class LoginScreenCredentials extends ConsumerStatefulWidget {
   final AuthLinkData? authLinkData;
@@ -81,7 +81,7 @@ class _LoginScreenCredentialsState
       }
     } catch (e) {
       log("Error during auto-login with auth link: ${e.runtimeType}");
-      FladderSnack.show(context.localized.error);
+      JmsSnack.show(context.localized.error);
     } finally {
       setState(() {
         loggingIn = false;
@@ -103,7 +103,7 @@ class _LoginScreenCredentialsState
     final hostedWeb = ref.watch(jmsHostedWebProvider);
     final linkedSource = normalizeConfiguredSeerrSource(
             ref.watch(authProvider.select((value) => value.tempSeerrUrl))) ??
-        normalizeConfiguredSeerrSource(FladderConfig.seerrBaseUrl) ??
+        normalizeConfiguredSeerrSource(JmsConfig.seerrBaseUrl) ??
         normalizeConfiguredSeerrSource(jmsSeerrSource);
     final linkedUri = Uri.tryParse(linkedSource ?? '');
     final existingUsers =
@@ -362,7 +362,7 @@ class _LoginScreenCredentialsState
                                 ),
                         ),
                       ),
-                      if (!hostedWeb && FladderConfig.seerrBaseUrl?.isNotEmpty != true)
+                      if (!hostedWeb && JmsConfig.seerrBaseUrl?.isNotEmpty != true)
                         IconButton.filledTonal(
                           onPressed: () async {
                             final tempSeerrUrl = ref.read(authProvider
@@ -399,7 +399,7 @@ class _LoginScreenCredentialsState
                             },
                           );
                         } else {
-                          FladderSnack.show(
+                          JmsSnack.show(
                               context.localized.quickConnectPostFailed,
                               context: context);
                         }
@@ -445,7 +445,7 @@ class _LoginScreenCredentialsState
     if (!mounted) return;
 
     if (response?.isSuccessful == false) {
-      FladderSnack.show(
+      JmsSnack.show(
           "(${response?.base.statusCode}) ${response?.base.reasonPhrase ?? context.localized.somethingWentWrongPasswordCheck}",
           context: context);
       setState(() {
@@ -455,7 +455,7 @@ class _LoginScreenCredentialsState
     }
 
     if (response?.body == null) {
-      FladderSnack.show(context.localized.unableToConnectHost, context: context);
+      JmsSnack.show(context.localized.unableToConnectHost, context: context);
       setState(() {
         loggingIn = false;
       });
@@ -470,7 +470,7 @@ class _LoginScreenCredentialsState
     setState(() {
       loggingIn = true;
     });
-    final response = await FladderSnack.showResponse(
+    final response = await JmsSnack.showResponse(
       ref.read(authProvider.notifier).authenticateUsingSecret(secret),
     );
     if (!mounted) return;

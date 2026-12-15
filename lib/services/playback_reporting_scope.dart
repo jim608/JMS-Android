@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:chopper/chopper.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 
 /// This port owns one captured account's private client. Implementations must
 /// return the original HTTP completion, never a timeout that releases ordering.

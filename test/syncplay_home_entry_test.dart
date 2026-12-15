@@ -1,15 +1,15 @@
 import 'dart:async';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/providers/syncplay_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/video_player/components/syncplay_dialog.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/widgets/shared/controller_navigation.dart';
-import 'package:fladder/widgets/shared/syncplay_home_entry.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/providers/syncplay_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
+import 'package:jms/widgets/shared/syncplay_home_entry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

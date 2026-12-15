@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:fladder/services/syncplay/syncplay_clock.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/syncplay/syncplay_clock.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
 
 String wireId(int n) => n.toRadixString(16).padLeft(32, '0');
 Future<void> flushTasks() async {

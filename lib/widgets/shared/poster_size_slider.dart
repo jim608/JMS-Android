@@ -1,5 +1,5 @@
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,7 +25,7 @@ class PosterSizeWidget extends ConsumerWidget {
           ),
           SizedBox(
             width: width,
-            child: FladderSlider(
+            child: JmsSlider(
               value: ref.watch(clientSettingsProvider.select((value) => value.posterSize)),
               min: 0.5,
               divisions: 12,

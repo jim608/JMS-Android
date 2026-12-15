@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/providers/window_title_provider.dart';
-import 'package:fladder/screens/shared/default_title_bar.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/providers/window_title_provider.dart';
+import 'package:jms/screens/shared/default_title_bar.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

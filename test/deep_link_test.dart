@@ -1,5 +1,5 @@
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/util/deep_link_helper.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/util/deep_link_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

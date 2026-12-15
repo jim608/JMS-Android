@@ -5,19 +5,19 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/providers/sync/sync_provider_helpers.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/screens/shared/default_alert_dialog.dart';
-import 'package:fladder/screens/shared/flat_button.dart';
-import 'package:fladder/screens/syncing/sync_widgets.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/size_formatting.dart';
-import 'package:fladder/widgets/shared/icon_button_await.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/providers/sync/sync_provider_helpers.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/screens/shared/default_alert_dialog.dart';
+import 'package:jms/screens/shared/flat_button.dart';
+import 'package:jms/screens/syncing/sync_widgets.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/size_formatting.dart';
+import 'package:jms/widgets/shared/icon_button_await.dart';
 
 class SyncedPhotoItem extends ConsumerWidget {
   const SyncedPhotoItem({
@@ -45,7 +45,7 @@ class SyncedPhotoItem extends ConsumerWidget {
             height: 64,
             decoration: FladderTheme.defaultPosterDecoration,
             clipBehavior: Clip.hardEdge,
-            child: FladderImage(
+            child: JmsImage(
               image: photo.thumbnail?.primary,
               fit: BoxFit.cover,
             ),

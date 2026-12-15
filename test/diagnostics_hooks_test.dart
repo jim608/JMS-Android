@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:ui';
 
-import 'package:fladder/providers/diagnostics_provider.dart';
-import 'package:fladder/util/app_diagnostics.dart';
+import 'package:jms/providers/diagnostics_provider.dart';
+import 'package:jms/util/app_diagnostics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

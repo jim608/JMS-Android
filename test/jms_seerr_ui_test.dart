@@ -9,31 +9,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart'
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart'
     show offlineStateProvider;
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_request_popup.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/util/custom_cache_manager.dart';
-import 'package:fladder/screens/seerr/seerr_records_screen.dart';
-import 'package:fladder/screens/seerr/seerr_report_dialog.dart';
-import 'package:fladder/screens/seerr/seerr_search_screen.dart';
-import 'package:fladder/screens/seerr/seerr_details_screen.dart';
-import 'package:fladder/screens/settings/widgets/seerr_connection_dialog.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/home_screen.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
-import 'package:fladder/util/poster_defaults.dart';
-import 'package:fladder/util/focus_provider.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/screens/seerr/widgets/seerr_request_popup.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/util/custom_cache_manager.dart';
+import 'package:jms/screens/seerr/seerr_records_screen.dart';
+import 'package:jms/screens/seerr/seerr_report_dialog.dart';
+import 'package:jms/screens/seerr/seerr_search_screen.dart';
+import 'package:jms/screens/seerr/seerr_details_screen.dart';
+import 'package:jms/screens/settings/widgets/seerr_connection_dialog.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/home_screen.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/util/focus_provider.dart';
 import 'fixtures/seerr_test_scope.dart';
-import 'package:fladder/models/seerr_credentials_model.dart';
-import 'package:fladder/providers/user_provider.dart';
+import 'package:jms/models/seerr_credentials_model.dart';
+import 'package:jms/providers/user_provider.dart';
 
 class _ArtworkCacheProbe extends Fake implements CacheManager {
   final calls = <Symbol>[];
@@ -368,7 +368,7 @@ void main() {
 
   testWidgets('actual native request search and details render',
       (tester) async {
-    addTearDown(FladderSnack().clearAll);
+    addTearDown(JmsSnack().clearAll);
     await show(tester, const Scaffold(body: SeerrSearchScreen()));
     await tester.enterText(find.byType(TextField).first, '測試');
     await tester.testTextInput.receiveAction(TextInputAction.search);

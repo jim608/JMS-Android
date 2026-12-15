@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_connection.dart';
 
 String seerrText(BuildContext context, String english, String chinese) =>
     Localizations.localeOf(context).languageCode == 'zh' ? chinese : english;

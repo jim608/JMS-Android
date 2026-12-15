@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/screens/live_tv/widgets/guide_constants.dart';
+import 'package:jms/screens/live_tv/widgets/guide_constants.dart';
 
 class TimelineHeader extends StatelessWidget {
   final ScrollController horizontalScrollController;

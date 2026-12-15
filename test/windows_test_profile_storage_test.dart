@@ -11,9 +11,9 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:background_downloader/background_downloader.dart';
 
-import 'package:fladder/bootstrap/windows_test_profile.dart';
-import 'package:fladder/models/settings/arguments_model.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/bootstrap/windows_test_profile.dart';
+import 'package:jms/models/settings/arguments_model.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 class _ForbiddenPreferences extends InMemorySharedPreferencesStore {
   _ForbiddenPreferences() : super.empty();

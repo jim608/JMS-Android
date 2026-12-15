@@ -1,6 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/seerr/seerr_connection.dart';
 
 part 'seerr_issue_models.g.dart';
 

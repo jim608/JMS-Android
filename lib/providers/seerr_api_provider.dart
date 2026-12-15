@@ -7,22 +7,22 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/jms_entry_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/seerr_service_provider.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/seerr/seerr_chopper_service.dart';
-import 'package:fladder/seerr/seerr_json_converter.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_diagnostic.dart';
-import 'package:fladder/seerr/seerr_cookie_jar.dart';
-import 'package:fladder/seerr/seerr_csrf_client.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
-import 'package:fladder/util/fladder_config.dart';
-import 'package:fladder/util/seerr_http_client.dart'
-    if (dart.library.html) 'package:fladder/util/seerr_http_client_web.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/jms_entry_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/seerr_service_provider.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/seerr/seerr_chopper_service.dart';
+import 'package:jms/seerr/seerr_json_converter.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_diagnostic.dart';
+import 'package:jms/seerr/seerr_cookie_jar.dart';
+import 'package:jms/seerr/seerr_csrf_client.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
+import 'package:jms/util/jms_config.dart';
+import 'package:jms/util/seerr_http_client.dart'
+    if (dart.library.html) 'package:jms/util/seerr_http_client_web.dart';
 
 part 'seerr_api_provider.g.dart';
 
@@ -53,7 +53,7 @@ class SeerrApi extends _$SeerrApi {
     final account = ref.read(userProvider);
     final credentials = JmsEntrySettings(ref.read(sharedPreferencesProvider))
         .effectiveSeerrCredentials(account,
-            configuredSource: FladderConfig.seerrBaseUrl);
+            configuredSource: JmsConfig.seerrBaseUrl);
     final server = credentials.serverUrl;
     bool active = true;
     bool unauthorizedScheduled = false;

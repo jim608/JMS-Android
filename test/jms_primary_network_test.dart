@@ -7,15 +7,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/background/update_notifications_worker.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/login_screen_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
+import 'package:jms/background/update_notifications_worker.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/login_screen_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/auth_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 
 const _primary = 'https://media.example.invalid/jellyfin';
 const _legacy = 'http://192.0.2.10:8096/jellyfin';

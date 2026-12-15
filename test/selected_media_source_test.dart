@@ -1,5 +1,5 @@
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/util/selected_media_source.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/util/selected_media_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _simplified = MediaStream(

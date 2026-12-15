@@ -5,11 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/themes_data.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/themes_data.dart';
 
 class AdaptiveColor extends ConsumerStatefulWidget {
   final Widget Function(ThemeData dark, ThemeData light) child;

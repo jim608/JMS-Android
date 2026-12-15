@@ -3,14 +3,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:fladder/providers/update_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/screens/settings/widgets/flatpak_branch_settings.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/flatpak_update_capability.dart';
-import 'package:fladder/util/flatpak_update_controller.dart';
-import 'package:fladder/services/flatpak_update_portal.dart';
+import 'package:jms/providers/update_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/screens/settings/widgets/flatpak_branch_settings.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/flatpak_update_capability.dart';
+import 'package:jms/util/flatpak_update_controller.dart';
+import 'package:jms/services/flatpak_update_portal.dart';
 
 class SettingsUpdateInformation extends ConsumerWidget {
   const SettingsUpdateInformation({super.key, this.openExternalLink});

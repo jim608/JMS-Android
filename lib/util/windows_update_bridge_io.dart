@@ -7,10 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:fladder/util/brand.dart';
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_controller.dart';
-import 'package:fladder/util/update_source.dart';
+import 'package:jms/util/brand.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_controller.dart';
+import 'package:jms/util/update_source.dart';
 
 UpdateBridge createWindowsUpdateBridge() => WindowsUpdateBridge();
 

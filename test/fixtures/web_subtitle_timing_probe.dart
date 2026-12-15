@@ -7,7 +7,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
-import 'package:fladder/util/web_subtitle_timing_web.dart';
+import 'package:jms/util/web_subtitle_timing_web.dart';
 
 Future<void> main() async {
   final output = web.document.querySelector('#result')!;

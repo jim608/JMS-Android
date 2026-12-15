@@ -5,29 +5,29 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/collection_types.dart';
-import 'package:fladder/providers/control_panel/control_libraries_provider.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/basic_options_section.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/chapter_images_section.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/fetchers_section.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/location_editor_section.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/metadata_section.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/new_library_section.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/save_metadata_section.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/segment_providers_section.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/subtitle_downloads_section.dart';
-import 'package:fladder/screens/control_panel/control_library_edit/segments/trickplay_section.dart';
-import 'package:fladder/screens/library/library_screen.dart';
-import 'package:fladder/screens/metadata/edit_item.dart';
-import 'package:fladder/screens/settings/settings_scaffold.dart';
-import 'package:fladder/screens/shared/default_alert_dialog.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/widgets/shared/filled_button_await.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/models/collection_types.dart';
+import 'package:jms/providers/control_panel/control_libraries_provider.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/basic_options_section.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/chapter_images_section.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/fetchers_section.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/location_editor_section.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/metadata_section.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/new_library_section.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/save_metadata_section.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/segment_providers_section.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/subtitle_downloads_section.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/trickplay_section.dart';
+import 'package:jms/screens/library/library_screen.dart';
+import 'package:jms/screens/metadata/edit_item.dart';
+import 'package:jms/screens/settings/settings_scaffold.dart';
+import 'package:jms/screens/shared/default_alert_dialog.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/widgets/shared/filled_button_await.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 @RoutePage()
 class ControlLibrariesPage extends ConsumerWidget {
@@ -87,9 +87,9 @@ class ControlLibrariesPage extends ConsumerWidget {
                           currentOptions,
                         );
                         if (responseMessage != null) {
-                          FladderSnack.show(responseMessage, context: context);
+                          JmsSnack.show(responseMessage, context: context);
                         } else {
-                          FladderSnack.show(context.localized.saved, context: context);
+                          JmsSnack.show(context.localized.saved, context: context);
                         }
                       }
                     : null,

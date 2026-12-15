@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/util/position_provider.dart';
+import 'package:jms/util/position_provider.dart';
 
 class ExpressiveButtonGroup<T> extends StatelessWidget {
   final List<ButtonGroupOption<T>> options;

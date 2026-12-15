@@ -1,5 +1,5 @@
-import 'package:fladder/services/remote_control/remote_control_models.dart';
-import 'package:fladder/services/remote_control/remote_control_protocol.dart';
+import 'package:jms/services/remote_control/remote_control_models.dart';
+import 'package:jms/services/remote_control/remote_control_protocol.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _binding = RemotePlaybackBinding(

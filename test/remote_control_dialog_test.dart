@@ -1,10 +1,10 @@
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/providers/remote_control_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/services/remote_control/remote_control_models.dart';
-import 'package:fladder/services/remote_control/remote_receiver.dart';
-import 'package:fladder/widgets/shared/remote_control_entry.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/providers/remote_control_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/remote_control/remote_control_models.dart';
+import 'package:jms/services/remote_control/remote_receiver.dart';
+import 'package:jms/widgets/shared/remote_control_entry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

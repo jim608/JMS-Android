@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/home_preferences_provider.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/filled_button_await.dart';
+import 'package:jms/providers/home_preferences_provider.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/filled_button_await.dart';
 
 class HomePreferencesEditor extends ConsumerWidget {
   const HomePreferencesEditor({super.key});
@@ -50,7 +50,7 @@ class HomePreferencesEditor extends ConsumerWidget {
                 FilledButtonAwait(
                   onPressed: hasChanges
                       ? () async {
-                          await FladderSnack.showResponse(
+                          await JmsSnack.showResponse(
                             ref.read(homePreferencesProvider.notifier).save(),
                             successTitle: context.localized.saved,
                           );

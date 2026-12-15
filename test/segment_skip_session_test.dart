@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/providers/segment_skip_provider.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/services/playback/segment_skip_policy.dart';
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/providers/segment_skip_provider.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/playback/segment_skip_policy.dart';
 
 void main() {
   test('fresh playback after completion resets while intentional seek replay preserves occurrence', () {

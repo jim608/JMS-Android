@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:fladder/services/flatpak_update_portal.dart';
-import 'package:fladder/util/flatpak_update_capability.dart';
+import 'package:jms/services/flatpak_update_portal.dart';
+import 'package:jms/util/flatpak_update_capability.dart';
 
 enum FlatpakUpdatePhase {
   idle,

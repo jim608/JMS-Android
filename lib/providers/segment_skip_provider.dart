@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/services/playback/segment_skip_policy.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/playback/segment_skip_policy.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
 
 final segmentSkipSessionProvider = Provider((ref) => SegmentSkipSession());
 

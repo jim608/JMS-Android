@@ -6,15 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/login/widgets/login_icon.dart';
-import 'package:fladder/screens/shared/passcode_input.dart';
-import 'package:fladder/screens/shared/route_wrapper.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/auth_service.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/login/widgets/login_icon.dart';
+import 'package:jms/screens/shared/passcode_input.dart';
+import 'package:jms/screens/shared/route_wrapper.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/auth_service.dart';
+import 'package:jms/util/localization_helper.dart';
 
 final lockScreenActiveProvider = StateProvider<bool>((ref) => false);
 

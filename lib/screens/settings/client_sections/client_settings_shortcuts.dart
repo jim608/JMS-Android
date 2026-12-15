@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/screens/settings/widgets/key_listener.dart';
-import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
-import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/screens/settings/widgets/key_listener.dart';
+import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
+import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/util/localization_helper.dart';
 
 List<Widget> buildClientSettingsShortCuts(
   BuildContext context,

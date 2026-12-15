@@ -1,13 +1,13 @@
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/library_filters_model.dart';
-import 'package:fladder/models/library_search/library_search_options.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/library_search_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/library_filters_model.dart';
+import 'package:jms/models/library_search/library_search_options.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/library_search_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 
 const homeSavedFilterPreviewLimit = 12;
 

@@ -4,22 +4,22 @@ import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/library_filter_model.dart';
-import 'package:fladder/providers/favourites_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/home_screen.dart';
-import 'package:fladder/screens/shared/media/poster_row.dart';
-import 'package:fladder/screens/shared/nested_scaffold.dart';
-import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/sliver_list_padding.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
-import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
-import 'package:fladder/widgets/shared/poster_size_slider.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/models/library_filter_model.dart';
+import 'package:jms/providers/favourites_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/home_screen.dart';
+import 'package:jms/screens/shared/media/poster_row.dart';
+import 'package:jms/screens/shared/nested_scaffold.dart';
+import 'package:jms/screens/shared/nested_sliver_appbar.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/sliver_list_padding.dart';
+import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:jms/widgets/shared/pinch_poster_zoom.dart';
+import 'package:jms/widgets/shared/poster_size_slider.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 @RoutePage()
 class FavouritesScreen extends ConsumerWidget {

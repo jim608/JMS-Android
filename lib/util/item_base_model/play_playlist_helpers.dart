@@ -212,7 +212,7 @@ Future<void> _playPlaylistMusic(BuildContext context, WidgetRef ref, String play
 
   if (op.isCanceled || result == null) {
     if (!op.isCanceled && context.mounted) {
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
     }
     return;
   }
@@ -300,7 +300,7 @@ Future<void> _playPlaylistGallery(
 
   if (op.isCanceled || photos == null || photos.isEmpty) {
     if (!op.isCanceled && context.mounted) {
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
     }
     return;
   }

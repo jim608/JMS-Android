@@ -1,6 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 part 'arguments_model.freezed.dart';
 

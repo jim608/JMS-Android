@@ -5,8 +5,8 @@ library;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:fladder/util/seerr_http_client.dart'
-    if (dart.library.html) 'package:fladder/util/seerr_http_client_web.dart';
+import 'package:jms/util/seerr_http_client.dart'
+    if (dart.library.html) 'package:jms/util/seerr_http_client_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 

@@ -1,9 +1,9 @@
 import 'package:media_kit/media_kit.dart' as mpv;
 import 'package:web/web.dart' as web;
 
-import 'package:fladder/services/syncplay/syncplay_prebuffer.dart';
-import 'package:fladder/util/syncplay_buffer_probe.dart';
-import 'package:fladder/util/web_syncplay_buffer.dart';
+import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
+import 'package:jms/util/syncplay_buffer_probe.dart';
+import 'package:jms/util/web_syncplay_buffer.dart';
 
 SyncPlayBufferSample? readWebSyncPlayBufferSample(Object? platform, {DateTime Function()? now}) {
   try {

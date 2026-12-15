@@ -1,0 +1,277 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/num_extension.dart';
+import 'package:jms/widgets/gapped_container_shape.dart';
+
+class JmsSlider extends StatefulWidget {
+  final double value;
+  final double min;
+  final double max;
+  final int? divisions;
+  final int decimalPlaces;
+  final double thumbWidth;
+  final Color? activeTrackColor;
+  final Color? inactiveTrackColor;
+  final bool showThumb;
+  final Duration animation;
+  final Function(double value)? onChanged;
+  final Function(double value)? onChangeStart;
+  final Function(double value)? onChangeEnd;
+
+  const JmsSlider({
+    required this.value,
+    this.min = 0.0,
+    this.max = 1.0,
+    this.divisions,
+    this.decimalPlaces = 2,
+    this.onChanged,
+    this.thumbWidth = 6.5,
+    this.activeTrackColor,
+    this.inactiveTrackColor,
+    this.showThumb = true,
+    this.animation = const Duration(milliseconds: 100),
+    this.onChangeStart,
+    this.onChangeEnd,
+    super.key,
+  })  : assert(value >= min || value <= max),
+        assert(decimalPlaces >= 0 && decimalPlaces <= 6);
+
+  @override
+  JmsSliderState createState() => JmsSliderState();
+}
+
+class JmsSliderState extends State<JmsSlider> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _animation;
+  double _currentValue = 0.0;
+  bool hovering = false;
+  bool dragging = false;
+
+  bool _dpadKeyActive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentValue = widget.value;
+    _controller = AnimationController(vsync: this, duration: widget.animation);
+    _animation = Tween<double>(begin: widget.value, end: widget.value).animate(_controller);
+  }
+
+  @override
+  void didUpdateWidget(covariant JmsSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.value != widget.value || oldWidget.divisions != widget.divisions) {
+      double newValue = widget.value;
+
+      if (widget.divisions != null) {
+        final stepSize = (widget.max - widget.min) / widget.divisions!;
+        newValue = ((newValue - widget.min) / stepSize).round() * stepSize + widget.min;
+      }
+
+      setState(() {
+        _currentValue = newValue;
+      });
+
+      _animation = Tween<double>(begin: _animation.value, end: _currentValue).animate(_controller);
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
+    final thumbWidth = widget.thumbWidth;
+    final height = Theme.of(context).sliderTheme.trackHeight ?? 24.0;
+
+    double calculateChange(double offset, double width) {
+      double relativeOffset = (offset / width).clamp(0.0, 1.0);
+      double newValue = (widget.max - widget.min) * relativeOffset + widget.min;
+
+      if (widget.divisions != null) {
+        final stepSize = (widget.max - widget.min) / widget.divisions!;
+        newValue = ((newValue - widget.min) / stepSize).round() * stepSize + widget.min;
+      }
+
+      setState(() {
+        _currentValue = newValue.clamp(widget.min, widget.max);
+      });
+
+      return _currentValue.roundTo(widget.decimalPlaces);
+    }
+
+    return Container(
+      height: height * 4,
+      color: Colors.transparent,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final divisionSize = 5.0 * 0.95;
+          final stepSize = constraints.maxWidth / (widget.divisions ?? 1);
+
+          Widget sliderGesture = GestureDetector(
+            onTapUp: (details) => widget.onChangeEnd?.call(calculateChange(details.localPosition.dx, width)),
+            onTapDown: (details) => widget.onChanged?.call(calculateChange(details.localPosition.dx, width)),
+            onHorizontalDragStart: (details) {
+              setState(() {
+                dragging = true;
+              });
+              widget.onChangeStart?.call(calculateChange(details.localPosition.dx, width));
+            },
+            onHorizontalDragEnd: (details) {
+              setState(() {
+                dragging = false;
+              });
+              widget.onChangeEnd?.call(calculateChange(details.localPosition.dx, width));
+            },
+            onHorizontalDragUpdate: (details) =>
+                widget.onChanged?.call(calculateChange(details.localPosition.dx, width)),
+            child: Container(
+              color: Colors.transparent,
+              child: AnimatedBuilder(
+                animation: _animation,
+                builder: (context, child) {
+                  final relativeValue = normalize(widget.min, widget.max, _animation.value);
+                  return Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      SizedBox(
+                        height: height,
+                        width: constraints.maxWidth,
+                        child: GappedContainerShape(
+                          activeColor: widget.activeTrackColor,
+                          inActiveColor: widget.inactiveTrackColor,
+                          thumbPosition: relativeValue,
+                        ),
+                      ),
+                      if (widget.divisions != null && stepSize > divisionSize * 3)
+                        ...List.generate(
+                          widget.divisions! + 1,
+                          (index) {
+                            final offset =
+                                (stepSize * index).clamp(divisionSize / 1.2, constraints.maxWidth - divisionSize / 1.2);
+                            final active = (1.0 / widget.divisions!) * index > relativeValue;
+                            return Positioned(
+                              left: offset - divisionSize / 2,
+                              child: Container(
+                                width: divisionSize,
+                                height: divisionSize,
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(context).colorScheme.onPrimary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      // Thumb
+                      if (widget.showThumb)
+                        Positioned(
+                          left: () {
+                            final minClamp = thumbWidth / 2;
+                            final maxClamp = (width - thumbWidth / 2).clamp(minClamp, double.infinity);
+                            return (width * relativeValue).clamp(minClamp, maxClamp) - thumbWidth / 2;
+                          }(),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 125),
+                            height: (hovering || dragging) ? height * 3 : height,
+                            width: thumbWidth,
+                            decoration: BoxDecoration(
+                              color: (hovering || dragging)
+                                  ? Theme.of(context).colorScheme.onSurface
+                                  : Theme.of(context).colorScheme.primary,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          );
+
+          if (isDpad) {
+            return FocusButton(
+              autoFocus: false,
+              visualizeFocus: true,
+              onKeyEvent: _handleDpadKey,
+              onFocusChanged: (focused) {
+                if (!focused && _dpadKeyActive) {
+                  widget.onChangeEnd?.call(_currentValue);
+                  _dpadKeyActive = false;
+                }
+              },
+              onTap: () {},
+              child: sliderGesture,
+            );
+          }
+
+          return sliderGesture;
+        },
+      ),
+    );
+  }
+
+  double normalize(double min, double max, double value) {
+    return (value - min) / (max - min);
+  }
+
+  KeyEventResult _handleDpadKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) {
+      if (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
+          event.logicalKey == LogicalKeyboardKey.arrowRight ||
+          event.logicalKey == LogicalKeyboardKey.keyA ||
+          event.logicalKey == LogicalKeyboardKey.keyD) {
+        if (_dpadKeyActive) {
+          widget.onChangeEnd?.call(_currentValue);
+          _dpadKeyActive = false;
+          return KeyEventResult.handled;
+        }
+      }
+      return KeyEventResult.ignored;
+    }
+
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+
+    final key = event.logicalKey;
+    double delta = 0.0;
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyA) {
+      delta = -((widget.max - widget.min) / (widget.divisions ?? 20));
+    } else if (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.keyD) {
+      delta = ((widget.max - widget.min) / (widget.divisions ?? 20));
+    } else {
+      return KeyEventResult.ignored;
+    }
+
+    if (!_dpadKeyActive) {
+      _dpadKeyActive = true;
+      widget.onChangeStart?.call(_currentValue);
+    }
+
+    double newValue = (_currentValue + delta).clamp(widget.min, widget.max);
+    if (widget.divisions != null) {
+      final stepSize = (widget.max - widget.min) / widget.divisions!;
+      newValue = ((newValue - widget.min) / stepSize).round() * stepSize + widget.min;
+    }
+
+    setState(() {
+      _currentValue = newValue;
+    });
+    widget.onChanged?.call(_currentValue);
+
+    return KeyEventResult.handled;
+  }
+}

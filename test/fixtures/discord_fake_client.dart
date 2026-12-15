@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fladder/services/discord/discord_presence_client.dart';
+import 'package:jms/services/discord/discord_presence_client.dart';
 
 class FakeDiscordPresenceClient implements DiscordPresenceClient {
   FakeDiscordPresenceClient({this.supported = true});

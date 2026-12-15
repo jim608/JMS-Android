@@ -1,4 +1,4 @@
-import 'package:fladder/util/brand.dart';
+import 'package:jms/util/brand.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -8,8 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import 'package:fladder/models/notification_model.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/models/notification_model.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 class NotificationService {
   NotificationService._();

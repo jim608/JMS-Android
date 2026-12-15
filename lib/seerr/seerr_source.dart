@@ -1,5 +1,5 @@
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/seerr_credentials_model.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/seerr_credentials_model.dart';
 
 const jmsSeerrSource = String.fromEnvironment('JMS_SEERR_SOURCE');
 const legacyJmsSeerrSource = String.fromEnvironment('JMS_LEGACY_SEERR_SOURCE');

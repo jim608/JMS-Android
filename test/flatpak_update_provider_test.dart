@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/update_provider.dart';
-import 'package:fladder/services/flatpak_update_portal.dart';
-import 'package:fladder/util/flatpak_update_controller.dart';
-import 'package:fladder/util/linux_update_bridge_io.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/update_provider.dart';
+import 'package:jms/services/flatpak_update_portal.dart';
+import 'package:jms/util/flatpak_update_controller.dart';
+import 'package:jms/util/linux_update_bridge_io.dart';
 
 class _Settings extends ClientSettingsNotifier {
   _Settings(super.ref, bool enabled) {

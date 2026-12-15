@@ -98,12 +98,18 @@ $sqlitePin = [regex]::Match((Get-Content -LiteralPath $sqliteAssetHashes -Raw),
 if (-not $sqlitePin.Success) { throw 'The locked sqlite3 package has no Windows x64 native asset pin' }
 
 . (Join-Path $PSScriptRoot 'jms_windows_rust_flags.ps1')
+if (-not $NativeMaterials) { throw 'Hash-pinned Windows native materials are required' }
+if (-not (Test-Path -LiteralPath $NativeMaterials -PathType Container)) { throw 'Windows native materials directory is missing' }
+$NativeMaterials = (Resolve-Path -LiteralPath $NativeMaterials).ProviderPath
+$previousNativeMaterials = $env:JMS_WINDOWS_NATIVE_MATERIALS
 $previousRustFlags = $env:CARGO_ENCODED_RUSTFLAGS
 try {
+    $env:JMS_WINDOWS_NATIVE_MATERIALS = $NativeMaterials
     $env:CARGO_ENCODED_RUSTFLAGS = Get-JmsWindowsRustFlags -ProjectRoot $projectRoot
     & rtk proxy $flutterPath build windows --release --no-pub "--build-name=$version" "--build-number=$versionCode" "--dart-define=JMS_BUILD_ID=$buildId" "--dart-define=JMS_SOURCE_COMMIT=$SourceCommit" @privateDefines
     if ($LASTEXITCODE -ne 0) { throw 'Windows x64 build failed' }
 } finally {
+    $env:JMS_WINDOWS_NATIVE_MATERIALS = $previousNativeMaterials
     $env:CARGO_ENCODED_RUSTFLAGS = $previousRustFlags
 }
 
@@ -132,7 +138,6 @@ if ($excludedLibraries) {
 }
 New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 Get-ChildItem -LiteralPath $bundleDir -Force | Copy-Item -Destination $stageDir -Recurse
-if (-not $NativeMaterials) { throw 'Hash-pinned Windows native materials are required' }
 & rtk proxy (Join-Path $projectRoot '.jms-tools/python/Scripts/python.exe') 'scripts/stage_jms_windows_native.py' --materials $NativeMaterials --destination $stageDir
 if ($LASTEXITCODE -ne 0) { throw 'Windows native material verification failed' }
 Copy-Item -LiteralPath (Join-Path $projectRoot 'LICENSE') -Destination (Join-Path $stageDir 'LICENSE')

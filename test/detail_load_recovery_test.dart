@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/routes/nested_details_screen.dart';
-import 'package:fladder/screens/shared/detail_load_state.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/routes/nested_details_screen.dart';
+import 'package:jms/screens/shared/detail_load_state.dart';
 
 Widget host(Widget child) => ProviderScope(
       child: MaterialApp(

@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/bootstrap/platform/base_app_wrapper.dart';
+import 'package:jms/bootstrap/platform/base_app_wrapper.dart';
 
 class WebAppWrapper extends BaseAppWrapper {
   const WebAppWrapper({super.key, required super.builder});

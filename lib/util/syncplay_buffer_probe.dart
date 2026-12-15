@@ -1,5 +1,5 @@
-import 'package:fladder/services/syncplay/syncplay_prebuffer.dart';
-import 'package:fladder/util/mpv_syncplay_buffer.dart';
+import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
+import 'package:jms/util/mpv_syncplay_buffer.dart';
 
 Duration? syncPlayMeasuredMediaTime(String? raw) {
   final seconds = double.tryParse(raw?.trim() ?? '');

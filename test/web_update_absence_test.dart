@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fladder/providers/update_provider.dart';
-import 'package:fladder/screens/settings/widgets/settings_update_information.dart';
+import 'package:jms/providers/update_provider.dart';
+import 'package:jms/screens/settings/widgets/settings_update_information.dart';
 
 void main() {
   testWidgets(

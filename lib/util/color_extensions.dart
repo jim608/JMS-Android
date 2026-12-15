@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/util/localization_helper.dart';
 
 extension ColorHelper on String {
   Color get toColor {

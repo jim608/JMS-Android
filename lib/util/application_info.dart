@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 // ignore_for_file: public_member_api_docs, sort_constructors_first
-import 'package:fladder/models/settings/arguments_model.dart';
-import 'package:fladder/util/string_extensions.dart';
+import 'package:jms/models/settings/arguments_model.dart';
+import 'package:jms/util/string_extensions.dart';
 
 part 'application_info.freezed.dart';
 

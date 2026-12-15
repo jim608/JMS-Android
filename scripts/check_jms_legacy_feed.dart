@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_source.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_source.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 

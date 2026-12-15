@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:fladder/models/settings/subtitle_settings_model.dart';
+import 'package:jms/models/settings/subtitle_settings_model.dart';
 
 /// Independent bottom-anchored slots keep asynchronous cue changes from moving
 /// the other language. Each slot scales down only its own unusually long cue.

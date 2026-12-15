@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/favourites_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/jellyfin_websocket_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/favourites_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/jellyfin_websocket_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
 
 final favouritesProvider = StateNotifierProvider<FavouritesNotifier, FavouritesModel>((ref) {
   ref.watch(userProvider.select((user) => (user?.id, user?.credentials.serverId, user?.credentials.url)));

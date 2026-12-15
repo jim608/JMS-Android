@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/overview_model.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/fladder_image.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/overview_model.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/jms_image.dart';
 
 part 'playlist_model.mapper.dart';
 
@@ -70,7 +70,7 @@ class PlaylistModel extends ItemBaseModel with PlaylistModelMappable {
           padding: const EdgeInsets.all(2),
           child: ClipRRect(
             borderRadius: FladderTheme.smallShape.borderRadius,
-            child: FladderImage(
+            child: JmsImage(
               image: images?.primary,
               placeHolder: Container(
                 color: backgroundColor,

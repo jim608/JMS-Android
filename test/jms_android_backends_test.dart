@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/models/settings/video_player_settings.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
 
 void main() {
   testWidgets('Windows excludes MDK without erasing saved preferences', (tester) async {

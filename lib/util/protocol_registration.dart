@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:fladder/util/brand.dart';
-import 'package:fladder/util/deep_link_helper.dart';
+import 'package:jms/util/brand.dart';
+import 'package:jms/util/deep_link_helper.dart';
 
 Future<void> ensureWindowsProtocolRegistered() async {
   if (kIsWeb || !Platform.isWindows || kDebugMode) return;

@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart';
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 
-import 'package:fladder/models/settings/arguments_model.dart';
-import 'package:fladder/src/application_menu.g.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/models/settings/arguments_model.dart';
+import 'package:jms/src/application_menu.g.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 class ApplicationMenuImp extends ApplicationMenu {
   ApplicationMenuImp({Future<void> Function()? newInstanceLauncher})

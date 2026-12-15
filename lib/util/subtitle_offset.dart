@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import 'package:fladder/util/subtitle_offset_preference.dart';
+import 'package:jms/util/subtitle_offset_preference.dart';
 
 class _TrackTiming {
   _TrackTiming(this.index, this.preference);

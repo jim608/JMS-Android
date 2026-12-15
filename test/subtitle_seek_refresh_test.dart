@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:fladder/util/dual_subtitle.dart';
+import 'package:jms/util/dual_subtitle.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

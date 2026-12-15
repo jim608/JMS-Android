@@ -1,5 +1,5 @@
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_csrf_client.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_csrf_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

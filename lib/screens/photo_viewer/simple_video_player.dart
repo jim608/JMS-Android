@@ -7,22 +7,22 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/low_resource_provider.dart';
-import 'package:fladder/providers/settings/photo_view_settings_provider.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/duration_extensions.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
-import 'package:fladder/wrappers/players/base_player.dart';
-import 'package:fladder/wrappers/players/lib_mdk.dart'
-    if (dart.library.js_interop) 'package:fladder/stubs/web/lib_mdk_web.dart';
-import 'package:fladder/wrappers/players/lib_mpv.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/settings/photo_view_settings_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/duration_extensions.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
+import 'package:jms/wrappers/players/base_player.dart';
+import 'package:jms/wrappers/players/lib_mdk.dart'
+    if (dart.library.js_interop) 'package:jms/stubs/web/lib_mdk_web.dart';
+import 'package:jms/wrappers/players/lib_mpv.dart';
 
 class SimpleVideoPlayer extends ConsumerStatefulWidget {
   final PhotoModel video;
@@ -153,7 +153,7 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: FladderImage(
+            child: JmsImage(
               image: widget.video.thumbnail?.primary,
               disableBlur: true,
               fit: BoxFit.contain,
@@ -191,7 +191,7 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
                                 children: [
                                   SizedBox(
                                     height: 40,
-                                    child: FladderSlider(
+                                    child: JmsSlider(
                                       min: 0.0,
                                       max: duration.inMilliseconds.toDouble(),
                                       value: position.inMilliseconds.toDouble().clamp(

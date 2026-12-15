@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class SyncStatusOverlay extends ConsumerWidget {
   final SyncedItem syncedItem;

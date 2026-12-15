@@ -1,7 +1,7 @@
 import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:fladder/util/seerr_http_client.dart' show SeerrHttpClient;
+import 'package:jms/util/seerr_http_client.dart' show SeerrHttpClient;
 
 http.Client createSeerrHttpClient() {
   return SeerrHttpClient(BrowserClient()..withCredentials = true);

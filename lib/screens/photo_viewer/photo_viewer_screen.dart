@@ -10,25 +10,25 @@ import 'package:flutter_blurhash/flutter_blurhash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/photo_queue_source.dart';
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/providers/low_resource_provider.dart';
-import 'package:fladder/providers/settings/photo_view_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/window_title_provider.dart';
-import 'package:fladder/screens/photo_viewer/media_viewer/media_gesture_viewer.dart';
-import 'package:fladder/screens/photo_viewer/photo_viewer_controls.dart';
-import 'package:fladder/screens/photo_viewer/photo_viewer_info_panel.dart';
-import 'package:fladder/screens/photo_viewer/photo_viewer_page.dart';
-import 'package:fladder/screens/photo_viewer/simple_video_player.dart';
-import 'package:fladder/screens/shared/default_title_bar.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/themes_data.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/fladder_app_bar.dart';
-import 'package:fladder/widgets/shared/animated_icon.dart';
-import 'package:fladder/widgets/shared/hover_widget.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/photo_queue_source.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/settings/photo_view_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/window_title_provider.dart';
+import 'package:jms/screens/photo_viewer/media_viewer/media_gesture_viewer.dart';
+import 'package:jms/screens/photo_viewer/photo_viewer_controls.dart';
+import 'package:jms/screens/photo_viewer/photo_viewer_info_panel.dart';
+import 'package:jms/screens/photo_viewer/photo_viewer_page.dart';
+import 'package:jms/screens/photo_viewer/simple_video_player.dart';
+import 'package:jms/screens/shared/default_title_bar.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/themes_data.dart';
+import 'package:jms/widgets/navigation_scaffold/components/jms_app_bar.dart';
+import 'package:jms/widgets/shared/animated_icon.dart';
+import 'package:jms/widgets/shared/hover_widget.dart';
 
 @RoutePage()
 class PhotoViewerScreen extends ConsumerStatefulWidget {
@@ -134,7 +134,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
         child: Scaffold(
           backgroundColor: Colors.black,
           appBar: photos.isEmpty
-              ? FladderAppBar(
+              ? JmsAppBar(
                   automaticallyImplyLeading: true,
                   isDesktop: AdaptiveLayout.of(context).isDesktop,
                 )

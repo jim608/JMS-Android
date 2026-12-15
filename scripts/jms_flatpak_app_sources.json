@@ -1,7 +1,7 @@
 {
   "versionNames": ["0.12.0-jms.60", "0.12.0-jms.61", "0.12.0-jms.62", "0.12.1-jms.63", "0.12.1-jms.64", "0.12.1-jms.65", "0.12.1-jms.66", "0.12.1-jms.69", "0.12.1-jms.70", "0.12.1-jms.71", "0.12.1-jms.72", "0.12.1-jms.73"],
   "inputs": {
-    "pubspec.lock": "7df75c91b30a588ee1c5e69889ca991d5cf64dc6f1b7ff7fa96a8c7e8ed6b938",
+    "pubspec.lock": "9dc9d12ca09815712da48a5891787f1f0a542ae8074d01121c8e8109d143a727",
     "Dockerfile.linux": "c2b06e0c48e92a547438c087631195d4831034203b080e4562aca2407fbc7657",
     "linux/CMakeLists.txt": "bfec6164904c496e332b510ae89ac1378025ba3860db04730fd72a92727e5c60",
     "linux/flutter/generated_plugins.cmake": "6c9d9cc5b9df1dfd57bba759f0885fdcf21c33add9b1a8fbe8cfd541520f2735"
@@ -28,7 +28,7 @@
       "flutter-engine-notices"
     ],
     "libmedia_kit_libs_linux_plugin.so": [
-      "media_kit_libs_linux"
+      "corresponding-application-source-zip:vendor/media_kit_libs_linux"
     ],
     "libmedia_kit_video_plugin.so": [
       "corresponding-application-source-zip:vendor/media_kit_video"
@@ -75,12 +75,6 @@
       "url": "https://pub.dev/api/archives/dynamic_color-2.1.0.tar.gz",
       "sha256": "869b3bce0100eb519768ecd71c0111f0b5ea679f5f62e1f59c49d80067e730c5",
       "member": "application-sources/dynamic_color-2.1.0.tar.gz"
-    },
-    {
-      "module": "media_kit_libs_linux",
-      "url": "https://codeload.github.com/DonutWare/media-kit/tar.gz/cb56b5a6149f1e51086eba473c7e48041c54ab12",
-      "sha256": "478ae1a09a0195bcbd25d8eac67343cddbc0929222f939df746b2ddcbed53660",
-      "member": "application-sources/media-kit-source.tar.gz"
     },
     {
       "module": "screen_retriever_linux",

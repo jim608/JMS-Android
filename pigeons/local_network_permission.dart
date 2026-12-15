@@ -4,7 +4,7 @@ import 'package:pigeon/pigeon.dart';
   PigeonOptions(
     dartOut: 'lib/src/local_network_permission_pigeon.g.dart',
     dartOptions: DartOptions(),
-    kotlinOut: 'android/app/src/main/kotlin/nl_jknaapen/fladder/api/LocalNetworkPermissionPigeon.g.kt',
+    kotlinOut: 'android/app/src/main/kotlin/com/jim608/jms/api/LocalNetworkPermissionPigeon.g.kt',
     kotlinOptions: KotlinOptions(
       includeErrorClass: false,
     ),

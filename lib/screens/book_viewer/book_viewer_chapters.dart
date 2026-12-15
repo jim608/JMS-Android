@@ -1,9 +1,9 @@
-import 'package:fladder/models/book_model.dart';
-import 'package:fladder/providers/book_viewer_provider.dart';
-import 'package:fladder/providers/items/book_details_provider.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/widgets/shared/modal_side_sheet.dart';
+import 'package:jms/models/book_model.dart';
+import 'package:jms/providers/book_viewer_provider.dart';
+import 'package:jms/providers/items/book_details_provider.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/widgets/shared/modal_side_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -76,7 +76,7 @@ class BookViewerChapters extends ConsumerWidget {
                             leading: AspectRatio(
                               aspectRatio: 1,
                               child: Card(
-                                child: FladderImage(
+                                child: JmsImage(
                                   image: book.getPosters?.primary,
                                 ),
                               ),

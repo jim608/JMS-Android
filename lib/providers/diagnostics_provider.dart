@@ -10,12 +10,12 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/util/app_diagnostics.dart';
-import 'package:fladder/util/application_info.dart';
-import 'package:fladder/util/build_info.dart';
-import 'package:fladder/util/fladder_config.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/util/app_diagnostics.dart';
+import 'package:jms/util/application_info.dart';
+import 'package:jms/util/build_info.dart';
+import 'package:jms/util/jms_config.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 final diagnosticsProvider = ChangeNotifierProvider<DiagnosticsSettings>((ref) {
   final info = ref.read(applicationInfoProvider);
@@ -33,7 +33,7 @@ final diagnosticsProvider = ChangeNotifierProvider<DiagnosticsSettings>((ref) {
             TargetPlatform.macOS => 'macos',
             TargetPlatform.fuchsia => 'unsupported',
           },
-    configuredEndpoint: kIsWeb ? FladderConfig.diagnosticsEndpoint : null,
+    configuredEndpoint: kIsWeb ? JmsConfig.diagnosticsEndpoint : null,
     webOrigin: kIsWeb ? Uri.base : null,
   );
 });

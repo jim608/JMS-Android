@@ -4,11 +4,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/util/settings_backup.dart';
-import 'package:fladder/util/settings_backup_files.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/util/settings_backup.dart';
+import 'package:jms/util/settings_backup_files.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -8,17 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/playback/direct_playback_model.dart';
-import 'package:fladder/providers/captured_playback_reporting_provider.dart';
-import 'package:fladder/providers/incognito_mode_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/services/playback_reporting_scope.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/playback/direct_playback_model.dart';
+import 'package:jms/providers/captured_playback_reporting_provider.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/services/playback_reporting_scope.dart';
 
 const _policy = UserPolicy(
     authenticationProviderId: 'fixture',

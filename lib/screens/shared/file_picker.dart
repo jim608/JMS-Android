@@ -1,8 +1,8 @@
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:flutter/foundation.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path/path.dart' as p;

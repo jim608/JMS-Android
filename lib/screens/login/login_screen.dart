@@ -1,26 +1,26 @@
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/login_screen_model.dart';
-import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/screens/login/login_edit_user.dart';
-import 'package:fladder/screens/login/login_screen_credentials.dart';
-import 'package:fladder/screens/login/login_user_grid.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
-import 'package:fladder/screens/shared/fladder_logo.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/route_wrapper.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/deep_link_helper.dart';
-import 'package:fladder/widgets/keyboard/slide_in_keyboard.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/fladder_app_bar.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/login_screen_model.dart';
+import 'package:jms/providers/auth_provider.dart';
+import 'package:jms/screens/login/login_edit_user.dart';
+import 'package:jms/screens/login/login_screen_credentials.dart';
+import 'package:jms/screens/login/login_user_grid.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/screens/shared/jms_logo.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/route_wrapper.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/deep_link_helper.dart';
+import 'package:jms/widgets/keyboard/slide_in_keyboard.dart';
+import 'package:jms/widgets/navigation_scaffold/components/adaptive_fab.dart';
+import 'package:jms/widgets/navigation_scaffold/components/jms_app_bar.dart';
 
 @RoutePage()
 class LoginScreen extends ConsumerStatefulWidget {
@@ -51,7 +51,7 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
         if (data != null) {
           initLink(data);
         } else {
-          FladderSnack.show("Invalid auth link");
+          JmsSnack.show("Invalid auth link");
         }
       }
     });
@@ -70,7 +70,7 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
     return RouteWrapper(
       child: CustomKeyboardWrapper(
         child: Scaffold(
-          appBar: FladderAppBar(isDesktop: AdaptiveLayout.of(context).isDesktop),
+          appBar: JmsAppBar(isDesktop: AdaptiveLayout.of(context).isDesktop),
           extendBody: true,
           extendBodyBehindAppBar: true,
           floatingActionButton: switch (screen) {
@@ -118,7 +118,7 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
                         shrinkWrap: true,
                         padding: MediaQuery.paddingOf(context).add(const EdgeInsetsGeometry.all(16)),
                         children: [
-                          const FladderLogo(),
+                          const JmsLogo(),
                           const SizedBox(height: 24),
                           Container(
                             decoration: cinematic && screen != LoginScreenType.users

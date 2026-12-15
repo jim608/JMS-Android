@@ -75,8 +75,18 @@ static void my_application_activate(GApplication *application)
 	g_autoptr(FlDartProject) project = fl_dart_project_new();
 	fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
 
-	g_autofree gchar *impeller_flag = g_build_filename(g_get_user_config_dir(), APPLICATION_ID, "disable_impeller", nullptr);
-	gboolean disable_impeller = g_strcmp0(g_getenv("FLADDER_DISABLE_IMPELLER"), "1") == 0 || g_file_test(impeller_flag, G_FILE_TEST_EXISTS);
+	// Match LinuxImpellerSettings. The old shared preference is read-only.
+	const gchar *override_value = g_getenv("JMS_DISABLE_IMPELLER");
+	if (override_value == nullptr)
+		override_value = g_getenv("FLADDER_DISABLE_IMPELLER");
+	const gchar *config = g_get_user_config_dir();
+	g_autofree gchar *disabled = g_build_filename(config, APPLICATION_ID, "disable_impeller", nullptr);
+	g_autofree gchar *enabled = g_build_filename(config, APPLICATION_ID, "enable_impeller", nullptr);
+	g_autofree gchar *legacy = g_build_filename(config, "nl.jknaapen.fladder", "disable_impeller", nullptr);
+	const gboolean disable_impeller = g_strcmp0(override_value, "1") == 0 ||
+	                                  g_file_test(disabled, G_FILE_TEST_IS_REGULAR) ||
+	                                  (!g_file_test(enabled, G_FILE_TEST_IS_REGULAR) &&
+	                                   g_file_test(legacy, G_FILE_TEST_IS_REGULAR));
 	fl_dart_project_set_enable_impeller(project, !disable_impeller);
 
 	FlView *view = fl_view_new(project);

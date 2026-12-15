@@ -11,12 +11,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:workmanager/workmanager.dart';
 
-import 'package:fladder/background/update_notifications_worker.dart';
-import 'package:fladder/models/last_seen_notifications_model.dart';
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/background/update_notifications_worker.dart';
+import 'package:jms/models/last_seen_notifications_model.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 final supportsNotificationsProvider = Provider.autoDispose<bool>((ref) {
   if (JmsTestProfilePolicy.enabled) return false;

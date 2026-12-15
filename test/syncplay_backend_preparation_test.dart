@@ -3,17 +3,17 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/playback_queue_state.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
-import 'package:fladder/wrappers/players/player_states.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/wrappers/players/player_states.dart';
 
 class _Wrapper extends MediaControlsWrapper {
   _Wrapper(Ref ref) : super(ref: ref);

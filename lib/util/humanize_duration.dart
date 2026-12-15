@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:intl/intl.dart';
 
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/util/localization_helper.dart';
 
 extension DurationExtensions on Duration? {
   String? get humanize {

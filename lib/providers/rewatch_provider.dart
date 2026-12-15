@@ -4,17 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/season_model.dart';
-import 'package:fladder/models/items/series_model.dart';
-import 'package:fladder/models/playback/playback_queue_state.dart';
-import 'package:fladder/providers/incognito_mode_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/season_model.dart';
+import 'package:jms/models/items/series_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 
 /// Null season means all regular seasons. Never modify Jellyfin's played flags.
 typedef RewatchProgress = ({int? season, String episodeId, Duration position});

@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/primary_subtitle_selection_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/services/remote_control/remote_control_models.dart';
-import 'package:fladder/services/remote_control/remote_receiver.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/services/remote_control/remote_control_models.dart';
+import 'package:jms/services/remote_control/remote_receiver.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 final remotePlaybackPortProvider = Provider<RemotePlaybackPort>((ref) {
   ref.watch(userProvider.select((value) => (value?.id, value?.credentials)));

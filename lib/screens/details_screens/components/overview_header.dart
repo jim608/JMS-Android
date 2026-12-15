@@ -1,28 +1,28 @@
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/models/items/watched_state.dart';
-import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
-import 'package:fladder/screens/shared/media/components/media_header.dart';
-import 'package:fladder/screens/shared/media/components/small_detail_widgets.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/humanize_duration.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/position_provider.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
-import 'package:fladder/widgets/shared/enum_selection.dart';
-import 'package:fladder/widgets/shared/focus_row.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/models/items/watched_state.dart';
+import 'package:jms/screens/details_screens/components/media_stream_information.dart';
+import 'package:jms/screens/shared/media/components/media_header.dart';
+import 'package:jms/screens/shared/media/components/small_detail_widgets.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/humanize_duration.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/position_provider.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
+import 'package:jms/widgets/shared/enum_selection.dart';
+import 'package:jms/widgets/shared/focus_row.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 class OverviewHeader extends ConsumerWidget {
   final String name;

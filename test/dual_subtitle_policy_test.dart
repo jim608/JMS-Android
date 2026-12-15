@@ -1,5 +1,5 @@
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/util/dual_subtitle.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/util/dual_subtitle.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 SubStreamModel _subtitle({

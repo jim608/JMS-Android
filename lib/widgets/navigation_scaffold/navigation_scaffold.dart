@@ -4,31 +4,31 @@ import 'package:material_ui/material_ui.dart' hide ConnectionState;
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/media_playback_model.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/providers/views_provider.dart';
-import 'package:fladder/providers/window_title_provider.dart';
-import 'package:fladder/routes/auto_router.dart';
-import 'package:fladder/screens/home_screen.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
-import 'package:fladder/screens/shared/nested_bottom_appbar.dart';
-import 'package:fladder/screens/video_player/audio_player_full_screen.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/cinema_navigation.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/drawer_back_gesture.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/drawer_peek.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/fladder_app_bar.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/floating_player_bar.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_drawer.dart';
-import 'package:fladder/widgets/shared/animated_visibility.dart';
-import 'package:fladder/widgets/shared/hide_on_scroll.dart';
-import 'package:fladder/widgets/shared/status_banners.dart';
-import 'package:fladder/widgets/shared/tab_back_gesture.dart';
-import 'package:fladder/widgets/split_area/split_area.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/providers/views_provider.dart';
+import 'package:jms/providers/window_title_provider.dart';
+import 'package:jms/routes/auto_router.dart';
+import 'package:jms/screens/home_screen.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/screens/shared/nested_bottom_appbar.dart';
+import 'package:jms/screens/video_player/audio_player_full_screen.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/widgets/navigation_scaffold/components/destination_model.dart';
+import 'package:jms/widgets/navigation_scaffold/components/cinema_navigation.dart';
+import 'package:jms/widgets/navigation_scaffold/components/drawer_back_gesture.dart';
+import 'package:jms/widgets/navigation_scaffold/components/drawer_peek.dart';
+import 'package:jms/widgets/navigation_scaffold/components/jms_app_bar.dart';
+import 'package:jms/widgets/navigation_scaffold/components/floating_player_bar.dart';
+import 'package:jms/widgets/navigation_scaffold/components/navigation_body.dart';
+import 'package:jms/widgets/navigation_scaffold/components/navigation_drawer.dart';
+import 'package:jms/widgets/shared/animated_visibility.dart';
+import 'package:jms/widgets/shared/hide_on_scroll.dart';
+import 'package:jms/widgets/shared/status_banners.dart';
+import 'package:jms/widgets/shared/tab_back_gesture.dart';
+import 'package:jms/widgets/split_area/split_area.dart';
 
 class NavigationScaffold extends ConsumerStatefulWidget {
   final String? currentRouteName;
@@ -131,7 +131,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
             fullScreenChildRoute ||
                 (showAudioFullScreen && AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single)
             ? null
-            : FladderAppBar(isDesktop: isDesktop, label: currentIndex == -1 ? "" : null),
+            : JmsAppBar(isDesktop: isDesktop, label: currentIndex == -1 ? "" : null),
         extendBodyBehindAppBar: true,
         resizeToAvoidBottomInset: false,
         extendBody: !dockedTabs,

@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/util/settings_backup.dart';
+import 'package:jms/util/settings_backup.dart';
 
 final settingsBackupFilesProvider = Provider((ref) => SettingsBackupFiles());
 

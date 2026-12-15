@@ -1,30 +1,30 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/providers/seerr/seerr_request_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/seerr/widgets/request_configuration_section.dart';
-import 'package:fladder/screens/seerr/widgets/request_popup_widgets.dart';
-import 'package:fladder/screens/seerr/widgets/seasons_section.dart';
-import 'package:fladder/screens/shared/adaptive_dialog.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/widgets/shared/filled_button_await.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/providers/seerr/seerr_request_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/seerr/widgets/request_configuration_section.dart';
+import 'package:jms/screens/seerr/widgets/request_popup_widgets.dart';
+import 'package:jms/screens/seerr/widgets/seasons_section.dart';
+import 'package:jms/screens/shared/adaptive_dialog.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/widgets/shared/filled_button_await.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 Future<void> openSeerrRequestPopup(
   BuildContext context,
@@ -129,7 +129,7 @@ class _SeerrRequestPopupState extends ConsumerState<SeerrRequestPopup> {
                               child: SizedBox(
                                 width: 100,
                                 height: 150,
-                                child: FladderImage(
+                                child: JmsImage(
                                   image: model.images.primary,
                                   placeHolder: Container(
                                     color: Colors.grey,
@@ -328,13 +328,13 @@ class _SeerrRequestPopupState extends ConsumerState<SeerrRequestPopup> {
                           final result = await notifier.submitRequest();
                           if (!context.mounted) return;
                           if (result?.isSuccess == true && result?.data != null) {
-                            FladderSnack.show(context.localized.requestedSuccessForItem(model.title), context: context);
+                            JmsSnack.show(context.localized.requestedSuccessForItem(model.title), context: context);
                             Navigator.of(context).pop();
                           } else {
-                            FladderSnack.show(seerrText(context, 'Request not confirmed. Check My records.', '申請尚未確認，請查看我的紀錄。'), context: context);
+                            JmsSnack.show(seerrText(context, 'Request not confirmed. Check My records.', '申請尚未確認，請查看我的紀錄。'), context: context);
                           }
                         } catch (failure) {
-                          if (context.mounted) FladderSnack.show(seerrError(context, failure), context: context);
+                          if (context.mounted) JmsSnack.show(seerrError(context, failure), context: context);
                         }
                     }
                   : null,

@@ -3,17 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/control_panel/control_users_provider.dart';
-import 'package:fladder/screens/control_panel/control_user_edit/control_user_edit_shared.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
-import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/string_extensions.dart';
-import 'package:fladder/widgets/shared/enum_selection.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/control_panel/control_users_provider.dart';
+import 'package:jms/screens/control_panel/control_user_edit/control_user_edit_shared.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
+import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/string_extensions.dart';
+import 'package:jms/widgets/shared/enum_selection.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 class UserParentalControlTab extends ConsumerWidget {
   final AccountModel? currentUser;

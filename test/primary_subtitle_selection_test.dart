@@ -5,24 +5,24 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/playback/direct_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/transcode_playback_model.dart';
-import 'package:fladder/models/settings/key_combinations.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/primary_subtitle_selection_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/video_player/components/video_player_options_sheet.dart';
-import 'package:fladder/util/dual_subtitle.dart';
-import 'package:fladder/util/input_handler.dart';
-import 'package:fladder/util/subtitle_offset.dart';
-import 'package:fladder/util/subtitle_selection_failure.dart';
-import 'package:fladder/widgets/shared/controller_navigation.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/playback/direct_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/transcode_playback_model.dart';
+import 'package:jms/models/settings/key_combinations.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/video_player_options_sheet.dart';
+import 'package:jms/util/dual_subtitle.dart';
+import 'package:jms/util/input_handler.dart';
+import 'package:jms/util/subtitle_offset.dart';
+import 'package:jms/util/subtitle_selection_failure.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 SubStreamModel _track(int index) => SubStreamModel(
     name: 'Synthetic $index',

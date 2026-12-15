@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/widgets/shared/ambient_blur.dart';
-import 'package:fladder/wrappers/players/lib_mpv.dart';
-import 'package:fladder/wrappers/players/player_states.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/widgets/shared/ambient_blur.dart';
+import 'package:jms/wrappers/players/lib_mpv.dart';
+import 'package:jms/wrappers/players/player_states.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 

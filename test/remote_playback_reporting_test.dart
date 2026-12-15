@@ -3,22 +3,22 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/items/overview_model.dart';
-import 'package:fladder/models/playback/direct_playback_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/transcode_playback_model.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/primary_subtitle_selection_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/util/subtitle_selection_failure.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
-import 'package:fladder/services/playback_reporting_scope.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/items/overview_model.dart';
+import 'package:jms/models/playback/direct_playback_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/transcode_playback_model.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/subtitle_selection_failure.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/services/playback_reporting_scope.dart';
 
 import 'support/playback_test_ref.dart';
 

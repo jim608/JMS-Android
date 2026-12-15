@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:fladder/services/jms_entry_cache.dart';
-import 'package:fladder/util/jms_service_config.dart';
+import 'package:jms/services/jms_entry_cache.dart';
+import 'package:jms/util/jms_service_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

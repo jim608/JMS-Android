@@ -3,14 +3,14 @@ import 'dart:convert';
 
 import 'package:chopper/chopper.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/seerr/seerr_chopper_service.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/seerr/seerr_diagnostic.dart';
-import 'package:fladder/seerr/seerr_json_converter.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/seerr/seerr_chopper_service.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/seerr/seerr_diagnostic.dart';
+import 'package:jms/seerr/seerr_json_converter.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 

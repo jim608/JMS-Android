@@ -1,4 +1,4 @@
-import 'package:fladder/models/items/media_segments_model.dart';
+import 'package:jms/models/items/media_segments_model.dart';
 
 /// One decision for a server supplied segment. Callers route its seek through
 /// the normal player/SyncPlay seek path; this policy never seeks a player.

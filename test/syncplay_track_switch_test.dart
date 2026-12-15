@@ -4,22 +4,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart'
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart'
     hide SyncPlayQueueItem;
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/screens/video_player/components/video_player_options_sheet.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/services/syncplay/syncplay_player.dart';
-import 'package:fladder/util/local_subtitle_selection.dart';
-import 'package:fladder/util/dual_subtitle.dart';
-import 'package:fladder/util/subtitle_offset.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/video_player/components/video_player_options_sheet.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/syncplay/syncplay_player.dart';
+import 'package:jms/util/local_subtitle_selection.dart';
+import 'package:jms/util/dual_subtitle.dart';
+import 'package:jms/util/subtitle_offset.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 import 'support/playback_test_ref.dart';
 

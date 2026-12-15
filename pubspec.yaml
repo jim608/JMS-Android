@@ -1,4 +1,4 @@
-name: fladder
+name: jms
 description: JMS - Jim608 Media Server, a cross-platform Jellyfin client.
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -172,41 +172,23 @@ dependency_overrides:
   fvp:
     path: third_party/fvp
   pip:
-    git:
-      url: https://github.com/DonutWare/pip.git
-      ref: 0.0.3.1
+    path: vendor/pip
   media_kit:
-    git:
-      url: https://github.com/DonutWare/media-kit.git
-      ref: main
-      path: ./media_kit
+    path: vendor/media_kit
   media_kit_video:
     path: vendor/media_kit_video
   media_kit_libs_video:
-    git:
-      url: https://github.com/DonutWare/media-kit.git
-      ref: main
-      path: ./libs/universal/media_kit_libs_video
+    path: vendor/media_kit_libs_video
   media_kit_libs_android_video:
-    git:
-      url: https://github.com/DonutWare/media-kit.git
-      path: libs/android/media_kit_libs_android_video
+    path: vendor/media_kit_libs_android_video
   media_kit_libs_ios_video:
-    git:
-      url: https://github.com/DonutWare/media-kit.git
-      path: libs/ios/media_kit_libs_ios_video
+    path: vendor/media_kit_libs_ios_video
   media_kit_libs_macos_video:
-    git:
-      url: https://github.com/DonutWare/media-kit.git
-      path: libs/macos/media_kit_libs_macos_video
+    path: vendor/media_kit_libs_macos_video
   media_kit_libs_windows_video:
-    git:
-      url: https://github.com/DonutWare/media-kit.git
-      path: libs/windows/media_kit_libs_windows_video
+    path: vendor/media_kit_libs_windows_video
   media_kit_libs_linux:
-    git:
-      url: https://github.com/DonutWare/media-kit.git
-      path: libs/linux/media_kit_libs_linux
+    path: vendor/media_kit_libs_linux
 
 dev_dependencies:
   flutter_test:

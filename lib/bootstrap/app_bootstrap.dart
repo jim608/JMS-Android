@@ -1,5 +1,5 @@
-import 'package:fladder/util/low_resource_detection.dart';
-import 'package:fladder/util/brand.dart';
+import 'package:jms/util/low_resource_detection.dart';
+import 'package:jms/util/brand.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -12,14 +12,14 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/models/settings/arguments_model.dart';
-import 'package:fladder/bootstrap/windows_test_profile.dart';
-import 'package:fladder/providers/crash_log_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/src/video_player_helper.g.dart';
-import 'package:fladder/util/application_info.dart';
-import 'package:fladder/util/fladder_config.dart';
-import 'package:fladder/util/svg_utils.dart';
+import 'package:jms/models/settings/arguments_model.dart';
+import 'package:jms/bootstrap/windows_test_profile.dart';
+import 'package:jms/providers/crash_log_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/src/video_player_helper.g.dart';
+import 'package:jms/util/application_info.dart';
+import 'package:jms/util/jms_config.dart';
+import 'package:jms/util/svg_utils.dart';
 
 bool get isDesktopPlatform {
   if (kIsWeb) return false;
@@ -65,11 +65,11 @@ Future<AppBootstrapResult> bootstrapApplication(List<String> args) async {
   if (kIsWeb) {
     try {
       final configString = await rootBundle.loadString('config/config.json');
-      FladderConfig.fromJson(jsonDecode(configString) as Map<String, dynamic>);
+      JmsConfig.fromJson(jsonDecode(configString) as Map<String, dynamic>);
     } catch (_) {
       // The hosted login can still read the same-site deployment entry, and
       // presents a retryable error if neither configuration is available.
-      FladderConfig.fromJson({});
+      JmsConfig.fromJson({});
     }
   }
 

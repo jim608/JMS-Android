@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/util/segment_skip_settings.dart';
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/util/segment_skip_settings.dart';
 
 void main() {
   test('opening and ending each offer exactly off, prompt and automatic', () {

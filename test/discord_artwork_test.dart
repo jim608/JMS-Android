@@ -3,9 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/services/discord/discord_activity.dart';
-import 'package:fladder/services/discord/discord_artwork.dart';
-import 'package:fladder/services/discord/discord_presence_controller.dart';
+import 'package:jms/services/discord/discord_activity.dart';
+import 'package:jms/services/discord/discord_artwork.dart';
+import 'package:jms/services/discord/discord_presence_controller.dart';
 
 import 'fixtures/discord_fake_client.dart';
 

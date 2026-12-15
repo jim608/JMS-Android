@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:chopper/chopper.dart';
-import 'package:fladder/util/build_info.dart';
+import 'package:jms/util/build_info.dart';
 
 class SeerrDiagnostic {
   const SeerrDiagnostic({

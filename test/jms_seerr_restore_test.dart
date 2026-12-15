@@ -6,14 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/settings/arguments_model.dart';
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/splash_screen.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/settings/arguments_model.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/auth_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/splash_screen.dart';
 
 import 'fixtures/seerr_test_scope.dart';
 

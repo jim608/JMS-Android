@@ -10,9 +10,9 @@ import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 
 class SignedOutUser extends User {
   @override

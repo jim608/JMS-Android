@@ -3,24 +3,24 @@ import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/watched_state.dart';
-import 'package:fladder/screens/details_screens/components/overview_header.dart';
-import 'package:fladder/screens/shared/media/components/media_header.dart';
-import 'package:fladder/screens/shared/media/components/media_play_button.dart';
-import 'package:fladder/screens/shared/media/components/small_detail_widgets.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/top_navigation_bar.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/watched_state.dart';
+import 'package:jms/screens/details_screens/components/overview_header.dart';
+import 'package:jms/screens/shared/media/components/media_header.dart';
+import 'package:jms/screens/shared/media/components/media_play_button.dart';
+import 'package:jms/screens/shared/media/components/small_detail_widgets.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/navigation_scaffold/components/top_navigation_bar.dart';
+import 'package:jms/widgets/shared/ensure_visible.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
 const Duration _kAnimationDuration = Duration(milliseconds: 350);
 
@@ -160,7 +160,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
                   ),
                 );
               },
-              child: FladderImage(
+              child: JmsImage(
                 key: ValueKey(_currentItem.id),
                 image: _currentItem.tvPosterLarge,
                 fit: BoxFit.cover,

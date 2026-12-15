@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/chapters_model.dart';
-import 'package:fladder/screens/shared/flat_button.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/models/items/chapters_model.dart';
+import 'package:jms/screens/shared/flat_button.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 
 void showPlayerChapterDialogue(
   BuildContext context, {

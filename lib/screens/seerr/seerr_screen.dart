@@ -5,27 +5,27 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
-import 'package:fladder/providers/seerr_dashboard_provider.dart';
-import 'package:fladder/providers/seerr_user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/home_screen.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_poster_row.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_request_banner_row.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_request_popup.dart';
-import 'package:fladder/screens/shared/nested_scaffold.dart';
-import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/screens/seerr/seerr_records_screen.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
-import 'package:fladder/screens/seerr/seerr_link_panel.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/screens/settings/widgets/seerr_connection_dialog.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/sliver_list_padding.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/models/seerr/seerr_dashboard_model.dart';
+import 'package:jms/providers/seerr_dashboard_provider.dart';
+import 'package:jms/providers/seerr_user_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/home_screen.dart';
+import 'package:jms/screens/seerr/widgets/seerr_poster_row.dart';
+import 'package:jms/screens/seerr/widgets/seerr_request_banner_row.dart';
+import 'package:jms/screens/seerr/widgets/seerr_request_popup.dart';
+import 'package:jms/screens/shared/nested_scaffold.dart';
+import 'package:jms/screens/shared/nested_sliver_appbar.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/screens/seerr/seerr_records_screen.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
+import 'package:jms/screens/seerr/seerr_link_panel.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/screens/settings/widgets/seerr_connection_dialog.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/sliver_list_padding.dart';
+import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 @RoutePage()
 class SeerrScreen extends ConsumerStatefulWidget {

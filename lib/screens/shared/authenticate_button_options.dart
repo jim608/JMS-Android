@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/passcode_input.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/auth_service.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/passcode_input.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/auth_service.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
 
 Future<void> showAuthOptionsDialogue(
   BuildContext context,
@@ -44,7 +44,7 @@ Future<void> showAuthOptionsDialogue(
                       if (authenticated) {
                         setMethod.call(currentUser.copyWith(authMethod: method));
                       } else if (context.mounted) {
-                        FladderSnack.show(context.localized.biometricsFailedCheckAgain, context: context);
+                        JmsSnack.show(context.localized.biometricsFailedCheckAgain, context: context);
                       }
                       break;
                     case Authentication.passcode:

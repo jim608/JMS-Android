@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/season_model.dart';
-import 'package:fladder/models/items/series_model.dart';
-import 'package:fladder/providers/rewatch_provider.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/season_model.dart';
+import 'package:jms/models/items/series_model.dart';
+import 'package:jms/providers/rewatch_provider.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
 
 const _accent = Color(0xffa8eaf0);
 const _panel = Color(0xff1b2026);

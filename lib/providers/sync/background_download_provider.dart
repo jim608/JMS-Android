@@ -9,14 +9,14 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fladder/models/syncing/download_stream.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/util/jelly_id.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/models/syncing/download_stream.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/jelly_id.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 part 'background_download_provider.g.dart';
 

@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/util/flatpak_update_capability.dart';
-import 'package:fladder/util/linux_update_bridge_io.dart';
+import 'package:jms/util/flatpak_update_capability.dart';
+import 'package:jms/util/linux_update_bridge_io.dart';
 
 void main() {
   const header = '[Application]\nname=com.jim608.jms\n';

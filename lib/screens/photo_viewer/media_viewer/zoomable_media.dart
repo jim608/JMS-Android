@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/screens/photo_viewer/media_viewer/double_tap_drag_zoom_recognizer.dart';
+import 'package:jms/screens/photo_viewer/media_viewer/double_tap_drag_zoom_recognizer.dart';
 
 class ZoomableMedia extends StatefulWidget {
   const ZoomableMedia({

@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
-import 'package:fladder/services/syncplay/syncplay_clock.dart';
-import 'package:fladder/services/syncplay/syncplay_controller.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/services/syncplay/syncplay_transport.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
+import 'package:jms/services/syncplay/syncplay_clock.dart';
+import 'package:jms/services/syncplay/syncplay_controller.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/syncplay/syncplay_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

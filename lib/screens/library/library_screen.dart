@@ -6,31 +6,31 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
-import 'package:fladder/models/collection_types.dart';
-import 'package:fladder/models/library_filter_model.dart';
-import 'package:fladder/models/recommended_model.dart';
-import 'package:fladder/models/view_model.dart';
-import 'package:fladder/providers/library_screen_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/home_screen.dart';
-import 'package:fladder/screens/metadata/refresh_metadata.dart';
-import 'package:fladder/screens/shared/media/poster_row.dart';
-import 'package:fladder/screens/shared/nested_scaffold.dart';
-import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/sliver_list_padding.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
-import 'package:fladder/widgets/shared/button_group.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
+import 'package:jms/models/collection_types.dart';
+import 'package:jms/models/library_filter_model.dart';
+import 'package:jms/models/recommended_model.dart';
+import 'package:jms/models/view_model.dart';
+import 'package:jms/providers/library_screen_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/home_screen.dart';
+import 'package:jms/screens/metadata/refresh_metadata.dart';
+import 'package:jms/screens/shared/media/poster_row.dart';
+import 'package:jms/screens/shared/nested_scaffold.dart';
+import 'package:jms/screens/shared/nested_sliver_appbar.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/sliver_list_padding.dart';
+import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:jms/widgets/shared/button_group.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 @RoutePage()
 class LibraryScreen extends ConsumerStatefulWidget {
@@ -401,7 +401,7 @@ class LibraryRow extends ConsumerWidget {
                     fit: StackFit.expand,
                     children: [
                       if (hasImage) ...[
-                        FladderImage(image: view.imageData?.primary, fit: BoxFit.cover, cachedImage: enableImageCache),
+                        JmsImage(image: view.imageData?.primary, fit: BoxFit.cover, cachedImage: enableImageCache),
                         const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -477,7 +477,7 @@ class LibraryRow extends ConsumerWidget {
                     clipBehavior: Clip.hardEdge,
                     child: ClipRRect(
                       borderRadius: FladderTheme.smallShape.borderRadius,
-                      child: FladderImage(
+                      child: JmsImage(
                         image: view.imageData?.primary,
                         fit: BoxFit.cover,
                         cachedImage: enableImageCache,

@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/models/items/album_model.dart';
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/items/season_model.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/screens/syncing/widgets/synced_album_item.dart';
-import 'package:fladder/screens/syncing/widgets/synced_audio_item.dart';
-import 'package:fladder/screens/syncing/widgets/synced_photo_item.dart';
-import 'package:fladder/screens/syncing/widgets/synced_season_poster.dart';
+import 'package:jms/models/items/album_model.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/items/season_model.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/screens/syncing/widgets/synced_album_item.dart';
+import 'package:jms/screens/syncing/widgets/synced_audio_item.dart';
+import 'package:jms/screens/syncing/widgets/synced_photo_item.dart';
+import 'package:jms/screens/syncing/widgets/synced_season_poster.dart';
 
 import 'widgets/synced_episode_item.dart';
 

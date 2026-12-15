@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:collection/collection.dart';
 
-import 'package:fladder/models/video_stream_model.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/video_stream_model.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
 
 Future<PlaybackType?> showPlaybackTypeSelection({
   required BuildContext context,

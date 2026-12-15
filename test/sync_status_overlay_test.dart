@@ -1,10 +1,10 @@
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/models/syncing/sync_item.dart';
-import 'package:fladder/models/syncing/sync_settings_model.dart';
-import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/screens/syncing/widgets/sync_status_overlay.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/models/syncing/sync_settings_model.dart';
+import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/screens/syncing/widgets/sync_status_overlay.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/localization_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';

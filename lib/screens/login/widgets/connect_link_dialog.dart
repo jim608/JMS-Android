@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/util/deep_link_helper.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/util/deep_link_helper.dart';
+import 'package:jms/util/localization_helper.dart';
 
 Future<void> showConnectLinkDialog(
   BuildContext context,
@@ -51,7 +51,7 @@ Future<void> showConnectLinkDialog(
                 if (data != null) {
                   initLink(data);
                 } else {
-                  FladderSnack.show(context.localized.invalidAuthLink);
+                  JmsSnack.show(context.localized.invalidAuthLink);
                 }
                 Navigator.of(context).pop();
               },

@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:fladder/util/app_diagnostics.dart';
+import 'package:jms/util/app_diagnostics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 @JS('globalThis.fetch')

@@ -3,23 +3,23 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart'
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart'
     hide SyncPlayQueueItem;
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/playback_queue_state.dart';
-import 'package:fladder/models/video_stream_model.dart';
-import 'package:fladder/profiles/default_profile.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/services/syncplay/syncplay_models.dart';
-import 'package:fladder/util/subtitle_delivery.dart';
-import 'package:fladder/util/subtitle_selection_failure.dart';
-import 'package:fladder/util/bitrate_helper.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
+import 'package:jms/models/video_stream_model.dart';
+import 'package:jms/profiles/default_profile.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/util/subtitle_delivery.dart';
+import 'package:jms/util/subtitle_selection_failure.dart';
+import 'package:jms/util/bitrate_helper.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 /// One playback session shares ownership across immutable model copies.
 class SyncPlayPlaybackApiOwner {

@@ -10,7 +10,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
 
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 typedef TestProfileConfigurationLoader = Future<Map<String, Object?>>
     Function();
@@ -84,7 +84,7 @@ class WindowsTestProfile {
   }
 }
 
-const _profileChannel = MethodChannel('nl.jknaapen.fladder/test_profile');
+const _profileChannel = MethodChannel('com.jim608.jms/test_profile');
 
 Future<Map<String, Object?>> _nativeProfileConfiguration() async {
   final configuration =

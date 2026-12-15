@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
-import 'package:fladder/util/jms_test_profile_policy.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 import 'syncplay_test_trace_sink_stub.dart'
     if (dart.library.io) 'syncplay_test_trace_sink_io.dart' as sink;

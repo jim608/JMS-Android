@@ -2,19 +2,19 @@ import 'package:flutter/widgets.dart' hide RepeatMode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/chapters_model.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/media_segments_model.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/items/trick_play_model.dart';
-import 'package:fladder/models/playback/playback_queue_state.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/util/bitrate_helper.dart';
-import 'package:fladder/util/duration_extensions.dart';
-import 'package:fladder/util/subtitle_selection_failure.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/chapters_model.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/items/trick_play_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/util/bitrate_helper.dart';
+import 'package:jms/util/duration_extensions.dart';
+import 'package:jms/util/subtitle_selection_failure.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
 
 class TranscodePlaybackModel extends PlaybackModel {
   @override

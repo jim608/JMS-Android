@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:fladder/services/discord/discord_artwork.dart';
+import 'package:jms/services/discord/discord_artwork.dart';
 
 // Fixed public application artwork; media poster validation stays separate.
 const jmsDiscordApplicationArtworkUrl =

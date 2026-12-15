@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/screens/details_screens/components/label_title_item.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/enum_selection.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/screens/details_screens/components/label_title_item.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/enum_selection.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
 
 class MediaStreamHelper {
   final MediaStreamsModel mediaStream;

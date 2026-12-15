@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/util/focus_helper.dart';
-import 'package:fladder/util/input_handler.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/window_actions.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/util/focus_helper.dart';
+import 'package:jms/util/input_handler.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/window_actions.dart';
 
 class GlobalHotkeys extends ConsumerWidget {
   final Widget child;
@@ -45,7 +45,7 @@ class GlobalHotkeys extends ConsumerWidget {
             Future.microtask(() async {
               final closed = await closeCurrentWindow();
               if (!closed && context.mounted) {
-                FladderSnack.show(context.localized.somethingWentWrong, context: context);
+                JmsSnack.show(context.localized.somethingWentWrong, context: context);
               }
             });
             return true;

@@ -3,8 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:fladder/services/discord/discord_activity.dart';
-import 'package:fladder/services/discord/discord_presence_client.dart';
+import 'package:jms/services/discord/discord_activity.dart';
+import 'package:jms/services/discord/discord_presence_client.dart';
 
 const jmsDiscordApplicationId = '1555974444369969292';
 

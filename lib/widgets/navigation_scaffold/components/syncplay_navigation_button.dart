@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/screens/video_player/components/syncplay_dialog.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
-import 'package:fladder/widgets/shared/custom_tooltip.dart';
-import 'package:fladder/widgets/shared/syncplay_home_entry.dart';
+import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
+import 'package:jms/widgets/navigation_scaffold/components/navigation_button.dart';
+import 'package:jms/widgets/shared/custom_tooltip.dart';
+import 'package:jms/widgets/shared/syncplay_home_entry.dart';
 
 /// A regular side navigation action backed by the existing home room flow.
 class SyncPlayNavigationButton extends StatelessWidget {

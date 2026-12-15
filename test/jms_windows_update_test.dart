@@ -8,8 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/windows_update_bridge_io.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/windows_update_bridge_io.dart';
 
 final desktopSource = WindowsUpdateBridge().source;
 const desktopDevice = UpdateDevice('com.jim608.jms', 15, 22631, ['x86_64'],

@@ -5,12 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smtc_windows/src/rust/api/api.dart';
 import 'package:smtc_windows/src/rust/frb_generated.dart';
 
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/wrappers/media_control_wrapper.dart';
-import 'package:fladder/wrappers/players/base_player.dart';
-import 'package:fladder/wrappers/players/player_states.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/wrappers/players/base_player.dart';
+import 'package:jms/wrappers/players/player_states.dart';
 
 class _Player extends Fake implements BasePlayer {
   _Player(this.ready);

@@ -14,9 +14,33 @@ import sys
 
 
 POLICY = 'config/jms_media_dependencies.json'
-FILES = ('pubspec.lock', 'config/jms_native_materials.json', 'config/jms_windows_native.json')
+FILES = ('pubspec.lock', 'config/jms_native_materials.json', 'config/jms_windows_native.json',
+         'scripts/jms_windows_mpv.cmake')
+MEDIA_KIT = 'https://github.com/DonutWare/media-kit.git'
+PIP = 'https://github.com/DonutWare/pip.git'
+# Paths are relative to each upstream commit. The app uses only the vendored
+# copies. No Git repository or pub cache is needed to verify the snapshots.
+SOURCES = {
+    MEDIA_KIT: {
+        'commit': 'cb56b5a6149f1e51086eba473c7e48041c54ab12',
+        'packages': {
+            'media_kit': 'media_kit',
+            'media_kit_libs_video': 'libs/universal/media_kit_libs_video',
+            'media_kit_libs_android_video': 'libs/android/media_kit_libs_android_video',
+            'media_kit_libs_ios_video': 'libs/ios/media_kit_libs_ios_video',
+            'media_kit_libs_macos_video': 'libs/macos/media_kit_libs_macos_video',
+            'media_kit_libs_windows_video': 'libs/windows/media_kit_libs_windows_video',
+            'media_kit_libs_linux': 'libs/linux/media_kit_libs_linux',
+        },
+    },
+    PIP: {
+        'commit': '3eaa141d09dbd7fca995bf6c535c055aa173dba8',
+        'packages': {'pip': '.'},
+    },
+}
+VENDORED = tuple(name for source in SOURCES.values() for name in source['packages'])
 TREES = ('vendor/media_kit_video', 'third_party/fvp', 'third_party/background_downloader',
-         'third_party/screen_brightness_windows')
+         'third_party/screen_brightness_windows', *(f'vendor/{name}' for name in VENDORED))
 
 
 def _read(path):
@@ -54,17 +78,25 @@ def _verify(root):
     hashes.update({name: hashlib.sha256(data).hexdigest() for name, data in files.items()})
     hashes.update({name: _tree_hash(root / name) for name in TREES})
 
-    # Record resolved revisions, never the moving HEAD/main labels. The full
-    # lock digest above covers paths, versions, hosted archives and SDK bounds.
+    # The reviewed overrides and lock must both select these relative paths.
+    # Pub emits quoted or plain YAML scalars depending on the installed SDK.
     lock = files['pubspec.lock'].decode()
-    pins = re.findall(r'^      resolved-ref: "?([0-9a-f]{40})"?\n      url: "([^"]+)"\n    source: git$', lock, re.M)
-    revisions = {url: commit for commit, url in pins}
-    if (not pins or len(pins) != lock.count('    source: git\n') or
-            any(revisions[url] != commit for commit, url in pins)):
-        raise ValueError('Unrecognized or inconsistent Git package revisions')
+    if re.search(r'''^\s*source:\s*["']?git\b|^\s*resolved-ref:''', lock, re.M):
+        raise ValueError('Git packages are not allowed in the JMS lockfile')
+    for name in (*VENDORED, 'media_kit_video'):
+        path = f'vendor/{name}'
+        expected = f'  {name}:\n    path: {path}\n'.encode()
+        if blocks[0].count(expected) != 1:
+            raise ValueError(f'Expected dependency_overrides to select {path}')
+        entries = re.findall(rf'^  {name}:\n(.*?)(?=^  \S|^\S|\Z)', lock, re.M | re.S)
+        if (len(entries) != 1 or not re.search(
+                rf'^      path: ("?){path}\1\n      relative: true\n    source: path$', entries[0], re.M)):
+            raise ValueError(f'Expected pubspec.lock to select {path}')
+        if not _read(root / path / 'LICENSE').strip():
+            raise ValueError(f'Expected a licence for {path}')
 
     policy = json.loads(_read(root / POLICY))
-    if policy != {'resolvedGit': revisions, 'sha256': hashes}:
+    if policy != {'vendoredGit': SOURCES, 'sha256': hashes}:
         changes = [name for name, digest in hashes.items()
                    if policy.get('sha256', {}).get(name) != digest]
         raise ValueError('JMS media inputs differ from review: ' + (', '.join(changes) or POLICY))

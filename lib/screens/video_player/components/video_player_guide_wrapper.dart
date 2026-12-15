@@ -2,18 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/models/items/channel_model.dart';
-import 'package:fladder/models/items/channel_program.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/tv_playback_model.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/screens/live_tv/live_tv_guide.dart';
-import 'package:fladder/screens/shared/default_alert_dialog.dart';
-import 'package:fladder/screens/video_player/tv_player_controls.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/items/channel_model.dart';
+import 'package:jms/models/items/channel_program.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/tv_playback_model.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/live_tv/live_tv_guide.dart';
+import 'package:jms/screens/shared/default_alert_dialog.dart';
+import 'package:jms/screens/video_player/tv_player_controls.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class VideoPlayerGuideWrapper extends StatefulWidget {
   final Widget child;
@@ -137,7 +137,7 @@ class _GuideOverviewState extends ConsumerState<_GuideOverview> {
                   children: [
                     SizedBox(
                       height: 125,
-                      child: FladderImage(
+                      child: JmsImage(
                         image: currentChanel?.images?.primary,
                         fit: BoxFit.contain,
                       ),
@@ -164,7 +164,7 @@ class _GuideOverviewState extends ConsumerState<_GuideOverview> {
                                   ),
                                   foregroundDecoration: FladderTheme.defaultPosterDecoration,
                                   clipBehavior: Clip.hardEdge,
-                                  child: FladderImage(
+                                  child: JmsImage(
                                     image: currentProgram?.images?.primary,
                                     fit: BoxFit.fill,
                                   ),

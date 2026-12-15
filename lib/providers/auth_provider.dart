@@ -7,35 +7,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/account_model.dart';
-import 'package:fladder/models/api_result.dart';
-import 'package:fladder/models/credentials_model.dart';
-import 'package:fladder/models/login_screen_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/dashboard_provider.dart';
-import 'package:fladder/providers/favourites_provider.dart';
-import 'package:fladder/providers/image_provider.dart';
-import 'package:fladder/providers/jms_entry_provider.dart';
-import 'package:fladder/providers/library_screen_provider.dart';
-import 'package:fladder/providers/music_dashboard_provider.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
-import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/providers/seerr_dashboard_provider.dart';
-import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/seerr/seerr_source.dart';
-import 'package:fladder/seerr/seerr_session_store.dart';
-import 'package:fladder/providers/views_provider.dart';
-import 'package:fladder/screens/login/lock_screen.dart';
-import 'package:fladder/seerr/seerr_connection.dart';
-import 'package:fladder/services/local_network_permission.dart';
-import 'package:fladder/services/jms_entry_cache.dart';
-import 'package:fladder/services/jms_entry_discovery.dart';
-import 'package:fladder/util/fladder_config.dart';
-import 'package:fladder/util/list_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/account_model.dart';
+import 'package:jms/models/api_result.dart';
+import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/login_screen_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/dashboard_provider.dart';
+import 'package:jms/providers/favourites_provider.dart';
+import 'package:jms/providers/image_provider.dart';
+import 'package:jms/providers/jms_entry_provider.dart';
+import 'package:jms/providers/library_screen_provider.dart';
+import 'package:jms/providers/music_dashboard_provider.dart';
+import 'package:jms/providers/seerr_api_provider.dart';
+import 'package:jms/providers/seerr_link_provider.dart';
+import 'package:jms/providers/seerr_dashboard_provider.dart';
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/seerr/seerr_source.dart';
+import 'package:jms/seerr/seerr_session_store.dart';
+import 'package:jms/providers/views_provider.dart';
+import 'package:jms/screens/login/lock_screen.dart';
+import 'package:jms/seerr/seerr_connection.dart';
+import 'package:jms/services/local_network_permission.dart';
+import 'package:jms/services/jms_entry_cache.dart';
+import 'package:jms/services/jms_entry_discovery.dart';
+import 'package:jms/util/jms_config.dart';
+import 'package:jms/util/list_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
 
 final authProvider =
     StateNotifierProvider<AuthNotifier, LoginScreenModel>((ref) {
@@ -97,9 +97,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     );
     if (confirmedEntry != null) {
       await connectEntryResolution(confirmedEntry);
-    } else if (FladderConfig.baseUrl != null) {
+    } else if (JmsConfig.baseUrl != null) {
       state = state.copyWith(hasBaseUrl: true);
-      await setServer(FladderConfig.baseUrl!);
+      await setServer(JmsConfig.baseUrl!);
     } else if (ref.read(jmsHostedWebProvider)) {
       await setServer('');
     }
@@ -305,12 +305,12 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
       }
       final settings = ref.read(jmsEntrySettingsProvider);
       final source = settings.effectiveSeerrCredentials(account,
-          configuredSource: FladderConfig.seerrBaseUrl).serverUrl;
+          configuredSource: JmsConfig.seerrBaseUrl).serverUrl;
       if (source.isEmpty || seerrBaseUri(source).scheme != 'https') return;
       final binding = settings.forAccount(account);
       final trusted = binding != null
           ? binding.config.seerrBaseUrl == source
-          : source == FladderConfig.seerrBaseUrl || source == jmsSeerrSource;
+          : source == JmsConfig.seerrBaseUrl || source == jmsSeerrSource;
       final saved = account.seerrCredentials;
       if (!trusted && (saved?.serverUrl != source || saved?.linkedServerId != account.credentials.serverId)) {
         return;
@@ -333,7 +333,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     final account = ref.read(userProvider);
     if (account == null || account.credentials.serverId.isEmpty) return;
     final source = ref.read(jmsEntrySettingsProvider).effectiveSeerrCredentials(account,
-        configuredSource: FladderConfig.seerrBaseUrl).serverUrl;
+        configuredSource: JmsConfig.seerrBaseUrl).serverUrl;
     if (source.isEmpty) return;
     final autoBind = account.seerrCredentials?.linkedServerId.isNotEmpty != true ||
         account.seerrCredentials?.serverUrl != source;
@@ -465,9 +465,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     entryResolution = null;
     _manualSeerr = false;
     final hostedWeb = ref.read(jmsHostedWebProvider);
-    if (state.hasBaseUrl || (hostedWeb && FladderConfig.baseUrl != null)) {
-      if (!await _hasLocalNetworkPermission(FladderConfig.baseUrl!)) return;
-      await _fetchServerInfo(FladderConfig.baseUrl!, attempt: attempt);
+    if (state.hasBaseUrl || (hostedWeb && JmsConfig.baseUrl != null)) {
+      if (!await _hasLocalNetworkPermission(JmsConfig.baseUrl!)) return;
+      await _fetchServerInfo(JmsConfig.baseUrl!, attempt: attempt);
       return;
     }
     final trimmed = hostedWeb ? ref.read(jmsHostedWebEntryProvider) : server.trim();
@@ -602,14 +602,14 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
           ref.read(jmsEntrySettingsProvider).forServer(url, serverId);
       if (binding != null) return binding.config.seerrBaseUrl;
     }
-    if (serverId == null || serverId.isEmpty) return FladderConfig.seerrBaseUrl;
+    if (serverId == null || serverId.isEmpty) return JmsConfig.seerrBaseUrl;
     final matches = state.accounts.where(
       (account) =>
           account.credentials.serverId == serverId &&
           (account.seerrCredentials?.serverUrl.isNotEmpty ?? false),
     );
 
-    if (matches.isEmpty) return FladderConfig.seerrBaseUrl;
+    if (matches.isEmpty) return JmsConfig.seerrBaseUrl;
 
     final sorted = matches.toList()
       ..sort((a, b) => b.lastUsed.compareTo(a.lastUsed));

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/providers/shared_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
 
 class PhotoViewSettingsModel {
   final bool repeat;

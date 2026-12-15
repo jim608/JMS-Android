@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/subtitle_delivery.dart';
-import 'package:fladder/util/video_properties.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/subtitle_delivery.dart';
+import 'package:jms/util/video_properties.dart';
 
 class MediaStreamsModel {
   final int? versionStreamIndex;

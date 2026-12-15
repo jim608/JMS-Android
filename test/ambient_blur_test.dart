@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fladder/widgets/shared/ambient_blur.dart';
+import 'package:jms/widgets/shared/ambient_blur.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

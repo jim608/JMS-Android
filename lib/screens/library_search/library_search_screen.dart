@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:fladder/providers/seerr_search_provider.dart';
-import 'package:fladder/seerr/seerr_models.dart';
-import 'package:fladder/screens/seerr/seerr_support_text.dart';
+import 'package:jms/providers/seerr_search_provider.dart';
+import 'package:jms/seerr/seerr_models.dart';
+import 'package:jms/screens/seerr/seerr_support_text.dart';
 import 'package:flutter/services.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -10,52 +10,52 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/models/boxset_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/playlist_model.dart';
-import 'package:fladder/models/library_filter_model.dart';
-import 'package:fladder/models/library_search/library_search_model.dart';
-import 'package:fladder/models/library_search/library_search_options.dart';
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/library_filters_provider.dart';
-import 'package:fladder/providers/library_search_provider.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/collections/add_to_collection.dart';
-import 'package:fladder/screens/library_search/widgets/library_filter_chips.dart';
-import 'package:fladder/screens/library_search/widgets/library_play_options_.dart';
-import 'package:fladder/screens/library_search/widgets/library_saved_filters.dart';
-import 'package:fladder/screens/library_search/widgets/library_sort_dialogue.dart';
-import 'package:fladder/screens/library_search/widgets/library_views.dart';
-import 'package:fladder/screens/library_search/widgets/suggestion_search_bar.dart';
-import 'package:fladder/screens/playlists/add_to_playlists.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
-import 'package:fladder/screens/shared/nested_scaffold.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/debouncer.dart';
-import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
-import 'package:fladder/util/jms_smooth_scroll.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/map_bool_helper.dart';
-import 'package:fladder/util/position_provider.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/util/router_extension.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
-import 'package:fladder/widgets/shared/bottom_menu_bar.dart';
-import 'package:fladder/widgets/shared/fladder_scrollbar.dart';
-import 'package:fladder/widgets/shared/hide_on_scroll.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
-import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
-import 'package:fladder/widgets/shared/poster_size_slider.dart';
-import 'package:fladder/widgets/shared/pull_to_refresh.dart';
-import 'package:fladder/widgets/shared/scroll_position.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/models/boxset_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/item_shared_models.dart';
+import 'package:jms/models/items/playlist_model.dart';
+import 'package:jms/models/library_filter_model.dart';
+import 'package:jms/models/library_search/library_search_model.dart';
+import 'package:jms/models/library_search/library_search_options.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/library_filters_provider.dart';
+import 'package:jms/providers/library_search_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/collections/add_to_collection.dart';
+import 'package:jms/screens/library_search/widgets/library_filter_chips.dart';
+import 'package:jms/screens/library_search/widgets/library_play_options_.dart';
+import 'package:jms/screens/library_search/widgets/library_saved_filters.dart';
+import 'package:jms/screens/library_search/widgets/library_sort_dialogue.dart';
+import 'package:jms/screens/library_search/widgets/library_views.dart';
+import 'package:jms/screens/library_search/widgets/suggestion_search_bar.dart';
+import 'package:jms/screens/playlists/add_to_playlists.dart';
+import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/screens/shared/nested_scaffold.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/debouncer.dart';
+import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/util/jms_smooth_scroll.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/map_bool_helper.dart';
+import 'package:jms/util/position_provider.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/util/router_extension.dart';
+import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:jms/widgets/navigation_scaffold/components/settings_user_icon.dart';
+import 'package:jms/widgets/shared/bottom_menu_bar.dart';
+import 'package:jms/widgets/shared/jms_scrollbar.dart';
+import 'package:jms/widgets/shared/hide_on_scroll.dart';
+import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
+import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/widgets/shared/pinch_poster_zoom.dart';
+import 'package:jms/widgets/shared/poster_size_slider.dart';
+import 'package:jms/widgets/shared/pull_to_refresh.dart';
+import 'package:jms/widgets/shared/scroll_position.dart';
 
 @RoutePage()
 class LibrarySearchScreen extends ConsumerStatefulWidget {
@@ -611,7 +611,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                 : null,
             body: PinchPosterZoom(
               scaleDifference: (difference) => ref.read(clientSettingsProvider.notifier).addPosterSize(difference),
-              child: FladderScrollbar(
+              child: JmsScrollbar(
                 visible: AdaptiveLayout.inputDeviceOf(context) != InputDevice.pointer,
                 controller: scrollController,
                 child: PullToRefresh(

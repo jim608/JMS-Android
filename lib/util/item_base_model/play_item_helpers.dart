@@ -11,39 +11,39 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/book_model.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/album_model.dart';
-import 'package:fladder/models/items/artist_model.dart';
-import 'package:fladder/models/items/audio_model.dart';
-import 'package:fladder/models/items/channel_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/items/playlist_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/playback/playback_queue_state.dart';
-import 'package:fladder/models/playback/tv_playback_model.dart';
-import 'package:fladder/models/video_stream_model.dart';
-import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/book_viewer_provider.dart';
-import 'package:fladder/providers/items/book_details_provider.dart';
-import 'package:fladder/providers/rewatch_provider.dart';
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/book_viewer/book_viewer_screen.dart';
-import 'package:fladder/screens/library_search/widgets/library_play_options_.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/shared/playback_diagnostics_dialog.dart';
-import 'package:fladder/services/playback_diagnostics.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/list_extensions.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
-import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
-import 'package:fladder/widgets/shared/rewatch_controls.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/book_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/album_model.dart';
+import 'package:jms/models/items/artist_model.dart';
+import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/items/channel_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/items/playlist_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
+import 'package:jms/models/playback/tv_playback_model.dart';
+import 'package:jms/models/video_stream_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/book_viewer_provider.dart';
+import 'package:jms/providers/items/book_details_provider.dart';
+import 'package:jms/providers/rewatch_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/book_viewer/book_viewer_screen.dart';
+import 'package:jms/screens/library_search/widgets/library_play_options_.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/playback_diagnostics_dialog.dart';
+import 'package:jms/services/playback_diagnostics.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/list_extensions.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/refresh_state.dart';
+import 'package:jms/widgets/full_screen_helpers/full_screen_wrapper.dart';
+import 'package:jms/widgets/shared/rewatch_controls.dart';
 
 part 'play_playlist_helpers.dart';
 
@@ -56,7 +56,7 @@ extension BookBaseModelExtension on BookModel? {
     BuildContext? parentContext,
   }) async {
     if (kIsWeb) {
-      FladderSnack.show(context.localized.unableToPlayBooksOnWeb,
+      JmsSnack.show(context.localized.unableToPlayBooksOnWeb,
           context: context);
       return;
     }
@@ -111,7 +111,7 @@ extension PhotoAlbumExtension on PhotoAlbumModel? {
     if (op.isCanceled || getChildItems == null) {
       if (!op.isCanceled) {
         closePlaybackLoadingIndicator(op);
-        FladderSnack.show(context.localized.unableToPlayMedia,
+        JmsSnack.show(context.localized.unableToPlayMedia,
             context: context);
       }
       return;
@@ -162,7 +162,7 @@ extension ChannelModelExtension on ChannelModel? {
     if (op.isCanceled || model == null) {
       if (!op.isCanceled) {
         closePlaybackLoadingIndicator(op);
-        FladderSnack.show(context.localized.unableToPlayMedia,
+        JmsSnack.show(context.localized.unableToPlayMedia,
             context: context);
       }
       return;
@@ -196,7 +196,7 @@ extension AudioModelAudioPlayback on AudioModel? {
 
     final queue = await _fetchAudioTrackQueue(audio, ref);
     if (queue.isEmpty) {
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
       return;
     }
 
@@ -215,7 +215,7 @@ extension AudioModelAudioPlayback on AudioModel? {
     final model = await op.valueOrCancellation(null);
     if (op.isCanceled || model == null) {
       if (!op.isCanceled && !showPlaybackOption) {
-        FladderSnack.show(context.localized.unableToPlayMedia,
+        JmsSnack.show(context.localized.unableToPlayMedia,
             context: context);
       }
       return;
@@ -245,7 +245,7 @@ extension PlayQueueSource on PlaybackQueueSource? {
 
     final queue = await queueSource.fetchQueue(ref.read);
     if (queue.isEmpty) {
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
       return;
     }
 
@@ -262,7 +262,7 @@ extension PlayQueueSource on PlaybackQueueSource? {
     final model = await op.valueOrCancellation(null);
     if (op.isCanceled || model == null) {
       if (!op.isCanceled && !showPlaybackOption) {
-        FladderSnack.show(context.localized.unableToPlayMedia,
+        JmsSnack.show(context.localized.unableToPlayMedia,
             context: context);
       }
       return;
@@ -306,7 +306,7 @@ extension ArtistModelLatestTracksPlayback on ArtistModel? {
     final queue = await queueSource.fetchQueue(ref.read);
 
     if (queue.isEmpty) {
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
       return;
     }
 
@@ -333,7 +333,7 @@ extension ArtistModelLatestTracksPlayback on ArtistModel? {
     final model = await op.valueOrCancellation(null);
     if (op.isCanceled || model == null) {
       if (!op.isCanceled && !showPlaybackOption) {
-        FladderSnack.show(context.localized.unableToPlayMedia,
+        JmsSnack.show(context.localized.unableToPlayMedia,
             context: context);
       }
       return;
@@ -374,7 +374,7 @@ extension AudioModelListPlayback on List<AudioModel> {
     final model = await op.valueOrCancellation(null);
     if (op.isCanceled || model == null) {
       if (!op.isCanceled && !showPlaybackOption) {
-        FladderSnack.show(context.localized.unableToPlayMedia,
+        JmsSnack.show(context.localized.unableToPlayMedia,
             context: context);
       }
       return;
@@ -404,7 +404,7 @@ extension AlbumModelInstantMixPlayback on AlbumModel? {
 
     final queue = await _fetchAlbumQueue(album, ref);
     if (queue.isEmpty) {
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
       return;
     }
 
@@ -420,7 +420,7 @@ extension AlbumModelInstantMixPlayback on AlbumModel? {
     final model = await op.valueOrCancellation(null);
     if (op.isCanceled || model == null) {
       if (!op.isCanceled && !showPlaybackOption) {
-        FladderSnack.show(context.localized.unableToPlayMedia,
+        JmsSnack.show(context.localized.unableToPlayMedia,
             context: context);
       }
       return;
@@ -464,13 +464,13 @@ extension AlbumModelInstantMixPlayback on AlbumModel? {
 
     final queue = await _fetchAlbumQueue(album, ref);
     if (queue.isEmpty) {
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
       return;
     }
 
     await ref.read(videoPlayerProvider.notifier).addToTemporaryQueue(queue);
     if (context.mounted) {
-      FladderSnack.show(context.localized.addedToQueue(queue.length),
+      JmsSnack.show(context.localized.addedToQueue(queue.length),
           context: context);
     }
   }
@@ -522,7 +522,7 @@ extension AudioModelAddToQueue on AudioModel? {
     if (audio == null) return;
 
     await ref.read(videoPlayerProvider.notifier).addToTemporaryQueue([audio]);
-    FladderSnack.show(context.localized.addedToQueue(1), context: context);
+    JmsSnack.show(context.localized.addedToQueue(1), context: context);
   }
 }
 
@@ -536,13 +536,13 @@ extension ArtistModelAddToQueue on ArtistModel? {
     final queue = await queueSource.fetchQueue(ref.read);
 
     if (queue.isEmpty) {
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
       return;
     }
 
     await ref.read(videoPlayerProvider.notifier).addToTemporaryQueue(queue);
     if (context.mounted) {
-      FladderSnack.show(context.localized.addedToQueue(queue.length),
+      JmsSnack.show(context.localized.addedToQueue(queue.length),
           context: context);
     }
   }
@@ -610,7 +610,7 @@ Future<void> _playInstantMix(
 }) async {
   final queue = await queueSource.fetchQueue(ref.read);
   if (queue.isEmpty) {
-    FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+    JmsSnack.show(context.localized.unableToPlayMedia, context: context);
     return;
   }
 
@@ -627,7 +627,7 @@ Future<void> _playInstantMix(
   final model = await op.valueOrCancellation(null);
   if (op.isCanceled || model == null) {
     if (!op.isCanceled && !showPlaybackOption) {
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
     }
     return;
   }
@@ -805,7 +805,7 @@ extension ItemBaseModelsBooleans on List<ItemBaseModel> {
     if (op.isCanceled || result == null) {
       if (!op.isCanceled) {
         closePlaybackLoadingIndicator(op);
-        FladderSnack.show(context.localized.unableToPlayMedia,
+        JmsSnack.show(context.localized.unableToPlayMedia,
             context: context);
       }
       return;
@@ -871,7 +871,7 @@ extension ItemBaseModelsBooleans on List<ItemBaseModel> {
     if (op.isCanceled || result == null) {
       if (!op.isCanceled) {
         closePlaybackLoadingIndicator(op);
-        FladderSnack.show(context.localized.unableToPlayMedia,
+        JmsSnack.show(context.localized.unableToPlayMedia,
             context: context);
       }
       return;
@@ -882,7 +882,7 @@ extension ItemBaseModelsBooleans on List<ItemBaseModel> {
 
     if (model == null || expandedList.isEmpty) {
       closePlaybackLoadingIndicator(op);
-      FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+      JmsSnack.show(context.localized.unableToPlayMedia, context: context);
       return;
     }
 
@@ -998,7 +998,7 @@ class _LoadIndicatorCancelable extends StatelessWidget {
                                       color: Colors.white.withAlpha(45)),
                                 ),
                                 clipBehavior: Clip.hardEdge,
-                                child: FladderImage(
+                                child: JmsImage(
                                   image: item!.getPosters?.primary,
                                   fit: BoxFit.cover,
                                 ),
@@ -1071,7 +1071,7 @@ void _showPlaybackError(BuildContext context, {bool unableToPlay = false}) {
   final message = unableToPlay
       ? context.localized.unableToPlayMedia
       : context.localized.errorOpeningMedia;
-  FladderSnack.show(message,
+  JmsSnack.show(message,
       context: context, actionLabel: context.localized.jmsPlaybackDiagnostics,
       onActionPressed: () {
     if (context.mounted) showPlaybackDiagnostics(context);

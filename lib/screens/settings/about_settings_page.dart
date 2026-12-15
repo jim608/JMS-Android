@@ -5,20 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/screens/crash_screen/crash_screen.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/settings/settings_scaffold.dart';
-import 'package:fladder/screens/settings/widgets/settings_update_information.dart';
-import 'package:fladder/screens/settings/widgets/settings_diagnostics_information.dart';
-import 'package:fladder/screens/shared/fladder_icon.dart';
-import 'package:fladder/screens/shared/fladder_logo.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/application_info.dart';
-import 'package:fladder/util/brand.dart';
-import 'package:fladder/util/build_info.dart';
-import 'package:fladder/util/list_padding.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/screens/crash_screen/crash_screen.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/settings/settings_scaffold.dart';
+import 'package:jms/screens/settings/widgets/settings_update_information.dart';
+import 'package:jms/screens/settings/widgets/settings_diagnostics_information.dart';
+import 'package:jms/screens/shared/jms_icon.dart';
+import 'package:jms/screens/shared/jms_logo.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/application_info.dart';
+import 'package:jms/util/brand.dart';
+import 'package:jms/util/build_info.dart';
+import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
 
 @RoutePage()
 class AboutSettingsPage extends ConsumerWidget {
@@ -31,7 +31,7 @@ class AboutSettingsPage extends ConsumerWidget {
     return SettingsScaffold(
       label: ref.watch(classicInterfaceProvider) ? "" : context.localized.about,
       items: [
-        const FladderLogo(),
+        const JmsLogo(),
         Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -50,7 +50,7 @@ class AboutSettingsPage extends ConsumerWidget {
             FilledButton.tonal(
               onPressed: () => showLicensePage(
                 context: context,
-                applicationIcon: const FladderIcon(size: 55),
+                applicationIcon: const JmsIcon(size: 55),
                 applicationVersion: applicationInfo.versionPlatformBuild,
                 applicationName: Brand.name,
                 applicationLegalese: context.localized.jmsSourceAttribution,

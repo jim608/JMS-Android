@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fladder/util/sleep_timer.dart';
+import 'package:jms/util/sleep_timer.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
