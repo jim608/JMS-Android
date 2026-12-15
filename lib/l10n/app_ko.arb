@@ -2039,7 +2039,7 @@
     "linkData": "데이터 연결",
     "authLinkButtonToolTip": "인증 링크 창 열기",
     "connectWithAuthLink": "인증 링크로 연결",
-    "pasteFladderAuthLink": "Fladder 인증 링크 붙여넣기 fladder://login?authLink=...",
+    "pasteFladderAuthLink": "JMS 인증 링크 붙여넣기 jms:///login?authLink=...",
     "connect": "연결",
     "deletedItem": "{itemName}을(를) 삭제했습니다",
     "@deletedItem": {

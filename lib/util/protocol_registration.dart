@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:fladder/util/brand.dart';
 import 'package:fladder/util/deep_link_helper.dart';
 
 Future<void> ensureWindowsProtocolRegistered() async {
@@ -17,7 +18,7 @@ Future<void> ensureWindowsProtocolRegistered() async {
 
     final executable = Platform.resolvedExecutable;
     final entries = [
-      [key, '/ve', '/d', 'URL:Fladder'],
+      [key, '/ve', '/d', 'URL:${Brand.name}'],
       [key, '/v', 'URL Protocol', '/d', ''],
       ['$key\\DefaultIcon', '/ve', '/d', '"$executable",0'],
       ['$key\\shell\\open\\command', '/ve', '/d', '"$executable" "%1"'],

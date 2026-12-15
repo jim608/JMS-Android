@@ -1826,7 +1826,7 @@
     "passwordNotRequired": "Non richiesta, lascia vuoto per non includere la password nel link",
     "authLinkButtonToolTip": "Apri finestra link di autenticazione",
     "connectWithAuthLink": "Connetti con link di autenticazione",
-    "pasteFladderAuthLink": "Incolla link di autenticazione JMS://login?authLink=...",
+    "pasteFladderAuthLink": "Incolla il link di autenticazione JMS jms:///login?authLink=...",
     "authLinkDesc": "Chiedi all’amministratore del server di fornirti il link di autenticazione. Il link contiene informazioni di autenticazione, quindi tienilo al sicuro.",
     "generateLoginLink": "Codice per {userName}",
     "@generateLoginLink": {

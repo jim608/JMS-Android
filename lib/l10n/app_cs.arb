@@ -1527,7 +1527,7 @@
     "advancedVideoOptionsTitle": "Pokročilé možnosti videa",
     "advancedVideoOptionsDesc": "Povolit HDR, mapování tónů a pokročilé zpracování barev (nestabilní na některých zařízení)",
     "segmentActionSkipOnce": "Přeskočit jednou",
-    "quitMultipleWindowsDesc": "Máte otevřených {count} oken. Ukončením Fladderu se všechna zavřou. Chcete pokračovat?",
+    "quitMultipleWindowsDesc": "Máte otevřených {count} oken. Ukončením aplikace JMS se všechna zavřou. Chcete pokračovat?",
     "@quitMultipleWindowsDesc": {
         "placeholders": {
             "count": {
@@ -1551,7 +1551,7 @@
     "errorTakingScreenshot": "Při pořizování snímku obrazovky došlo k chybě",
     "settingsLocalUrlTitle": "Místní URL adresa Jellyfinu",
     "settingsLocalUrlSetTitle": "Konfigurace lokální URL adresy Jellyfinu",
-    "settingsLocalUrlSetDesc": "Zadejte lokální adresu Jellyfinu. Fladder tuto URL adresu automaticky použije, když je vaše zařízení ve stejné síti.",
+    "settingsLocalUrlSetDesc": "Zadejte lokální adresu Jellyfinu. JMS tuto URL adresu automaticky použije, když je vaše zařízení ve stejné síti.",
     "localNetworkPermissionRequest": "Povolte přístup k místní síti pro vyhledávání serverů.",
     "requestPermission": "Žádost o povolení",
     "localNetworkPermissionDenied": "Je vyžadován přístup k místní síti. V nastavení systému povolte přístup k zařízením v okolí.",
@@ -1879,7 +1879,7 @@
     "emailUsername": "Email/Uživatelské jméno",
     "discover": "Objevit",
     "sponsor": "Sponzorovat",
-    "sponsorMessage": "Pokud rádi používáte Fladder, zvažte sponzorování projektu, abyste podpořili jeho neustálý vývoj a vylepšení. Děkujeme za vaši podporu!",
+    "sponsorMessage": "Pokud rádi používáte JMS, zvažte sponzorování projektu, abyste podpořili jeho neustálý vývoj a vylepšení. Děkujeme za vaši podporu!",
     "min": "min",
     "max": "max",
     "manageRequest": "Spravovat požadavek",
@@ -2003,7 +2003,7 @@
         }
     },
     "notificationTimerIOSWarning": " iOS rozhoduje o tom, kdy/zda se aktualizace skutečně spustí, oznámení se mohou zpozdit nebo se vůbec nezobrazit.",
-    "batteryOptimizationDesc": "Optimalizace baterie může zpozdit oznámení na pozadí pro Fladder.\nKlepnutím otevřete nastavení systému a deaktivujte optimalizace pro Fladder, abyste zlepšili spolehlivost oznámení.",
+    "batteryOptimizationDesc": "Optimalizace baterie může zpozdit oznámení na pozadí pro JMS.\nKlepnutím otevřete nastavení systému a deaktivujte optimalizace pro JMS, abyste zlepšili spolehlivost oznámení.",
     "updateCheckInterval": "Interval kontroly aktualizací",
     "updateCheckIntervalDesc": "Jak často se spouští úloha na pozadí",
     "notificationsIntervalClientReminder": "Interval oznámení je nastaven pro všechny uživatele.",
@@ -2036,7 +2036,7 @@
     "passwordNotRequired": "Není povinné, ponechte prázdné, pokud chcete, aby odkaz nezahrnoval heslo",
     "authLinkButtonToolTip": "Otevřít dialogové okno autorizačního odkazu",
     "connectWithAuthLink": "Připojit pomocí autorizačního odkazu",
-    "pasteFladderAuthLink": "Vložit fladder ověřovací odkaz fladder:///login?authLink=...",
+    "pasteFladderAuthLink": "Vložit ověřovací odkaz JMS jms:///login?authLink=...",
     "connect": "Připojit",
     "authLinkDesc": "Požádejte administrátora serveru o poskytnutí autorizačního odkazu. Odkaz obsahuje ověřovací informace, proto jej uchovávejte v bezpečí.",
     "deletedItem": "Smazáno: {itemName}",

@@ -2,11 +2,27 @@ import hashlib
 import json
 import pathlib
 import re
-import subprocess
 
 root = pathlib.Path(__file__).resolve().parents[1]
 old_brand = re.compile(r'fladder|tjilp', re.I)
 exceptions = {
+    'lib/bootstrap/windows_test_profile.dart': {'nl.jknaapen.fladder/test_profile': 'Native Windows test profile channel'},
+    'lib/providers/linux_impeller_provider.dart': {'nl.jknaapen.fladder': 'Legacy renderer preference directory'},
+    'lib/util/update_source.dart': {'donutware/fladder': 'Reject the upstream update feed'},
+    'lib/wrappers/multi_window_media_session.dart': {
+        'fladder/media_session/hub': 'Existing multi-window IPC',
+        'fladder/media_session/$windowId': 'Existing multi-window IPC',
+        'nl.jknaapen.fladder.channel.playback': 'Persistent playback notification channel id'},
+    'android/app/src/main/kotlin/nl/jknaapen/fladder/updates/UpdatePolicy.kt': {
+        'donutware/fladder': 'Reject the upstream update feed in the native installer'},
+    'android/app/src/test/kotlin/nl/jknaapen/fladder/updates/UpdatePolicyTest.kt': {
+        'https://github.com/DonutWare/Fladder/releases/download/v6/Fladder.apk': 'Rejected source test case',
+        'DonutWare/Fladder': 'Rejected repository test case'},
+    'linux/my_application.cc': {'g_getenv("FLADDER_DISABLE_IMPELLER")': 'Existing Linux renderer override'},
+    'flatpak/com.jim608.jms.metainfo.xml': {
+        'It is based on Fladder and includes Seerr media requests and issue reports.</p>': 'Project attribution',
+        '<li>Includes Fladder 0.12.1 translation and MPV looping updates.</li>': 'Historical release attribution',
+        '<p>Integrates Fladder 0.12.0 and adds saved library filters to Home.</p>': 'Historical release attribution'},
     'flatpak/com.jim608.jms.yaml': {'https://github.com/DonutWare/Fladder/raw/refs/heads/main/flatpak/uchardet-0.0.8.tar.xz': 'Original pinned third-party source archive URL; must not be replaced with an invented JMS URL'},
     'lib/util/brand.dart': {'https://github.com/DonutWare/Fladder': 'Original source link, displayed only under open-source attribution'},
     'lib/bootstrap/app_bootstrap.dart': {'JMS / Fladder (DonutWare and contributors)': 'GPL LicenseRegistry attribution'},
@@ -59,6 +75,8 @@ platform_files = [
     'android/app/build.gradle', 'android/app/src/main/AndroidManifest.xml', 'web/index.html', 'web/manifest.json',
     'ios/Runner/Info.plist', 'ios/Runner.xcodeproj/project.pbxproj', 'macos/Runner/Configs/AppInfo.xcconfig',
     'macos/Runner.xcodeproj/project.pbxproj', 'windows/runner/main.cpp', 'windows/runner/Runner.rc',
+    'macos/Runner.xcodeproj/xcshareddata/xcschemes/production.xcscheme',
+    'macos/Runner.xcodeproj/xcshareddata/xcschemes/development.xcscheme',
     'windows/windows_setup.iss', 'windows/CMakeLists.txt', 'linux/CMakeLists.txt', 'linux/my_application.cc',
     'flatpak/JMS.desktop', 'flatpak/com.jim608.jms.yaml', 'flatpak/com.jim608.jms.metainfo.xml',
     'AppImageBuilder.yml', 'altstore.json', '.github/workflows/build.yml', 'icons_launcher-production.yaml', 'icons_launcher-development.yaml',
@@ -79,10 +97,15 @@ for path in (root / 'android/app/src').rglob('*.png'):
         continue
     name = path.relative_to(root).as_posix()
     current = hashlib.sha256(path.read_bytes()).hexdigest()
-    previous = subprocess.run(['git', 'show', f'HEAD:{name}'], cwd=root, capture_output=True)
-    if previous.returncode == 0 and current == hashlib.sha256(previous.stdout).hexdigest():
-        failures.append({'path': name, 'reason': 'Active Android artwork is identical to upstream'})
     artwork.append({'path': name, 'sha256': current})
+# Reviewed JMS artwork is the same on both update channels. Hash the complete
+# path/digest inventory, including missing files, even in a source-only archive.
+# HEAD already contains JMS images and cannot serve as an upstream reference.
+inventory = {item['path']: item['sha256'] for item in artwork}
+artwork_hash = hashlib.sha256(json.dumps(inventory, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+if artwork_hash != 'edf68e4454c72fd583c57fd0b81d71d5dac7a827b6a7bb339c4f81197b5871b2':
+    failures.append({'path': 'android/app/src', 'reason': 'Android artwork differs from reviewed JMS assets',
+                     'sha256': artwork_hash})
 report = {'status': 'FAIL' if failures else 'PASS', 'scope': 'Dart and Kotlin product string literals, all ARB values, listed platform/release resources and active Android artwork; retained technical identifiers recorded individually', 'failures': failures, 'exceptions': allowed, 'android_artwork': artwork}
 destination = root / 'artifacts/checks/brand.json'
 destination.parent.mkdir(parents=True, exist_ok=True)
