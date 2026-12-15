@@ -174,9 +174,11 @@ void main() {
     await updates.setAutomatic(false);
     expect(portal.closes, 0);
     expect(updates.phase, FlatpakUpdatePhase.updating);
+    expect(updates.canChangeBranch, isFalse);
     await tester.pump(const Duration(seconds: 2));
     await install;
     expect(updates.phase, FlatpakUpdatePhase.outcomeUnknown);
+    expect(updates.canChangeBranch, isFalse);
     await updates.setAutomatic(true);
     await updates.setAutomatic(false);
     await updates.check();
@@ -195,6 +197,7 @@ void main() {
     await tester.pump();
     expect(updates.restartRequired, isTrue);
     expect(updates.phase, FlatpakUpdatePhase.restartRequired);
+    expect(updates.canChangeBranch, isFalse);
     expect(portal.closes, 1);
   });
 

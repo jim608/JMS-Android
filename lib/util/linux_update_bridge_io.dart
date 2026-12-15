@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:fladder/util/brand.dart';
+import 'package:fladder/util/flatpak_update_capability.dart';
 import 'package:fladder/util/update_checker.dart';
 import 'package:fladder/util/update_controller.dart';
 import 'package:fladder/util/update_source.dart';
@@ -12,11 +13,24 @@ import 'package:fladder/util/windows_update_bridge_io.dart';
 UpdateBridge createLinuxUpdateBridge({
   Map<String, String>? environment,
   bool Function()? flatpakInfoExists,
+  String Function()? readFlatpakInfo,
 }) =>
     isFlatpakEnvironment(
             environment: environment, flatpakInfoExists: flatpakInfoExists)
-        ? FlatpakUpdateBridge()
+        ? FlatpakUpdateBridge(branch: _runningBranch(readFlatpakInfo))
         : LinuxUpdateBridge();
+
+FlatpakBranch? _runningBranch(String Function()? readInfo) {
+  try {
+    final file = File('/.flatpak-info');
+    if (readInfo == null && file.lengthSync() > 65536) return null;
+    return FlatpakBranch.fromInfo(readInfo?.call() ?? file.readAsStringSync());
+  } on FileSystemException {
+    return null;
+  } on FormatException {
+    return null;
+  }
+}
 
 bool isFlatpakEnvironment({
   Map<String, String>? environment,
@@ -32,6 +46,11 @@ bool isFlatpakEnvironment({
 /// Flatpak owns the installed files and update channel. Never invoke a host
 /// package manager or restore a standalone Linux installer from this sandbox.
 class FlatpakUpdateBridge extends UpdateBridge {
+  FlatpakUpdateBridge({FlatpakBranch? branch}) : flatpakBranch = branch;
+
+  @override
+  final FlatpakBranch? flatpakBranch;
+
   @override
   bool get isDesktop => true;
   @override

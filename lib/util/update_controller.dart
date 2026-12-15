@@ -14,6 +14,7 @@ enum UpdatePackageChannel { official, community, unknown }
 abstract class UpdateBridge {
   bool get isDesktop => false;
   bool get flatpakManaged => false;
+  FlatpakBranch? get flatpakBranch => null;
   FlatpakUpdateCapability? get flatpakUpdateCapability =>
       flatpakManaged ? const FlatpakUpdateCapability() : null;
   bool get supportsBackgroundDownload => false;

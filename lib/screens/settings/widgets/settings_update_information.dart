@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:fladder/providers/update_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/screens/settings/widgets/flatpak_branch_settings.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/update_checker.dart';
 import 'package:fladder/util/flatpak_update_capability.dart';
@@ -27,41 +28,23 @@ class SettingsUpdateInformation extends ConsumerWidget {
       final capability = flatpak.capability;
       final automatic = ref.watch(
           clientSettingsProvider.select((value) => value.checkForUpdates));
-      String text(String en, String zh) =>
-          Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
       String? status() => switch (flatpak.phase) {
             FlatpakUpdatePhase.idle => null,
             FlatpakUpdatePhase.checking => labels.jmsUpdateState('checking'),
-            FlatpakUpdatePhase.monitoring =>
-              text('Waiting for update information', '等待更新資訊'),
-            FlatpakUpdatePhase.manual => text(
-                'A JMS update source has not been confirmed.',
-                '尚未確認可用的 JMS 更新來源。'),
+            FlatpakUpdatePhase.monitoring => labels.jmsFlatpakWaiting,
+            FlatpakUpdatePhase.manual => labels.jmsFlatpakNoSource,
             FlatpakUpdatePhase.available => labels.jmsUpdateState('available'),
             FlatpakUpdatePhase.current => labels.jmsFlatpakSourceCurrent,
-            FlatpakUpdatePhase.updating => text(
-                'Flatpak is installing the update. JMS will keep running.',
-                'Flatpak 正在安裝更新，JMS 會繼續執行。'),
-            FlatpakUpdatePhase.noUpdate => text(
-                'Flatpak reported no update to install.',
-                'Flatpak 回報沒有可安裝的更新。'),
+            FlatpakUpdatePhase.updating => labels.jmsFlatpakInstalling,
+            FlatpakUpdatePhase.noUpdate => labels.jmsFlatpakEmpty,
             FlatpakUpdatePhase.restartRequired => flatpak.restartDeferred
-                ? text(
-                    'The update is installed. Reopen JMS after playback and the watch room have ended.',
-                    '更新已安裝。請在播放與一起看結束後，重新開啟 JMS。')
-                : text('The update is installed. Reopen JMS to use it.',
-                    '更新已安裝，請重新開啟 JMS 使用新版。'),
-            FlatpakUpdatePhase.outcomeUnknown => text(
-                'The update result is unconfirmed. Check the software center before trying another installation.',
-                '更新結果尚未確認。請先由軟體中心確認，避免重複安裝。'),
-            FlatpakUpdatePhase.unsupported => text(
-                'In-app Flatpak updates are unavailable here. Use the software center or a newer installer.',
-                '此環境無法在 App 內更新 Flatpak。請使用軟體中心或新版安裝檔。'),
+                ? labels.jmsFlatpakReopenLater
+                : labels.jmsFlatpakReopen,
+            FlatpakUpdatePhase.outcomeUnknown => labels.jmsFlatpakOutcomeUnknown,
+            FlatpakUpdatePhase.unsupported => labels.jmsFlatpakUnsupported,
             FlatpakUpdatePhase.failed => flatpak.failure ==
                     FlatpakPortalFailureCode.permissionChange
-                ? text(
-                    'This update changes permissions. Review it in the software center.',
-                    '此更新會變更權限，請由軟體中心確認。')
+                ? labels.jmsFlatpakPermissions
                 : labels.somethingWentWrong,
           };
 
@@ -72,9 +55,7 @@ class SettingsUpdateInformation extends ConsumerWidget {
           context: context,
           builder: (context) => AlertDialog(
             title: Text(labels.jmsUpdateInstall),
-            content: Text(text(
-                'Install the update from this app’s configured Flatpak source? JMS will not close or restart automatically.',
-                '要從此 App 已設定的 Flatpak 來源安裝更新嗎？JMS 不會自動關閉或重新啟動。')),
+            content: Text(labels.jmsFlatpakConfirmInstall),
             actions: [
               TextButton(
                 key: const ValueKey('flatpak-update-cancel-confirmation'),
@@ -125,9 +106,7 @@ class SettingsUpdateInformation extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                  text(
-                      'Use the software center or a newer installer if no update source is available.',
-                      '沒有可用更新來源時，請使用軟體中心或新版安裝檔。'),
+                  labels.jmsFlatpakSourceHelp,
                   key: const ValueKey('flatpak-update-instructions')),
             ),
           if (status() case final message?)
@@ -135,6 +114,14 @@ class SettingsUpdateInformation extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text(message,
                   key: ValueKey('flatpak-phase-${flatpak.phase.name}')),
+            ),
+          if (flatpak.phase == FlatpakUpdatePhase.monitoring)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                labels.jmsFlatpakMonitoring,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
           if (flatpak.phase == FlatpakUpdatePhase.updating)
             Padding(
@@ -175,6 +162,11 @@ class SettingsUpdateInformation extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
+          FlatpakBranchSettings(
+            branch: updates.bridge.flatpakBranch,
+            controller: flatpak,
+            openExternalLink: openExternalLink,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),

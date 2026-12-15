@@ -59,6 +59,14 @@ class FlatpakUpdateController extends ChangeNotifier {
   Completer<void>? _checkCancelled;
 
   bool get automatic => _automatic;
+  bool get activityInProgress => _playbackActive || _syncPlayActive;
+  bool get canChangeBranch =>
+      !_disposed &&
+      !activityInProgress &&
+      !_hostUpdatePending &&
+      !restartRequired &&
+      phase != FlatpakUpdatePhase.updating &&
+      phase != FlatpakUpdatePhase.outcomeUnknown;
   bool get restartRequired => _installed || candidate?.restartRequired == true;
   bool get restartDeferred =>
       restartRequired && (_playbackActive || _syncPlayActive);
