@@ -10,6 +10,7 @@ import 'package:fladder/widgets/shared/horizontal_list.dart';
 
 class GridFocusTraveler extends ConsumerStatefulWidget {
   final int currentIndex;
+  final bool revealWholeCell;
   final int itemCount;
   final int crossAxisCount;
   final Function(BuildContext context, int selectedIndex, int index) itemBuilder;
@@ -17,6 +18,7 @@ class GridFocusTraveler extends ConsumerStatefulWidget {
 
   const GridFocusTraveler({
     this.currentIndex = 0,
+    this.revealWholeCell = false,
     required this.itemCount,
     required this.crossAxisCount,
     required this.itemBuilder,
@@ -63,6 +65,7 @@ class _GridFocusTravelerState extends ConsumerState<GridFocusTraveler> {
             itemCount: widget.itemCount,
             itemBuilder: (context, index) {
               return FocusProvider(
+                revealChild: widget.revealWholeCell,
                 child: Builder(
                   builder: (context) => widget.itemBuilder(context, selectedIndex, index),
                 ),

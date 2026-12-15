@@ -18,13 +18,20 @@ final acceptKeys = {
 class FocusProvider extends InheritedWidget {
   final bool hasFocus;
   final bool autoFocus;
+  final bool revealChild;
 
   const FocusProvider({
     super.key,
     this.hasFocus = false,
+    this.revealChild = false,
     this.autoFocus = false,
     required super.child,
   });
+
+  static BuildContext revealTargetOf(BuildContext context) {
+    final scope = context.getElementForInheritedWidgetOfExactType<FocusProvider>();
+    return scope != null && (scope.widget as FocusProvider).revealChild ? scope : context;
+  }
 
   static bool of(BuildContext context) {
     final widget = context.dependOnInheritedWidgetOfExactType<FocusProvider>();
@@ -198,16 +205,18 @@ class FocusButtonState extends State<FocusButton> {
                 final duration = MediaQuery.maybeOf(context)?.disableAnimations == true
                     ? Duration.zero
                     : const Duration(milliseconds: 150);
+                // A grid tile can include a caption below its focusable artwork.
+                final target = FocusProvider.revealTargetOf(context);
                 await Scrollable.ensureVisible(
-                  context,
+                  target,
                   duration: duration,
                   alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
                 );
-                if (!mounted || !focusNode.hasFocus) return;
+                if (!mounted || !target.mounted || !focusNode.hasFocus) return;
                 // The complementary policy reveals earlier cards. Both leave
                 // already visible controls at their existing scroll position.
                 await Scrollable.ensureVisible(
-                  context,
+                  target,
                   duration: duration,
                   alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
                 );

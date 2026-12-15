@@ -77,6 +77,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
     final classic = ref.watch(classicInterfaceProvider);
 
     final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider) &&
+        !useTVExpandedLayout &&
+        AdaptiveLayout.viewSizeOf(context) != ViewSize.television;
 
     return NestedScaffold(
       background: BackgroundImage(
@@ -222,6 +225,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                 if (viewTypes.contains(LibraryViewType.recommended) && recommendations.isNotEmpty) ...[
                   ...recommendations.where((element) => element.posters.isNotEmpty).map(
                     (element) {
+                      final resume = element.name is Continue;
                       return SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -229,8 +233,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                             tvMode: useTVExpandedLayout,
                             contentPadding: padding,
                             posters: element.posters,
-                            collectionAspectRatio: element.name is Continue ? 1.2 : null,
-                            imagePriority: element.name is Continue
+                            adaptiveCinematic: resume && cinematic,
+                            collectionAspectRatio: resume && !cinematic ? 1.2 : null,
+                            imagePriority: resume && !cinematic
                                 ? const [jelly.ImageType.thumb, jelly.ImageType.backdrop, jelly.ImageType.primary]
                                 : null,
                             label: element.type != null

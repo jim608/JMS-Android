@@ -84,6 +84,7 @@ class PosterImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final image = _resolveImage();
     final radius = cinematicShelf ? BorderRadius.circular(14) : FladderTheme.smallShape.borderRadius;
     final padding = const EdgeInsets.all(5);
     final myKey = key ?? UniqueKey();
@@ -126,7 +127,7 @@ class PosterImage extends ConsumerWidget {
             border: Border.all(width: 1, color: cinematicShelf ? Colors.white12 : Colors.white.withAlpha(45)),
           ),
           child: FladderImage(
-            image: _resolveImage(),
+            image: image,
             placeHolder: cinematicShelf
                 ? Center(child: Icon(poster.type.icon, color: colors.onSurfaceVariant, size: 34))
                 : PosterPlaceholder(item: poster),
@@ -164,7 +165,7 @@ class PosterImage extends ConsumerWidget {
             progressPadding: cinematicShelf ? const EdgeInsets.all(8) : padding,
             cinematic: cinematicShelf,
           ),
-          if (inlineTitle)
+          if (inlineTitle && (image != null || cinematicShelf))
             InlineTitleOverlay(
               title: poster.title.maxLength(limitTo: 25),
             ),

@@ -30,7 +30,6 @@ import 'package:fladder/util/map_bool_helper.dart';
 import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/util/theme_extensions.dart';
-import 'package:fladder/widgets/shared/ensure_visible.dart';
 import 'package:fladder/widgets/shared/grid_focus_traveler.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 
@@ -55,6 +54,7 @@ enum LibraryViewTypes {
 }
 
 class LibraryViews extends ConsumerWidget {
+  static const _groupHeaderHeight = 50.0;
   final List<ItemBaseModel> items;
   final GroupBy groupByType;
   final Function(ItemBaseModel)? onPressed;
@@ -115,23 +115,28 @@ class LibraryViews extends ConsumerWidget {
 
     switch (ref.watch(libraryViewTypeProvider)) {
       case LibraryViewTypes.grid:
-        Widget createGrid(List<ItemBaseModel> items) {
+        Widget createGrid(List<ItemBaseModel> items, double? maxHeight) {
           final width = contentWidth ?? MediaQuery.sizeOf(context).width;
           final cellWidth = (width / posterSize).floorToDouble();
-          final crossAxisCount = contentWidth == null
+          final preferredColumns = contentWidth == null
               ? (width / cellWidth).floor().clamp(2, 10)
               : (width / (220 * posterSizeMultiplier)).round().clamp(2, 10);
           final gap = contentWidth == null ? 8.0 : (width < 600 ? 12.0 : 20.0);
+          final ratio = items.getMostCommonType.aspectRatio;
+          final crossAxisCount = maxHeight == null || maxHeight <= 0
+              ? preferredColumns
+              : ((width + gap) / (maxHeight * ratio + gap)).ceil().clamp(preferredColumns, 10);
           return GridFocusTraveler(
+            revealWholeCell: true,
             itemCount: items.length,
             crossAxisCount: crossAxisCount,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
               crossAxisSpacing: gap,
               mainAxisSpacing: gap,
-              childAspectRatio: items.getMostCommonType.aspectRatio,
+              childAspectRatio: ratio,
             ),
-            itemBuilder: (other, selectedIndex, index) {
+            itemBuilder: (_, selectedIndex, index) {
               final item = items[index];
               return PosterWidget(
                 key: Key(item.id),
@@ -145,36 +150,44 @@ class LibraryViews extends ConsumerWidget {
                 onItemRemoved: (oldItem) => libraryProvider.removeFromPosters([oldItem.id]),
                 onItemUpdated: (newItem) => libraryProvider.updateItem(newItem),
                 onPressed: (action, item) async => onItemPressed(action, key, item, ref, context),
-                onFocusChanged: (focus) {
-                  if (focus) {
-                    other.ensureVisible();
-                  }
-                },
               );
             },
           );
         }
 
-        if (groupByType != GroupBy.none) {
-          final groupedItems = groupItemsBy(context, items, groupByType);
-          return MultiSliver(
-              children: groupedItems.entries.map(
-            (element) {
-              final name = element.key;
-              final group = element.value;
-              return stickyHeaderBuilder(
-                context,
-                header: name,
-                sliver: createGrid(group),
-              );
-            },
-          ).toList());
-        } else {
+        Widget grids(double? maxHeight) {
+          if (groupByType != GroupBy.none) {
+            final groupedItems = groupItemsBy(context, items, groupByType);
+            return MultiSliver(
+              children: [
+                for (final group in groupedItems.entries)
+                  stickyHeaderBuilder(
+                    context,
+                    header: group.key,
+                    sliver: createGrid(group.value, maxHeight == null ? null : maxHeight - _groupHeaderHeight),
+                  ),
+              ],
+            );
+          }
           return SliverPadding(
             padding: contentWidth == null ? const EdgeInsets.symmetric(horizontal: 8) : EdgeInsets.zero,
-            sliver: createGrid(items),
+            sliver: createGrid(items, maxHeight),
           );
         }
+
+        if (!AdaptiveLayout.of(context).controllerMode) return grids(null);
+        // Reserve the pinned search controls. Scrolling changes sliver offsets,
+        // but should not regroup items or rebuild the grid on every frame.
+        double? lastHeight;
+        Widget? cachedGrid;
+        return SliverLayoutBuilder(builder: (_, constraints) {
+          final height = constraints.viewportMainAxisExtent - constraints.precedingScrollExtent;
+          if (height != lastHeight) {
+            lastHeight = height;
+            cachedGrid = grids(height);
+          }
+          return cachedGrid!;
+        });
       case LibraryViewTypes.list:
         Widget listBuilder(List<ItemBaseModel> items) {
           return SliverList.builder(
@@ -296,7 +309,7 @@ class LibraryViews extends ConsumerWidget {
   }) {
     return SliverStickyHeader(
       header: Container(
-        height: 50,
+        height: _groupHeaderHeight,
         alignment: Alignment.centerLeft,
         child: Transform.translate(
           offset: const Offset(-20, 0),

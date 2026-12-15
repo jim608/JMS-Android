@@ -55,12 +55,13 @@ class PosterListItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final posterSize = ref.watch(clientSettingsProvider.select((value) => value.posterSize));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Card(
         color: Theme.of(context).colorScheme.surface,
-        child: SizedBox(
-          height: 75 * ref.read(clientSettingsProvider.select((value) => value.posterSize)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
           child: Container(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.primary.withValues(alpha: selected == true ? 0.25 : 0),
@@ -118,22 +119,22 @@ class PosterListItem extends ConsumerWidget {
               },
               overlays: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                   child: Row(
                     spacing: 8,
                     mainAxisSize: MainAxisSize.max,
                     children: [
                       IgnorePointer(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: AspectRatio(
-                            aspectRatio: 1.0,
-                            child: Hero(
-                              tag: poster.id,
-                              child: Card(
-                                margin: EdgeInsets.zero,
-                                child: FladderImage(
-                                  image: poster.getPosters?.primary ?? poster.getPosters?.backDrop?.lastOrNull,
+                        child: SizedBox.square(
+                          dimension: (75 * posterSize - 16).clamp(32.0, double.infinity),
+                          child: Hero(
+                            tag: poster.id,
+                            child: Card(
+                              margin: EdgeInsets.zero,
+                              child: FladderImage(
+                                image: poster.getPosters?.primary ?? poster.getPosters?.backDrop?.lastOrNull,
+                                placeHolder: Center(
+                                  child: Icon(poster.type.icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 ),
                               ),
                             ),
@@ -152,19 +153,18 @@ class PosterListItem extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                             Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                if (subTitle != null) ...[
-                                  subTitle!,
-                                  const Spacer(),
-                                ],
+                                if (subTitle != null) subTitle!,
                                 if (poster.subText != null && poster.subText != poster.name)
-                                  ClickableText(
-                                    opacity: 0.45,
-                                    text: poster.subText!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style:
-                                        Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                                  Flexible(
+                                    child: ClickableText(
+                                      opacity: 0.45,
+                                      text: poster.subText!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                                    ),
                                   ),
                               ],
                             ),
