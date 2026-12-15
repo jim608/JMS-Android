@@ -106,6 +106,7 @@ if filesystems & {'home', 'host', 'host-os', 'host-etc', 'host-root', '/'} or so
     raise SystemExit('Overbroad Flatpak permissions')
 PY
 export JMS_FLATPAK_DEPLOYMENT="$deployment"
+export JMS_FLATPAK_INSTALLED_REF="$ref"
 # Start X first so D-Bus-activated GTK portals inherit its display and authority.
 xvfb-run -a dbus-run-session -- bash -euo pipefail <<'TEST_SESSION'
 set -E
@@ -185,7 +186,7 @@ find "$app_data/config" "$app_data/data" -type f -print0 | sort -z | xargs -0 -r
 # Exercise an actual remove/install cycle without --delete-data instead of accepting
 # that error or pretending it is an upgrade from a previous published Flatpak.
 echo 'Flatpak validation phase: uninstall-retains-data'
-flatpak --user uninstall --noninteractive --keep-ref "$ref"
+flatpak --user uninstall --noninteractive --keep-ref "$JMS_FLATPAK_INSTALLED_REF"
 if flatpak --user info com.jim608.jms >/dev/null 2>&1; then
   echo 'Flatpak application still installed after uninstall' >&2; exit 1
 fi

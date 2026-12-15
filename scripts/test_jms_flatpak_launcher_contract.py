@@ -30,7 +30,11 @@ class FlatpakLauncherContractTests(unittest.TestCase):
         cls.parent_launcher_check = script.split('verify_exported_launchers() {', 1)[1].split(
             'python3 - "$JMS_FLATPAK_OUTPUT/permissions.txt"', 1)[0]
         cls.parent_launcher_check = 'verify_exported_launchers() {' + cls.parent_launcher_check
-        session = script.split("<<'TEST_SESSION'\n", 1)[1]
+        parent, session = script.split("<<'TEST_SESSION'\n", 1)
+        cls.ref_exports = '\n'.join(line for line in parent.splitlines()
+                                    if line.startswith('export JMS_FLATPAK_INSTALLED_REF='))
+        cls.remove_command = next(line for line in session.splitlines()
+                                  if line.startswith('flatpak --user uninstall '))
         cls.child_launcher_source = next(line for line in session.splitlines()
                                         if line == 'source "$JMS_FLATPAK_LAUNCHER_VALIDATOR"')
 
@@ -112,8 +116,14 @@ class FlatpakLauncherContractTests(unittest.TestCase):
         # parent definition before starting the child, which must load the real
         # source-bound helper. Forward Python separately for Windows fixtures.
         python_fixture = 'python3() { "$JMS_FIXTURE_PYTHON" "$@"; }\n'
-        child = python_fixture + self.child_launcher_source + '\n' + child
+        # Exercise the exact uninstall command in the child using a fixture
+        # function. Never run a host package manager from this test.
+        remove = ('flatpak() { test "$*" = "--user uninstall --noninteractive --keep-ref '
+                  + 'app/' + APP + '/x86_64/beta"; }\n' + self.remove_command)
+        child = python_fixture + self.child_launcher_source + '\n' + remove + '\n' + child
         command = (python_fixture
+                   + 'unset JMS_FLATPAK_INSTALLED_REF ref\nref=app/' + APP + '/x86_64/beta\n'
+                   + self.ref_exports + '\n'
                    + self.parent_launcher_check
                    + '\nunset -f verify_exported_launchers\n'
                    + 'bash --noprofile --norc -euo pipefail -c ' + shlex.quote(child))
