@@ -164,7 +164,7 @@ class SettingsListTile extends StatelessWidget {
           color: !selected
               ? Colors.transparent
               : category
-                  ? theme.colorScheme.surfaceContainerHighest
+                  ? theme.colorScheme.secondaryContainer
                   : theme.colorScheme.surfaceContainerLow,
           borderRadius: category
               ? BorderRadius.circular(16)
@@ -185,7 +185,7 @@ class SettingsListTile extends StatelessWidget {
           child: Padding(
             padding: EdgeInsetsDirectional.symmetric(
               horizontal: 16,
-              vertical: category ? 12 : 6,
+              vertical: category ? 7 : 6,
             ).copyWith(
               start: (leading ?? iconWidget) != null ? 4 : null,
             ),

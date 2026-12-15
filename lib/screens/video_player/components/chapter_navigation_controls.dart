@@ -7,11 +7,15 @@ import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/providers/segment_skip_provider.dart';
 import 'package:fladder/providers/syncplay_provider.dart';
+import 'package:fladder/screens/video_player/components/video_player_chapters.dart';
 import 'package:fladder/util/localization_helper.dart';
 
 /// Chapter navigation stays separate from the previous/next episode transport.
 class ChapterNavigationControls extends ConsumerWidget {
-  const ChapterNavigationControls({this.controllerMode = false, super.key});
+  const ChapterNavigationControls({this.controllerMode = false, this.menuBuilder, this.showArrows = true, super.key});
+
+  final Widget Function(VoidCallback? open)? menuBuilder;
+  final bool showArrows;
 
   final bool controllerMode;
 
@@ -22,9 +26,44 @@ class ChapterNavigationControls extends ConsumerWidget {
     final navigation = chapters.navigationAt(playback.position, duration: playback.duration);
     final sync = ref.watch(syncPlayProvider);
     final player = ref.watch(videoPlayerProvider);
-    final canSeek = segmentSkipCanSeek(sync.room,
-        wrapperActive: player.syncPlayActive,
-        busy: sync.busy || sync.preparingPlayback || sync.recoveryActive || sync.leavePending);
+    final canSeek = segmentSkipCanSeek(
+      sync.room,
+      wrapperActive: player.syncPlayActive,
+      busy: sync.busy || sync.preparingPlayback || sync.recoveryActive || sync.leavePending,
+    );
+    if (menuBuilder != null) {
+      final open = canSeek && navigation.chapters.isNotEmpty
+          ? () => showPlayerChapterDialogue(
+              context,
+              chapters: navigation.chapters,
+              currentPosition: playback.position,
+              onChapterTapped: (chapter) => player.seek(chapter.startPosition),
+            )
+          : null;
+      if (!showArrows || navigation.chapters.isEmpty) return menuBuilder!(open);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const ValueKey('previous-chapter'),
+            onPressed: canSeek && navigation.previous != null
+                ? ref.read(videoPlayerSettingsProvider.notifier).prevChapter
+                : null,
+            icon: const Icon(Icons.first_page_rounded),
+            tooltip: context.localized.prevChapter,
+          ),
+          menuBuilder!(open),
+          IconButton(
+            key: const ValueKey('next-chapter'),
+            onPressed: canSeek && navigation.next != null
+                ? ref.read(videoPlayerSettingsProvider.notifier).nextChapter
+                : null,
+            icon: const Icon(Icons.last_page_rounded),
+            tooltip: context.localized.nextChapter,
+          ),
+        ],
+      );
+    }
     return ChapterNavigationButtons(
       navigation: navigation,
       controllerMode: controllerMode,

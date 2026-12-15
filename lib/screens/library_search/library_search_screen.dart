@@ -105,7 +105,9 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
   bool loadOnStart = false;
 
   Key get uniqueKey => Key(widget.savedFilterId == null
-      ? widget.parentId?.join(',') ?? 'EmptySearch'
+      ? widget.types?.isNotEmpty == true
+          ? 'types-${widget.types!.entries.where((e)=>e.value).map((e)=>e.key.name).join(',')}-${widget.parentId?.join(',')}'
+          : widget.parentId?.join(',') ?? 'EmptySearch'
       : 'saved-filter-${widget.savedFilterId}');
   StateNotifierProvider<LibrarySearchNotifier, LibrarySearchModel> get providerKey =>
       librarySearchProvider(uniqueKey);

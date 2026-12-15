@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,6 +83,7 @@ class _SeerrRequestPopupState extends ConsumerState<SeerrRequestPopup> {
 
   @override
   Widget build(BuildContext context) {
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final notifier = ref.read(seerrRequestProvider.notifier);
     final requestState = ref.watch(seerrRequestProvider);
     final model = requestState.poster ?? widget.requestModel;
@@ -92,8 +95,9 @@ class _SeerrRequestPopupState extends ConsumerState<SeerrRequestPopup> {
 
     return PullToRefresh(
       onRefresh: () => notifier.initialize(widget.requestModel),
-      child: (context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      child: (context) => Container(
+        decoration:cinematic?JmsCinematicStyle.surface(context,radius:26):null,
+        padding: EdgeInsets.all(cinematic?20:16),
         child: Column(
           spacing: 8,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -119,9 +123,9 @@ class _SeerrRequestPopupState extends ConsumerState<SeerrRequestPopup> {
                         if (model.images.primary != null)
                           FocusButton(
                             onTap: () => openSeerrLink(context, model),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(cinematic ? 14 : 8),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(cinematic ? 14 : 8),
                               child: SizedBox(
                                 width: 100,
                                 height: 150,

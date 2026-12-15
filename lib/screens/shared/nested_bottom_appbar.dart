@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 
 class NestedBottomAppBar extends ConsumerWidget {
   final Widget child;
@@ -13,12 +14,14 @@ class NestedBottomAppBar extends ConsumerWidget {
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final colors = Theme.of(context).colorScheme;
     if (cinematic) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border(top: BorderSide(color: colors.onSurface.withValues(alpha: 0.1), width: 0.5)),
+      return SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: JmsCinematicStyle.surface(context, radius: 40, floating: true),
+          child: child,
         ),
-        child: SafeArea(top: false, child: child),
       );
     }
     return Padding(
@@ -28,10 +31,7 @@ class NestedBottomAppBar extends ConsumerWidget {
           color: colors.surfaceContainerLow.withValues(alpha: 0.965),
           borderRadius: BorderRadiusDirectional.circular(24),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: child,
-        ),
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: child),
       ),
     );
   }

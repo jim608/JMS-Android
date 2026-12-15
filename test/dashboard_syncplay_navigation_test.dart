@@ -1,3 +1,4 @@
+import 'package:fladder/widgets/navigation_scaffold/components/cinema_navigation.dart';
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
@@ -21,6 +22,7 @@ import 'package:fladder/providers/music_dashboard_provider.dart';
 import 'package:fladder/providers/playlist_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/syncplay_provider.dart';
 import 'package:fladder/providers/update_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -56,6 +58,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final _account = AccountModel(
   name: 'Synthetic navigation fixture',
@@ -206,7 +209,9 @@ void main() {
         (call) async => call.method.startsWith('is') ? false : null);
     addTearDown(() => messenger.setMockMethodCallHandler(
         const MethodChannel('window_manager'), null));
+    SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer(overrides: [
+      sharedPreferencesProvider.overrideWithValue(await SharedPreferences.getInstance()),
       if (classic != null) classicInterfaceProvider.overrideWithValue(classic),
       userProvider.overrideWith(() => _User(signedIn)),
       jellyfinWebSocketProvider.overrideWith((_) => const Stream.empty()),
@@ -232,7 +237,13 @@ void main() {
       for (final tab in HomeTabs.values)
         DestinationModel(
           label: tab.name,
-          route: tab == HomeTabs.dashboard ? const DashboardRoute() : null,
+          route: switch(tab){
+            HomeTabs.dashboard=>const DashboardRoute(),
+            HomeTabs.favorites=>const FavouritesRoute(),
+            HomeTabs.library=>const LibraryRoute(),
+            HomeTabs.seerr=>const SeerrRoute(),
+            HomeTabs.sync=>const SyncedRoute(),
+          },
           icon: Icon(tab.icon),
           selectedIcon: Icon(tab.selectedIcon),
           action: () {},
@@ -332,16 +343,18 @@ void main() {
 
   Finder entry() => find.byType(SyncPlayNavigationButton).hitTestable();
 
-  testWidgets('loading recommendations does not steal focus from the Deck sidebar', (tester) async {
+  FocusNode headerTab(WidgetTester tester) =>tester.widget<CinemaHeader>(find.byType(CinemaHeader)).homeFocus;
+
+  testWidgets('loading recommendations does not steal focus from the Deck header', (tester) async {
     final container = await dashboard(tester, deck: true, controller: true);
-    navBarNode.requestFocus();
+    headerTab(tester).requestFocus();
     await tester.pumpAndSettle();
     (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
     await tester.pumpAndSettle();
-    expect(navBarNode.hasPrimaryFocus, isTrue);
+    expect(headerTab(tester).hasPrimaryFocus, isTrue);
   });
 
-  testWidgets('Deck returns from the rail to the same card and reveals the full feature on Up', (tester) async {
+  testWidgets('Deck returns from the header to the same card and reveals the full feature on Up', (tester) async {
     final container = await dashboard(tester, deck: true, controller: true, withSearch: true);
     (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
     await tester.pumpAndSettle();
@@ -360,8 +373,8 @@ void main() {
     expect(card.context!.findAncestorWidgetOfExactType<PosterRow>(), isNotNull);
     expect(page.offset, greaterThan(0));
     await press(LogicalKeyboardKey.arrowLeft);
-    expect(navBarNode.hasFocus, isTrue);
-    await press(LogicalKeyboardKey.arrowDown);
+    expect(headerTab(tester).hasFocus, isTrue);
+    await press(LogicalKeyboardKey.arrowRight);
     await press(LogicalKeyboardKey.escape);
     expect(active(), same(card));
     await press(LogicalKeyboardKey.arrowUp);
@@ -390,8 +403,8 @@ void main() {
       testWidgets('selected destination uses the chosen style: classic=$classic, drawer=$phone', (tester) async {
         await dashboard(tester, classic: classic, expanded: true, phone: phone,
             size: phone ? const Size(390, 844) : const Size(1280, 800));
-        if (phone) {
-          await tester.tap(find.byIcon(IconsaxPlusLinear.menu));
+        if (phone || !classic) {
+          await tester.tap(classic ? find.byIcon(IconsaxPlusLinear.menu):find.byType(CinemaWordmark));
           await tester.pumpAndSettle();
         }
         final active = find.byWidgetPredicate((widget) =>
@@ -416,8 +429,8 @@ void main() {
     final viewport = tester.getRect(
       find.descendant(of: find.byType(DashboardScreen), matching: find.byType(CustomScrollView)).first,
     );
-    for (final tab in HomeTabs.values) {
-      final label = find.text(tab.name).hitTestable();
+    for (final tab in ['dashboard','library','favorites','Watch together','More']) {
+      final label = find.text(tab).hitTestable();
       expect(label, findsOneWidget);
       final button = find.ancestor(of: label, matching: find.byType(NavigationButton));
       expect(tester.getRect(button).top, greaterThanOrEqualTo(viewport.bottom));
@@ -425,11 +438,11 @@ void main() {
     }
   });
 
-  testWidgets('handheld search opens from the rail without covering the shelf', (tester) async {
+  testWidgets('handheld search opens from the header without covering the shelf', (tester) async {
     await dashboard(tester, size: const Size(853, 533), classic: false, controller: true, withSearch: true);
     final search = find.byTooltip('Search').hitTestable();
     expect(search, findsOneWidget);
-    expect(tester.getRect(find.byKey(const Key('navigation_rail'))).contains(tester.getCenter(search)), isTrue);
+    expect(tester.getRect(find.byType(CinemaHeader)).contains(tester.getCenter(search)), isTrue);
     await tester.tap(search);
     await tester.pumpAndSettle();
     expect(find.text('Search route fixture'), findsOneWidget);
@@ -521,10 +534,10 @@ void main() {
   ]) {
     for (final expanded in [false, true]) {
       testWidgets(
-          'actual Dashboard side navigation ${size.width} expanded=$expanded remains clickable',
+          'classic Dashboard side navigation ${size.width} expanded=$expanded remains clickable',
           (tester) async {
         final container =
-            await dashboard(tester, size: size, expanded: expanded);
+            await dashboard(tester, size: size, expanded: expanded, classic:true);
         await tester.ensureVisible(find.byType(SyncPlayNavigationButton));
         await tester.pumpAndSettle();
         expectSideNavigationGeometry(tester);
@@ -539,9 +552,40 @@ void main() {
     }
   }
 
+
+  for(final size in [const Size(640,400),const Size(853,533),const Size(1280,800),const Size(1920,1080)]){
+    testWidgets('cinema header opens one room at ${size.width} and protects the search target',(tester)async{
+      await dashboard(tester,size:size,withSearch:true,rtl:size.width==853,music:size.width==1280);
+      final room=find.descendant(of:find.byType(CinemaHeader),matching:find.byType(SyncPlayHomeEntry));
+      await tester.ensureVisible(room);
+      await tester.pumpAndSettle();
+      expect(room.hitTestable(),findsOneWidget);
+      expect(tester.getRect(room).overlaps(tester.getRect(find.byTooltip('Search'))),isFalse);
+      await tester.tap(room);
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncPlayDialog),findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncPlayDialog), findsNothing);
+    });
+  }
+
+  testWidgets('phone dock opens a room directly and keeps service routes in More',(tester)async{
+    await dashboard(tester,phone:true,size:const Size(390,844));
+    await tester.tap(find.text('Watch together'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SyncPlayDialog),findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('seerr').hitTestable(),findsOneWidget);
+    expect(find.text('sync').hitTestable(),findsOneWidget);
+    expect(find.text('Settings').hitTestable(),findsOneWidget);
+  });
   testWidgets('music Dashboard and RTL share the actual side navigation action',
       (tester) async {
-    await dashboard(tester, music: true, rtl: true, expanded: true);
+    await dashboard(tester, music: true, rtl: true, expanded: true,classic:true);
     expectSideNavigationGeometry(tester);
     await tester.tap(entryInk());
     await tester.pumpAndSettle();
@@ -552,11 +596,11 @@ void main() {
       'Tab Enter and held controller A open one dialog and B returns focus',
       (tester) async {
     await dashboard(tester, controller: true);
-    navBarNode.requestFocus();
+    headerTab(tester).requestFocus();
     await tester.pump();
     for (var index = 0; index < 12; index++) {
       final context = FocusManager.instance.primaryFocus?.context;
-      if (context?.findAncestorWidgetOfExactType<SyncPlayNavigationButton>() !=
+      if (context?.findAncestorWidgetOfExactType<SyncPlayHomeEntry>() !=
           null) {
         break;
       }
@@ -566,7 +610,7 @@ void main() {
     final opener = FocusManager.instance.primaryFocus!;
     expect(
         opener.context!
-            .findAncestorWidgetOfExactType<SyncPlayNavigationButton>(),
+            .findAncestorWidgetOfExactType<SyncPlayHomeEntry>(),
         isNotNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -599,7 +643,7 @@ void main() {
     await dashboard(tester,
         phone: true, size: const Size(390, 844), signedIn: false);
     expect(entry(), findsNothing);
-    await tester.tap(find.byIcon(IconsaxPlusLinear.menu));
+    await tester.tap(find.byType(CinemaWordmark));
     await tester.pumpAndSettle();
     expect(entry(), findsOneWidget);
     await tester.tap(entryInk());
@@ -615,7 +659,7 @@ void main() {
       (tester) async {
     final container =
         await dashboard(tester, phone: true, size: const Size(390, 844));
-    await tester.tap(find.byIcon(IconsaxPlusLinear.menu));
+    await tester.tap(find.byType(CinemaWordmark));
     await tester.pumpAndSettle();
     navBarNode.requestFocus();
     await tester.pump();

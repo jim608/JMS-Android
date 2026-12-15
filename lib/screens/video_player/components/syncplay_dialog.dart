@@ -385,9 +385,12 @@ class _SyncPlayRoomPanelState extends State<SyncPlayRoomPanel> {
       SyncPlayFailureCode.server,
     }.contains(failure?.code);
     return AlertDialog(
+      insetPadding:const EdgeInsets.symmetric(horizontal:18,vertical:24),
       title: Row(
         children: [
-          Expanded(child: Text(s.title)),
+          const Icon(Icons.group_outlined,size:26),
+          const SizedBox(width:10),
+          Expanded(child: Text(s.title,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.bold))),
           IconButton(
             tooltip: s.roomInformation,
             icon: const Icon(Icons.info_outline),

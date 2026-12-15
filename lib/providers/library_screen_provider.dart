@@ -15,6 +15,7 @@ import 'package:fladder/models/recommended_model.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
+import 'package:fladder/providers/rewatch_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
@@ -77,6 +78,12 @@ class LibraryScreen extends _$LibraryScreen {
     ref.listen(jellyfinWebSocketProvider, (previous, next) {
       next.whenData(_handleWebSocketEvent);
     });
+    ref.listen(rewatchProvider, (previous, next) {
+      final view = state.selectedViewModel;
+      if (view != null && state.viewType.contains(LibraryViewType.recommended)) {
+        _scheduleRefresh(view);
+      }
+    });
     return LibraryScreenModel();
   }
 
@@ -89,6 +96,10 @@ class LibraryScreen extends _$LibraryScreen {
       JellyfinWebSocketReconnected() => true,
     };
     if (!affected) return;
+    _scheduleRefresh(selectedView);
+  }
+
+  void _scheduleRefresh(ViewModel selectedView) {
     _refreshTimer?.cancel();
     _refreshTimer = Timer(const Duration(milliseconds: 750), () {
       if (state.selectedViewModel?.id == selectedView.id) unawaited(selectLibrary(selectedView));
@@ -166,9 +177,12 @@ class LibraryScreen extends _$LibraryScreen {
       enableTotalRecordCount: false,
     );
     if (generation != _generation) return;
+    final rewatches = await ref.read(rewatchProvider.notifier).fetch(api, parentId: viewModel.id);
+    if (generation != _generation) return;
     continueRecommendations = RecommendedModel(
       name: const Continue(),
-      posters: resume.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
+      posters: mergeRewatch(rewatches,
+          resume.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [], resume: true),
       type: null,
     );
 
@@ -217,7 +231,8 @@ class LibraryScreen extends _$LibraryScreen {
 
     nextUpRecommendations = RecommendedModel(
       name: const NextUp(),
-      posters: nextUp.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
+      posters: mergeRewatch(rewatches,
+          nextUp.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? []),
       type: null,
     );
 

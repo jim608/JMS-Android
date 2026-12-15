@@ -6,6 +6,7 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/models/items/watched_state.dart';
 import 'package:fladder/theme.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/util/humanize_duration.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/status_card.dart';
@@ -14,11 +15,7 @@ class SelectedPosterOverlay extends StatelessWidget {
   final ItemBaseModel poster;
   final BorderRadius radius;
 
-  const SelectedPosterOverlay({
-    required this.poster,
-    required this.radius,
-    super.key,
-  });
+  const SelectedPosterOverlay({required this.poster, required this.radius, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -41,13 +38,13 @@ class SelectedPosterOverlay extends StatelessWidget {
                 poster.name,
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelMedium
-                    ?.copyWith(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-          )
+          ),
         ],
       ),
     );
@@ -63,11 +60,7 @@ class FavouriteOverlay extends StatelessWidget {
       children: [
         StatusCard(
           color: Colors.red,
-          child: Icon(
-            IconsaxPlusBold.heart,
-            size: 21,
-            color: Colors.red,
-          ),
+          child: Icon(IconsaxPlusBold.heart, size: 21, color: Colors.red),
         ),
       ],
     );
@@ -102,8 +95,10 @@ class ProgressOverlay extends StatelessWidget {
             shadowColor: Colors.transparent,
             child: LinearProgressIndicator(
               minHeight: cinematic ? 4 : height,
-              color: cinematic ? Colors.white : null,
-              backgroundColor: cinematic ? Colors.black38 : Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5),
+              color: cinematic ? JmsCinematicStyle.ice : null,
+              backgroundColor: cinematic
+                  ? Colors.black38
+                  : Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5),
               value: progress / 100,
               borderRadius: BorderRadius.circular(2),
             ),
@@ -118,11 +113,7 @@ class UnplayedWatchedOverlay extends StatelessWidget {
   final ItemBaseModel poster;
   final EdgeInsets padding;
 
-  const UnplayedWatchedOverlay({
-    required this.poster,
-    this.padding = const EdgeInsets.all(6),
-    super.key,
-  });
+  const UnplayedWatchedOverlay({required this.poster, this.padding = const EdgeInsets.all(6), super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -140,20 +131,16 @@ class UnplayedWatchedOverlay extends StatelessWidget {
             padding: padding,
             child: switch (unplayedState) {
               PartiallyPlayed(:final label) => Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                    overflow: TextOverflow.visible,
-                    fontSize: 14,
-                  ),
-                ),
-              Played() => Icon(
-                  Icons.check_rounded,
-                  size: 20,
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
                   color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                  overflow: TextOverflow.visible,
+                  fontSize: 14,
                 ),
+              ),
+              Played() => Icon(Icons.check_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
               Unplayed() => const SizedBox.shrink(),
             },
           ),
@@ -167,11 +154,7 @@ class VideoDurationOverlay extends StatelessWidget {
   final ItemBaseModel poster;
   final EdgeInsets padding;
 
-  const VideoDurationOverlay({
-    required this.poster,
-    this.padding = const EdgeInsets.all(6),
-    super.key,
-  });
+  const VideoDurationOverlay({required this.poster, this.padding = const EdgeInsets.all(6), super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -198,15 +181,12 @@ class VideoDurationOverlay extends StatelessWidget {
                 Text(
                   poster.overview.runTime?.humanizeSmall ?? "",
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
                 const SizedBox(width: 2),
-                Icon(
-                  Icons.play_arrow_rounded,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
+                Icon(Icons.play_arrow_rounded, color: Theme.of(context).colorScheme.onSurface),
               ],
             ),
           ),
@@ -219,10 +199,7 @@ class VideoDurationOverlay extends StatelessWidget {
 class InlineTitleOverlay extends StatelessWidget {
   final String title;
 
-  const InlineTitleOverlay({
-    required this.title,
-    super.key,
-  });
+  const InlineTitleOverlay({required this.title, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -268,12 +245,7 @@ class BottomOverlaysContainer extends StatelessWidget {
         children: [
           if (showFavourite) const FavouriteOverlay(),
           if (showProgress && (progress > 0 && progress < 100) && itemType != FladderItemType.book)
-            ProgressOverlay(
-              progress: progress,
-              height: progressHeight,
-              cinematic: cinematic,
-              padding: progressPadding,
-            ),
+            ProgressOverlay(progress: progress, height: progressHeight, cinematic: cinematic, padding: progressPadding),
         ],
       ),
     );

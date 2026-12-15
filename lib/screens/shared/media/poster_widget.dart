@@ -1,3 +1,4 @@
+import 'package:fladder/widgets/shared/rewatch_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,7 +67,10 @@ class PosterWidget extends ConsumerWidget {
     final opacity = classic || artworkAspectRatio != null ? 0.65 : 0.82;
     final metadataStyle = classic
         ? text.titleSmall?.copyWith(fontWeight: FontWeight.bold)
-        : (artworkAspectRatio != null ? text.bodyMedium : text.bodySmall)?.copyWith(fontWeight: FontWeight.w500, height: 1.35);
+        : (artworkAspectRatio != null ? text.bodyMedium : text.bodySmall)?.copyWith(
+            fontWeight: FontWeight.w500,
+            height: 1.35,
+          );
     final showTitles = !inlineTitle && underTitle;
     final subText = showTitles ? poster.subText ?? '' : '';
     final shortText = showTitles && maxLines > 1 ? poster.subTextShort(context.localized) ?? '' : '';
@@ -105,7 +109,20 @@ class PosterWidget extends ConsumerWidget {
           if (artworkRatio == null)
             Expanded(child: artwork)
           else
-            AspectRatio(aspectRatio: artworkRatio, child: artwork),
+            AspectRatio(
+              aspectRatio: artworkRatio,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  artwork,
+                  PositionedDirectional(
+                    start: 10,
+                    top: 10,
+                    child: IgnorePointer(child: RewatchBadge(item: poster)),
+                  ),
+                ],
+              ),
+            ),
           if (showTitles)
             ExcludeFocus(
               child: Column(

@@ -8,6 +8,7 @@ import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/cinema_navigation.dart';
 import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 
 class NestedSliverAppBar extends ConsumerWidget {
@@ -114,12 +115,7 @@ class CinematicHomeToolbar extends StatelessWidget {
             height: 64,
             child: Row(
               children: [
-                IconButton(
-                  style: button,
-                  tooltip: context.localized.navigation,
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                  icon: const Icon(IconsaxPlusLinear.menu),
-                ),
+                CinemaWordmark(onPressed: () => Scaffold.of(context).openDrawer()),
                 const Spacer(),
                 IconButton(
                   style: button,

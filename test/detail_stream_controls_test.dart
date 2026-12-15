@@ -113,7 +113,7 @@ void main() {
     expect(nodes, hasLength(3));
     await press(LogicalKeyboardKey.arrowDown);
     for (var i = 0; i < 3; i++) {
-      if (i > 0) await press(LogicalKeyboardKey.arrowRight);
+      if (i > 0) await press(LogicalKeyboardKey.arrowDown);
       expect(FocusManager.instance.primaryFocus, same(nodes[i]), reason: 'Selector $i');
       await press(LogicalKeyboardKey.gameButtonA);
       expect(find.byType(BottomSheet), findsOneWidget);
@@ -220,10 +220,7 @@ void main() {
       final labels = tester.element(find.byType(OverviewHeader)).localized;
       expect(options, findsNWidgets(3));
       if (cinematic) {
-        expect(
-          find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == labels.subtitles),
-          findsOneWidget,
-        );
+        expect(find.descendant(of:options.last,matching:find.text(labels.subtitles)),findsOneWidget);
         expect(find.bySemanticsLabel(RegExp(labels.subtitles)), findsOneWidget);
       } else {
         expect(find.text(labels.subtitles), classic ? findsNothing : findsOneWidget);
@@ -239,7 +236,7 @@ void main() {
       if (!classic) expect(find.text(labels.off), findsOneWidget);
       await tester.tap(options.last);
       await tester.pumpAndSettle();
-      if (cinematic) expect(find.text(labels.subtitles), findsOneWidget);
+      if (cinematic) expect(find.descendant(of:find.byType(BottomSheet),matching:find.text(labels.subtitles)), findsOneWidget);
       await tester.tap(find.text('繁體中文').last);
       await tester.pumpAndSettle();
       expect(streams.defaultSubStreamIndex, 7);

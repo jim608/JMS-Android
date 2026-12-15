@@ -18,6 +18,10 @@ class PlaybackQueueState {
   final String? mainQueueCurrentId;
   final bool playingFromNextUp;
 
+  /// Set only when a rewatch starts with the series' ordered episode list.
+  /// Library selections, playlists and ordinary queues never own its cursor.
+  final String? rewatchSeriesId;
+
   const PlaybackQueueState({
     this.queue = const [],
     this.originalQueue = const [],
@@ -26,11 +30,13 @@ class PlaybackQueueState {
     this.repeatMode = AudioRepeatMode.off,
     this.mainQueueCurrentId,
     this.playingFromNextUp = false,
+    this.rewatchSeriesId,
   });
 
   factory PlaybackQueueState.fromQueue(
     List<ItemBaseModel> queue, {
     String? initialItemId,
+    String? rewatchSeriesId,
     bool shuffleEnabled = false,
     AudioRepeatMode repeatMode = AudioRepeatMode.off,
     Random? random,
@@ -46,6 +52,7 @@ class PlaybackQueueState {
       shuffleEnabled: shuffleEnabled,
       repeatMode: repeatMode,
       mainQueueCurrentId: initialItemId,
+      rewatchSeriesId: rewatchSeriesId,
     );
   }
 
@@ -328,6 +335,7 @@ class PlaybackQueueState {
       repeatMode: repeatMode ?? this.repeatMode,
       mainQueueCurrentId: mainQueueCurrentId ?? this.mainQueueCurrentId,
       playingFromNextUp: playingFromNextUp ?? this.playingFromNextUp,
+      rewatchSeriesId: rewatchSeriesId,
     );
   }
 }

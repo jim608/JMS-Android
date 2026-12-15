@@ -181,6 +181,7 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
                       min: 0.0,
                       max: widget.duration.inMilliseconds.toDouble(),
                       animation: Duration.zero,
+                      inactiveTrackColor: Colors.white24,
                       thumbWidth: 10.0,
                       showThumb: false,
                       value: (position.inMilliseconds).toDouble().clamp(
@@ -267,7 +268,7 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
                                     : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
                               ),
                               height: constraints.maxHeight,
-                              width: sliderHeight - (activePosition ? 2 : 4),
+                              width: (sliderHeight - (activePosition ? 2 : 4)).clamp(1, sliderHeight),
                             ),
                           ),
                         );
@@ -291,14 +292,13 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
                       child: Center(
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 125),
-                          height: isVisible ? sliderHeight * 3.5 : sliderHeight,
-                          width: sliderHeight,
+                          height: isVisible ? 16 : 12,
+                          width: isVisible ? 16 : 12,
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: isVisible
-                                ? Theme.of(context).colorScheme.onSurface
-                                : Theme.of(context).colorScheme.primary,
-                            borderRadius: BorderRadius.circular(8),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [BoxShadow(blurRadius: 4, color: Colors.black26)],
                           ),
                         ),
                       ),

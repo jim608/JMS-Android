@@ -213,7 +213,44 @@ void main() {
     }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
   }
 
-  testWidgets('short landscape measures the visible toolbar even when the chapter buttons require scrolling',
+  testWidgets('portrait keeps transport, languages and chapters below the picture', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await _pumpTouchControls(tester, largeChinese: true);
+    final pause = find.byIcon(IconsaxPlusBold.pause);
+    final subtitles = find.byIcon(IconsaxPlusLinear.subtitle);
+    final audio = find.byIcon(IconsaxPlusLinear.audio_square);
+    for (final button in [
+      pause,
+      audio,
+      subtitles,
+      find.byIcon(Icons.format_list_bulleted_rounded),
+      find.byIcon(Icons.speed_rounded),
+    ]) {
+      expect(button.hitTestable(), findsOneWidget);
+      expect(tester.getCenter(button).dy, greaterThan(852 * .5));
+    }
+    expect(tester.getCenter(pause).dx, closeTo(393 / 2, 1));
+    expect(tester.getCenter(audio).dy, greaterThan(tester.getCenter(pause).dy));
+    expect(tester.getCenter(audio).dy, closeTo(tester.getCenter(subtitles).dy, .1));
+    await tester.tap(find.byIcon(Icons.speed_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('1.5×').hitTestable(), findsOneWidget);
+    final speedPanel = tester.widget<SimpleDialog>(find.byType(SimpleDialog));
+    expect(speedPanel.alignment, Alignment.bottomCenter);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(SimpleDialog), findsNothing);
+    await tester.tap(find.byIcon(Icons.fullscreen_rounded));
+    await tester.pumpAndSettle();
+    expect(pause.hitTestable(), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('short landscape keeps chapter navigation and playback available without scrolling',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(568, 320);
@@ -227,12 +264,10 @@ void main() {
     final scroll = tester.state<ScrollableState>(
       find.descendant(of: viewport, matching: find.byType(Scrollable)).first,
     );
-    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    expect(scroll.position.maxScrollExtent, 0);
     expect(bar.height, closeTo(scroll.position.viewportDimension, 0.01));
     expect(find.byIcon(IconsaxPlusBold.pause).hitTestable(), findsOneWidget);
     final next = find.byKey(const ValueKey('next-chapter'));
-    await tester.ensureVisible(next);
-    await tester.pump();
     expect(next.hitTestable(), findsOneWidget);
     expect(tester.getRect(viewport), bar);
     expect(tester.takeException(), isNull);

@@ -169,6 +169,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final homeCarouselItems = featured ? candidates.where((item) => seen.add(item.id)).toList() : configuredItems;
     final showsBanner = homeBanner && homeCarouselItems.isNotEmpty;
     final immersiveBanner = featured && showsBanner;
+    final wideToolbar = cinematic && {ViewSize.tablet,ViewSize.desktop}.contains(AdaptiveLayout.layoutOf(context));
 
     final loadedSections = dashboardData.loadedSections;
     final visibleSections = homeBanner && !loadedSections.contains(DashboardSorting.nextUp)
@@ -213,7 +214,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             controller: AdaptiveLayout.scrollOf(context, HomeTabs.dashboard),
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              if (!immersiveBanner && bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
+              if (!immersiveBanner && wideToolbar) SliverToBoxAdapter(child:SizedBox(height:MediaQuery.paddingOf(context).top+78))
+              else if (!immersiveBanner && bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
               if (!immersiveBanner && viewSize == ViewSize.phone)
                 NestedSliverAppBar(
                   route: LibrarySearchRoute(),

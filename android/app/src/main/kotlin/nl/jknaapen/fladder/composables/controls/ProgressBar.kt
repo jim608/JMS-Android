@@ -496,7 +496,7 @@ internal fun RowScope.SimpleProgressBar(
         ) {
 
             val animatedBarColor by animateColorAsState(
-                if (thumbFocused) MaterialTheme.colorScheme.primary else Color.White,
+                if (thumbFocused) MaterialTheme.colorScheme.primary else Color(0xFFA8EAF0),
                 label = "progressBarColor"
             )
             Box(

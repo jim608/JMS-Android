@@ -9,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/tv_playback_model.dart';
+import 'package:fladder/providers/pip_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/screens/video_player/components/video_player_guide_wrapper.dart';
 import 'package:fladder/screens/video_player/components/playback_diagnostics.dart';
@@ -33,6 +35,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
   double lastScale = 0.0;
 
   bool errorPlaying = false;
+  final _overlayVisible = ValueNotifier(true);
   final _ambientDiagnostics = AmbientBlurDiagnostics();
   final _ambientComposition = ValueNotifier(AmbientComposition.direct);
 
@@ -51,6 +54,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
 
   @override
   void dispose() {
+    _overlayVisible.dispose();
     _ambientComposition.dispose();
     WidgetsBinding.instance.removeObserver(this);
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
@@ -101,6 +105,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
     );
 
     final playerDisposed = ref.watch(mediaPlaybackProvider.select((value) => value.state == VideoPlayerState.disposed));
+    final pip = ref.watch(pipStateProvider).asData?.value ?? false;
     final video = playerDisposed
         ? const SizedBox.shrink()
         : CenteredVideoViewport(
@@ -141,7 +146,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
       child: Material(
         color: Colors.black,
         child: Theme(
-          data: ThemesData.of(context).dark,
+          data: JmsCinematicStyle.theme(ThemesData.of(context).dark),
           child: Container(
             color: Colors.black,
             child: GestureDetector(
@@ -163,8 +168,25 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                       child: player,
                     ),
                   _ => VideoPlayerNextWrapper(
-                      video: player,
-                      controlsBuilder: (nextUpVisible) => DesktopControls(nextUpVisible: nextUpVisible),
+                      video: ValueListenableBuilder<bool>(
+                        valueListenable: _overlayVisible,
+                        child: player,
+                        builder: (context, visible, child) {
+                          final size = MediaQuery.sizeOf(context);
+                          return AnimatedPadding(
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeOutCubic,
+                            padding: EdgeInsets.only(
+                              bottom: !pip && visible && usesPortraitPlayer(size) ? size.height * .38 : 0,
+                            ),
+                            child: child,
+                          );
+                        },
+                      ),
+                      controlsBuilder: (nextUpVisible) => DesktopControls(
+                        nextUpVisible: nextUpVisible,
+                        onOverlayChanged: (visible) => _overlayVisible.value = visible,
+                      ),
                       overlays: [
                         if (errorPlaying || ref.watch(mediaPlaybackProvider.select((state) => state.errorPlaying)))
                           const _VideoErrorWidget(),

@@ -110,7 +110,8 @@ fun CustomVideoControls(
 
     val buffering by VideoPlayerObject.buffering.collectAsState(true)
     val playing by VideoPlayerObject.playing.collectAsState(false)
-    val controlsPadding = 32.dp
+    val handheld = !isTVMode && !leanBackEnabled(LocalContext.current)
+    val controlsPadding = if (handheld) 16.dp else 32.dp
 
     ImmersiveSystemBars(isImmersive = !showControls)
 
@@ -312,7 +313,18 @@ fun CustomVideoControls(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.weight(1f))
+                if (handheld) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth().displayCutoutPadding(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        PlaybackButtons(exoPlayer, bottomControlFocusRequester, handheld = true) {
+                            updateLastInteraction()
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
                 // Progress Bar
                 Column(
                     modifier = Modifier
@@ -349,8 +361,10 @@ fun CustomVideoControls(
                                 showSpeedDialog = true
                             }
                         )
-                        PlaybackButtons(exoPlayer, bottomControlFocusRequester) {
-                            updateLastInteraction()
+                        if (!handheld) {
+                            PlaybackButtons(exoPlayer, bottomControlFocusRequester) {
+                                updateLastInteraction()
+                            }
                         }
                         RightButtons(showAudioDialog, showSubDialog)
                     }
@@ -459,6 +473,7 @@ private fun ChapterNavigation(player: ExoPlayer, onInteraction: () -> Unit) {
 fun PlaybackButtons(
     player: ExoPlayer,
     bottomControlFocusRequester: FocusRequester,
+    handheld: Boolean = false,
     onPause: () -> Unit,
 ) {
     val state by VideoPlayerObject.videoPlayerState.collectAsState(null)
@@ -470,6 +485,7 @@ fun PlaybackButtons(
     val nextVideo = playbackData?.nextVideo
     val previousVideo = playbackData?.previousVideo
 
+    val showEpisodes = !handheld || previousVideo != null || nextVideo != null
     val isPlaying = state?.playing ?: false
 
     val isTVMode by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
@@ -479,20 +495,22 @@ fun PlaybackButtons(
             .padding(horizontal = 4.dp, vertical = 6.dp)
             .wrapContentWidth(),
         horizontalArrangement = Arrangement.spacedBy(
-            12.dp,
+            if (handheld) (if (showEpisodes) 8.dp else 24.dp) else 12.dp,
             alignment = Alignment.CenterHorizontally
         ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!isTVMode) {
-            CustomButton(
-                onClick = { VideoPlayerObject.videoPlayerControls?.loadPreviousVideo {} },
-                enabled = previousVideo != null,
-            ) {
-                Icon(
-                    Iconsax.Filled.Backward,
-                    contentDescription = previousVideo?.title,
-                )
+            if (showEpisodes) {
+                CustomButton(
+                    onClick = { VideoPlayerObject.videoPlayerControls?.loadPreviousVideo {} },
+                    enabled = previousVideo != null,
+                ) {
+                    Icon(
+                        Iconsax.Filled.Backward,
+                        contentDescription = previousVideo?.title,
+                    )
+                }
             }
             CustomButton(
                 onClick = {
@@ -508,7 +526,7 @@ fun PlaybackButtons(
                 ) {
                     Icon(
                         Iconsax.Outline.Refresh,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(if (handheld) 30.dp else 42.dp),
                         contentDescription = "Backwards",
                     )
                     Text(
@@ -522,7 +540,10 @@ fun PlaybackButtons(
             modifier = Modifier
                 .focusRequester(bottomControlFocusRequester)
                 .defaultSelected(true),
+            padding = if (handheld) 16.dp else 12.dp,
             enableScaledFocus = true,
+            backgroundColor = if (handheld) Color.White else Color.White.copy(alpha = 0.1f),
+            foreGroundColor = if (handheld) Color(0xFF090B0F) else Color.White,
             onClick = {
                 if (player.isPlaying) {
                     player.pause()
@@ -534,7 +555,7 @@ fun PlaybackButtons(
         ) {
             Icon(
                 if (isPlaying) Iconsax.Filled.Pause else Iconsax.Filled.Play,
-                modifier = Modifier.size(45.dp),
+                modifier = Modifier.size(if (handheld) 38.dp else 45.dp),
                 contentDescription = if (isPlaying) "Pause" else "Play",
             )
         }
@@ -555,7 +576,7 @@ fun PlaybackButtons(
                         Iconsax.Outline.Refresh,
                         contentDescription = "Forward",
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(if (handheld) 30.dp else 42.dp)
                             .scale(scaleX = -1f, scaleY = 1f),
                     )
                     Text(
@@ -565,14 +586,16 @@ fun PlaybackButtons(
                 }
             }
 
-            CustomButton(
-                onClick = { VideoPlayerObject.videoPlayerControls?.loadNextVideo {} },
-                enabled = nextVideo != null,
-            ) {
-                Icon(
-                    Iconsax.Filled.Forward,
-                    contentDescription = nextVideo?.title,
-                )
+            if (showEpisodes) {
+                CustomButton(
+                    onClick = { VideoPlayerObject.videoPlayerControls?.loadNextVideo {} },
+                    enabled = nextVideo != null,
+                ) {
+                    Icon(
+                        Iconsax.Filled.Forward,
+                        contentDescription = nextVideo?.title,
+                    )
+                }
             }
         }
     }

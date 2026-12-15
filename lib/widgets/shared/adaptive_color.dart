@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/themes_data.dart';
 
@@ -83,7 +84,8 @@ class AdaptiveColorState extends ConsumerState<AdaptiveColor> with WidgetsBindin
   @override
   Widget build(BuildContext context) {
     final isLinux = defaultTargetPlatform == TargetPlatform.linux;
-    final locale = ref.watch(clientSettingsProvider.select((value) => value.selectedLocale)) ??
+    final locale =
+        ref.watch(clientSettingsProvider.select((value) => value.selectedLocale)) ??
         WidgetsBinding.instance.platformDispatcher.locale;
     final themeColor = ref.watch(clientSettingsProvider.select((value) => value.themeColor));
     final schemeVariant = ref.watch(clientSettingsProvider.select((value) => value.schemeVariant));
@@ -106,13 +108,13 @@ class AdaptiveColorState extends ConsumerState<AdaptiveColor> with WidgetsBindin
         ? baseLightTheme
         : FladderTheme.applyChineseFontToTheme(lightTheme: baseLightTheme, darkTheme: baseDarkTheme, locale: locale);
 
-    final darkTheme =
-        isLinux ? baseDarkTheme : FladderTheme.applyChineseFontToDarkTheme(darkTheme: baseDarkTheme, locale: locale);
+    final darkWithFont = isLinux
+        ? baseDarkTheme
+        : FladderTheme.applyChineseFontToDarkTheme(darkTheme: baseDarkTheme, locale: locale);
+    final darkTheme = ref.watch(adaptiveCinematicInterfaceProvider)
+        ? JmsCinematicStyle.theme(darkWithFont)
+        : darkWithFont;
 
-    return ThemesData(
-      light: lightTheme,
-      dark: darkTheme,
-      child: widget.child(darkTheme, lightTheme),
-    );
+    return ThemesData(light: lightTheme, dark: darkTheme, child: widget.child(darkTheme, lightTheme));
   }
 }

@@ -1,3 +1,4 @@
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:dynamic_color/dynamic_color.dart';
@@ -81,18 +82,17 @@ class OverviewHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mainStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.bold,
-        );
+    final mainStyle = Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold);
     final subStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontSize: cinematic ? 14 : 18,
-          letterSpacing: cinematic ? 1.6 : null,
-          fontWeight: cinematic ? FontWeight.w600 : null,
-          color: cinematic ? Colors.white70 : null,
-        );
+      fontSize: cinematic ? 14 : 18,
+      letterSpacing: cinematic ? 1.6 : null,
+      fontWeight: cinematic ? FontWeight.w600 : null,
+      color: cinematic ? Colors.white70 : null,
+    );
 
-    final fullHeight =
-        (MediaQuery.sizeOf(context).height - (MediaQuery.paddingOf(context).top + 50)).clamp(50, 1250).toDouble();
+    final fullHeight = (MediaQuery.sizeOf(context).height - (MediaQuery.paddingOf(context).top + 50))
+        .clamp(50, 1250)
+        .toDouble();
 
     final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
     final classic = ref.watch(classicInterfaceProvider);
@@ -108,15 +108,18 @@ class OverviewHeader extends ConsumerWidget {
     final heroHeight = cinematic ? MediaQuery.sizeOf(context).height * (isPhone ? .72 : .78) : fullHeight;
 
     return ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: minHeight ?? (compactHeader ? 0 : heroHeight),
-      ),
+      constraints: BoxConstraints(minHeight: minHeight ?? (compactHeader ? 0 : heroHeight)),
       child: Padding(
         padding: compactHeader || minHeight == null
-            ? headerPadding + EdgeInsets.only(
-                top: MediaQuery.paddingOf(context).top + AdaptiveLayout.of(context).topBarHeight + kToolbarHeight + 24,
-                bottom: compactHeader ? 16 : 0,
-              )
+            ? headerPadding +
+                  EdgeInsets.only(
+                    top:
+                        MediaQuery.paddingOf(context).top +
+                        AdaptiveLayout.of(context).topBarHeight +
+                        kToolbarHeight +
+                        24,
+                    bottom: compactHeader ? 16 : 0,
+                  )
             : headerPadding,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -147,7 +150,7 @@ class OverviewHeader extends ConsumerWidget {
                           ),
                         ),
                       ),
-                    )
+                    ),
                   ],
                 ),
               )
@@ -169,7 +172,7 @@ class OverviewHeader extends ConsumerWidget {
                         alignment: logoAlignment,
                       ),
                     ),
-                  )
+                  ),
                 ],
               ),
             Column(
@@ -178,18 +181,10 @@ class OverviewHeader extends ConsumerWidget {
               children: [
                 if (subTitle != null && name.toLowerCase() != subTitle!.toLowerCase())
                   Flexible(
-                    child: SelectableText(
-                      subTitle ?? "",
-                      textAlign: TextAlign.center,
-                      style: mainStyle,
-                    ),
+                    child: SelectableText(subTitle ?? "", textAlign: TextAlign.center, style: mainStyle),
                   ),
                 if (name.toLowerCase() != originalTitle?.toLowerCase() && originalTitle != null)
-                  SelectableText(
-                    originalTitle.toString(),
-                    textAlign: TextAlign.center,
-                    style: subStyle,
-                  ),
+                  SelectableText(originalTitle.toString(), textAlign: TextAlign.center, style: subStyle),
               ].addInBetween(const SizedBox(height: 4)),
             ),
             if (cinematic)
@@ -206,11 +201,7 @@ class OverviewHeader extends ConsumerWidget {
                     runTime: runTime,
                     communityRating: communityRating,
                   ),
-                  if (genres.isNotEmpty)
-                    Genres(
-                      genres: genres.take(6).toList(),
-                      onGenreClicked: onGenreClicked,
-                    ),
+                  if (genres.isNotEmpty) Genres(genres: genres.take(6).toList(), onGenreClicked: onGenreClicked),
                   if (additionalLabels.isNotEmpty)
                     Wrap(
                       spacing: 8,
@@ -238,9 +229,9 @@ class OverviewHeader extends ConsumerWidget {
                       if (centerButtons != null)
                         Theme(
                           data: Theme.of(context).copyWith(
-                            colorScheme: Theme.of(context).colorScheme.copyWith(
-                              surfaceContainerLow: const Color(0x2EFFFFFF),
-                            ),
+                            colorScheme: Theme.of(
+                              context,
+                            ).colorScheme.copyWith(surfaceContainerLow: const Color(0x2EFFFFFF)),
                             elevatedButtonTheme: ElevatedButtonThemeData(
                               style: ElevatedButton.styleFrom(
                                 minimumSize: const Size.square(48),
@@ -259,11 +250,7 @@ class OverviewHeader extends ConsumerWidget {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
-                children: [
-                  ?mainButton,
-                  ?streamOptions,
-                  ?centerButtons,
-                ].addInBetween(
+                children: [?mainButton, ?streamOptions, ?centerButtons].addInBetween(
                   Center(
                     child: Container(
                       width: 12,
@@ -284,20 +271,16 @@ class OverviewHeader extends ConsumerWidget {
                     spacing: 8,
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      mainButton,
-                      streamOptions,
-                      centerButtons,
-                    ].nonNulls.toList().addInBetween(
-                          Container(
-                            width: 4,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.onSurface.withAlpha(64),
-                              borderRadius: FladderTheme.smallShape.borderRadius,
-                            ),
-                          ),
+                    children: [mainButton, streamOptions, centerButtons].nonNulls.toList().addInBetween(
+                      Container(
+                        width: 4,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.onSurface.withAlpha(64),
+                          borderRadius: FladderTheme.smallShape.borderRadius,
                         ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -314,10 +297,9 @@ class OverviewHeader extends ConsumerWidget {
       if (officialRating?.isNotEmpty == true) officialRating!,
       if ((communityRating ?? 0) > 0) '★ ${communityRating!.toStringAsFixed(1)}',
     ];
-    final style = Theme.of(context).textTheme.titleSmall?.copyWith(
-          fontSize: phone ? 14 : 16,
-          color: Colors.white.withValues(alpha: .85),
-        );
+    final style = Theme.of(
+      context,
+    ).textTheme.titleSmall?.copyWith(fontSize: phone ? 14 : 16, color: Colors.white.withValues(alpha: .85));
     return Wrap(
       spacing: 14,
       alignment: phone ? WrapAlignment.center : WrapAlignment.start,
@@ -325,10 +307,7 @@ class OverviewHeader extends ConsumerWidget {
       children: [
         for (final genre in genres.take(6))
           TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              padding: EdgeInsets.zero,
-            ),
+            style: TextButton.styleFrom(minimumSize: const Size(0, 40), padding: EdgeInsets.zero),
             onPressed: onGenreClicked == null ? null : () => onGenreClicked!(genre),
             child: Text(genre.name, style: style),
           ),
@@ -366,8 +345,8 @@ class _StreamOptions extends ConsumerWidget {
     final subtitleLabel = subtitles == null || subtitles.index == -1
         ? strings.off
         : cinematic && subtitles.displayTitle.trim().isNotEmpty
-            ? subtitles.displayTitle
-            : subtitles.shortTitle;
+        ? subtitles.displayTitle
+        : subtitles.shortTitle;
 
     Widget option(IconData icon, String label, String value, List<ItemAction> items) {
       final box = EnumBox(
@@ -377,44 +356,55 @@ class _StreamOptions extends ConsumerWidget {
           if (focused) context.ensureVisible(alignment: 1.0);
         },
         currentWidget: cinematic
-            ? Tooltip(
-                message: label,
-                excludeFromSemantics: true,
+            ? Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
+                  spacing: 10,
                   children: [
-                    Icon(icon, size: 18, color: Colors.white70),
+                    Icon(icon, size: 21, color: Colors.white),
                     Flexible(
                       child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
                         value,
+                        textAlign: TextAlign.end,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70),
                       ),
                     ),
                   ],
                 ),
               )
             : classic
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 8,
-                    children: [Icon(icon, color: color), Flexible(child: Text(value))],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color)),
-                      Text(value, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    ],
-                  ),
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  Icon(icon, color: color),
+                  Flexible(child: Text(value)),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color)),
+                  Text(value, maxLines: 2, overflow: TextOverflow.ellipsis),
+                ],
+              ),
         itemBuilder: (_) => items,
       );
       return MergeSemantics(
         child: Semantics(
-          label: cinematic ? label : null,
+          label: null,
           button: items.length > 1,
           child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48, minWidth: 48), child: box),
         ),
@@ -460,8 +450,29 @@ class _StreamOptions extends ConsumerWidget {
           ],
         ),
     ];
+    if (cinematic) {
+      if (choices.isEmpty) return const SizedBox.shrink();
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 490),
+        child: DecoratedBox(
+          decoration: JmsCinematicStyle.surface(context),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (index, choice) in choices.indexed) ...[
+                  if (index > 0) const Divider(height: 1, indent: 44, endIndent: 12),
+                  choice,
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Wrap(
-      spacing: classic ? 4 : (cinematic && !phone ? 16 : 8),
+      spacing: classic ? 4 : 8,
       runSpacing: 8,
       alignment: phone ? WrapAlignment.center : WrapAlignment.start,
       children: classic ? choices.withPositionProvider(context: context) : choices,
@@ -501,38 +512,26 @@ class MetadataLabels extends StatelessWidget {
       runAlignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (officialRating != null)
-          SimpleLabel(
-            icon: null,
-            label: Text(officialRating.toString()),
-          ),
+        if (officialRating != null) SimpleLabel(icon: null, label: Text(officialRating.toString())),
         if (productionYear != null)
           SimpleLabel(
             icon: IconsaxPlusBold.calendar,
             color: Theme.of(context).colorScheme.surfaceBright,
-            label: SelectableText(
-              productionYear.toString(),
-              textAlign: TextAlign.center,
-            ),
+            label: SelectableText(productionYear.toString(), textAlign: TextAlign.center),
           ),
         if (runTime != null && (runTime?.inSeconds ?? 0) > 1)
           SimpleLabel(
             icon: IconsaxPlusBold.timer,
             color: Theme.of(context).colorScheme.surfaceBright,
             iconColor: Theme.of(context).colorScheme.onSurface,
-            label: SelectableText(
-              runTime.humanize.toString(),
-              textAlign: TextAlign.center,
-            ),
+            label: SelectableText(runTime.humanize.toString(), textAlign: TextAlign.center),
           ),
         if (communityRating != null && communityRating != 0.0)
           SimpleLabel(
             icon: IconsaxPlusBold.star_1,
             color: Theme.of(context).colorScheme.tertiaryContainer,
             iconColor: Theme.of(context).colorScheme.onTertiaryContainer,
-            label: Text(
-              communityRating?.toStringAsFixed(2) ?? "",
-            ),
+            label: Text(communityRating?.toStringAsFixed(2) ?? ""),
           ),
         if (favourite != null)
           SimpleLabel(
@@ -553,10 +552,7 @@ class MetadataLabels extends StatelessWidget {
             iconColor: Theme.of(context).colorScheme.primary,
           ),
         ...additionalLabels,
-      ].addInBetween(CircleAvatar(
-        radius: 3,
-        backgroundColor: Theme.of(context).colorScheme.onSurface,
-      )),
+      ].addInBetween(CircleAvatar(radius: 3, backgroundColor: Theme.of(context).colorScheme.onSurface)),
     );
   }
 }
@@ -567,44 +563,31 @@ class SimpleLabel extends StatelessWidget {
   final Widget? label;
   final Color? color;
   final Color? iconColor;
-  const SimpleLabel({
-    this.icon,
-    this.iconWidget,
-    this.label,
-    this.color,
-    this.iconColor,
-    super.key,
-  });
+  const SimpleLabel({this.icon, this.iconWidget, this.label, this.color, this.iconColor, super.key});
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor = (color ?? Theme.of(context).colorScheme.surfaceBright)
-        .harmonizeWith(Theme.of(context).colorScheme.primaryContainer);
+    final backgroundColor = (color ?? Theme.of(context).colorScheme.surfaceBright).harmonizeWith(
+      Theme.of(context).colorScheme.primaryContainer,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         borderRadius: FladderTheme.smallShape.borderRadius,
         color: backgroundColor.withAlpha(200),
-        border: Border.all(
-          color: backgroundColor.withAlpha(255),
-        ),
+        border: Border.all(color: backgroundColor.withAlpha(255)),
       ),
       child: DefaultTextStyle(
-        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-              color: iconColor ?? Theme.of(context).colorScheme.onSurface,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium!.copyWith(color: iconColor ?? Theme.of(context).colorScheme.onSurface),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 4,
           children: [
-            if (icon != null)
-              Icon(
-                icon,
-                size: 21,
-                color: iconColor ?? Theme.of(context).colorScheme.onSurface,
-              ),
+            if (icon != null) Icon(icon, size: 21, color: iconColor ?? Theme.of(context).colorScheme.onSurface),
             ?iconWidget,
-            ?label
+            ?label,
           ],
         ),
       ),

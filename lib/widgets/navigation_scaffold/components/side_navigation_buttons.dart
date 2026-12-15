@@ -115,6 +115,7 @@ class SideNavigationButtons extends ConsumerWidget {
           : views),
     ];
 
+    final compactRail = useOverflow && MediaQuery.sizeOf(context).height < 640;
     final content = Column(
       mainAxisAlignment: !largeBar ? MainAxisAlignment.center : MainAxisAlignment.start,
       children: [
@@ -147,7 +148,7 @@ class SideNavigationButtons extends ConsumerWidget {
         ),
         RemoteControlEntry(expanded: shouldExpand),
         if (largeBar) ...[
-          if (useOverflow && !cinematic)
+          if (useOverflow && !cinematic && !compactRail)
             Flexible(
               child: SimpleOverflowWidget(
                 axis: Axis.vertical,
@@ -278,7 +279,7 @@ class SideNavigationButtons extends ConsumerWidget {
         ]
       ],
     );
-    if (largeBar && (!cinematic || !useOverflow)) return content;
+    if (largeBar && !compactRail && (!cinematic || !useOverflow)) return content;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         primary: false,

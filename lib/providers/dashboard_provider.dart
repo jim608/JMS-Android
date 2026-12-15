@@ -14,6 +14,7 @@ import 'package:fladder/providers/home_saved_filters_provider.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/live_tv_provider.dart';
+import 'package:fladder/providers/rewatch_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
@@ -27,6 +28,13 @@ final dashboardProvider = StateNotifierProvider<DashboardNotifier, HomeModel>((r
 
 class DashboardNotifier extends StateNotifier<HomeModel> {
   DashboardNotifier(this.ref) : super(HomeModel()) {
+    ref.listen(rewatchProvider, (previous, next) {
+      if (state.loading) {
+        _refreshRequested = true;
+      } else {
+        unawaited(refreshNextUpAndResume());
+      }
+    });
     ref.listen(jellyfinWebSocketProvider, (previous, next) {
       next.whenData(_handleWebSocketEvent);
     });
@@ -334,11 +342,13 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
             .toList() ??
         [];
 
+    final rewatches = await ref.read(rewatchProvider.notifier).fetch(api, fields: _fieldsToFetch);
+    if (!_isCurrentRefresh(generation)) return null;
     return state.copyWith(
-      resumeVideo: resumeVideo,
+      resumeVideo: resumeVideo == null ? null : mergeRewatch(rewatches, resumeVideo, resume: true),
       resumeAudio: resumeAudio,
       resumeBooks: resumeBooks,
-      nextUp: next,
+      nextUp: mergeRewatch(rewatches, next),
     );
   }
 

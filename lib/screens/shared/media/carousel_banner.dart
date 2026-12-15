@@ -216,8 +216,8 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     final height = !cinematic
         ? widget.maxHeight - 6
         : contentWidth >= 720
-        ? (viewport.height * .625).clamp(370.0, 800.0) + extraText
-        : (viewport.height * .535).clamp(345.0, 540.0) + extraText;
+        ? (viewport.height * .665).clamp(370.0, 800.0) + extraText
+        : (viewport.height * .71).clamp(345.0, 665.0) + extraText;
     return Padding(
       padding: cinematic ? EdgeInsets.zero : const EdgeInsetsDirectional.fromSTEB(10, 6, 10, 0),
       child: Column(
@@ -635,7 +635,12 @@ class _SpotlightCaption extends ConsumerWidget {
     final logo = cinematic ? item.tvPosterLogo : null;
     final canPlay =
         !cinematic ||
-        (item.playAble && ref.watch(userProvider.select((account) => account?.policy?.enableMediaPlayback != false)));
+        (item.playAble &&
+            ref.watch(
+              userProvider.select(
+                (account) => account?.policy?.enableMediaPlayback != false && account?.policy?.isDisabled != true,
+              ),
+            ));
     final autofocus =
         cinematic &&
         AdaptiveLayout.of(context).controllerMode &&
@@ -748,47 +753,79 @@ class _SpotlightCaption extends ConsumerWidget {
                         ),
                       ),
                     ),
-                  if (compact)
+                  if (cinematic) ...[
+                    if (width > 338 && scaler.scale(16) < 21) _SpotlightFavorite(key: ValueKey(item.id), item: item),
                     IconButton.filled(
                       autofocus: autofocus && !canPlay,
                       tooltip: context.localized.showDetails,
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size.square(50),
-                        shape: const CircleBorder(),
-                        backgroundColor: Colors.white.withValues(alpha: .19),
-                        foregroundColor: Colors.white,
-                      ),
+                      style: _spotlightStyle,
                       onPressed: () => item.navigateTo(context, ref: ref),
                       icon: const Icon(Icons.info_outline_rounded),
-                    )
-                  else if (cinematic)
-                    OutlinedButton.icon(
-                      autofocus: autofocus && !canPlay,
-                      style:
-                          OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white.withValues(alpha: .18),
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(144, 50),
-                            shape: const StadiumBorder(),
-                            textStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                            visualDensity: VisualDensity.standard,
-                          ).copyWith(
-                            side: WidgetStateProperty.resolveWith(
-                              (states) => states.contains(WidgetState.focused)
-                                  ? const BorderSide(color: Colors.white, width: 2)
-                                  : const BorderSide(color: Colors.white24),
-                            ),
-                          ),
-                      onPressed: () => item.navigateTo(context, ref: ref),
-                      icon: const Icon(Icons.info_outline_rounded),
-                      label: Text(context.localized.showDetails),
                     ),
+                  ],
                 ],
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+final _spotlightStyle =
+    IconButton.styleFrom(
+      minimumSize: const Size.square(50),
+      shape: const CircleBorder(),
+      backgroundColor: const Color(0x9925292F),
+      foregroundColor: Colors.white,
+    ).copyWith(
+      side: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? const BorderSide(color: Colors.white, width: 2)
+            : const BorderSide(color: Colors.white24),
+      ),
+    );
+
+class _SpotlightFavorite extends ConsumerStatefulWidget {
+  const _SpotlightFavorite({required this.item, super.key});
+  final ItemBaseModel item;
+  @override
+  ConsumerState<_SpotlightFavorite> createState() => _SpotlightFavoriteState();
+}
+
+class _SpotlightFavoriteState extends ConsumerState<_SpotlightFavorite> {
+  bool saving = false;
+  bool? saved;
+  @override
+  void didUpdateWidget(_SpotlightFavorite oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.item.userData.isFavourite != oldWidget.item.userData.isFavourite) saved = null;
+  }
+
+  Future<void> _save(bool value) async {
+    if (saving) return;
+    setState(() => saving = true);
+    try {
+      final response = await ref.read(userProvider.notifier).setAsFavorite(value, widget.item.id);
+      if (!mounted) return;
+      if (response == null || !response.isSuccessful) throw StateError('Favorite update failed');
+      saved = response.body?.isFavourite ?? value;
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.localized.error)));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = saved ?? widget.item.userData.isFavourite;
+    return IconButton.filled(
+      tooltip: active ? context.localized.removeAsFavorite : context.localized.addAsFavorite,
+      style: _spotlightStyle,
+      icon: Icon(active ? Icons.check_rounded : Icons.add_rounded),
+      onPressed: () => _save(!active),
     );
   }
 }

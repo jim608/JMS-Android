@@ -8,9 +8,12 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/season_model.dart';
 import 'package:fladder/providers/items/season_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/widgets/shared/rewatch_controls.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
 import 'package:fladder/screens/shared/media/episode_details_list.dart';
+import 'package:fladder/screens/shared/media/components/media_play_button.dart';
+import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
 import 'package:fladder/screens/shared/media/people_row.dart';
@@ -35,21 +38,22 @@ class SeasonDetailScreen extends ConsumerStatefulWidget {
 
 class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
   Set<EpisodeDetailsViewType> viewOptions = {EpisodeDetailsViewType.grid};
-  StateNotifierProvider<SeasonDetailsNotifier, SeasonModel?> get providerId =>
-      seasonDetailsProvider(widget.item.id);
+  StateNotifierProvider<SeasonDetailsNotifier, SeasonModel?> get providerId => seasonDetailsProvider(widget.item.id);
 
   @override
   Widget build(BuildContext context) {
     final cinematic = OverviewHeader.useCinematic(context, ref);
     final details = ref.watch(providerId);
+    final canPlay = ref.watch(
+      userProvider.select((u) => u?.policy?.enableMediaPlayback != false && u?.policy?.isDisabled != true),
+    );
+    final replay = rewatchEpisode(ref, details);
 
     return DetailScaffold(
       label: details?.localizedName(context.localized) ?? "",
       windowTitle: details?.windowTitle(context.localized),
       item: details,
-      actions: (context) => details?.generateActions(context, ref, exclude: {
-        ItemActions.details,
-      }),
+      actions: (context) => details?.generateActions(context, ref, exclude: {ItemActions.details}),
       onRefresh: () async {
         await ref.read(providerId.notifier).fetchDetails(widget.item.id);
       },
@@ -60,6 +64,18 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
                 cinematic: cinematic,
                 hasBackdrop: details.parentImages?.hasBackdrop == true,
                 name: details.seriesName,
+                mainButton: !canPlay || replay == null
+                    ? null
+                    : MediaPlayButton(
+                        item: replay,
+                        cinematic: cinematic,
+                        wrapLabel: true,
+                        onPressed: (restart) async {
+                          await replay.play(context, ref, startPosition: restart ? Duration.zero : null);
+                          if (mounted) await ref.read(providerId.notifier).fetchDetails(widget.item.id);
+                        },
+                      ),
+                centerButtons: RewatchButton(item: details),
                 image: details.parentImages,
                 padding: padding,
                 subTitle: details.localizedName(context.localized),
@@ -118,13 +134,7 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
                               (e) => ButtonSegment(
                                 value: e,
                                 icon: Icon(e.icon),
-                                label: SizedBox(
-                                    height: 40,
-                                    child: Center(
-                                      child: Text(
-                                        e.name.capitalize(),
-                                      ),
-                                    )),
+                                label: SizedBox(height: 40, child: Center(child: Text(e.name.capitalize()))),
                               ),
                             )
                             .toList(),
@@ -140,45 +150,28 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
                 ],
               ).padding(padding),
               if (details.overview.summary.isNotEmpty)
-                ExpandingText(
-                  showTitle: !cinematic,
-                  text: details.overview.summary,
-                ).padding(padding),
+                ExpandingText(showTitle: !cinematic, text: details.overview.summary).padding(padding),
               if (details.overview.directors.isNotEmpty)
-                PersonList(
-                  label: context.localized.director(2),
-                  people: details.overview.directors,
-                ).padding(padding),
+                PersonList(label: context.localized.director(2), people: details.overview.directors).padding(padding),
               if (details.overview.writers.isNotEmpty)
                 PersonList(label: context.localized.writer(2), people: details.overview.writers).padding(padding),
               if (details.episodes.isNotEmpty)
-                EpisodeDetailsList(
-                  viewType: viewOptions.first,
-                  episodes: details.episodes,
-                  padding: padding,
-                ),
+                EpisodeDetailsList(viewType: viewOptions.first, episodes: details.episodes, padding: padding),
               if (details.overview.people.mainCast.isNotEmpty)
-                PeopleRow(
-                  people: details.overview.people.mainCast,
-                  contentPadding: padding,
-                ),
+                PeopleRow(people: details.overview.people.mainCast, contentPadding: padding),
               if (details.overview.people.guestActors.isNotEmpty)
-                PeopleRow(
-                  people: details.overview.people.guestActors,
-                  contentPadding: padding,
-                ),
+                PeopleRow(people: details.overview.people.guestActors, contentPadding: padding),
               if (details.specialFeatures.isNotEmpty)
                 SpecialFeaturesRow(
-                    contentPadding: padding,
-                    label: context.localized.specialFeature(details.specialFeatures.length),
-                    specialFeatures: details.specialFeatures),
+                  contentPadding: padding,
+                  label: context.localized.specialFeature(details.specialFeatures.length),
+                  specialFeatures: details.specialFeatures,
+                ),
               if (details.overview.externalUrls?.isNotEmpty == true)
                 Padding(
                   padding: padding,
-                  child: ExternalUrlsRow(
-                    urls: details.overview.externalUrls,
-                  ),
-                )
+                  child: ExternalUrlsRow(urls: details.overview.externalUrls),
+                ),
             ].addPadding(const EdgeInsets.symmetric(vertical: 16))
           : [],
     );

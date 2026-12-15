@@ -178,7 +178,7 @@ void main() {
       final player = container.read(videoPlayerProvider) as _Player;
       player.syncActive = true;
       for (final visible in [false, true, false, true]) {
-        await tester.tapAt(const Offset(422, 170));
+        await tester.tapAt(const Offset(422, 99));
         // Two distinct single taps must clear the existing double-tap window.
         await tester.pump(kDoubleTapTimeout);
         expect(_opacity(tester), visible ? 1 : 0);
@@ -203,7 +203,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(_opacity(tester), 0);
     for (var i = 0; i < 3; i++) {
-      await tester.tapAt(const Offset(422, 170));
+      await tester.tapAt(const Offset(422, 99));
       await tester.pump(const Duration(milliseconds: 400));
       expect(_opacity(tester), 1);
       expect((container.read(videoPlayerProvider) as _Player).toggles, 0);
@@ -240,7 +240,7 @@ void main() {
     expect(_opacity(tester), 1);
     await tester.pump(const Duration(milliseconds: 1));
     expect(_opacity(tester), 0);
-    await tester.tapAt(const Offset(422, 170));
+    await tester.tapAt(const Offset(422, 99));
     await tester.pump(kDoubleTapTimeout);
     await tester.tap(find.byIcon(IconsaxPlusBold.play));
     await tester.pump(const Duration(seconds: 9));
@@ -399,7 +399,7 @@ void main() {
 
   testWidgets('cancelled touch releases the held-pointer timer guard', (tester) async {
     await _mount(tester);
-    final touch = await tester.startGesture(const Offset(422, 170));
+    final touch = await tester.startGesture(const Offset(422, 99));
     await tester.pump(const Duration(seconds: 12));
     expect(_opacity(tester), 1);
     await touch.cancel();
@@ -412,9 +412,9 @@ void main() {
 
   testWidgets('double tap keeps its playback action without toggling the overlay', (tester) async {
     final container = await _mount(tester);
-    await tester.tapAt(const Offset(422, 170));
+    await tester.tapAt(const Offset(422, 99));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tapAt(const Offset(422, 170));
+    await tester.tapAt(const Offset(422, 99));
     await tester.pump(kDoubleTapTimeout);
     expect((container.read(videoPlayerProvider) as _Player).toggles, 1);
     expect(_opacity(tester), 1);
@@ -423,7 +423,7 @@ void main() {
 
   testWidgets('mouse click and keyboard shortcut keep playback behavior', (tester) async {
     final container = await _mount(tester, initialPointer: true);
-    await tester.tapAt(const Offset(422, 170), kind: PointerDeviceKind.mouse);
+    await tester.tapAt(const Offset(422, 99), kind: PointerDeviceKind.mouse);
     await tester.pump(kDoubleTapTimeout);
     expect((container.read(videoPlayerProvider) as _Player).toggles, 1);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
@@ -440,7 +440,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pump(const Duration(milliseconds: 9750));
     expect(_opacity(tester), 0);
-    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale).first).scale, 0);
+    expect(find.byIcon(IconsaxPlusBold.play).hitTestable(), findsNothing);
     // The scale animation is just starting: a hidden control must already
     // pass this touch through to the background instead of resuming playback.
     await tester.tapAt(const Offset(640, 360));

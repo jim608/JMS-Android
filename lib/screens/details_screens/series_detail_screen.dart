@@ -9,6 +9,7 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/providers/items/series_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/widgets/shared/rewatch_controls.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
@@ -49,10 +50,11 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
   Widget build(BuildContext context) {
     final cinematic = OverviewHeader.useCinematic(context, ref);
     final details = ref.watch(providerId);
+    final canPlay=ref.watch(userProvider.select((u)=>u?.policy?.enableMediaPlayback!=false && u?.policy?.isDisabled!=true));
     final wrapAlignment =
         AdaptiveLayout.viewSizeOf(context) != ViewSize.phone ? WrapAlignment.start : WrapAlignment.center;
 
-    final currentEpisode = details?.nextUp;
+    final currentEpisode = rewatchEpisode(ref,details) ?? details?.nextUp;
 
     return DetailScaffold(
       label: details?.name ?? "",
@@ -80,7 +82,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                 hasBackdrop: details.images?.hasBackdrop == true,
                 name: details.name,
                 image: details.images,
-                mainButton: currentEpisode != null
+                mainButton: canPlay && currentEpisode != null
                     ? MediaPlayButton(
                         cinematic: cinematic,
                         wrapLabel: true,
@@ -110,6 +112,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                   alignment: wrapAlignment,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    RewatchButton(item:details),
                     SelectableIconButton(
                       onPressed: () async {
                         await ref.read(userProvider.notifier).setAsFavorite(!details.userData.isFavourite, details.id);

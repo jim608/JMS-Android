@@ -5,10 +5,13 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/cinema_navigation.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/top_navigation_bar.dart';
 import 'package:fladder/widgets/shared/back_intent_dpad.dart';
@@ -31,12 +34,26 @@ class NavigationBody extends ConsumerStatefulWidget {
     super.key,
   });
 
+  static bool focusNavigationFrom(FocusNode current) {
+    final body = current.context?.findAncestorStateOfType<_NavigationBodyState>();
+    if (body == null || body._homeFocus.context?.mounted != true || !body._homeFocus.canRequestFocus) return false;
+    body._returnTo = current;
+    body._homeFocus.requestFocus();
+    return true;
+  }
+
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _NavigationBodyState();
 }
 
 class _NavigationBodyState extends ConsumerState<NavigationBody> {
-  double currentSideBarWidth = 80;
+  final _homeFocus = FocusNode(debugLabel: 'JMS top navigation');
+  FocusNode? _returnTo;
+  @override
+  void dispose() {
+    _homeFocus.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -48,58 +65,111 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
 
   @override
   Widget build(BuildContext context) {
-    final hasOverlay = AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual ||
+    final hasOverlay =
+        AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual ||
         homeRoutes.any((element) => element.name.contains(context.router.current.name));
 
-    ref.listen(
-      clientSettingsProvider,
-      (previous, next) {
-        if (previous != next) {
-          SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-            statusBarIconBrightness: next.statusBarBrightness(context),
-          ));
-        }
-      },
-    );
-
-    Widget paddedChild() => MediaQuery(
-          data: semiNestedPadding(widget.parentContext, hasOverlay),
-          child: widget.child,
+    ref.listen(clientSettingsProvider, (previous, next) {
+      if (previous != next) {
+        SystemChrome.setSystemUIOverlayStyle(
+          SystemUiOverlayStyle(statusBarIconBrightness: next.statusBarBrightness(context)),
         );
+      }
+    });
 
-    final newTVLayout = AdaptiveLayout.viewSizeOf(context) >= ViewSize.television &&
+    Widget paddedChild() => MediaQuery(data: semiNestedPadding(widget.parentContext, hasOverlay), child: widget.child);
+
+    final newTVLayout =
+        AdaptiveLayout.viewSizeOf(context) >= ViewSize.television &&
         ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
+
+    final layout = AdaptiveLayout.layoutOf(context);
+    final wideCinema =
+        ref.watch(adaptiveCinematicInterfaceProvider) && (layout == ViewSize.tablet || layout == ViewSize.desktop);
+    Widget cinemaBody() {
+      if (widget.currentIndex < 0) return paddedChild();
+      final header = Focus(
+        canRequestFocus: false,
+        onKeyEvent: (_, event) {
+          final previous = _returnTo;
+          if (event is KeyDownEvent &&
+              (event.logicalKey == LogicalKeyboardKey.gameButtonB || event.logicalKey == LogicalKeyboardKey.escape) &&
+              previous != null &&
+              previous.context?.mounted == true &&
+              previous.canRequestFocus) {
+            previous.requestFocus();
+            _returnTo = null;
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: CinemaHeader(
+          homeFocus: _homeFocus,
+          destinations: widget.destinations,
+          currentIndex: widget.currentIndex,
+          openDrawer: () => widget.drawerKey.currentState?.openDrawer(),
+        ),
+      );
+      if (widget.currentIndex == 0 && !ref.watch(musicDashboardModeProvider)) {
+        final feed = Stack(
+          children: [
+            Positioned.fill(child: paddedChild()),
+            header,
+          ],
+        );
+        if (!AdaptiveLayout.of(context).controllerMode || MediaQuery.sizeOf(context).height < 470) return feed;
+        return Column(
+          children: [
+            Expanded(child: feed),
+            const _HandheldHints(),
+          ],
+        );
+      }
+      return Column(
+        children: [
+          header,
+          Expanded(child: paddedChild()),
+        ],
+      );
+    }
 
     return BackIntentDpad(
       child: FocusTraversalGroup(
-        policy: GlobalFallbackTraversalPolicy(fallbackNode: navBarNode),
-        child: switch (AdaptiveLayout.layoutOf(context)) {
-          ViewSize.phone => paddedChild(),
-          ViewSize.tablet => hasOverlay
-              ? SideNavigationRail(
-                  currentIndex: widget.currentIndex,
-                  destinations: widget.destinations,
-                  currentLocation: widget.currentLocation,
-                  child: paddedChild(),
-                  scaffoldKey: widget.drawerKey,
-                )
-              : paddedChild(),
-          ViewSize.desktop || ViewSize.television => newTVLayout
-              ? TopNavigationBar(
-                  currentIndex: widget.currentIndex,
-                  destinations: widget.destinations,
-                  currentLocation: widget.currentLocation,
-                  child: paddedChild(),
-                  scaffoldKey: widget.drawerKey,
-                )
-              : SideNavigationRail(
-                  currentIndex: widget.currentIndex,
-                  destinations: widget.destinations,
-                  currentLocation: widget.currentLocation,
-                  child: paddedChild(),
-                  scaffoldKey: widget.drawerKey,
-                ),
-        },
+        policy: GlobalFallbackTraversalPolicy(
+          fallbackNode: wideCinema ? _homeFocus : navBarNode,
+          onFallback: wideCinema ? (node) => _returnTo = node : null,
+        ),
+        child: wideCinema
+            ? cinemaBody()
+            : switch (layout) {
+                ViewSize.phone => paddedChild(),
+                ViewSize.tablet =>
+                  hasOverlay
+                      ? SideNavigationRail(
+                          currentIndex: widget.currentIndex,
+                          destinations: widget.destinations,
+                          currentLocation: widget.currentLocation,
+                          child: paddedChild(),
+                          scaffoldKey: widget.drawerKey,
+                        )
+                      : paddedChild(),
+                ViewSize.desktop || ViewSize.television =>
+                  newTVLayout
+                      ? TopNavigationBar(
+                          currentIndex: widget.currentIndex,
+                          destinations: widget.destinations,
+                          currentLocation: widget.currentLocation,
+                          child: paddedChild(),
+                          scaffoldKey: widget.drawerKey,
+                        )
+                      : SideNavigationRail(
+                          currentIndex: widget.currentIndex,
+                          destinations: widget.destinations,
+                          currentLocation: widget.currentLocation,
+                          child: paddedChild(),
+                          scaffoldKey: widget.drawerKey,
+                        ),
+              },
       ),
     );
   }
@@ -111,11 +181,11 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
       padding: EdgeInsetsDirectional.only(
         start: isRTL
             ? hasOverlay
-                ? 0
-                : paddingOf.right
+                  ? 0
+                  : paddingOf.right
             : hasOverlay
-                ? 0
-                : paddingOf.left,
+            ? 0
+            : paddingOf.left,
         end: isRTL ? paddingOf.left : paddingOf.right,
         top: paddingOf.top,
         bottom: paddingOf.bottom,
@@ -129,7 +199,9 @@ FocusNode? lastMainFocus;
 class GlobalFallbackTraversalPolicy extends ReadingOrderTraversalPolicy {
   final FocusNode fallbackNode;
 
-  GlobalFallbackTraversalPolicy({required this.fallbackNode}) : super(requestFocusCallback: railAwareRequestFocus);
+  final ValueChanged<FocusNode>? onFallback;
+  GlobalFallbackTraversalPolicy({required this.fallbackNode, this.onFallback})
+    : super(requestFocusCallback: railAwareRequestFocus);
 
   @override
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {
@@ -141,6 +213,7 @@ class GlobalFallbackTraversalPolicy extends ReadingOrderTraversalPolicy {
     final handled = super.inDirection(currentNode, direction);
     if (!handled && direction == towardsSidebar) {
       if (fallbackNode.canRequestFocus && fallbackNode.context?.mounted == true) {
+        onFallback?.call(currentNode);
         final cb = FocusTraversalPolicy.defaultTraversalRequestFocusCallback;
         cb(fallbackNode);
         return true;
@@ -148,5 +221,67 @@ class GlobalFallbackTraversalPolicy extends ReadingOrderTraversalPolicy {
     }
 
     return handled;
+  }
+}
+
+class _HandheldHints extends StatelessWidget {
+  const _HandheldHints();
+  @override
+  Widget build(BuildContext context) {
+    final labels = MaterialLocalizations.of(context);
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final colors = Theme.of(context).colorScheme;
+    Widget keyCap(String text) => Container(
+      constraints: const BoxConstraints(minWidth: 20),
+      decoration: BoxDecoration(color: colors.onSurface, borderRadius: BorderRadius.circular(5)),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontWeight: FontWeight.w800, color: colors.surface, fontSize: 12),
+      ),
+    );
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: ColoredBox(
+          color: colors.surfaceContainerLow,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        spacing: 6,
+                        children: [keyCap('L1'), keyCap('R1'), Text(zh ? '切換推薦' : 'Browse featured')],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        keyCap('A'),
+                        Text(zh ? '確認' : labels.okButtonLabel),
+                        const SizedBox(width: 8),
+                        keyCap('B'),
+                        Text(labels.backButtonTooltip),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

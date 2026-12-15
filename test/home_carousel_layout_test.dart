@@ -183,13 +183,13 @@ void main() {
     final feature = tester.getRect(find.byType(PageView));
     final artwork = tester.getRect(find.byType(FladderImage));
     expect(artwork, feature);
-    expect(feature.height, closeTo(800 * 0.625, 1));
+    expect(feature.height, closeTo(800 * 0.665, 1));
     expect(find.textContaining('2026  ·  '), findsOneWidget);
     final title = find.text(_title);
     expect(tester.widget<Text>(title).style?.fontWeight, FontWeight.w800);
     expect(tester.getTopLeft(title).dx, closeTo(1280 * 0.051, 1));
     final context = tester.element(find.byType(HomeBannerWidget));
-    expect(find.text(context.localized.showDetails).hitTestable(), findsOneWidget);
+    expect(find.byTooltip(context.localized.showDetails).hitTestable(), findsOneWidget);
     expect(_featureAction(context.localized.resumeVideo), findsOneWidget);
     expect(tester.widgetList<FocusButton>(find.byType(FocusButton)).every((button) => !button.autoFocus), isTrue);
   });
@@ -198,9 +198,12 @@ void main() {
     await _mount(tester, const Size(1280, 800), count: 3, controller: true, sideBarWidth: 68);
     final strings = tester.element(find.byType(HomeBannerWidget)).localized;
     bool focused(String text) => text == strings.showDetails
-        ? Focus.of(tester.element(find.text(text).hitTestable())).hasPrimaryFocus
+        ? Focus.of(tester.element(find.byIcon(Icons.info_outline_rounded).hitTestable())).hasPrimaryFocus
         : tester.state<FocusButtonState>(_featureAction(text)).focusNode.hasPrimaryFocus;
     expect(focused(strings.resumeVideo), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(find.byIcon(Icons.add_rounded).hitTestable())).hasPrimaryFocus,isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(focused(strings.showDetails), isTrue);
@@ -213,11 +216,13 @@ void main() {
     expect(focused(strings.showDetails), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
     expect(focused(strings.playLabel), isTrue);
     await tester.sendKeyEvent(kIsWeb ? LogicalKeyboardKey.pageUp : LogicalKeyboardKey.gameButtonLeft1);
     await tester.pumpAndSettle();
     expect(focused(strings.resumeVideo), isTrue);
-    for (var i = 0; i < 2; i++) {
+    for (var i = 0; i < 3; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
     }
@@ -233,12 +238,11 @@ void main() {
 
   testWidgets('handheld focuses details when playback is restricted, even with reduced motion', (tester) async {
     await _mount(tester, const Size(853, 533), controller: true, denyPlayback: true, count: 2, reduceMotion: true);
-    final strings = tester.element(find.byType(HomeBannerWidget)).localized;
-    expect(Focus.of(tester.element(find.text(strings.showDetails).hitTestable())).hasPrimaryFocus, isTrue);
+    expect(Focus.of(tester.element(find.byIcon(Icons.info_outline_rounded).hitTestable())).hasPrimaryFocus, isTrue);
     await tester.sendKeyEvent(kIsWeb ? LogicalKeyboardKey.pageDown : LogicalKeyboardKey.gameButtonRight1);
     await tester.pumpAndSettle();
     expect(find.text(_nextTitle), findsOneWidget);
-    expect(Focus.of(tester.element(find.text(strings.showDetails).hitTestable())).hasPrimaryFocus, isTrue);
+    expect(Focus.of(tester.element(find.byIcon(Icons.info_outline_rounded).hitTestable())).hasPrimaryFocus, isTrue);
   });
 
   testWidgets('a wide hero extends under the sidebar and keeps its caption in the content area', (tester) async {

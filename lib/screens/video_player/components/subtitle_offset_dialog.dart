@@ -7,9 +7,11 @@ import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/util/input_handler.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/subtitle_offset.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 
-final subtitleOffsetVisibleProvider =
-    StateProvider.autoDispose<bool>((ref) => false);
+final subtitleOffsetVisibleProvider = StateProvider.autoDispose<bool>(
+  (ref) => false,
+);
 
 class SubtitleOffsetButton extends ConsumerWidget {
   const SubtitleOffsetButton({super.key});
@@ -26,7 +28,7 @@ class SubtitleOffsetButton extends ConsumerWidget {
         icon: const Icon(Icons.sync_alt_rounded),
         onPressed: controller.primaryAvailable
             ? () =>
-                ref.read(subtitleOffsetVisibleProvider.notifier).state = true
+                  ref.read(subtitleOffsetVisibleProvider.notifier).state = true
             : null,
       ),
     );
@@ -34,7 +36,9 @@ class SubtitleOffsetButton extends ConsumerWidget {
 }
 
 class SubtitleOffsetTile extends ConsumerWidget {
-  const SubtitleOffsetTile({super.key});
+  const SubtitleOffsetTile({this.quickAdjust = false, super.key});
+
+  final bool quickAdjust;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,12 +47,45 @@ class SubtitleOffsetTile extends ConsumerWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, child) => ListTile(
-        leading: const Icon(Icons.sync_alt_rounded),
+        leading: quickAdjust ? null : const Icon(Icons.sync_alt_rounded),
+        trailing: quickAdjust && controller.primaryAvailable
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: context.localized.jmsSubtitleOffsetSecondsEarlier,
+                    icon: const Icon(Icons.remove_rounded),
+                    onPressed:
+                        controller.busy ||
+                            controller.primary <=
+                                -SubtitleOffsetController.limit
+                        ? null
+                        : () => controller.setOffset(
+                            controller.primary - SubtitleOffsetController.step,
+                          ),
+                  ),
+                  IconButton(
+                    tooltip: context.localized.jmsSubtitleOffsetSecondsLater,
+                    icon: const Icon(Icons.add_rounded),
+                    onPressed:
+                        controller.busy ||
+                            controller.primary >= SubtitleOffsetController.limit
+                        ? null
+                        : () => controller.setOffset(
+                            controller.primary + SubtitleOffsetController.step,
+                          ),
+                  ),
+                ],
+              )
+            : null,
         title: Text(context.localized.jmsSubtitleOffsetTitle),
-        subtitle: Text(controller.primaryAvailable
-            ? context.localized.jmsSubtitleOffsetSecondsValue(
-                formatSubtitleOffsetSeconds(controller.primary))
-            : context.localized.jmsSubtitleOffsetInactive),
+        subtitle: Text(
+          controller.primaryAvailable
+              ? context.localized.jmsSubtitleOffsetSecondsValue(
+                  formatSubtitleOffsetSeconds(controller.primary),
+                )
+              : context.localized.jmsSubtitleOffsetInactive,
+        ),
         onTap: controller.primaryAvailable
             ? () {
                 ref.read(subtitleOffsetVisibleProvider.notifier).state = true;
@@ -75,47 +112,55 @@ class SubtitleOffsetOverlay extends ConsumerWidget {
     void close() =>
         ref.read(subtitleOffsetVisibleProvider.notifier).state = false;
     return PlayerShortcutBoundary(
-        child: FocusScope(
-      autofocus: true,
-      onKeyEvent: (node, event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.escape) {
-          close();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          GestureDetector(
-            key: const Key('subtitle-offset-dismiss'),
-            behavior: HitTestBehavior.opaque,
-            onTap: close,
-            child: const SizedBox.expand(),
-          ),
-          SafeArea(
-            child: Padding(
+      child: FocusScope(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape) {
+            close();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            GestureDetector(
+              key: const Key('subtitle-offset-dismiss'),
+              behavior: HitTestBehavior.opaque,
+              onTap: close,
+              child: const SizedBox.expand(),
+            ),
+            SafeArea(
+              child: Padding(
                 padding: EdgeInsets.only(
-                    bottom: MediaQuery.viewInsetsOf(context).bottom),
+                  bottom: MediaQuery.viewInsetsOf(context).bottom,
+                ),
                 child: Align(
                   alignment: Alignment.topRight,
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: SubtitleOffsetPanel(
-                        controller: controller, onClose: close),
+                      controller: controller,
+                      onClose: close,
+                    ),
                   ),
-                )),
-          ),
-        ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 }
 
 class SubtitleOffsetPanel extends StatelessWidget {
-  const SubtitleOffsetPanel(
-      {required this.controller, required this.onClose, super.key});
+  const SubtitleOffsetPanel({
+    required this.controller,
+    required this.onClose,
+    super.key,
+  });
 
   final SubtitleOffsetController controller;
   final VoidCallback onClose;
@@ -124,15 +169,17 @@ class SubtitleOffsetPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: BoxConstraints(
-          maxWidth: 360, maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+        maxWidth: 360,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+      ),
       child: Material(
         key: const Key('subtitle-offset-panel'),
-        color: Theme.of(context)
-            .colorScheme
-            .surfaceContainer
-            .withValues(alpha: 0.94),
+        color: JmsCinematicStyle.panelColor.withValues(alpha: 0.97),
         elevation: 6,
-        borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: Colors.white12),
+        ),
         clipBehavior: Clip.antiAlias,
         child: SingleChildScrollView(
           child: Padding(
@@ -143,8 +190,11 @@ class SubtitleOffsetPanel extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                        child: Text(context.localized.jmsSubtitleOffsetTitle,
-                            style: Theme.of(context).textTheme.titleMedium)),
+                      child: Text(
+                        context.localized.jmsSubtitleOffsetTitle,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
                     IconButton(
                       key: const Key('subtitle-offset-close'),
                       tooltip: context.localized.close,

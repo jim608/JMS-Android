@@ -15,6 +15,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/items/channel_model.dart';
+import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/item_stream_model.dart';
 import 'package:fladder/models/items/media_streams_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
@@ -27,6 +28,7 @@ import 'package:fladder/providers/audio_lyrics_provider.dart';
 import 'package:fladder/providers/live_tv_provider.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/primary_subtitle_selection_provider.dart';
+import 'package:fladder/providers/rewatch_provider.dart';
 import 'package:fladder/providers/segment_skip_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/subtitle_settings_provider.dart';
@@ -452,6 +454,9 @@ class MediaControlsWrapper extends BaseAudioHandler
         }
         return;
       }
+      if (!model.serverManagedQueue && model.reportingScope?.isCurrent == true && model.item is EpisodeModel) {
+        unawaited(ref.read(rewatchProvider.notifier).onOpened(model.item as EpisodeModel, model.playbackQueue));
+      }
       if (model.serverManagedQueue) {
         // Backend rate can survive stop/open. Reset it after loading, bypassing
         // the local speed control that is blocked while a room is active.
@@ -555,6 +560,15 @@ class MediaControlsWrapper extends BaseAudioHandler
     subscriptions.add(stateStream.listen(_updateStateStream));
   }
 
+  void _recordRewatch(PlaybackModel? model, PlayerState? value, {bool completed = false}) {
+    if (model == null || value == null || model.serverManagedQueue ||
+        model.reportingScope?.isCurrent != true || model.item is! EpisodeModel) {
+      return;
+    }
+    unawaited(ref.read(rewatchProvider.notifier).record(model.item as EpisodeModel, model.playbackQueue,
+        position: value.position, duration: value.duration, completed: completed));
+  }
+
   Future<void> _updateStateStream(PlayerState value) async {
     if (_isStopped) return;
     final completedEdge = value.completed && !_lastCompleted;
@@ -563,6 +577,7 @@ class MediaControlsWrapper extends BaseAudioHandler
       if (_isAudioQueueMode) {
         _onAudioTrackCompleted();
       } else {
+        _recordRewatch(ref.read(playBackModel), value, completed: true);
         ref.read(segmentSkipSessionProvider).markCompleted();
         ref.read(sleepTimerProvider).completed();
       }
@@ -1064,6 +1079,7 @@ class MediaControlsWrapper extends BaseAudioHandler
     // Stopping the renderer can reset both values before its future completes.
     final position = player?.lastState.position;
     final totalDuration = player?.lastState.duration;
+    if (reportProgress) _recordRewatch(playbackModel, player?.lastState);
     try {
       if (!rendererStopped) await player?.stop();
     } catch (_) {

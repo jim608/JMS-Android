@@ -18,14 +18,17 @@ import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
 import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/items/channel_model.dart';
+import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/models/items/playlist_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
+import 'package:fladder/models/playback/playback_queue_state.dart';
 import 'package:fladder/models/playback/tv_playback_model.dart';
 import 'package:fladder/models/video_stream_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
+import 'package:fladder/providers/rewatch_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_screen.dart';
@@ -40,6 +43,7 @@ import 'package:fladder/util/list_extensions.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
+import 'package:fladder/widgets/shared/rewatch_controls.dart';
 
 part 'play_playlist_helpers.dart';
 
@@ -676,6 +680,12 @@ extension ItemBaseModelExtensions on ItemBaseModel? {
   }) async {
     if (itemModel == null) return;
 
+    if (itemModel is EpisodeModel && startPosition == null) {
+      final cursor = ref.read(rewatchProvider)[itemModel.parentId];
+      if (cursor != null && cursor.episodeId == itemModel.id) {
+        startPosition = cursor.position;
+      }
+    }
     final attempt = PlaybackDiagnostics.instance.startAttempt();
     final op = CancelableOperation.fromFuture(
         ref.read(playbackModelHelper).createPlaybackModel(
@@ -703,9 +713,45 @@ extension ItemBaseModelExtensions on ItemBaseModel? {
       return;
     }
 
+    var current = model;
+    if (context.mounted && !_playbackLoadCancelled(op) &&
+        model.item is EpisodeModel && model.reportingScope?.isOwned == true) {
+      final episode = model.item as EpisodeModel;
+      final controller = ref.read(rewatchProvider.notifier);
+      final progress = ref.read(rewatchProvider)[episode.parentId];
+      final active = progress != null && progress.includes(episode);
+      final offer = progress == null && controller.enabled && shouldOfferRewatch(episode, model.queue);
+      if (active || offer) {
+        var season = progress?.season;
+        var onlyEpisode = false;
+        if (offer) {
+          closePlaybackLoadingIndicator(op);
+          final choice = await showRewatchSheet(context, [episode], replaying: episode);
+          if (choice == null || !context.mounted || model.reportingScope?.isOwned != true ||
+              !identical(ref.read(rewatchProvider.notifier), controller)) {
+            model.dispose();
+            return;
+          }
+          onlyEpisode = choice.onlyEpisode;
+          season = choice.wholeSeries ? null : episode.season;
+          if (!onlyEpisode) {
+            await controller.start(episode, wholeSeries: choice.wholeSeries);
+          }
+          startPosition = Duration.zero;
+        }
+        final queue = onlyEpisode ? [episode] : rewatchEpisodes(model.queue, episode.parentId!, season: season);
+        if (queue.any((item) => item.id == episode.id)) {
+          current = model.updatePlaybackQueue(PlaybackQueueState.fromQueue(
+            queue,
+            initialItemId: episode.id,
+            rewatchSeriesId: onlyEpisode ? null : episode.parentId,
+          ));
+        }
+      }
+    }
     await _playVideo(context,
         startPosition: startPosition,
-        current: model,
+        current: current,
         ref: ref,
         cancelOperation: op,
         diagnosticAttempt: attempt);

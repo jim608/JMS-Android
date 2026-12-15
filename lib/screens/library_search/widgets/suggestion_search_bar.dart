@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/screens/shared/outlined_text_field.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/fladder_image.dart';
@@ -73,10 +74,9 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
       }
     });
     return Container(
-      decoration: BoxDecoration(
-        color: cinematic ? colors.surfaceContainerHigh : colors.surfaceContainerLow,
-        borderRadius: cinematic ? BorderRadius.circular(18) : null,
-      ),
+      decoration: cinematic
+          ? JmsCinematicStyle.surface(context,radius:26)
+          : BoxDecoration(color:colors.surfaceContainerLow),
       child: TypeAheadField<ItemBaseModel>(
         debounceDuration: widget.debounceDuration,
         constrainWidth: !useScreenWidth,

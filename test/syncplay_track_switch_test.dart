@@ -39,6 +39,8 @@ class _Player extends Fake implements MediaControlsWrapper {
   @override
   PlayerOptions get backend => PlayerOptions.libMPV;
   @override
+  bool get supportsSecondarySubtitles => true;
+  @override
   ValueNotifier<SecondarySubtitleState> get secondarySubtitleState => secondary;
   @override
   SubtitleOffsetController? get subtitleOffsets => null;

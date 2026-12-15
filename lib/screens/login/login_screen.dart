@@ -1,3 +1,5 @@
+import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -23,10 +25,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/fladder_app_bar.d
 @RoutePage()
 class LoginScreen extends ConsumerStatefulWidget {
   final String? authLink;
-  const LoginScreen({
-    @QueryParam() this.authLink,
-    super.key,
-  });
+  const LoginScreen({@QueryParam() this.authLink, super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _LoginPageState();
@@ -65,69 +64,85 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cinematic = ref.watch(adaptiveCinematicInterfaceProvider) && Theme.brightnessOf(context) == Brightness.dark;
     final screen = ref.watch(authProvider.select((value) => value.screen));
     final accounts = ref.watch(authProvider.select((value) => value.accounts));
     return RouteWrapper(
       child: CustomKeyboardWrapper(
         child: Scaffold(
-          appBar: FladderAppBar(
-            isDesktop: AdaptiveLayout.of(context).isDesktop,
-          ),
+          appBar: FladderAppBar(isDesktop: AdaptiveLayout.of(context).isDesktop),
           extendBody: true,
           extendBodyBehindAppBar: true,
           floatingActionButton: switch (screen) {
             LoginScreenType.users => Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                spacing: 16,
-                children: [
+              mainAxisAlignment: MainAxisAlignment.end,
+              spacing: 16,
+              children: [
+                AdaptiveFab(
+                  context: context,
+                  key: const Key("new_user_button"),
+                  heroTag: "new_user_button",
+                  child: const Icon(IconsaxPlusLinear.add_square),
+                  onPressed: () => ref.read(authProvider.notifier).addNewUser(),
+                ).normal,
+                if (accounts.isNotEmpty)
                   AdaptiveFab(
                     context: context,
-                    key: const Key("new_user_button"),
-                    heroTag: "new_user_button",
-                    child: const Icon(IconsaxPlusLinear.add_square),
-                    onPressed: () => ref.read(authProvider.notifier).addNewUser(),
+                    key: const Key("edit_user_button"),
+                    heroTag: "edit_user_button",
+                    backgroundColor: editUsersMode ? Theme.of(context).colorScheme.errorContainer : null,
+                    child: const Icon(IconsaxPlusLinear.edit_2),
+                    onPressed: () => setState(() => editUsersMode = !editUsersMode),
                   ).normal,
-                  if (accounts.isNotEmpty)
-                    AdaptiveFab(
-                      context: context,
-                      key: const Key("edit_user_button"),
-                      heroTag: "edit_user_button",
-                      backgroundColor: editUsersMode ? Theme.of(context).colorScheme.errorContainer : null,
-                      child: const Icon(IconsaxPlusLinear.edit_2),
-                      onPressed: () => setState(() => editUsersMode = !editUsersMode),
-                    ).normal,
-                ],
-              ),
+              ],
+            ),
             _ => null,
           },
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 1000,
+          body: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: cinematic
+                  ? const RadialGradient(
+                      center: Alignment(.36, -.96),
+                      radius: 1.32,
+                      colors: [Color(0xFF164349), Color(0xFF112229), JmsCinematicStyle.canvasColor],
+                      stops: [0, .46, 1],
+                    )
+                  : null,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: cinematic && screen != LoginScreenType.users ? 560 : 1000),
+                child: loggingIn
+                    ? const CircularProgressIndicator()
+                    : ListView(
+                        shrinkWrap: true,
+                        padding: MediaQuery.paddingOf(context).add(const EdgeInsetsGeometry.all(16)),
+                        children: [
+                          const FladderLogo(),
+                          const SizedBox(height: 24),
+                          Container(
+                            decoration: cinematic && screen != LoginScreenType.users
+                                ? JmsCinematicStyle.surface(context, radius: 28)
+                                : null,
+                            padding: cinematic && screen != LoginScreenType.users
+                                ? const EdgeInsets.symmetric(horizontal: 12, vertical: 20)
+                                : null,
+                            child: AnimatedFadeSize(
+                              child: switch (screen) {
+                                LoginScreenType.login ||
+                                LoginScreenType.code => LoginScreenCredentials(authLinkData: parsedAuthLink),
+                                _ => LoginUserGrid(
+                                  users: accounts,
+                                  editMode: editUsersMode,
+                                  onPressed: (user) => tapLoggedInAccount(context, user, ref),
+                                  onLongPress: (user) => openUserEditDialogue(context, user),
+                                ),
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
               ),
-              child: loggingIn
-                  ? const CircularProgressIndicator()
-                  : ListView(
-                      shrinkWrap: true,
-                      padding: MediaQuery.paddingOf(context).add(const EdgeInsetsGeometry.all(16)),
-                      children: [
-                        const FladderLogo(),
-                        const SizedBox(height: 24),
-                        AnimatedFadeSize(
-                          child: switch (screen) {
-                            LoginScreenType.login || LoginScreenType.code => LoginScreenCredentials(
-                                authLinkData: parsedAuthLink,
-                              ),
-                            _ => LoginUserGrid(
-                                users: accounts,
-                                editMode: editUsersMode,
-                                onPressed: (user) => tapLoggedInAccount(context, user, ref),
-                                onLongPress: (user) => openUserEditDialogue(context, user),
-                              ),
-                          },
-                        )
-                      ],
-                    ),
             ),
           ),
         ),

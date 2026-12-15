@@ -1,3 +1,4 @@
+import 'package:fladder/widgets/shared/jms_guide.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/auth_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/providers/update_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -148,7 +150,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         : Icon(
             selected ? Icons.check_rounded : Icons.chevron_right,
             size: 20,
-            color: selected ? context.colors.primary : context.colors.onSurfaceVariant,
+            color: selected && cinematic ? JmsCinematicStyle.selection(context) : selected ? context.colors.primary : context.colors.onSurfaceVariant,
           );
 
     Widget category(
@@ -162,7 +164,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final selected = containsRoute(route);
       final tile = SettingsListTile(
         label: Text(label),
-        subLabel: classic || description == null
+        subLabel: classic || description == null || (single && cinematic)
             ? null
             : Text(
                 description,
@@ -231,8 +233,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           categoryPane: cinematic,
           items: [
             if (user != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 22),
+              Container(
+                decoration:JmsCinematicStyle.surface(context),
+                margin: const EdgeInsets.only(bottom:16),
+                padding: const EdgeInsetsDirectional.fromSTEB(16,16,16,16),
                 child: Row(
                   spacing: 16,
                   children: [
@@ -269,7 +273,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   color: context.colors.surfaceContainer,
                   borderRadius: BorderRadius.circular(20),
                   clipBehavior: Clip.antiAlias,
-                  child: Column(children: categories),
+                  child: Column(children:[
+                    for (final (index,category) in categories.indexed)...[
+                      if(index>0)const Divider(height:1,indent:60,endIndent:16),
+                      category,
+                    ],
+                  ]),
                 )
               else
                 ...categories,
@@ -286,6 +295,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(children: categories),
               ),
+            SettingsListTile(
+              label:Text(guideTitle(context)),
+              icon:Icons.help_outline_rounded,
+              onTap:()=>showJmsGuide(context),
+            ),
             if (quickConnectAvailable)
               SettingsListTile(
                 label: Text(context.localized.settingsQuickConnectTitle),

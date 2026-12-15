@@ -631,6 +631,7 @@ class HorizontalRailFocus extends WidgetOrderTraversalPolicy {
         }
 
         if (direction == towardsSidebar) {
+          if (NavigationBody.focusNavigationFrom(currentNode)) return true;
           lastMainFocus = currentNode;
           if (navBarNode.canRequestFocus && navBarNode.context?.mounted == true) {
             navBarNode.requestFocus();
@@ -666,7 +667,8 @@ class HorizontalRailFocus extends WidgetOrderTraversalPolicy {
         target.requestFocus();
         onFocused(target, intervalMillis: interval);
       } else if (direction == towardsSidebar) {
-        lastMainFocus = currentNode;
+        if (NavigationBody.focusNavigationFrom(currentNode)) return true;
+          lastMainFocus = currentNode;
         if (navBarNode.canRequestFocus && navBarNode.context?.mounted == true) {
           navBarNode.requestFocus();
           return true;

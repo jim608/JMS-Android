@@ -250,7 +250,9 @@ class _AdaptiveLayoutBuilderState extends ConsumerState<AdaptiveLayoutBuilder> {
 
     final mediaQuery = MediaQuery.of(context);
 
-    final useAdditionalPadding = isDesktop || kIsWeb || isAndroidTV;
+    // Mobile Safari can expose real safe-area insets (notably in installed web apps).
+    final touchWeb = kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android);
+    final useAdditionalPadding = isDesktop || (kIsWeb && !touchWeb) || isAndroidTV;
 
     final isOffline = ref.watch(offlineStateProvider);
     final isIncognitoMode = ref.watch(incognitoProvider);

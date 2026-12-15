@@ -64,19 +64,26 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
     };
     final isFocused = onHover || hasFocus;
     final background = switch ((cinematic, widget.selected)) {
-      (true, _) => reverse ? colors.onSurface : colors.onSurface.withAlpha(isFocused ? 32 : 0),
+      (true, _) =>
+        reverse
+            ? colors.onSurface
+            : colors.onSurface.withAlpha(
+                widget.selected
+                    ? 40
+                    : isFocused
+                    ? 32
+                    : 0,
+              ),
       (false, true) when !classic || widget.expanded => classic ? colors.primary : colors.primaryContainer,
       _ => colors.primary.withAlpha(isFocused ? 25 : 0),
     };
     final radius = BorderRadius.circular(cinematic ? 26 : (classic ? 16 : 12));
-    final icon = widget.customIcon ??
+    final icon =
+        widget.customIcon ??
         Stack(
           alignment: Alignment.center,
           children: [
-            AnimatedSwitcher(
-              duration: widget.duration,
-              child: widget.selected ? widget.selectedIcon : widget.icon,
-            ),
+            AnimatedSwitcher(duration: widget.duration, child: widget.selected ? widget.selectedIcon : widget.icon),
             if (widget.badge != null && !widget.expanded)
               Transform.translate(offset: const Offset(8, -8), child: widget.badge),
           ],
@@ -113,18 +120,15 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
               fontSize: cinematic ? 15 : null,
             ),
             child: IconTheme(
-              data: IconThemeData(
-                color: foreground,
-                size: cinematic && widget.horizontal ? 22 : 24,
-              ),
+              data: IconThemeData(color: foreground, size: cinematic && widget.horizontal ? 22 : 24),
               child: ExcludeFocusTraversal(
                 child: widget.horizontal
                     ? Padding(
                         padding: cinematic
                             ? EdgeInsets.symmetric(horizontal: widget.expanded ? 12 : 0)
                             : widget.customIcon != null
-                                ? EdgeInsetsGeometry.zero
-                                : const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+                            ? EdgeInsetsGeometry.zero
+                            : const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
                         child: SizedBox(
                           height: cinematic ? 44 : (widget.customIcon != null ? 60 : 35),
                           child: Row(
@@ -178,7 +182,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                                     iconColor: foreground,
                                     iconSize: 18,
                                     itemBuilder: (context) => widget.trailing.popupMenuItems(useIcons: true),
-                                  )
+                                  ),
                               ],
                             ],
                           ),

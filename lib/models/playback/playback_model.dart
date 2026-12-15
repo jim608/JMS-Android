@@ -1031,6 +1031,7 @@ class PlaybackModelHelper {
       String seriesId) async {
     final response = await api.showsSeriesIdEpisodesGet(
       seriesId: seriesId,
+      enableUserData: true,
       fields: [
         ItemFields.overview,
         ItemFields.originaltitle,

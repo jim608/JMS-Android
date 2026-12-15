@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/models/items/chapters_model.dart';
 import 'package:fladder/screens/shared/flat_button.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 
 void showPlayerChapterDialogue(
   BuildContext context, {
@@ -16,8 +18,10 @@ void showPlayerChapterDialogue(
   showDialog(
     context: context,
     builder: (context) => Dialog(
+      backgroundColor: JmsCinematicStyle.panelColor,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(28),
+        side: const BorderSide(color: Colors.white12),
       ),
       child: VideoPlayerChapters(
         chapters: chapters,
@@ -32,8 +36,12 @@ class VideoPlayerChapters extends ConsumerWidget {
   final List<Chapter> chapters;
   final Function(Chapter chapter) onChapterTapped;
   final Duration currentPosition;
-  const VideoPlayerChapters(
-      {required this.chapters, required this.onChapterTapped, required this.currentPosition, super.key});
+  const VideoPlayerChapters({
+    required this.chapters,
+    required this.onChapterTapped,
+    required this.currentPosition,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,7 +50,7 @@ class VideoPlayerChapters extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.all(8.0),
         child: HorizontalList(
-          label: "Chapters",
+          label: context.localized.chapter(2),
           height: 200,
           startIndex: chapters.indexOf(currentChapter ?? chapters.first),
           contentPadding: const EdgeInsets.symmetric(horizontal: 32),

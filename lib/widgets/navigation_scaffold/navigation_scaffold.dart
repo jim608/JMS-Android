@@ -17,6 +17,7 @@ import 'package:fladder/screens/shared/nested_bottom_appbar.dart';
 import 'package:fladder/screens/video_player/audio_player_full_screen.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/cinema_navigation.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/drawer_back_gesture.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/drawer_peek.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/fladder_app_bar.dart';
@@ -25,7 +26,6 @@ import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.d
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_drawer.dart';
 import 'package:fladder/widgets/shared/animated_visibility.dart';
 import 'package:fladder/widgets/shared/hide_on_scroll.dart';
-import 'package:fladder/widgets/shared/jms_cinematic_style.dart';
 import 'package:fladder/widgets/shared/status_banners.dart';
 import 'package:fladder/widgets/shared/tab_back_gesture.dart';
 import 'package:fladder/widgets/split_area/split_area.dart';
@@ -88,7 +88,8 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
     final showAudioSidePanel = showAudioFullScreen && AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual;
     final showAudioOverlay = showAudioFullScreen && !showAudioSidePanel;
 
-    final isDesktop = AdaptiveLayout.of(context).isDesktop || kIsWeb;
+    final isDesktop =
+        AdaptiveLayout.of(context).isDesktop || (kIsWeb && AdaptiveLayout.viewSizeOf(context) != ViewSize.phone);
 
     final mediaQuery = MediaQuery.of(context);
 
@@ -99,8 +100,9 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
     final bottomViewPadding = isDesktop ? 12.0 : viewPaddingOf.bottom;
     final isHomeScreen = currentIndex != -1;
 
-    final calculatedBottomViewPadding =
-        showPlayerBar ? floatingPlayerHeight(context) + bottomViewPadding : bottomViewPadding;
+    final calculatedBottomViewPadding = showPlayerBar
+        ? floatingPlayerHeight(context) + bottomViewPadding
+        : bottomViewPadding;
 
     final currentTab =
         HomeTabs.values.elementAtOrNull(currentIndex.clamp(0, HomeTabs.values.length - 1)) ?? HomeTabs.dashboard;
@@ -121,21 +123,20 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
       final viewSize = AdaptiveLayout.viewSizeOf(scaffoldContext);
       final phone = viewSize == ViewSize.phone;
       final dockedTabs = cinematic && phone && isHomeScreen && !showAudioFullScreen;
-      final actionInNavigation = cinematic &&
-          (phone ? currentTab == HomeTabs.dashboard : viewSize != ViewSize.television);
+      final actionInNavigation =
+          cinematic && (phone ? currentTab == HomeTabs.dashboard : viewSize != ViewSize.television);
       final scaffold = Scaffold(
         key: _key,
-        appBar: fullScreenChildRoute ||
+        appBar:
+            fullScreenChildRoute ||
                 (showAudioFullScreen && AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single)
             ? null
-            : FladderAppBar(
-                isDesktop: isDesktop,
-                label: currentIndex == -1 ? "" : null,
-              ),
+            : FladderAppBar(isDesktop: isDesktop, label: currentIndex == -1 ? "" : null),
         extendBodyBehindAppBar: true,
         resizeToAvoidBottomInset: false,
         extendBody: !dockedTabs,
-        floatingActionButton: !actionInNavigation &&
+        floatingActionButton:
+            !actionInNavigation &&
                 !showAudioFullScreen &&
                 AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single &&
                 isHomeScreen
@@ -154,23 +155,25 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
                   forceHide: !homeRoutes.any((element) => element.name.contains(currentLocation)),
                   child: NestedBottomAppBar(
                     child: SizedBox(
-                      height: cinematic ? 62 : 65,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: widget.destinations
-                            .map(
-                              (destination) {
+                      height: cinematic ? 54 : 65,
+                      child: cinematic
+                          ? CinemaDock(
+                              destinations: widget.destinations,
+                              current: currentLocation,
+                              openDrawer: () => _key.currentState?.openDrawer(),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: widget.destinations.map((destination) {
                                 final button = destination.toNavigationButton(
                                   widget.currentRouteName == destination.route?.routeName,
                                   false,
                                   false,
                                 );
-                                return cinematic ? Expanded(child: button) : button;
-                              },
-                            )
-                            .toList(),
-                      ),
+                                return button;
+                              }).toList(),
+                            ),
                     ),
                   ),
                 ),
@@ -198,17 +201,11 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
             : null,
       );
       if (drawer == null) return scaffold;
-      return DrawerPeek(
-        drawer: drawer,
-        canPeek: () => _key.currentState?.isDrawerOpen == false,
-        child: scaffold,
-      );
+      return DrawerPeek(drawer: drawer, canPeek: () => _key.currentState?.isDrawerOpen == false, child: scaffold);
     }
 
     final Widget audioOverlay = showAudioFullScreen
-        ? const AudioPlayerFullScreen(
-            key: ValueKey("audio_full_screen"),
-          )
+        ? const AudioPlayerFullScreen(key: ValueKey("audio_full_screen"))
         : const SizedBox.shrink();
 
     final content = PopScope(
@@ -239,9 +236,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
               child: SplitArea(
                 axis: Axis.horizontal,
                 areas: [
-                  Area(
-                    initialArea: 0.7,
-                  ),
+                  Area(initialArea: 0.7),
                   Area(
                     initialArea: 0.3,
                     minArea: 0.2,
@@ -251,11 +246,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
                 ],
                 children: [
                   buildMainScaffold(context),
-                  if (showAudioSidePanel)
-                    SizedBox(
-                      width: double.infinity,
-                      child: audioOverlay,
-                    ),
+                  if (showAudioSidePanel) SizedBox(width: double.infinity, child: audioOverlay),
                 ],
               ),
             ),
@@ -277,10 +268,11 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
                   .update((state) => state.copyWith(state: VideoPlayerState.minimized)),
               child: audioOverlay,
             ),
-          if (!AdaptiveLayout.of(context).isDesktop) const Align(alignment: Alignment.topCenter, child: StatusBanners())
+          if (!AdaptiveLayout.of(context).isDesktop)
+            const Align(alignment: Alignment.topCenter, child: StatusBanners()),
         ],
       ),
     );
-    return cinematic ? Theme(data: JmsCinematicStyle.theme(Theme.of(context)), child: content) : content;
+    return content;
   }
 }

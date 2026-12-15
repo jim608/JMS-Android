@@ -205,7 +205,8 @@ class _EmbeddedPlayerState extends ConsumerState<_EmbeddedPlayer> {
                     onPressed: () => showDialog<void>(
                       context: context,
                       builder: (_) =>
-                          const SimpleDialog(children: [SubtitleOffsetTile()]),
+                          const SimpleDialog(
+                            children: [SubtitleOffsetTile(quickAdjust: true)]),
                     ),
                     tooltip: 'Subtitle menu',
                     icon: const Icon(Icons.more_vert),
@@ -824,6 +825,26 @@ void main() {
     expect(fixture.routes.pushes, 2);
     await _tap(tester, 'primary', 'earlier');
     expect(controller.primary, const Duration(milliseconds: -10));
+    fixture.expectStillPlaying();
+  });
+
+  testWidgets('subtitle menu can fine tune without replacing the route', (
+    tester,
+  ) async {
+    final controller = SubtitleOffsetController(write: (_, _) async {})
+      ..setAvailable(primary: true, secondary: false);
+    final fixture = _EmbeddedFixture(controller: controller);
+    await fixture.mount(tester);
+    await tester.tap(find.byKey(const Key('fixture-subtitle-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pumpAndSettle();
+    expect(controller.primary, SubtitleOffsetController.step);
+    await tester.tap(find.byIcon(Icons.remove_rounded));
+    await tester.pumpAndSettle();
+    expect(controller.primary, Duration.zero);
+    expect(find.byType(SimpleDialog), findsOneWidget);
+    expect(find.byKey(const Key('subtitle-offset-panel')), findsNothing);
     fixture.expectStillPlaying();
   });
 
