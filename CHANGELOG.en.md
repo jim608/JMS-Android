@@ -1,3 +1,24 @@
+# JMS 0.12.1-jms.70
+
+## Added
+
+- Choose Rewatch on a series or season page. After you finish episode 1 again, episode 2 appears in Next Up while your original watched history stays intact.
+- Open the guide from More or Settings. In controller mode, scan a QR code to report an issue from your phone.
+
+## Changed
+
+- Home, details, settings and playback controls share a new design. Adjust subtitle timing in portrait mode on your phone, or navigate with a keyboard or controller on desktop and handheld devices.
+- JMS tries to sign you in to verified Seerr services at login and checks your session when restarting or switching accounts. You can still open your library when Seerr is offline.
+
+## Fixed
+
+- Playing an individual episode or a shuffled selection from the library preserves an active rewatch.
+
+## Update notes
+
+- Rewatch progress is local to each device, server and account. You may need to sign in to Seerr manually when automatic verification is unavailable.
+- This is a prerelease. The separate Steam Deck test bundle requires Steam Input keyboard mapping. Playback and controls on physical Steam Deck hardware still need verification.
+
 # JMS 0.12.1-jms.69
 
 ## Changed

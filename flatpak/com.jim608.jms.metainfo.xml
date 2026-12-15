@@ -25,6 +25,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.70" date="2026-12-05">
+      <description>
+        <p>Rewatch a series or season without clearing your watched history. Next Up follows your new progress on this device.</p>
+        <p>Use the updated player, browse the in-app guide and sign in to verified Seerr services alongside JMS.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.69" date="2026-12-05">
       <description>
         <p>Browse featured titles with full-width artwork, resume playback and open title details from the home screen.</p>
