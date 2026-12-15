@@ -5,7 +5,6 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
 
 class SyncStatusOverlay extends ConsumerWidget {
@@ -29,17 +28,16 @@ class SyncStatusOverlay extends ConsumerWidget {
               semanticContainer: false,
               color: Colors.black.withValues(alpha: 0.6),
               child: Row(
-                mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
+                spacing: 12,
                 children: [
                   CircularProgressIndicator(
                     strokeCap: StrokeCap.round,
                     valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.error),
                   ),
-                  Text(context.localized.syncOverlayDeleting),
-                  const Icon(IconsaxPlusLinear.trash)
-                ].addPadding(const EdgeInsets.symmetric(horizontal: 16)),
+                  Flexible(child: Text(context.localized.syncOverlayDeleting, textAlign: TextAlign.center)),
+                  const Icon(IconsaxPlusLinear.trash),
+                ],
               ),
             ),
           ),

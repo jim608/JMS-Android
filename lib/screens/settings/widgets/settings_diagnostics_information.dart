@@ -119,7 +119,11 @@ class _EndpointDialogState extends State<_EndpointDialog> {
   @override
   Widget build(BuildContext context) {
     final labels = context.localized;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return AlertDialog(
+      scrollable: true,
+      insetPadding: keyboardOpen ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8) : null,
+      actionsPadding: keyboardOpen ? const EdgeInsets.fromLTRB(16, 0, 16, 8) : null,
       title: Text(labels.jmsDiagnosticsEndpoint),
       content: TextField(
         controller: controller,

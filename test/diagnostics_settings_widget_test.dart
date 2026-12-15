@@ -1,24 +1,81 @@
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/providers/diagnostics_provider.dart';
 import 'package:fladder/screens/settings/widgets/settings_diagnostics_information.dart';
+import 'package:fladder/theme.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/interface_typography_environment_stub.dart'
+    if (dart.library.js_interop) 'helpers/interface_typography_environment_web.dart';
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final restoreFonts = useBundledTypographyFonts();
+  tearDownAll(restoreFonts);
+  setUpAll(() async {
+    if (kIsWeb) return;
+    final font = FontLoader('OpenSans')..addFont(rootBundle.load('assets/fonts/opensans/OpenSans.ttf'));
+    await font.load();
+  });
+
   Future<void> showSettings(
           WidgetTester tester, DiagnosticsSettings settings) =>
       tester.pumpWidget(ProviderScope(
           overrides: [
             diagnosticsProvider.overrideWith((ref) => settings),
           ],
-          child: const MaterialApp(
-            locale: Locale('en'),
+          child: MaterialApp(
+            theme: FladderTheme.theme(FladderTheme.defaultScheme(Brightness.dark), DynamicSchemeVariant.tonalSpot),
+            locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: SettingsDiagnosticsInformation()),
+            home: const Scaffold(body: SingleChildScrollView(child: SettingsDiagnosticsInformation())),
           )));
+
+  for (final (size, keyboard) in [(const Size(320, 568), 264.0), (const Size(568, 320), 160.0)]) {
+    testWidgets('Endpoint stays editable with the touch keyboard at $size', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final settings = DiagnosticsSettings(
+        preferences: await SharedPreferences.getInstance(),
+        version: '0.12.1-jms.70',
+        buildId: 'JMS-test',
+        platform: 'android',
+      );
+      const initial = 'https://a.example.org/api/jms/diagnostics/v1';
+      const manual = 'https://b.example.org/api/jms/diagnostics/v1';
+      await settings.activateServer('server-a', initial);
+      await showSettings(tester, settings);
+      final endpoint = find.text('Diagnostic endpoint');
+      await tester.ensureVisible(endpoint);
+      await tester.pumpAndSettle();
+      await tester.tap(endpoint);
+      await tester.pumpAndSettle();
+      final field = find.byType(EditableText);
+      await tester.showKeyboard(field);
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      expect(field.hitTestable(), findsOneWidget);
+      expect(tester.getSize(field).height, greaterThan(0));
+      expect(tester.getBottomLeft(field).dy, lessThanOrEqualTo(size.height - keyboard));
+      await tester.enterText(field, manual);
+      await tester.pumpAndSettle();
+      expect(find.text('Cancel').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(settings.endpointValue, manual);
+      expect(settings.enabled, isFalse);
+    });
+  }
 
   testWidgets(
       'enabling requires explicit consent; cancelling and switching off persist safely',
