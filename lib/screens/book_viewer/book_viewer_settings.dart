@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/widgets/shared/enum_selection.dart';
 import 'package:fladder/widgets/shared/fladder_slider.dart';
@@ -30,8 +31,10 @@ class BookViewerSettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(bookViewerSettingsProvider);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return ListView(
+      shrinkWrap: true,
+      primary: false,
+      padding: EdgeInsets.zero,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -46,9 +49,9 @@ class BookViewerSettingsScreen extends ConsumerWidget {
         const Divider(),
         if (!AdaptiveLayout.of(context).isDesktop) ...{
           ListTile(
-            title: Row(
+            title: Text(context.localized.screenBrightness),
+            subtitle: Row(
               children: [
-                const Text("Screen Brightness"),
                 Flexible(
                   child: Opacity(
                     opacity: settings.screenBrightness == null ? 0.5 : 1,

@@ -27,6 +27,12 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
   final ScrollController _horizontalScrollController = JmsSmoothScrollController();
 
   @override
+  void dispose() {
+    _horizontalScrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final state = ref.watch(liveTvProvider);
 
@@ -45,14 +51,19 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const BackButton(),
-                        Text(
-                          "TV Guide",
-                          style: Theme.of(context).textTheme.displaySmall,
+                        Expanded(
+                          child: Text(
+                            context.localized.liveTV,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.headlineSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         const SizedBox(width: 48),
                       ],
                     ),
-                    Row(
+                    Wrap(
                       spacing: 6,
                       children: [
                         FilledButton(

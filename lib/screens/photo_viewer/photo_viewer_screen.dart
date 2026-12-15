@@ -48,7 +48,7 @@ class PhotoViewerScreen extends ConsumerStatefulWidget {
 
 class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with WidgetsBindingObserver {
   late List<PhotoModel> photos = widget.items ?? [];
-  late int currentPage = photos.indexWhere((value) => value.id == widget.selected).clamp(0, photos.length - 1);
+  late int currentPage = math.max(0, photos.indexWhere((value) => value.id == widget.selected));
   late final PhotoModel initialPhoto = photos[currentPage];
   final viewer = MediaViewerController();
   bool toolbarHover = false;
@@ -87,6 +87,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
     _nextFetchStartIndex = photos.length;
     _loadedPhotoIds.addAll(photos.map((p) => p.id));
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
+      if (!mounted) return;
       _windowTitleNotifier = ref.read(windowTitleProvider.notifier);
       await _fetchMorePhotos();
     });

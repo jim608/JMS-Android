@@ -13,16 +13,20 @@ class ControlPanelInfoItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 6,
       children: [
         Row(
+          mainAxisSize: MainAxisSize.min,
           spacing: 12,
           children: [
             if (icon != null) ...[
               icon!,
             ],
-            Text(label),
+            Flexible(child: Text(label)),
           ],
         ),
         Container(

@@ -29,13 +29,15 @@ class CrashScreen extends ConsumerWidget {
         child: Column(
           children: [
             Row(
-              spacing: 8,
               children: [
-                Text(
-                  "Error logs",
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const Spacer(),
+                Expanded(child: Text(context.localized.errorLogs, style: Theme.of(context).textTheme.titleLarge)),
+                const CloseButton(),
+              ],
+            ),
+            Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
                 ElevatedButton(
                   onPressed: provider.clearLogs,
                   child: Text(context.localized.clear),
@@ -55,7 +57,6 @@ class CrashScreen extends ConsumerWidget {
                     )
                   ],
                 ),
-                const CloseButton(),
               ],
             ),
             const Divider(),
@@ -115,7 +116,7 @@ class CrashScreen extends ConsumerWidget {
                 ),
               )
             else
-              const Text("No crash-logs")
+              Text(context.localized.noItemsToShow)
           ].addInBetween(const SizedBox(height: 12)),
         ),
       ),

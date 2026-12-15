@@ -51,16 +51,16 @@ class _AddToCollectionState extends ConsumerState<AddToCollection> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              if (widget.items.length == 1)
-                Text(
-                  context.localized.addToCollection,
-                  style: Theme.of(context).textTheme.titleLarge,
-                )
-              else
-                Text(
-                  context.localized.addItemsToCollection(widget.items.length),
+              Expanded(
+                child: Text(
+                  widget.items.length == 1
+                      ? context.localized.addToCollection
+                      : context.localized.addItemsToCollection(widget.items.length),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
+              ),
               IconButton(
                 onPressed: () => ref.read(provider.notifier).setItems(widget.items),
                 icon: const Icon(IconsaxPlusLinear.refresh),

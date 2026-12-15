@@ -30,11 +30,14 @@ class RefreshGuideButton extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             ElevatedButton.icon(
               onPressed: () async {
-                final liveTvState = ref.watch(controlLiveTvProvider);
+                final liveTvState = ref.read(controlLiveTvProvider);
                 final tunerHosts = liveTvState.liveTvOptions?.tunerHosts ?? [];
 
                 final result = await showDialog<ListingsProviderInfo>(
@@ -55,7 +58,6 @@ class RefreshGuideButton extends ConsumerWidget {
               icon: const Icon(IconsaxPlusLinear.add),
               label: Text(context.localized.addProvider),
             ),
-            const SizedBox(width: 8),
             FilledButton.icon(
               onPressed: isRunning
                   ? null

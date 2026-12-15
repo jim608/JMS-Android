@@ -48,14 +48,16 @@ class ControlPanelCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.start,
                   spacing: 8,
                   children: [
-                    DefaultTextStyle(
-                      style: Theme.of(context).textTheme.titleMedium!.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
+                    Flexible(
+                      child: DefaultTextStyle(
+                        style: Theme.of(context).textTheme.titleMedium!.copyWith(
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: SettingsLabelDivider(
+                            label: title ?? "",
                           ),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: SettingsLabelDivider(
-                          label: title ?? "",
                         ),
                       ),
                     ),

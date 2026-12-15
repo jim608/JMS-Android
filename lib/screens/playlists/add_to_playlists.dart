@@ -45,16 +45,16 @@ class _AddToPlaylistState extends ConsumerState<AddToPlaylist> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              if (widget.items.length == 1)
-                Text(
-                  context.localized.addToPlaylist,
-                  style: Theme.of(context).textTheme.titleLarge,
-                )
-              else
-                Text(
-                  context.localized.addItemsToPlaylist(widget.items.length),
+              Expanded(
+                child: Text(
+                  widget.items.length == 1
+                      ? context.localized.addToPlaylist
+                      : context.localized.addItemsToPlaylist(widget.items.length),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
+              ),
               IconButton(
                 onPressed: () => ref.read(provider.notifier).setItems(widget.items),
                 icon: const Icon(IconsaxPlusLinear.refresh),
