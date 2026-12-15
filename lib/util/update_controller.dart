@@ -412,6 +412,14 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  Future<List<UpdateNote>> loadUpdateNotes(ReleaseInfo release) async {
+    if (_disposed || disabledForTestProfile || blocked || !identical(latestRelease, release) ||
+        !_validRelease(release)) {
+      return release.notes;
+    }
+    return checker.loadUpdateNotes(release, _device!, prerelease: prerelease);
+  }
+
   Future<void> check({bool manual = true}) async {
     if (disabledForTestProfile || _disposed || !supported || busy) return;
     if (!ready) await initialize();

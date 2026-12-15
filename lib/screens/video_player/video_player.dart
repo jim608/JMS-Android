@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +9,7 @@ import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
 import 'package:jms/providers/pip_provider.dart';
+import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/providers/video_player_provider.dart';
@@ -32,6 +32,7 @@ class VideoPlayer extends ConsumerStatefulWidget {
 }
 
 class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingObserver {
+  late final PlaybackOrientation _orientation;
   double lastScale = 0.0;
 
   bool errorPlaying = false;
@@ -57,7 +58,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
     _overlayVisible.dispose();
     _ambientComposition.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    _orientation.exit(this);
     super.dispose();
   }
 
@@ -65,11 +66,11 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _orientation = ref.read(playbackOrientationProvider);
+    _orientation.enter(this, ref.read(videoPlayerSettingsProvider).allowedOrientations);
     Future.microtask(() {
+      if (!mounted) return;
       ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(state: VideoPlayerState.fullScreen));
-      final orientations = ref.read(videoPlayerSettingsProvider.select((value) => value.allowedOrientations));
-      SystemChrome.setPreferredOrientations(
-          orientations?.isNotEmpty == true ? orientations!.toList() : DeviceOrientation.values);
       return ref.read(videoPlayerSettingsProvider.notifier).setSavedBrightness();
     });
   }
@@ -99,7 +100,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
       videoPlayerSettingsProvider.select((value) => value.allowedOrientations),
       (previous, next) {
         if (previous != next) {
-          SystemChrome.setPreferredOrientations(next?.isNotEmpty == true ? next!.toList() : DeviceOrientation.values);
+          _orientation.update(this, next);
         }
       },
     );

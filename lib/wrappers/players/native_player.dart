@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/playback/direct_playback_model.dart';
@@ -10,6 +11,7 @@ import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/transcode_playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/src/video_player_helper.g.dart';
 import 'package:jms/wrappers/players/base_player.dart';
 import 'package:jms/wrappers/players/player_states.dart';
@@ -41,8 +43,15 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
 
   @override
   Future<StartResult> open(BuildContext newContext) async {
+    final orientation = ProviderScope.containerOf(newContext, listen: false).read(playbackOrientationProvider);
     nativeActivityStarted = true;
-    return activity.launchActivity();
+    try {
+      final result = await activity.launchActivity();
+      orientation.nativePlayerClosed();
+      return result;
+    } finally {
+      nativeActivityStarted = false;
+    }
   }
 
   @override

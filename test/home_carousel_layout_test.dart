@@ -2,6 +2,9 @@ import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:jms/localization_delegates.dart';
 import 'package:jms/models/account_model.dart';
 import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/images_models.dart';
 import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/settings/home_settings_model.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
@@ -28,13 +31,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
+import 'package:transparent_image/transparent_image.dart';
 
 import 'helpers/interface_typography_environment_stub.dart'
     if (dart.library.js_interop) 'helpers/interface_typography_environment_web.dart';
 
 const _title = '在海岸的盡頭等待最後一班穿越山谷的夜行列車';
+const _animeTitle = '凶乱令嬢ニア・リストン〜病弱令嬢に転生した神殺しの武人の華麗なる無双録〜';
 const _nextTitle = '在黎明前穿過落雪的群峰與沉睡的城市';
 const _locale = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+
+class _Artwork extends ImageData {
+  _Artwork(String key, {bool missing = false})
+    : imageProvider = missing ? const AssetImage('missing-logo.png') : MemoryImage(kTransparentImage),
+      super(key: key);
+
+  @override
+  final ImageProvider imageProvider;
+}
 
 Future<void> _mount(
   WidgetTester tester,
@@ -46,6 +60,10 @@ Future<void> _mount(
   bool controller = false,
   bool reduceMotion = false,
   double sideBarWidth = 0,
+  String title = _title,
+  EpisodeModel? episode,
+  ImagesData? images,
+  double? primaryRatio,
   SharedPreferences? preferences,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -57,22 +75,24 @@ Future<void> _mount(
     DynamicSchemeVariant.tonalSpot,
     locale: _locale,
   );
-  final movies = List.generate(
+  final movies = List<ItemBaseModel>.generate(
     count,
     (i) => MovieModel.fromBaseDto(
       dto.BaseItemDto(
         id: '$i',
         name: switch (i) {
-          0 => _title,
+          0 => title,
           1 => _nextTitle,
           _ => '電影 $i',
         },
         productionYear: 2026,
+        primaryImageAspectRatio: primaryRatio,
         userData: dto.UserItemDataDto(playedPercentage: i == 0 ? 38 : 0),
       ),
       null,
-    ),
+    ).copyWith(images: images),
   );
+  if (episode != null) movies.first = episode;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -194,6 +214,98 @@ void main() {
     expect(tester.widgetList<FocusButton>(find.byType(FocusButton)).every((button) => !button.autoFocus), isTrue);
   });
 
+  testWidgets('a portrait phone prefers the centered portrait artwork to a wide backdrop', (tester) async {
+    final poster = _Artwork('poster');
+    await _mount(
+      tester,
+      const Size(390, 844),
+      images: ImagesData(primary: poster, backDrop: [_Artwork('backdrop')]),
+      primaryRatio: 2 / 3,
+    );
+    final art = tester.widget<JmsImage>(find.byType(JmsImage));
+    expect(art.image, same(poster));
+    expect(art.alignment, Alignment.center);
+    expect(tester.getRect(find.byType(JmsImage)), tester.getRect(find.byType(PageView)));
+  });
+
+  testWidgets('a phone without portrait art keeps the center and most of the landscape frame', (tester) async {
+    final backdrop = _Artwork('backdrop');
+    final logo = _Artwork('logo');
+    await _mount(
+      tester,
+      const Size(390, 844),
+      title: 'Bad Day',
+      images: ImagesData(backDrop: [backdrop], logo: logo),
+    );
+    final context = tester.element(find.byType(HomeBannerWidget));
+    await tester.runAsync(() => precacheImage(logo.imageProvider, context));
+    await tester.pumpAndSettle();
+    final art = tester.widget<JmsImage>(find.byType(JmsImage).first);
+    final frame = tester.getRect(find.byType(JmsImage).first);
+    expect(art.image, same(backdrop));
+    expect(art.alignment, Alignment.center);
+    expect(frame.center.dx, closeTo(195, 1));
+    expect(frame.width, 390);
+    expect(frame.height, lessThanOrEqualTo(frame.width));
+    expect(find.text('Bad Day'), findsNothing);
+    final logoBox = find.byType(JmsImage).last;
+    expect(tester.getCenter(logoBox).dx, closeTo(195, 1));
+    expect(tester.getSize(logoBox), const Size(228, 76));
+    expect(tester.widget<JmsImage>(logoBox).fit, BoxFit.contain);
+  });
+
+  testWidgets('phone uses a centered episode still with unknown ratio and enlarged series text', (tester) async {
+    final still = _Artwork('episode');
+    final episode =
+        EpisodeModel.fromBaseDto(
+          const dto.BaseItemDto(
+            id: 'episode-2',
+            seriesName: _animeTitle,
+            parentIndexNumber: 1,
+            indexNumber: 2,
+            locationType: dto.LocationType.filesystem,
+            userData: dto.UserItemDataDto(playedPercentage: 38),
+          ),
+          null,
+        ).copyWith(
+          images: ImagesData(primary: still),
+          parentImages: ImagesData(logo: _Artwork('logo', missing: true)),
+        );
+    await _mount(tester, const Size(390, 844), episode: episode, scale: 1.4, count: 2);
+    final frame = tester.getRect(find.byType(JmsImage).first);
+    expect(frame.height, lessThanOrEqualTo(frame.width));
+    final heading = find.text(_animeTitle);
+    expect(tester.renderObject<RenderParagraph>(heading).didExceedMaxLines, isFalse);
+    final context = tester.element(find.byType(HomeBannerWidget));
+    final play = _featureAction(episode.playButtonLabel(context.localized));
+    expect(play, findsOneWidget);
+    expect(tester.getBottomLeft(heading).dy, lessThan(tester.getTopLeft(play).dy));
+  });
+
+  for (final size in [const Size(390, 844), const Size(591, 1280), const Size(568, 280)]) {
+    testWidgets('long phone title uses available space when the logo fails at $size', (tester) async {
+      await _mount(
+        tester,
+        size,
+        count: 2,
+        title: _animeTitle,
+        images: ImagesData(logo: _Artwork('logo', missing: true)),
+      );
+      final heading = find.text(_animeTitle);
+      final paragraph = tester.renderObject<RenderParagraph>(heading);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      final bounds = tester.getRect(heading);
+      expect(bounds.width, greaterThan(size.width * .75));
+      expect(bounds.center.dx, closeTo(size.width / 2, 1));
+      final context = tester.element(find.byType(HomeBannerWidget));
+      final play = _featureAction(context.localized.resumeVideo);
+      expect(play, findsOneWidget);
+      expect(find.byTooltip(context.localized.showDetails).hitTestable(), findsOneWidget);
+      expect(bounds.bottom, lessThan(tester.getTopLeft(play).dy));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('handheld starts on resume and keeps the same action when paging with Steam Input', (tester) async {
     await _mount(tester, const Size(1280, 800), count: 3, controller: true, sideBarWidth: 68);
     final strings = tester.element(find.byType(HomeBannerWidget)).localized;
@@ -280,7 +392,8 @@ void main() {
       if (scale == 1) expect(find.textContaining('2026'), findsOneWidget);
       final text = tester.renderObject<RenderParagraph>(title);
       final boxes = text.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: _title.length));
-      expect(boxes.map((box) => box.top).toSet(), hasLength(2));
+      expect(text.didExceedMaxLines, isFalse);
+      expect(boxes.map((box) => box.top).toSet().length, inInclusiveRange(2, 3));
       final card = tester.getRect(find.byType(HomeBannerWidget));
       final button = tester.getRect(play);
       expect(card.contains(button.center), isTrue);

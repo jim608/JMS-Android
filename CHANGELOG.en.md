@@ -1,3 +1,16 @@
+# JMS 0.12.1-jms.75
+
+## Changed
+
+- On Android phones, JMS briefly returns to portrait when you open the app or exit video playback. It then follows your system’s auto-rotate setting.
+- During playback, the player still uses your preferred screen orientations.
+- The portrait home banner now centers its artwork. Long titles wrap and resize to fit when no title logo is available.
+- Starting with this build, expand the release notes when checking for updates to see changes for each version you skipped.
+
+## Update notes
+
+- This prerelease is for Android phones only.
+
 # JMS 0.12.1-jms.74
 
 ## Changed

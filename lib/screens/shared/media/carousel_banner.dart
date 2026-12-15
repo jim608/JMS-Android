@@ -408,6 +408,21 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
             final label = item.label(context.localized);
             final subtitle = label == null || label.isEmpty || label == item.title ? item.subText : label;
             final input = AdaptiveLayout.inputDeviceOf(context);
+            final portraitPhone =
+                cinematic &&
+                AdaptiveLayout.viewSizeOf(context) == ViewSize.phone &&
+                MediaQuery.orientationOf(context) == Orientation.portrait;
+            final ratio = item.primaryRatio ?? 0;
+            final poster = portraitPhone && ratio >= .5 && ratio < 1 ? item.images?.primary : null;
+            // A landscape backdrop filling a tall hero loses most of its frame.
+            // Fade a centered square into the caption area instead.
+            final wideArt =
+                portraitPhone &&
+                poster == null &&
+                (item.getPosters?.backDrop?.isNotEmpty == true ||
+                    ratio >= 1 ||
+                    (item.type == FladderItemType.episode && item.images?.primary != null));
+            final artFraction = wideArt ? math.min(1.0, constraints.biggest.aspectRatio) : 1.0;
             final details = FocusButton(
               borderRadius: border,
               onTap: () => item.navigateTo(context),
@@ -439,12 +454,19 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                 fit: StackFit.expand,
                 children: [
                   if (classic || !wide || cinematic)
-                    JmsImage(
-                      image: cinematic ? item.tvPosterLarge : item.bannerImage,
-                      alignment: cinematic ? Alignment(wide ? 0 : .51, -.12) : null,
-                      frameBuilder: cinematic && MediaQuery.disableAnimationsOf(context)
-                          ? (_, child, _, _) => child
-                          : null,
+                    Positioned.fill(
+                      bottom: constraints.maxHeight * (1 - artFraction),
+                      child: JmsImage(
+                        image: cinematic ? poster ?? item.tvPosterLarge : item.bannerImage,
+                        alignment: portraitPhone
+                            ? Alignment.center
+                            : cinematic
+                            ? Alignment(wide ? 0 : .51, -.12)
+                            : null,
+                        frameBuilder: cinematic && MediaQuery.disableAnimationsOf(context)
+                            ? (_, child, _, _) => child
+                            : null,
+                      ),
                     )
                   else
                     PositionedDirectional(
@@ -475,16 +497,16 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                               stops: [0, .35, .74],
                             )
                           : cinematic
-                          ? const LinearGradient(
+                          ? LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [
+                              colors: const [
                                 Color(0x60000000),
                                 Colors.transparent,
                                 Color(0xAA08090B),
                                 JmsCinematicStyle.canvasColor,
                               ],
-                              stops: [0, .25, .7, 1],
+                              stops: [0, .25 * artFraction, .7 * artFraction, artFraction],
                             )
                           : wide
                           ? const LinearGradient(
@@ -629,20 +651,44 @@ class _SpotlightCaption extends ConsumerWidget {
         wide &&
         summary.isNotEmpty &&
         size.height >= 2 * inset + scaler.scale(headingSize) * 2.2 + scaler.scale(16) * 5 + 80;
-    final title = Text(
-      item.title,
-      textAlign: compact ? TextAlign.center : TextAlign.start,
-      maxLines: shortBanner ? 1 : 2,
-      overflow: TextOverflow.ellipsis,
-      style: text.headlineMedium?.copyWith(
-        fontSize: headingSize,
-        fontWeight: cinematic ? FontWeight.w800 : FontWeight.w700,
-        letterSpacing: cinematic ? -headingSize * .025 : null,
-        height: 1.15,
-        color: Colors.white,
-      ),
+    final headingStyle = (text.headlineMedium ?? const TextStyle()).copyWith(
+      fontSize: headingSize,
+      fontWeight: cinematic ? FontWeight.w800 : FontWeight.w700,
+      letterSpacing: cinematic ? -headingSize * .025 : null,
+      height: 1.15,
+      color: Colors.white,
     );
+    final titleAlign = compact ? TextAlign.center : TextAlign.start;
+    final title = cinematic && phone
+        ? _PhoneTitle(title: item.title, style: headingStyle, align: titleAlign, short: shortBanner)
+        : Text(
+            item.title,
+            textAlign: titleAlign,
+            maxLines: shortBanner ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
+            style: headingStyle,
+          );
     final logo = cinematic ? item.tvPosterLogo : null;
+    Widget heading = title;
+    if (logo != null) {
+      Widget logoBox(Widget child) => SizedBox(width: wide ? 385 : 228, height: wide ? 118 : 76, child: child);
+      // The server can provide a logo URL even when the image is missing.
+      // Only constrain the decoded logo on phones, never the fallback text.
+      final image = JmsImage(
+        image: logo,
+        fit: BoxFit.contain,
+        stackFit: phone ? StackFit.loose : StackFit.expand,
+        alignment: compact ? Alignment.bottomCenter : AlignmentDirectional.bottomStart,
+        disableBlur: true,
+        frameBuilder: (_, child, frame, _) => frame == null
+            ? title
+            : phone
+            ? logoBox(child)
+            : child,
+        imageErrorBuilder: (_, _, _) => title,
+      );
+      heading = phone ? image : logoBox(image);
+    }
     final canPlay =
         !cinematic ||
         (item.playAble &&
@@ -711,24 +757,7 @@ class _SpotlightCaption extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
               ],
-              Flexible(
-                child: IgnorePointer(
-                  child: logo == null
-                      ? title
-                      : SizedBox(
-                          width: wide ? 385 : 228,
-                          height: wide ? 118 : 76,
-                          child: JmsImage(
-                            image: logo,
-                            fit: BoxFit.contain,
-                            alignment: compact ? Alignment.bottomCenter : AlignmentDirectional.bottomStart,
-                            disableBlur: true,
-                            frameBuilder: (_, child, frame, _) => frame == null ? title : child,
-                            imageErrorBuilder: (_, _, _) => title,
-                          ),
-                        ),
-                ),
-              ),
+              Flexible(child: IgnorePointer(child: heading)),
               if (cinematic && !shortBanner)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
@@ -793,6 +822,42 @@ class _SpotlightCaption extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PhoneTitle extends StatelessWidget {
+  const _PhoneTitle({required this.title, required this.style, required this.align, required this.short});
+
+  final String title;
+  final TextStyle style;
+  final TextAlign align;
+  final bool short;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final scaler = MediaQuery.textScalerOf(context);
+        const minSize = 18.0;
+        final lines = (bounds.maxHeight / (scaler.scale(minSize) * style.height!)).floor().clamp(1, short ? 2 : 3);
+        final measure = TextPainter(
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+          locale: Localizations.maybeLocaleOf(context),
+          maxLines: lines,
+        );
+        var fitted = style;
+        while (fitted.fontSize! > minSize) {
+          measure.text = TextSpan(text: title, style: fitted);
+          measure.layout(maxWidth: bounds.maxWidth);
+          if (!measure.didExceedMaxLines && measure.height <= bounds.maxHeight) break;
+          final smaller = math.max(minSize, fitted.fontSize! * .9);
+          fitted = style.copyWith(fontSize: smaller, letterSpacing: -smaller * .025);
+        }
+        measure.dispose();
+        return Text(title, style: fitted, textAlign: align, maxLines: lines, overflow: TextOverflow.ellipsis);
+      },
     );
   }
 }

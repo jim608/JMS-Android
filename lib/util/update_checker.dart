@@ -140,6 +140,18 @@ class UpdateManifest {
       device.abis.contains(windows || linux ? 'x86_64' : 'arm64-v8a');
 }
 
+class UpdateNote {
+  final String version;
+  final int versionCode;
+  final String body;
+
+  const UpdateNote({
+    required this.version,
+    required this.versionCode,
+    required this.body,
+  });
+}
+
 class ReleaseInfo {
   final UpdateManifest manifest;
   final String changelog;
@@ -147,8 +159,28 @@ class ReleaseInfo {
   final Uri apkUrl;
   final String repository;
   String get version => manifest.versionName;
-  const ReleaseInfo(this.manifest, this.changelog, this.published, this.apkUrl,
-      this.repository);
+  final List<UpdateNote>? _notes;
+  final bool hasOlderNotes;
+  List<UpdateNote> get notes =>
+      _notes ??
+      [
+        if (changelog.trim().isNotEmpty)
+          UpdateNote(
+            version: version,
+            versionCode: manifest.versionCode,
+            body: changelog,
+          ),
+      ];
+
+  const ReleaseInfo(
+    this.manifest,
+    this.changelog,
+    this.published,
+    this.apkUrl,
+    this.repository, {
+    List<UpdateNote>? notes,
+    this.hasOlderNotes = false,
+  }) : _notes = notes;
 }
 
 class UpdateCheckResult {
@@ -185,74 +217,48 @@ class UpdateChecker {
     _busy = true;
     try {
       final response = await _json(source.releases, api: true);
-      if (response is! List) throw const UpdateFailure(UpdateStatus.incomplete);
-      if (response.any((entry) =>
-          entry is! Map ||
-          entry['draft'] is! bool ||
-          entry['prerelease'] is! bool)) {
-        throw const UpdateFailure(UpdateStatus.incomplete);
-      }
-      final candidates = response
-          .where((entry) =>
-              entry is Map &&
-              entry['draft'] == false &&
-              (prerelease || entry['prerelease'] == false))
-          .take(20);
+      final candidates = _candidates(response, prerelease);
       if (candidates.isEmpty) {
         return const UpdateCheckResult(UpdateStatus.noRelease);
       }
       ReleaseInfo? newest;
+      final notes = <int, UpdateNote>{};
       var compatible = false;
       var sameVersion = false;
       for (final release in candidates) {
-        final assets = (release['assets'] as List)
-            .map((asset) => Map<String, dynamic>.from(asset as Map))
-            .toList();
-        final metadataName = device.platform == 'linux-x64'
-            ? 'update-linux.json'
-            : 'update.json';
-        if (_isManualTestRelease(device.platform, release, assets)) {
-          continue;
-        }
-        if (device.platform == 'linux-x64' &&
-            !assets.any((asset) => asset['name'] == metadataName)) {
-          continue;
-        }
-        final metadata = _asset(assets, metadataName);
-        if (metadata['size'] is! int ||
-            metadata['size'] <= 0 ||
-            metadata['size'] > 65536) {
-          throw const UpdateFailure(UpdateStatus.incomplete);
-        }
-        final manifest = UpdateManifest.parse(
-            await _json(_assetUri(metadata), maxBytes: 65536),
-            platform: device.platform);
-        final apk = _asset(assets, manifest.assetName);
-        final sourceAsset =
-            _asset(assets, manifest.json['source']['name'] as String);
-        final apkUrl = _assetUri(apk);
-        if (apk['size'] != manifest.size ||
-            sourceAsset['size'] != manifest.json['source']['size'] ||
-            apkUrl.pathSegments[4] != release['tag_name'] ||
-            _assetUri(metadata).pathSegments[4] != release['tag_name'] ||
-            _assetUri(sourceAsset).pathSegments[4] != release['tag_name']) {
-          throw const UpdateFailure(UpdateStatus.incomplete);
-        }
+        final candidate = await _readCandidate(device, release);
+        if (candidate == null) continue;
+        final (:manifest, :apkUrl) = candidate;
         if (!manifest.supports(device)) continue;
         compatible = true;
         sameVersion |= manifest.versionCode == device.versionCode;
         if (manifest.versionCode <= device.versionCode) continue;
         final published = DateTime.parse(release['published_at'] as String);
+        final body = _recordNote(notes, manifest, release);
         if (newest == null ||
             manifest.versionCode > newest.manifest.versionCode) {
-          final notes = release['body'] as String? ?? '';
           newest = ReleaseInfo(
-              manifest,
-              notes.substring(0, notes.length.clamp(0, 20000)),
-              published,
-              apkUrl,
-              source.identity);
+            manifest,
+            body,
+            published,
+            apkUrl,
+            source.identity,
+          );
         }
+      }
+      if (newest != null) {
+        newest = ReleaseInfo(
+          newest.manifest,
+          newest.changelog,
+          newest.published,
+          newest.apkUrl,
+          newest.repository,
+          notes: _ordered(notes),
+          hasOlderNotes:
+              response.length >= _pageSize &&
+              !sameVersion &&
+              newest.manifest.versionCode > device.versionCode + 1,
+        );
       }
       return UpdateCheckResult(
           newest != null
@@ -272,6 +278,138 @@ class UpdateChecker {
     } finally {
       _busy = false;
     }
+  }
+
+  static const _pageSize = UpdateSource.pageSize;
+
+  Iterable<Map> _candidates(dynamic response, bool prerelease) {
+    if (response is! List) throw const UpdateFailure(UpdateStatus.incomplete);
+    if (response.any(
+      (entry) =>
+          entry is! Map ||
+          entry['draft'] is! bool ||
+          entry['prerelease'] is! bool,
+    )) {
+      throw const UpdateFailure(UpdateStatus.incomplete);
+    }
+    return response
+        .whereType<Map>()
+        .where(
+          (entry) =>
+              entry['draft'] == false &&
+              (prerelease || entry['prerelease'] == false),
+        )
+        .take(_pageSize);
+  }
+
+  Future<({UpdateManifest manifest, Uri apkUrl})?> _readCandidate(
+    UpdateDevice device,
+    Map release, {
+    bool remember = true,
+  }) async {
+    final assets = (release['assets'] as List)
+        .map((asset) => Map<String, dynamic>.from(asset as Map))
+        .toList();
+    final metadataName = device.platform == 'linux-x64'
+        ? 'update-linux.json'
+        : 'update.json';
+    if (_isManualTestRelease(device.platform, release, assets)) {
+      return null;
+    }
+    if (device.platform == 'linux-x64' &&
+        !assets.any((asset) => asset['name'] == metadataName)) {
+      return null;
+    }
+    final metadata = _asset(assets, metadataName);
+    if (metadata['size'] is! int ||
+        metadata['size'] <= 0 ||
+        metadata['size'] > 65536) {
+      throw const UpdateFailure(UpdateStatus.incomplete);
+    }
+    final manifest = UpdateManifest.parse(
+      await _json(_assetUri(metadata), maxBytes: 65536, remember: remember),
+      platform: device.platform,
+    );
+    final apk = _asset(assets, manifest.assetName);
+    final sourceAsset = _asset(
+      assets,
+      manifest.json['source']['name'] as String,
+    );
+    final apkUrl = _assetUri(apk);
+    if (apk['size'] != manifest.size ||
+        sourceAsset['size'] != manifest.json['source']['size'] ||
+        apkUrl.pathSegments[4] != release['tag_name'] ||
+        _assetUri(metadata).pathSegments[4] != release['tag_name'] ||
+        _assetUri(sourceAsset).pathSegments[4] != release['tag_name']) {
+      throw const UpdateFailure(UpdateStatus.incomplete);
+    }
+    return (manifest: manifest, apkUrl: apkUrl);
+  }
+
+  String _recordNote(
+    Map<int, UpdateNote> notes,
+    UpdateManifest manifest,
+    Map release,
+  ) {
+    final raw = release['body'];
+    if (raw is! String) return '';
+    final body = raw.substring(0, raw.length.clamp(0, 20000));
+    if (body.trim().isNotEmpty) {
+      notes.putIfAbsent(
+        manifest.versionCode,
+        () => UpdateNote(
+          version: manifest.versionName,
+          versionCode: manifest.versionCode,
+          body: body,
+        ),
+      );
+    }
+    return body;
+  }
+
+  List<UpdateNote> _ordered(Map<int, UpdateNote> notes) => List.unmodifiable(
+    notes.values.toList()
+      ..sort((a, b) => b.versionCode.compareTo(a.versionCode)),
+  );
+
+  // Only the first page selects the installer. Older notes are optional, and
+  // must not evict the checker's cached manifests or change that selection.
+  Future<List<UpdateNote>> loadUpdateNotes(
+    ReleaseInfo release,
+    UpdateDevice device, {
+    required bool prerelease,
+  }) async {
+    if (!release.hasOlderNotes ||
+        !source.valid ||
+        source.identity != release.repository ||
+        !release.manifest.supports(device) ||
+        release.manifest.versionCode <= device.versionCode) {
+      return release.notes;
+    }
+    final notes = {for (final note in release.notes) note.versionCode: note};
+    final base = source.releases;
+    for (var page = 2; page <= 10; page++) {
+      if (retryAfter != null && DateTime.now().isBefore(retryAfter!)) {
+        throw const UpdateFailure(UpdateStatus.rateLimited);
+      }
+      final url = base.replace(
+        queryParameters: {...base.queryParameters, 'page': '$page'},
+      );
+      final response = await _json(url, api: true, remember: false);
+      var foundInstalled = false;
+      for (final entry in _candidates(response, prerelease)) {
+        final candidate = await _readCandidate(device, entry, remember: false);
+        if (candidate == null || !candidate.manifest.supports(device)) continue;
+        final manifest = candidate.manifest;
+        final code = manifest.versionCode;
+        foundInstalled |= code == device.versionCode;
+        if (code > device.versionCode && code <= release.manifest.versionCode) {
+          _recordNote(notes, manifest, entry);
+        }
+      }
+      if (foundInstalled || response.length < _pageSize) return _ordered(notes);
+    }
+    throw const UpdateFailure(UpdateStatus.incomplete);
   }
 
   bool _isManualTestRelease(
@@ -341,7 +479,7 @@ class UpdateChecker {
   }
 
   Future<dynamic> _json(Uri uri,
-      {bool api = false, int maxBytes = 2 * 1024 * 1024}) async {
+      {bool api = false, bool remember = true, int maxBytes = 2 * 1024 * 1024}) async {
     final key = uri.toString();
     var target = uri;
     for (var attempt = 0; attempt < 6; attempt++) {
@@ -416,6 +554,7 @@ class UpdateChecker {
         }
         final body = utf8.decode(bytes);
         final decoded = jsonDecode(body);
+        if (!remember) return decoded;
         if (cache.length >= 24 && !cache.containsKey(key)) {
           cache.remove(cache.keys.first);
         }

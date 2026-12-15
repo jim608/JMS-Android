@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/providers/pip_provider.dart';
+import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/wrappers/pip_manager.dart';
@@ -24,6 +25,12 @@ class _PipLifecycleControllerState extends ConsumerState<PipLifecycleController>
     if (pipPlatformSupported) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _applyCurrent());
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    ref.read(playbackOrientationProvider).launch(View.of(context));
   }
 
   void _applyCurrent() {
@@ -81,6 +88,9 @@ class _PipLifecycleControllerState extends ConsumerState<PipLifecycleController>
       },
     );
 
+    ref.listen(pipStateProvider, (_, next) {
+      if (next.hasValue) ref.read(playbackOrientationProvider).setPip(next.requireValue);
+    });
     final inPip = ref.watch(pipStateProvider).asData?.value ?? false;
     final state = ref.watch(mediaPlaybackProvider.select((v) => v.state));
     if (inPip && state == VideoPlayerState.minimized) {
