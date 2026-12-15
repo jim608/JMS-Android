@@ -5,7 +5,6 @@ import 'package:fladder/providers/jms_entry_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/seerr_api_provider.dart';
 import 'package:fladder/providers/seerr_link_provider.dart';
-import 'package:fladder/providers/seerr_dashboard_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/seerr/seerr_support_text.dart';
 import 'package:fladder/screens/settings/widgets/seerr_connection_dialog.dart';
@@ -88,11 +87,6 @@ Future<void> openSeerrAccountLink(BuildContext context, WidgetRef ref) async {
   }.contains(status)) {
     await showDialog<void>(
         context: context, builder: (_) => const _SeerrReauthenticate());
-  }
-  if (context.mounted &&
-      sameScopeAndSource() &&
-      ref.read(seerrLinkProvider) == 'connected') {
-    await ref.read(seerrDashboardProvider.notifier).fetchDashboard();
   }
 }
 

@@ -29,6 +29,7 @@ import 'package:fladder/seerr/seerr_source.dart';
 import 'package:fladder/seerr/seerr_session_store.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/screens/login/lock_screen.dart';
+import 'package:fladder/seerr/seerr_connection.dart';
 import 'package:fladder/services/local_network_permission.dart';
 import 'package:fladder/services/jms_entry_cache.dart';
 import 'package:fladder/services/jms_entry_discovery.dart';
@@ -242,13 +243,16 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
       final response = await connection.service
           .quickConnectAuthenticate(secret)
           .timeout(const Duration(seconds: 30));
-      return (await _createAccountModel(response,
-              credentials: credentials,
-              attempt: attempt,
-              manualSeerr: manualSeerr,
-              seerrSource: seerrSource,
-              service: connection.service))
-          .apiResult;
+      final login = await _createAccountModel(response,
+          credentials: credentials,
+          attempt: attempt,
+          manualSeerr: manualSeerr,
+          seerrSource: seerrSource,
+          service: connection.service);
+      if (login.body case final account?) {
+        unawaited(restoreSeerrSession(account));
+      }
+      return login.apiResult;
     } catch (_) {
       return ApiResult.failure(
           ApiError(message: 'Unable to complete Jellyfin authentication'));
@@ -270,12 +274,17 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
       final response = await connection.service
           .usersAuthenticateByNamePost(userName: userName, password: password)
           .timeout(const Duration(seconds: 30));
-      return await _createAccountModel(response,
+      final login = await _createAccountModel(response,
           credentials: credentials,
           attempt: attempt,
           manualSeerr: manualSeerr,
           seerrSource: seerrSource,
           service: connection.service);
+      if (login.body case final account?) {
+        // Capture exactly the successful attempt, not the current UI fields.
+        unawaited(restoreSeerrSession(account, username: userName, password: password));
+      }
+      return login;
     } catch (_) {
       return null;
     } finally {
@@ -283,7 +292,44 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     }
   }
 
-  Future<void> beginSeerrSession({String? username, String? password, bool manual = false}) async {
+  /// A successful JMS sign-in never waits for the optional request service.
+  /// Only a proved entry or the deployment's own HTTPS service can receive
+  /// credentials. A separate, manually entered server can restore its own
+  /// verified session but must use explicit verification for a new one.
+  Future<void> restoreSeerrSession(AccountModel owner, {String? username, String? password}) async {
+    try {
+      final account = ref.read(userProvider);
+      if (account == null || !account.sameIdentity(owner) || account.credentials != owner.credentials ||
+          account.id.isEmpty || account.credentials.token.isEmpty || account.credentials.serverId.isEmpty) {
+        return;
+      }
+      final settings = ref.read(jmsEntrySettingsProvider);
+      final source = settings.effectiveSeerrCredentials(account,
+          configuredSource: FladderConfig.seerrBaseUrl).serverUrl;
+      if (source.isEmpty || seerrBaseUri(source).scheme != 'https') return;
+      final binding = settings.forAccount(account);
+      final trusted = binding != null
+          ? binding.config.seerrBaseUrl == source
+          : source == FladderConfig.seerrBaseUrl || source == jmsSeerrSource;
+      final saved = account.seerrCredentials;
+      if (!trusted && (saved?.serverUrl != source || saved?.linkedServerId != account.credentials.serverId)) {
+        return;
+      }
+      final usePassword = trusted && password != null && password.isNotEmpty;
+      await beginSeerrSession(
+        username: usePassword ? username : null,
+        password: usePassword ? password : null,
+        manual: true,
+        allowQuickConnect: trusted && !usePassword && Uri.tryParse(account.credentials.url)?.scheme == 'https',
+      );
+    } catch (_) {
+      // The Jellyfin login has already succeeded. Optional service diagnostics
+      // are recorded by SeerrLink without logging credentials or response text.
+    }
+  }
+
+  Future<void> beginSeerrSession({String? username, String? password, bool manual = false,
+      bool allowQuickConnect = false}) async {
     final account = ref.read(userProvider);
     if (account == null || account.credentials.serverId.isEmpty) return;
     final source = ref.read(jmsEntrySettingsProvider).effectiveSeerrCredentials(account,
@@ -294,15 +340,17 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     if (autoBind) {
       await ref.read(userProvider.notifier).bindSeerrAccount(source);
     }
+    if (!ref.mounted) return;
     final current = ref.read(userProvider);
     if (current == null || !current.sameIdentity(account) ||
-        current.credentials.url != account.credentials.url ||
+        current.credentials != account.credentials ||
         current.seerrCredentials?.serverUrl != source) {
       return;
     }
     await ref.read(seerrLinkProvider.notifier).ensure(
         username: username, password: password, manual: manual,
-        requireServerProof: autoBind || password != null,
+        requireServerProof: autoBind || password != null || allowQuickConnect,
+        allowQuickConnect: allowQuickConnect,
         jellyfinAuthSuccess: password != null ? true : null);
   }
 

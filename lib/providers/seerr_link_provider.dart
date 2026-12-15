@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/jms_entry_provider.dart';
 import 'package:fladder/providers/seerr_api_provider.dart';
 import 'package:fladder/providers/seerr_service_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/seerr/seerr_connection.dart';
 import 'package:fladder/seerr/seerr_diagnostic.dart';
 import 'package:fladder/seerr/seerr_session_store.dart';
+import 'package:fladder/util/fladder_config.dart';
 
 final seerrJellyfinLinkFactoryProvider =
     Provider<JellyfinOpenApi Function(AccountModel, {bool anonymous})>((ref) =>
@@ -24,8 +26,7 @@ final seerrQuickConnectCapabilityProvider = Provider<bool>((ref) => false);
 
 final seerrLinkProvider = StateNotifierProvider<SeerrLink, String>((ref) {
   ref.watch(userProvider.select((account) => (
-        account?.credentials.serverId,
-        account?.credentials.url,
+        account?.credentials,
         account?.id,
         account?.seerrCredentials?.serverUrl,
         account?.seerrCredentials?.linkedServerId
@@ -38,6 +39,7 @@ class SeerrLink extends StateNotifier<String> {
   final Ref ref;
   Future<void>? _pending;
   bool _pendingHasPassword = false;
+  bool _pendingQuickConnect = false;
   String? _quickConnectUnavailableFor;
   int? _quickConnectFallbackHttp;
   DateTime? _checked;
@@ -54,7 +56,7 @@ class SeerrLink extends StateNotifier<String> {
     final user = ref.read(userProvider);
     return user != null &&
         user.sameIdentity(account) &&
-        user.credentials.url == account.credentials.url &&
+        user.credentials == account.credentials &&
         user.seerrCredentials?.serverUrl ==
             account.seerrCredentials?.serverUrl &&
         user.seerrCredentials?.linkedServerId == account.credentials.serverId;
@@ -65,16 +67,18 @@ class SeerrLink extends StateNotifier<String> {
       String? password,
       bool manual = false,
       bool requireServerProof = false,
+      bool allowQuickConnect = false,
       bool? jellyfinAuthSuccess}) {
     if (_pending != null) {
-      if (password != null && !_pendingHasPassword) {
+      if (!_pendingHasPassword && (password != null || (allowQuickConnect && !_pendingQuickConnect))) {
         return _pending!.then((_) async {
-          if (state == 'connected' || state != 'needs_auth') return;
+          if (!_active || state != 'needs_auth') return;
           await ensure(
               username: username,
               password: password,
               manual: true,
               requireServerProof: requireServerProof,
+              allowQuickConnect: allowQuickConnect,
               jellyfinAuthSuccess: jellyfinAuthSuccess);
         });
       }
@@ -89,17 +93,19 @@ class SeerrLink extends StateNotifier<String> {
       return Future.value();
     }
     _pendingHasPassword = password != null;
+    _pendingQuickConnect = allowQuickConnect;
     _pending =
-        _connect(username, password, requireServerProof, jellyfinAuthSuccess)
+        _connect(username, password, requireServerProof, jellyfinAuthSuccess, allowQuickConnect)
             .whenComplete(() {
       _pending = null;
       _pendingHasPassword = false;
+      _pendingQuickConnect = false;
     });
     return _pending!;
   }
 
   Future<void> _connect(String? username, String? password,
-      bool requireServerProof, bool? jellyfinAuthSuccess) async {
+      bool requireServerProof, bool? jellyfinAuthSuccess, bool allowQuickConnect) async {
     final account = ref.read(userProvider);
     if (account == null ||
         account.seerrCredentials?.serverUrl.isNotEmpty != true ||
@@ -258,6 +264,7 @@ class SeerrLink extends StateNotifier<String> {
           }
           return;
         } on SeerrFailure catch (failure) {
+          if (!current(account)) return;
           if (!{'session_missing', 'session_expired', 'identity_mismatch'}
               .contains(failure.code)) {
             rethrow;
@@ -274,11 +281,27 @@ class SeerrLink extends StateNotifier<String> {
       final capabilities = await service.linkCapabilities();
       if (!current(account)) return;
       final advertised = capabilities['jellyfinExternalHost'];
-      if (requireServerProof && (advertised is! String || advertised.isEmpty)) {
+      if (advertised != null && advertised is! String) {
         throw const SeerrFailure('binding_unverified');
       }
-      if (advertised is String && advertised.isNotEmpty) {
-        final publicUri = seerrBaseUri(advertised);
+      var proofHost = advertised as String?;
+      if ((requireServerProof || allowQuickConnect) && (proofHost == null || proofHost.isEmpty)) {
+        // A same-origin reverse proxy may omit the external Jellyfin host.
+        // Only an accepted pair on that exact HTTPS origin can substitute.
+        // Never fall back when Seerr supplied a conflicting host.
+        final media = seerrBaseUri(account.credentials.url);
+        final serviceUrl = account.seerrCredentials!.serverUrl;
+        final entry = ref.read(jmsEntrySettingsProvider).forAccount(account);
+        final paired = entry != null
+            ? entry.config.seerrBaseUrl == serviceUrl
+            : FladderConfig.baseUrl == account.credentials.url && FladderConfig.seerrBaseUrl == serviceUrl;
+        if (!paired || media.scheme != 'https' || media.origin != meUri.origin) {
+          throw const SeerrFailure('binding_unverified');
+        }
+        proofHost = media.toString();
+      }
+      if (proofHost != null && proofHost.isNotEmpty) {
+        final publicUri = seerrBaseUri(proofHost);
         if (publicUri.scheme != 'https') {
           throw const SeerrFailure('binding_unverified');
         }
@@ -310,12 +333,13 @@ class SeerrLink extends StateNotifier<String> {
         _quickConnectFallbackHttp = null;
         cookie = await service.linkPassword(username!, password, account.id,
             onAuthResponse: authResponse);
-      } else if (ref.read(seerrQuickConnectCapabilityProvider) &&
+      } else if ((allowQuickConnect || ref.read(seerrQuickConnectCapabilityProvider)) &&
           _quickConnectUnavailableFor != SeerrSessionStore.key(account)) {
         final jellyfin = ref.read(seerrJellyfinLinkFactoryProvider)(account);
         try {
           final server = await seerrBounded(jellyfin.systemInfoPublicGet());
           if (!current(account)) return;
+          seerrCheckStatus(server.statusCode);
           if (server.body?.id?.replaceAll('-', '').toLowerCase() !=
               account.credentials.serverId.replaceAll('-', '').toLowerCase()) {
             throw const SeerrFailure('identity_mismatch');
@@ -392,9 +416,11 @@ class SeerrLink extends StateNotifier<String> {
       if (current(account)) {
         if (failure.code == 'identity_mismatch') {
           await ref.read(seerrSessionStoreProvider).write(account, null);
+          if (!current(account)) return;
           await ref
               .read(userProvider.notifier)
               .setSeerrSessionCookie('', persist: false);
+          if (!current(account)) return;
         }
         report(failure.code);
         state = failure.code;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -38,9 +40,11 @@ class _SeerrScreenState extends ConsumerState<SeerrScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await ref.read(seerrLinkProvider.notifier).ensure();
-      if (mounted && ref.read(seerrLinkProvider) == 'connected') {
+      if (!mounted) return;
+      if (ref.read(seerrLinkProvider) == 'connected') {
         await ref.read(seerrDashboardProvider.notifier).fetchDashboard();
+      } else {
+        await ref.read(seerrLinkProvider.notifier).ensure();
       }
     });
   }
@@ -52,9 +56,15 @@ class _SeerrScreenState extends ConsumerState<SeerrScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(seerrLinkProvider, (previous, next) {
+      if (previous != 'connected' && next == 'connected') {
+        unawaited(ref.read(seerrDashboardProvider.notifier).fetchDashboard());
+      }
+    });
     final padding = AdaptiveLayout.adaptivePadding(context);
     final dashboardState = ref.watch(seerrDashboardProvider);
-    final canViewRecent = ref.watch(seerrUserProvider.select((state) => state?.canViewRecent ?? false));
+    final connected = ref.watch(seerrLinkProvider) == 'connected';
+    final canViewRecent = connected && ref.watch(seerrUserProvider.select((state) => state?.canViewRecent ?? false));
     final backgroundImages = [
       ...dashboardState.recentlyAdded,
       ...dashboardState.recentRequests,
@@ -72,7 +82,9 @@ class _SeerrScreenState extends ConsumerState<SeerrScreen> {
           images: backgroundImages,
         ),
         body: PullToRefresh(
-          onRefresh: () => ref.read(seerrDashboardProvider.notifier).fetchDashboard(),
+          onRefresh: () => connected
+              ? ref.read(seerrDashboardProvider.notifier).fetchDashboard()
+              : ref.read(seerrLinkProvider.notifier).ensure(manual: true),
           child: (context) => CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             controller: AdaptiveLayout.scrollOf(context, HomeTabs.seerr),

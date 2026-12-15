@@ -36,6 +36,7 @@ void main() {
         'url': input.toDart,
         'method': options.getProperty<JSString>('method'.toJS).toDart,
         'credentials': options.getProperty<JSString>('credentials'.toJS).toDart,
+        'redirect': options.getProperty<JSString>('redirect'.toJS).toDart,
         'headers': Map<String, Object?>.from(headers.dartify()! as Map),
       });
       return Future<JSObject>.value(_FetchResponse(
@@ -83,6 +84,7 @@ void main() {
     expect(requests[0]['method'], 'GET');
     expect((requests[0]['headers'] as Map)['authorization'], authorization);
     expect(requests[1]['credentials'], 'include');
+    expect(requests.every((r) => r['redirect'] == 'error'), isTrue);
     expect(requests[1]['method'], 'POST');
     expect(
         (requests[1]['headers'] as Map).containsKey('authorization'), isFalse);

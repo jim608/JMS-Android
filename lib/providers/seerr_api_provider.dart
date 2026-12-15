@@ -47,9 +47,8 @@ class SeerrApi extends _$SeerrApi {
     ref.keepAlive();
     final scope = ref.watch(userProvider.select((account) => (
           account?.id,
-          account?.credentials.serverId,
+          account?.credentials,
           account?.seerrCredentials,
-          account?.credentials.url,
         )));
     final account = ref.read(userProvider);
     final credentials = JmsEntrySettings(ref.read(sharedPreferencesProvider))

@@ -14,6 +14,9 @@ import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/discovery_provider.dart';
 import 'package:fladder/providers/image_provider.dart';
 import 'package:fladder/providers/jms_entry_provider.dart';
+import 'package:fladder/providers/seerr_api_provider.dart';
+import 'package:fladder/providers/seerr_link_provider.dart';
+import 'package:fladder/seerr/seerr_session_store.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -24,12 +27,15 @@ import 'package:fladder/services/jms_entry_discovery.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_config.dart';
 import 'package:fladder/util/jms_service_config.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fixtures/seerr_test_scope.dart';
 
 const _entryA = 'https://example.invalid/entry-a';
 const _entryB = 'https://example.invalid/entry-b';
@@ -187,6 +193,7 @@ class _RejectingEntrySettings extends JmsEntrySettings {
 
 class _Fixture {
   _Fixture(this.preferences, {JmsEntrySettings? settings, bool hostedWeb = false}) {
+    if (kIsWeb) seerr.nextMeStatus = 401;
     discovery = JmsEntryDiscovery(
       client: MockClient((request) async {
         requests.add(request.url);
@@ -226,6 +233,32 @@ class _Fixture {
       jmsEntrySettingsProvider.overrideWithValue(entrySettings),
       jmsHostedWebProvider.overrideWithValue(hostedWeb),
       jmsHostedWebEntryProvider.overrideWithValue(_entryA),
+      seerrSessionStoreProvider.overrideWithValue(seerr.store),
+      seerrHttpClientFactoryProvider.overrideWithValue(() => MockClient((call) {
+        requestsToSeerr.add(call);
+        final api = call.url.path.indexOf('/api/v1/');
+        if (api < 0) throw StateError('Unexpected synthetic Seerr route');
+        return seerr.handle(http.Request(call.method, call.url.replace(path: call.url.path.substring(api)))
+          ..headers.addAll(call.headers)
+          ..bodyBytes = call.bodyBytes);
+      })),
+      seerrJellyfinLinkFactoryProvider.overrideWithValue((account, {anonymous = false}) {
+        if (anonymous) expect(account.credentials.token, isEmpty);
+        return JellyfinOpenApi.create(
+            baseUrl: Uri.parse(account.credentials.url),
+            httpClient: MockClient((call) async {
+              jellyfinProof.add((anonymous, call.url.path));
+              if (call.url.path.endsWith('/System/Info/Public')) {
+                return seerr.json({'Id': serverIds[account.credentials.url] ?? 'unknown'});
+              }
+              if (!anonymous && call.url.path.endsWith('/QuickConnect/Enabled')) return seerr.json(true);
+              if (!anonymous && call.url.path.endsWith('/QuickConnect/Authorize')) {
+                expect(call.url.queryParameters['code'], '123456');
+                return seerr.json(true);
+              }
+              throw StateError('Unexpected synthetic Jellyfin proof route');
+            }));
+      }),
       jmsLoginConnectionProvider.overrideWithValue((credentials) {
         connectionUrls.add(credentials.url);
         return JmsLoginConnection(_Service(this, credentials.url),
@@ -237,6 +270,9 @@ class _Fixture {
   }
 
   final SharedPreferences preferences;
+  final seerr = SeerrFixture()..userId = 'fixture-user';
+  final requestsToSeerr = <http.Request>[];
+  final jellyfinProof = <(bool, String)>[];
   final accounts = _Accounts();
   late final JmsEntryDiscovery discovery;
   late final JmsEntrySettings entrySettings;
@@ -259,7 +295,20 @@ class _Fixture {
   Future<Response<BrandingOptionsDto>> Function(String)? branding;
   AuthNotifier get auth => container.read(authProvider.notifier);
 
+  Future<void> expectSeerr(String expected) async {
+    final complete = Completer<void>();
+    final subscription = container.listen(seerrLinkProvider, (_, state) {
+      if (!complete.isCompleted && state == expected) complete.complete();
+    }, fireImmediately: true);
+    try {
+      await complete.future.timeout(const Duration(seconds: 3));
+    } finally {
+      subscription.close();
+    }
+  }
+
   void dispose() {
+    seerr.dispose();
     container.dispose();
     discovery.close();
   }
@@ -900,6 +949,104 @@ void main() {
     expect(fixture.accounts.accounts.single.credentials.url, _mediaA);
     expect(fixture.authUrls, [_mediaA]);
     expect(fixture.infoUrls, [_mediaA, _mediaA]);
+    await fixture.expectSeerr('connected');
+    final login = fixture.requestsToSeerr.singleWhere((call) => call.method == 'POST');
+    expect(login.url.toString(), '$_seerrA/api/v1/auth/jellyfin');
+    expect(jsonDecode(login.body), {'username': 'fixture-user', 'password': 'fixture-password'});
+    expect(fixture.jellyfinProof.single.$1, isTrue);
+    expect(fixture.requestsToSeerr.every((r) => !r.headers.toString().contains('fixture-access-token')), isTrue);
+    expect(jsonEncode(fixture.accounts.accounts.single.toJson()), isNot(contains('fixture-password')));
+    expect(jsonEncode(fixture.accounts.accounts.single.toJson()), isNot(contains('connect.sid')));
+  });
+
+  test('the media session is usable while request-service login is still pending', () async {
+    final fixture = await _fixture();
+    final started = Completer<void>();
+    final finish = Completer<void>();
+    fixture.seerr.beforeLogin = () {
+      started.complete();
+      return finish.future;
+    };
+    await fixture.auth.setServer(_entryA);
+    final response = await fixture.auth.authenticateByName('fixture-user', 'fixture-password');
+    expect(response?.body?.id, 'fixture-user');
+    await started.future.timeout(const Duration(seconds: 3));
+    expect(fixture.container.read(seerrLinkProvider), 'connecting');
+    await fixture.auth.switchUser();
+    finish.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(fixture.container.read(userProvider), isNull);
+    expect(fixture.seerr.store.values, isEmpty);
+    expect(fixture.container.read(seerrLinkProvider), isNot('connected'));
+  });
+
+  test('an unverified cross-origin service never receives a silent password', () async {
+    final fixture = await _fixture();
+    fixture.configA = _config(_mediaA, 'https://other.invalid/requests');
+    await fixture.auth.setServer(_entryA);
+    final response = await fixture.auth.authenticateByName('fixture-user', 'fixture-password');
+    expect(response?.body?.id, 'fixture-user');
+    await fixture.expectSeerr('binding_unverified');
+    expect(fixture.requestsToSeerr.where((call) => call.method == 'POST'), isEmpty);
+  });
+
+  test('an advertised different Jellyfin cannot use same-origin fallback', () async {
+    final fixture = await _fixture();
+    fixture.seerr.advertisedJellyfin = _mediaB;
+    await fixture.auth.setServer(_entryA);
+    await fixture.auth.authenticateByName('fixture-user', 'fixture-password');
+    await fixture.expectSeerr('identity_mismatch');
+    expect(fixture.requestsToSeerr.where((call) => call.method == 'POST'), isEmpty);
+  });
+
+  test('manual unbound sources cannot silently collect the JMS password', () async {
+    final fixture = await _fixture();
+    fixture.seerr.advertisedJellyfin = _mediaA;
+    await fixture.auth.setServer(_entryA);
+    fixture.auth.setTempSeerrUrl('https://override.invalid/requests');
+    await fixture.auth.authenticateByName('fixture-user', 'fixture-password');
+    await Future<void>.delayed(Duration.zero);
+    expect(fixture.requestsToSeerr, isEmpty);
+    expect(fixture.container.read(userProvider)?.id, 'fixture-user');
+  });
+
+  test('JMS Quick Connect uses a separate verified challenge without forwarding the login secret', () async {
+    final fixture = await _fixture();
+    await fixture.auth.setServer(_entryA);
+    final login = await fixture.auth.authenticateUsingSecret('fixture-quick-connect');
+    expect(login.isSuccess, isTrue);
+    await fixture.expectSeerr('connected');
+    expect(fixture.requestsToSeerr.where((call) => call.url.path.endsWith('/quickconnect/initiate')), hasLength(1));
+    for (final call in fixture.requestsToSeerr) {
+      expect('${call.url} ${call.body} ${call.headers}', isNot(contains('fixture-quick-connect')));
+      expect(call.url.path, isNot(endsWith('/auth/jellyfin')));
+    }
+  });
+
+  test('an unavailable request service does not block media login', () async {
+    final fixture = await _fixture();
+    fixture.seerr.statusStatus = 503;
+    await fixture.auth.setServer(_entryA);
+    await fixture.auth.authenticateByName('fixture-user', 'fixture-password');
+    await fixture.expectSeerr('service_unavailable');
+    expect(fixture.container.read(userProvider)?.id, 'fixture-user');
+    expect(fixture.requestsToSeerr.where((call) => call.method == 'POST'), isEmpty);
+  });
+
+  test('stored identities are rechecked on sign-in, an expired cookie renews once', () async {
+    final fixture = await _fixture();
+    await fixture.auth.setServer(_entryA);
+    await fixture.auth.authenticateByName('fixture-user', 'fixture-password');
+    await fixture.expectSeerr('connected');
+    final saved = fixture.container.read(userProvider)!;
+    fixture.requestsToSeerr.clear();
+    await fixture.auth.restoreSeerrSession(saved);
+    expect(fixture.requestsToSeerr.single.url.path, endsWith('/auth/me'));
+    fixture.seerr.nextMeStatus = 401;
+    fixture.requestsToSeerr.clear();
+    await fixture.auth.restoreSeerrSession(saved, username: 'fixture-user', password: 'fixture-password');
+    expect(fixture.container.read(seerrLinkProvider), 'connected');
+    expect(fixture.requestsToSeerr.where((call) => call.method == 'POST'), hasLength(1));
   });
 
   test('a server switch during account settings save rejects the stale account',

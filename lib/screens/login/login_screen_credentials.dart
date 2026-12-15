@@ -462,13 +462,8 @@ class _LoginScreenCredentialsState
       return;
     }
 
-    final username = usernameController.text.trim();
-    final password = passwordController.text;
-    final navigation = context.mounted
-        ? loggedInGoToHome(context, ref, username: username, password: password)
-        : Future<void>.value();
     passwordController.clear();
-    await navigation;
+    await loggedInGoToHome(context, ref);
   }
 
   Future<void> loginUsingSecret(String secret) async {
@@ -478,6 +473,7 @@ class _LoginScreenCredentialsState
     final response = await FladderSnack.showResponse(
       ref.read(authProvider.notifier).authenticateUsingSecret(secret),
     );
+    if (!mounted) return;
     if (response.isSuccess && context.mounted) {
       loggedInGoToHome(context, ref);
     }
@@ -489,11 +485,7 @@ class _LoginScreenCredentialsState
   bool emptyFields() => usernameController.text.isEmpty;
 }
 
-Future<void> loggedInGoToHome(BuildContext context, WidgetRef ref,
-    {String? username, String? password, PageRouteInfo? redirect}) async {
-  unawaited(ref
-      .read(authProvider.notifier)
-      .beginSeerrSession(username: username, password: password));
+Future<void> loggedInGoToHome(BuildContext context, WidgetRef ref, {PageRouteInfo? redirect}) async {
   ref.read(lockScreenActiveProvider.notifier).update((state) => false);
   if (context.mounted) {
     final router = context.router;
@@ -517,6 +509,8 @@ Future<void> _handleLogin(
     context,
   );
 
+  if (!context.mounted || ref.read(userProvider)?.credentials != user.credentials) return;
+  unawaited(ref.read(authProvider.notifier).restoreSeerrSession(user));
   await loggedInGoToHome(context, ref, redirect: redirect);
 }
 
