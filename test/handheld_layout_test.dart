@@ -6,6 +6,7 @@ import 'package:fladder/util/poster_defaults.dart';
 import 'package:fladder/widgets/shared/back_intent_dpad.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
@@ -15,6 +16,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('resizing a desktop window keeps continuous width ranges and honors an explicit TV layout', (tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
+        ],
+        child: MaterialApp(
+          home: AdaptiveLayoutBuilder(child: (context) => const SizedBox(key: Key('viewport'))),
+        ),
+      ),
+    );
+    BuildContext viewport() => tester.element(find.byKey(const Key('viewport')));
+    for (final (pixels, scale, expected) in [
+      (2560.0, 1.0, ViewSize.desktop),
+      (2560.0, 1.25, ViewSize.desktop),
+      (2560.0, 1.5, ViewSize.tablet),
+      (3840.0, 1.0, ViewSize.desktop),
+      (3840.0, 2.0, ViewSize.desktop),
+      (1199.0, 2.0, ViewSize.phone),
+      (1200.0, 2.0, ViewSize.tablet),
+    ]) {
+      tester.view.devicePixelRatio = scale;
+      tester.view.physicalSize = Size(pixels, 1392);
+      await tester.pump();
+      expect(AdaptiveLayout.layoutOf(viewport()), expected, reason: 'width $pixels at scale $scale');
+    }
+    ProviderScope.containerOf(viewport(), listen: false)
+        .read(homeSettingsProvider.notifier)
+        .setViewSize({ViewSize.television});
+    await tester.pump();
+    expect(AdaptiveLayout.layoutOf(viewport()), ViewSize.television);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.linux}));
+
   testWidgets('Linux controller navigation keeps desktop layout until handheld is selected', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;

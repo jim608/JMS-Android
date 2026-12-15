@@ -147,12 +147,6 @@ class AdaptiveLayoutBuilder extends ConsumerStatefulWidget {
 }
 
 class _AdaptiveLayoutBuilderState extends ConsumerState<AdaptiveLayoutBuilder> {
-  List<LayoutPoints> layoutPoints = [
-    LayoutPoints(start: 0, end: 599, type: ViewSize.phone),
-    LayoutPoints(start: 600, end: 1919, type: ViewSize.tablet),
-    LayoutPoints(start: 1920, end: 2560, type: ViewSize.desktop),
-    LayoutPoints(start: 2561, end: double.infinity, type: ViewSize.television),
-  ];
   late ViewSize viewSize = ViewSize.tablet;
   late LayoutMode layoutMode = LayoutMode.single;
   late TargetPlatform currentPlatform = defaultTargetPlatform;
@@ -193,13 +187,14 @@ class _AdaptiveLayoutBuilderState extends ConsumerState<AdaptiveLayoutBuilder> {
   }
 
   void calculateLayout() {
-    ViewSize? newType;
-    for (var element in layoutPoints) {
-      if (MediaQuery.of(context).size.width > element.start && MediaQuery.of(context).size.width < element.end) {
-        newType = element.type;
-      }
-    }
-    viewSize = newType ?? ViewSize.tablet;
+    // Fractional logical widths are common with display scaling. A large desktop
+    // or browser window should keep pointer navigation. HTPC is selected in build.
+    viewSize = switch (MediaQuery.sizeOf(context).width) {
+      < 600 => ViewSize.phone,
+      < 1920 => ViewSize.tablet,
+      >= 2561 when !isDesktop && !kIsWeb => ViewSize.television,
+      _ => ViewSize.desktop,
+    };
   }
 
   void calculateSize() {
