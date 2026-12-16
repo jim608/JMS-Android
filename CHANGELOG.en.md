@@ -1,3 +1,16 @@
+# JMS 0.12.1-jms.76
+
+## Added
+
+- Choose “Play on another device” on a movie or episode page to start or resume playback on a device signed in to your account. Use your phone to pause, resume or seek. JMS asks before replacing a video already playing there.
+- Start a SyncPlay room from Home or a movie or episode page. Pick a room from the list or enter its six-digit code to join.
+- Hosts can switch titles or play the next episode together. The room panel shows how far ahead or behind you are, and JMS corrects drift during playback.
+
+## Update notes
+
+- Update both devices to their latest JMS prereleases. On the receiving device, enable “Allow this account to control this device” in Remote Control and keep JMS in the foreground.
+- SyncPlay requires access to the room and the video on the same Jellyfin server. Remote control pauses while you are in a room.
+
 # JMS 0.12.1-jms.75
 
 ## Changed

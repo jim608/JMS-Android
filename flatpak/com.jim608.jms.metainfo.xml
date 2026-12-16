@@ -25,6 +25,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.76" date="2026-12-16" type="development">
+      <description>
+        <p>Start a movie or episode on another device and control playback from your phone.</p>
+        <p>Join a SyncPlay room from a list or by code. Hosts can switch titles or play the next episode together.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.75" date="2026-12-16" type="development">
       <description>
         <p>This maintenance release is for Android phones only. The Linux beta remains at 0.12.1-jms.74.</p>

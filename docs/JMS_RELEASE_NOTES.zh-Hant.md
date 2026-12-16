@@ -1,27 +1,27 @@
-# JMS 0.12.1-jms.75
+# JMS 0.12.1-jms.76
 
 ## 繁體中文 / Traditional Chinese
 
-### 調整
+### 新增
 
-- 在 Android 手機上啟動 JMS 或退出影片播放時，畫面會先短暫回到直向，再依照系統的自動旋轉設定顯示。
-- 播放影片時，播放器仍會沿用你選擇的螢幕方向。
-- 手機直向首頁的主圖改為置中顯示。沒有片名圖時，長片名會依可用寬度換行、調整字級。
-- 從本版開始檢查更新時，若跳過幾版，可在「更新說明」依版本查看期間的變更。
+- 在電影或單集詳情選擇「在其他裝置播放」，即可指定同帳號的裝置開始播放或續播，再用手機暫停、繼續或跳轉。若對方正在播放影片，會先請你確認是否換片。
+- 在首頁「一起看」選片建房，或從電影、單集詳情直接建房。加入時可從清單挑選房間，也可輸入六位房號。
+- 房主可在播放中換片或切到下一集。房間面板會顯示本機相對於房間的播放時間差，播放時會自動校正偏差。
 
 ### 更新注意事項
 
-- 這次預發行版僅適用於 Android 手機。
+- 請將兩端的 JMS 都更新到各自最新的預發行版。在接收端開啟「遠端遙控」中的「接受此帳號的遙控」，並讓 JMS 留在前景。
+- 同步觀影需要同一台 Jellyfin 伺服器的房間及影片播放權限。使用「一起看」時，遠端遙控會暫停。
 
 ## English
 
-### Changed
+### Added
 
-- On Android phones, JMS briefly returns to portrait when you open the app or exit video playback. It then follows your system’s auto-rotate setting.
-- During playback, the player still uses your preferred screen orientations.
-- The portrait home banner now centers its artwork. Long titles wrap and resize to fit when no title logo is available.
-- Starting with this build, expand the release notes when checking for updates to see changes for each version you skipped.
+- Choose “Play on another device” on a movie or episode page to start or resume playback on a device signed in to your account. Use your phone to pause, resume or seek. JMS asks before replacing a video already playing there.
+- Start a SyncPlay room from Home or a movie or episode page. Pick a room from the list or enter its six-digit code to join.
+- Hosts can switch titles or play the next episode together. The room panel shows how far ahead or behind you are, and JMS corrects drift during playback.
 
 ### Update notes
 
-- This prerelease is for Android phones only.
+- Update both devices to their latest JMS prereleases. On the receiving device, enable “Allow this account to control this device” in Remote Control and keep JMS in the foreground.
+- SyncPlay requires access to the room and the video on the same Jellyfin server. Remote control pauses while you are in a room.
