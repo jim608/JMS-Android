@@ -17,6 +17,97 @@ def event():
                 category='flutter_framework')
 
 
+def detailed(kind='runtime_error', category='unhandled_async', **fields):
+    data = dict(event(), schemaVersion=2, device='tv', page='player',
+                action='seek', event=kind, category=category)
+    if kind == 'runtime_error':
+        data.update(errorCode='timeout')
+    data.update(fields)
+    return data
+
+
+class DetailedEventTests(unittest.TestCase):
+    def test_activity_sample_requires_fps_and_is_distinct_from_slow_frames(self):
+        frames = dict(frameCount=60, slowFrameCount=0, worstFrameMs=17, totalDurationMs=1000)
+        sample = detailed('performance', 'frame_sample', metrics=frames)
+        with self.assertRaises(ValueError):
+            receiver.validate_event(sample)
+        frames['fps'] = 60
+        self.assertEqual(receiver.validate_event(sample), sample)
+        with self.assertRaises(ValueError):
+            receiver.validate_event(dict(sample, category='slow_frames'))
+        with self.assertRaises(ValueError):
+            receiver.validate_event(dict(event(), event='performance', category='frame_sample', metrics=frames))
+
+    def test_supported_categories(self):
+        examples = [
+            detailed(), detailed(category='flutter_framework', errorCode='assertion'),
+            detailed('performance', 'slow_frames', metrics=dict(frameCount=600, slowFrameCount=25,
+                     worstFrameMs=67.5, totalDurationMs=10000, fps=60)),
+            detailed('performance', 'transition', metrics=dict(durationMs=60000)),
+            detailed('syncplay', 'sync_drift', metrics=dict(offsetMs=-600000)),
+            detailed('syncplay', 'sync_reconnect', metrics=dict(result='attempt')),
+            detailed('syncplay', 'sync_error', metrics=dict(result='failure')),
+            detailed('playback', 'dropped_frames', metrics=dict(
+                method='transcode', decoder='hardware', subtitle='ass', droppedFrames=1000000)),
+            detailed('playback', 'buffering', metrics=dict(
+                method='direct', decoder='unknown', subtitle='off', bufferMs=0)),
+            detailed('playback', 'playback_error', metrics=dict(
+                method='remux', decoder='software', subtitle='other')),
+        ]
+        for value in examples:
+            with self.subTest(value=value):
+                self.assertEqual(receiver.validate_event(value), value)
+                for key in ('device', 'page', 'action', 'metrics' if 'metrics' in value else 'errorCode'):
+                    without = value.copy()
+                    del without[key]
+                    with self.assertRaises(ValueError):
+                        receiver.validate_event(without)
+                with self.assertRaises(ValueError):
+                    receiver.validate_event(dict(value, schemaVersion=1))
+
+    def test_rejects_unlisted_fields_and_wrong_types(self):
+        for key in ('page', 'errorCode', 'action', 'device', 'account', 'event', 'platform',
+                    'category', 'stack', 'url', 'metrics', 'room', 'exception', 'title'):
+            for value in (None, 'synthetic-private.invalid', [], True):
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    receiver.validate_event(detailed(**{key: value}))
+        with self.assertRaises(ValueError):
+            receiver.validate_event(dict(event(), schemaVersion=2))
+        with self.assertRaises(ValueError):
+            receiver.validate_event(dict(event(), page='player'))
+        with self.assertRaises(ValueError):
+            receiver.validate_event(dict(event(), category='playback_error'))
+        with self.assertRaises(ValueError):
+            receiver.validate_event(detailed('performance', 'transition', errorCode='type', metrics={'durationMs': 0}))
+        with self.assertRaises(ValueError):
+            receiver.validate_event(detailed('playback', 'sync_error', metrics={'result': 'success'}))
+
+    def test_metrics_boundaries(self):
+        playback = dict(method='direct', decoder='software', subtitle='srt')
+        frames = dict(frameCount=10, slowFrameCount=2, worstFrameMs=60, totalDurationMs=120)
+        self.assertTrue(receiver.validate_event(detailed('performance', 'slow_frames', metrics=frames)))
+        for kind, category, metrics, invalid in [
+            ('playback', 'buffering', playback, [
+                ('method', 'raw'), ('decoder', 'synthetic name'), ('subtitle', 'English'),
+                ('bufferMs', -1), ('bufferMs', 600001), ('bufferMs', None),
+                ('droppedFrames', True), ('droppedFrames', 1000001), ('codec', 'unknown')]),
+            ('playback', 'dropped_frames', playback, [('droppedFrames', 0), ('droppedFrames', 1.5)]),
+            ('performance', 'slow_frames', frames, [
+                ('fps', 0), ('fps', 241), ('fps', True), ('worstFrameMs', 10 ** 500),
+                ('durationMs', 3), ('totalDurationMs', float('inf'))]),
+            ('performance', 'transition', {}, [('durationMs', 60001), ('durationMs', False), ('durationMs', -1)]),
+            ('syncplay', 'sync_drift', {}, [('offsetMs', -600001), ('offsetMs', 600001), ('offsetMs', 50.0)]),
+            ('syncplay', 'sync_reconnect', {}, [('result', 'private'), ('result', ['attempt'])]),
+            ('syncplay', 'sync_error', dict(result='failure'), [('room', '123456')]),
+        ]:
+            for key, value in invalid:
+                with self.subTest(category=category, key=key), self.assertRaises(ValueError):
+                    receiver.validate_event(detailed(kind, category, metrics=dict(metrics, **{key: value})))
+        with self.assertRaises(ValueError):
+            receiver.validate_event(detailed('playback', 'dropped_frames', metrics=playback))
+
+
 class ReceiverTests(unittest.TestCase):
     def test_only_bounded_known_fields(self):
         self.assertEqual(receiver.validate_event(event()), event())
@@ -36,13 +127,13 @@ class ReceiverTests(unittest.TestCase):
     def test_http_receives_without_credentials_and_has_no_read_api(self):
         with tempfile.TemporaryDirectory() as directory:
             store = receiver.EventStore(Path(directory) / 'events.db')
-            server = receiver.Receiver(('127.0.0.1', 0), store, limit=3)
+            server = receiver.Receiver(('127.0.0.1', 0), store, limit=6)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
                 def request(method, path, value=None, headers=None):
                     connection = http.client.HTTPConnection(*server.server_address, timeout=3)
-                    body = json.dumps(value) if value is not None else None
+                    body = value if isinstance(value, bytes) else json.dumps(value) if value is not None else None
                     connection.request(method, path, body, headers or {'Content-Type': 'application/json'})
                     response = connection.getresponse()
                     status = response.status
@@ -50,13 +141,18 @@ class ReceiverTests(unittest.TestCase):
                     connection.close()
                     return status
                 self.assertEqual(request('GET', '/healthz'), 204)
+                self.assertEqual(request('GET', '/dashboard'), 404)
                 self.assertEqual(request('POST', receiver.API_PATH, event()), 202)
+                self.assertEqual(request('POST', receiver.API_PATH, detailed()), 202)
+                duplicate = b'{"page":"synthetic-secret",' + json.dumps(detailed()).encode()[1:]
+                self.assertEqual(request('POST', receiver.API_PATH, duplicate), 400)
+                self.assertEqual(request('POST', receiver.API_PATH, b'[' * 1200 + b']' * 1200), 400)
                 self.assertEqual(request('POST', receiver.API_PATH, dict(event(), token='synthetic-secret')), 400)
                 self.assertEqual(request('POST', receiver.API_PATH, event(), {'Content-Type': 'text/plain'}), 415)
                 self.assertEqual(request('POST', receiver.API_PATH, event()), 429)
                 self.assertEqual(request('GET', receiver.API_PATH), 404)
-                self.assertEqual(store.connection.execute('SELECT COUNT(*) FROM events').fetchone()[0], 1)
-                self.assertNotIn('synthetic-secret', store.connection.execute('SELECT payload FROM events').fetchone()[0])
+                rows = store.connection.execute('SELECT payload FROM events ORDER BY id').fetchall()
+                self.assertEqual([json.loads(row[0]) for row in rows], [event(), detailed()])
             finally:
                 server.shutdown()
                 server.server_close()

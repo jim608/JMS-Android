@@ -14,10 +14,13 @@ import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/diagnostics_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/services/playback_diagnostics.dart';
+import 'package:jms/services/playback_health.dart';
+import 'package:jms/util/diagnostic_event.dart';
 import 'package:jms/util/subtitle_selection_failure.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 
@@ -323,6 +326,12 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       return false;
     }
     _currentPlaybackAttempt = attempt;
+    final session = DiagnosticSession.start(ref.read(diagnosticSinkProvider));
+    session?.mark(DiagnosticAction.load);
+    void reportFailure([DiagnosticAction action = DiagnosticAction.load]) {
+      session?.record(DiagnosticEvent.playback(PlaybackIssue.playbackError,
+          method: playbackMethod(model), action: action));
+    }
     _currentAttemptRequestedStart = false;
     // Renderer binding is deferred during initial setup/restore. An explicit
     // user/room stop revokes this request even while that renderer is pending.
@@ -365,6 +374,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
         final restored = await _restoreConfiguredPlayer(isCurrent: current);
         if (!stillCurrent()) return false;
         if (!restored) {
+          reportFailure();
           diagnostics.record(attempt, stage,
               event: PlaybackEvent.failed,
               errorClass: _initializationErrorClass,
@@ -377,6 +387,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       rendererEpoch = _rendererEpoch;
       _acceptedRendererEpoch = rendererEpoch;
       if (!state.hasPlayer) {
+        reportFailure();
         diagnostics.record(attempt, stage,
             event: PlaybackEvent.failed,
             errorClass: _initializationErrorClass,
@@ -475,6 +486,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
               token: initialSubtitleToken!, failure: failure);
           initialSubtitleRecorded = true;
           // A failed optional text track does not make the video unplayable.
+          reportFailure(DiagnosticAction.subtitle);
           diagnostics.record(attempt, stage,
               detail: 'subtitle_selection_unavailable');
         }
@@ -498,6 +510,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
         return stillCurrent();
       }
 
+      reportFailure();
       diagnostics.record(attempt, PlaybackStage.streamSelection,
           event: PlaybackEvent.failed, detail: 'missing_media');
       mediaState.update((state) => state.copyWith(errorPlaying: true));
@@ -508,6 +521,11 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
             cancelled: true, detail: 'request_invalidated');
         return false;
       }
+      reportFailure(switch (step) {
+        'subtitle_track_setup' => DiagnosticAction.subtitle,
+        'audio_track_setup' => DiagnosticAction.audio,
+        _ => DiagnosticAction.load,
+      });
       diagnostics.record(attempt, stage,
           event: PlaybackEvent.failed,
           errorClass: error.runtimeType.toString(),

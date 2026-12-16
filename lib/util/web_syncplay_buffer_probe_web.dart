@@ -5,6 +5,18 @@ import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
 import 'package:jms/util/syncplay_buffer_probe.dart';
 import 'package:jms/util/web_syncplay_buffer.dart';
 
+int? readWebDroppedFrames(Object? platform) {
+  try {
+    if (platform is! mpv.WebPlayer) return null;
+    final player = platform as dynamic;
+    if (player.disposed as bool) return null;
+    final element = player.element as web.HTMLVideoElement;
+    return element.getVideoPlaybackQuality().droppedVideoFrames;
+  } catch (_) {
+    return null;
+  }
+}
+
 SyncPlayBufferSample? readWebSyncPlayBufferSample(Object? platform, {DateTime Function()? now}) {
   try {
     if (platform is! mpv.WebPlayer) return null;

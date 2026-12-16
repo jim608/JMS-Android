@@ -131,6 +131,7 @@ class LibMDK extends BasePlayer {
   @override
   Future<void> open(BuildContext context) async => Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute(
+          settings: const RouteSettings(name: 'JmsPlayback'),
           builder: (context) => const video_screen.VideoPlayer(),
         ),
       );

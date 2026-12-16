@@ -15,22 +15,26 @@ class SettingsDiagnosticsInformation extends ConsumerWidget {
       children: [
         SwitchListTile(
           title: Text(labels.jmsDiagnosticsTitle),
-          subtitle: Text(settings.configured
-              ? labels.jmsDiagnosticsHint
-              : labels.jmsDiagnosticsUnconfigured),
+          subtitle: Text(
+            settings.configured
+                ? labels.jmsDiagnosticsHint
+                : labels.jmsDiagnosticsUnconfigured,
+          ),
           value: settings.enabled,
           onChanged: !settings.configured && !settings.enabled
               ? null
               : (value) async {
                   if (value) {
-                    final scope = settings.activeServerScope;
+                    final generation = settings.generation;
                     final receiver = settings.endpointValue;
                     final accepted = await showDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
+                        scrollable: true,
                         title: Text(labels.jmsDiagnosticsTitle),
                         content: Text(
-                            '${labels.jmsDiagnosticsConsent}\n\n$receiver'),
+                          '${labels.jmsDiagnosticsConsent}\n\n$receiver',
+                        ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(context, false),
@@ -44,22 +48,38 @@ class SettingsDiagnosticsInformation extends ConsumerWidget {
                       ),
                     );
                     if (accepted != true ||
-                        settings.activeServerScope != scope ||
+                        settings.generation != generation ||
                         settings.endpointValue != receiver) {
                       return;
                     }
                   }
                   final saved = await settings.setEnabled(value);
                   if (!saved && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(labels.jmsDiagnosticsSaveError)));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(labels.jmsDiagnosticsSaveError)),
+                    );
                   }
                 },
         ),
+        if (settings.enabled)
+          ListTile(
+            title: Text(labels.jmsExtendedDiagnostics),
+            subtitle: Text(
+              settings.extendedEnabled
+                  ? labels.jmsExtendedDiagnosticsOn
+                  : labels.jmsExtendedDiagnosticsHint,
+            ),
+            trailing: Icon(
+              settings.extendedEnabled
+                  ? Icons.check_circle_outline
+                  : Icons.chevron_right,
+            ),
+            onTap: () => _toggleExtended(context, settings),
+          ),
         ListTile(
-          leading: Icon(settings.serverProvided
-              ? Icons.dns_outlined
-              : Icons.cloud_outlined),
+          leading: Icon(
+            settings.serverProvided ? Icons.dns_outlined : Icons.cloud_outlined,
+          ),
           title: Text(labels.jmsDiagnosticsEndpoint),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,8 +97,53 @@ class SettingsDiagnosticsInformation extends ConsumerWidget {
     );
   }
 
+  Future<void> _toggleExtended(
+    BuildContext context,
+    DiagnosticsSettings settings,
+  ) async {
+    final labels = context.localized;
+    final generation = settings.generation;
+    final extended = !settings.extendedEnabled;
+    if (extended) {
+      final receiver = settings.endpointValue;
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          scrollable: true,
+          title: Text(labels.jmsExtendedDiagnostics),
+          content: Text('${labels.jmsExtendedDiagnosticsConsent}\n\n$receiver'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(labels.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(labels.jmsDiagnosticsEnable),
+            ),
+          ],
+        ),
+      );
+      if (!context.mounted ||
+          accepted != true ||
+          settings.generation != generation ||
+          !settings.enabled ||
+          settings.endpointValue != receiver) {
+        return;
+      }
+    }
+    final saved = await settings.setEnabled(true, extended: extended);
+    if (!saved && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(labels.jmsDiagnosticsSaveError)));
+    }
+  }
+
   Future<void> _editEndpoint(
-      BuildContext context, DiagnosticsSettings settings) async {
+    BuildContext context,
+    DiagnosticsSettings settings,
+  ) async {
     final labels = context.localized;
     final scope = settings.activeServerScope;
     final receiver = settings.endpointValue;
@@ -94,7 +159,8 @@ class SettingsDiagnosticsInformation extends ConsumerWidget {
     final saved = await settings.setEndpoint(value);
     if (!saved && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(labels.jmsDiagnosticsInvalidEndpoint)));
+        SnackBar(content: Text(labels.jmsDiagnosticsInvalidEndpoint)),
+      );
     }
   }
 }
@@ -122,8 +188,12 @@ class _EndpointDialogState extends State<_EndpointDialog> {
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return AlertDialog(
       scrollable: true,
-      insetPadding: keyboardOpen ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8) : null,
-      actionsPadding: keyboardOpen ? const EdgeInsets.fromLTRB(16, 0, 16, 8) : null,
+      insetPadding: keyboardOpen
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
+          : null,
+      actionsPadding: keyboardOpen
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 8)
+          : null,
       title: Text(labels.jmsDiagnosticsEndpoint),
       content: TextField(
         controller: controller,

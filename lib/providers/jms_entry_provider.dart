@@ -153,10 +153,10 @@ final jmsEntrySettingsProvider = Provider<JmsEntrySettings>((ref) {
   final settings = JmsEntrySettings(ref.read(sharedPreferencesProvider));
   void activate(AccountModel? account) {
     final binding = account == null ? null : settings.forAccount(account);
-    if (kIsWeb && binding == null) return;
-    unawaited(ref
-        .read(diagnosticsProvider)
-        .activateServer(account == null ? null : entryDiagnosticsScope(account), binding?.config.diagnosticsEndpoint));
+    final diagnostics = ref.read(diagnosticsProvider);
+    // Web uses its deployed endpoint and the same account-scoped consent.
+    final receiver = kIsWeb ? diagnostics.configuredEndpoint : binding?.config.diagnosticsEndpoint;
+    unawaited(diagnostics.activateServer(account == null ? null : entryDiagnosticsScope(account), receiver));
   }
 
   ref.listen<AccountModel?>(userProvider, (previous, next) {

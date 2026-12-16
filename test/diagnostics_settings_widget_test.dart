@@ -77,6 +77,43 @@ void main() {
     });
   }
 
+  testWidgets('extended reports need a second consent and support downgrade', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = DiagnosticsSettings(preferences: await SharedPreferences.getInstance(),
+      version: '0.11.1-jms.28', buildId: 'JMS-0.11.1-jms.28-123456abcdef', platform:'android');
+    await settings.activateServer('one','https://diagnostics.example.org/api/jms/diagnostics/v1');
+    await showSettings(tester,settings);
+    expect(find.text('Extended diagnostics'),findsNothing);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agree and enable'));
+    await tester.pumpAndSettle();
+    expect(settings.extendedEnabled,isFalse);
+    await tester.tap(find.text('Extended diagnostics'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('device category'),findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(settings.extendedEnabled,isFalse);
+    await tester.tap(find.text('Extended diagnostics'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agree and enable'));
+    await tester.pumpAndSettle();
+    expect(settings.extendedEnabled,isTrue);
+    await tester.tap(find.text('Extended diagnostics'));
+    await tester.pumpAndSettle();
+    expect(settings.enabled,isTrue);
+    expect(settings.extendedEnabled,isFalse);
+    await tester.tap(find.text('Extended diagnostics'));
+    await tester.pumpAndSettle();
+    await settings.activateServer('two','https://diagnostics.example.org/api/jms/diagnostics/v1');
+    await tester.tap(find.text('Agree and enable'));
+    await tester.pumpAndSettle();
+    expect(settings.enabled,isFalse);
+    expect(settings.extendedEnabled,isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
       'enabling requires explicit consent; cancelling and switching off persist safely',
       (tester) async {

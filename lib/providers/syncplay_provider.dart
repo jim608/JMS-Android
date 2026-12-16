@@ -13,6 +13,10 @@ import 'package:jms/profiles/default_profile.dart';
 import 'package:jms/models/playback/offline_playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
 import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/diagnostics_provider.dart';
+import 'package:jms/services/playback_health.dart';
+import 'package:jms/services/syncplay/syncplay_health.dart';
+import 'package:jms/util/diagnostic_event.dart';
 import 'package:jms/providers/connectivity_provider.dart' as connectivity;
 import 'package:jms/providers/jellyfin_session_socket_provider.dart';
 import 'package:jms/providers/user_provider.dart';
@@ -88,6 +92,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   ProviderSubscription<connectivity.ConnectionState>? _connectivitySubscription;
   AppLifecycleListener? _lifecycle;
   SyncPlayRecovery? _recovery;
+  SyncPlayHealth? _health;
   SyncPlayTransport? _transport;
   SyncPlayController? _controller;
   SyncPlayPlayerAdapter? _player;
@@ -348,7 +353,10 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
             !_controller!.leaveRequested)) {
       _localLeaveIntent = false;
     }
-    if (_transport != null) return _transport!.connected;
+    if (_transport != null) {
+      _health?.mark(DiagnosticAction.join);
+      return _transport!.connected;
+    }
     final account = ref.read(userProvider);
     if (account == null ||
         account.credentials.token.isEmpty ||
@@ -356,6 +364,10 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
       return false;
     }
     final generation = ++_generation;
+    final diagnostics = DiagnosticSession.start(ref.read(diagnosticSinkProvider));
+    if (diagnostics != null) {
+      _health = SyncPlayHealth(diagnostics)..mark(DiagnosticAction.join);
+    }
     bool current() =>
         !_disposed &&
         generation == _generation &&
@@ -480,7 +492,13 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         },
         onChanged: () {
           if (current()) {
-            state = _view(room: controller.state, busy: state.busy);
+            final room = controller.state;
+            _health?.recovery(
+              active: _recovery?.active == true,
+              exhausted: _recovery?.exhausted == true,
+              joined: room.isJoined && room.connected,
+            );
+            state = _view(room: room, busy: state.busy);
           }
         },
       );
@@ -497,6 +515,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
       );
       _stateSubscription = controller.states.listen((room) {
         if (current()) {
+          if (!_localLeaveIntent) _health?.observe(room);
           if (_localLeaveIntent &&
               !controller.leaveRequested &&
               room.status == SyncPlayStatus.idle) {
@@ -559,6 +578,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         await constructedTransport.close();
       }
       if (current()) {
+        _health?.error();
         _detach();
         state = const SyncPlayViewState(
             failure: SyncPlayFailure(SyncPlayFailureCode.disconnected));
@@ -630,6 +650,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
       await operation();
     } catch (_) {
       if (!_disposed && operationId == _uiOperation) {
+        _health?.error();
         state = _view(
             room: state.room,
             failure: const SyncPlayFailure(SyncPlayFailureCode.server));
@@ -733,6 +754,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
     final generation = _generation;
     var applied = false;
     await _run(() async {
+      _health?.mark(DiagnosticAction.load);
       final confirmation = Completer<bool>();
       bool current() => !_disposed && generation == _generation &&
           identical(_controller, controller) && isRoomHost &&
@@ -772,6 +794,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   /// lifetime and must never keep the dialog or local player waiting.
   Future<void> leaveRoom() async {
     if (_disposed) return;
+    _health?.mark(DiagnosticAction.leave);
     _releaseLocalSync();
     final controller = _controller;
     if (controller == null) {
@@ -790,8 +813,10 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         await controller.leaveRoom();
         if (_disposed || !identical(controller, _controller)) return;
         _backgroundLeaveResult = controller.state;
+        if (_backgroundLeaveResult?.failure != null) _health?.error();
       } catch (_) {
         if (!_disposed && identical(controller, _controller)) {
+          _health?.error();
           _backgroundLeaveResult = const SyncPlayControllerState(
             status: SyncPlayStatus.unknown,
             failure: SyncPlayFailure(SyncPlayFailureCode.server),
@@ -853,12 +878,22 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         if (controller.initialQueueUncertain) return;
         if (!(_homeMode || supported) || !canJoin) return;
         _recovery?.manualRetry();
-        await transport.reconnect();
-        await controller.reconnect();
+        _health?.recovery(active: true, exhausted: false, joined: false);
+        try {
+          await transport.reconnect();
+          await controller.reconnect();
+        } finally {
+          if (!_disposed && identical(controller, _controller) && !_localLeaveIntent) {
+            final room = controller.state;
+            final joined = room.isJoined && room.connected;
+            _health?.recovery(active: false, exhausted: !joined, joined: joined);
+          }
+        }
       });
 
   @override
   Future<void> pause() async {
+    _health?.mark(DiagnosticAction.pause);
     final intent = _creatorPlaybackIntent;
     if (intent != null && intent.operation == _uiOperation) {
       intent.paused = true;
@@ -869,6 +904,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
 
   @override
   Future<void> play() async {
+    _health?.mark(DiagnosticAction.play);
     final intent = _creatorPlaybackIntent;
     if (intent != null && intent.operation == _uiOperation) {
       intent.paused = false;
@@ -879,6 +915,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
 
   @override
   Future<void> seek(Duration position) async {
+    _health?.mark(DiagnosticAction.seek);
     await _controller?.requestSeek(position, userInitiated: true);
   }
 
@@ -888,6 +925,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   }
 
   void _detach() {
+    _health = null;
     _hostGroupId = null;
     _localLeaveIntent = false;
     _recovery?.dispose();

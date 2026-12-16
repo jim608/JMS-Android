@@ -23,6 +23,8 @@ import 'package:jms/models/settings/subtitle_settings_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/settings/subtitle_settings_provider.dart';
 import 'package:jms/services/playback_diagnostics.dart';
+import 'package:jms/services/playback_health.dart';
+import 'package:jms/util/diagnostic_event.dart';
 import 'package:jms/screens/video_player/video_player.dart' as video_screen;
 import 'package:jms/util/subtitle_position_calculator.dart';
 import 'package:jms/util/mpv_subtitle_route.dart';
@@ -1209,6 +1211,7 @@ class LibMPV extends BasePlayer {
   Future<void> open(BuildContext context) async =>
       Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute(
+          settings: const RouteSettings(name: 'JmsPlayback'),
           builder: (context) => const video_screen.VideoPlayer(),
         ),
       );
@@ -1825,6 +1828,36 @@ class LibMPV extends BasePlayer {
     } catch (_) {
       return '';
     }
+  }
+
+  DiagnosticSubtitle get diagnosticSubtitle {
+    final route = _subtitleRoute.value;
+    if (route.sid == 'no') return DiagnosticSubtitle.off;
+    if (!_subtitleTextReady) return DiagnosticSubtitle.unknown;
+    return subtitleKind(route.codec.isEmpty ? _currentSubtitleCodec : route.codec);
+  }
+
+  /// The full local debug overlay also accesses text and rendering settings.
+  /// Keep those properties entirely outside the anonymous reporting path.
+  Future<FrameCounters?> readFrameCounters() async {
+    final player = _player;
+    if (player == null) return null;
+    if (kIsWeb) {
+      final drops = readWebDroppedFrames(player.platform);
+      return (decoderDrops: null, outputDrops: drops, decoder: DiagnosticDecoder.unknown);
+    }
+    final generation = _mediaLoadGeneration;
+    final values = await Future.wait([
+      _readProperty(player, 'hwdec-current'),
+      _readProperty(player, 'decoder-frame-drop-count'),
+      _readProperty(player, 'frame-drop-count'),
+    ]);
+    if (_player != player || generation != _mediaLoadGeneration) return null;
+    return (
+      decoder: activeDecoder(values[0]),
+      decoderDrops: int.tryParse(values[1]),
+      outputDrops: int.tryParse(values[2]),
+    );
   }
 
   @override

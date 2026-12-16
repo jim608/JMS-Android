@@ -18,9 +18,23 @@ import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/services/playback_diagnostics.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/providers/diagnostics_provider.dart';
+import 'package:jms/util/diagnostic_event.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 import 'package:jms/wrappers/players/base_player.dart';
 import 'package:jms/wrappers/players/player_states.dart';
+
+class _AnonymousSink implements DiagnosticSink {
+  @override
+  bool get extendedEnabled => true;
+  @override
+  int generation = 1;
+  final events = <DiagnosticEvent>[];
+  @override
+  void record(DiagnosticEvent event) => events.add(event);
+  @override
+  void markAction(DiagnosticAction action) {}
+}
 
 class _Player extends Fake implements BasePlayer {
   _Player(this.ready);
@@ -43,6 +57,10 @@ class _Item extends Fake implements ItemBaseModel {
 
 class _Playback extends Fake implements PlaybackModel {
   _Playback({this.hasMedia = true, this.resumeError});
+  @override
+  bool get isServerTranscoded => true;
+  @override
+  void dispose() {}
   @override
   bool get serverManagedQueue => false;
   final bool hasMedia;
@@ -132,6 +150,29 @@ void main() {
             openError: openError,
             available: available))));
   }
+
+  test('a real failed open reports typed fields only to its original scope', () async {
+    container.dispose();
+    final sink = _AnonymousSink();
+    container = ProviderContainer(overrides: [
+      diagnosticSinkProvider.overrideWithValue(sink),
+    ]);
+    final error = StateError('private player input');
+    final player = notifier(openError: error);
+    addTearDown(player.dispose);
+    await expectLater(player.loadPlaybackItem(_Playback(), Duration.zero),
+        throwsA(same(error)));
+    final event = sink.events.single;
+    expect(event.category, 'playback_error');
+    expect(event.action, DiagnosticAction.load);
+    expect(event.metrics, {
+      'method': 'transcode', 'decoder': 'unknown', 'subtitle': 'unknown',
+    });
+    final stale = player.loadPlaybackItem(_Playback(), Duration.zero);
+    sink.generation++;
+    await expectLater(stale, throwsA(same(error)));
+    expect(sink.events, hasLength(1));
+  });
 
   test(
       'init failure survives sequencing future and is available at exact toast false branch',

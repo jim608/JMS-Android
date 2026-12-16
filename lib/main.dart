@@ -11,6 +11,7 @@ import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/util/locale_resolver.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:jms/localization_delegates.dart';
+import 'package:jms/providers/android_diagnostics_bridge.dart';
 import 'package:jms/providers/arguments_provider.dart';
 import 'package:jms/providers/crash_log_provider.dart';
 import 'package:jms/providers/diagnostics_provider.dart';
@@ -23,6 +24,7 @@ import 'package:jms/routes/auto_router.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/application_info.dart';
 import 'package:jms/util/deep_link_helper.dart';
+import 'package:jms/util/diagnostic_navigation.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/popup_back_gesture.dart';
 import 'package:jms/util/themes_data.dart';
@@ -40,6 +42,7 @@ void main(List<String> args) async {
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
+        diagnosticSinkProvider.overrideWith((ref) => ref.watch(diagnosticsProvider.notifier)),
         sharedPreferencesProvider
             .overrideWith((ref) => bootstrap.sharedPreferences),
         applicationInfoProvider
@@ -62,7 +65,10 @@ class Main extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(diagnosticsProvider);
-    if (!kIsWeb) ref.watch(jmsEntrySettingsProvider);
+    ref.watch(jmsEntrySettingsProvider);
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      ref.watch(androidDiagnosticsBridgeProvider);
+    }
     if (!kIsWeb) ref.watch(updateProvider.select((value) => value.ready));
     return PlatformAppWrapper(
       builder: (context, autoRouter) {
@@ -145,6 +151,7 @@ class _JmsApp extends ConsumerWidget {
           routerConfig: autoRouter.config(
             deepLinkBuilder: (deepLink) => deepLinkBuilder(deepLink.uri),
             navigatorObservers: () => [
+              DiagnosticNavigationObserver(ref.read(diagnosticsProvider)),
               PopupBackGestureObserver(),
               ControllerFocusObserver(
                   enabled: () =>

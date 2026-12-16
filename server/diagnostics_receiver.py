@@ -11,23 +11,96 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 API_PATH = '/api/jms/diagnostics/v1'
 PLATFORMS = {'android', 'windows', 'linux', 'web', 'ios', 'macos'}
-CATEGORIES = {'runtime_error': {'flutter_framework', 'unhandled_async'},
-              'performance': {'slow_frames'}}
+LEGACY = {'runtime_error': {'flutter_framework', 'unhandled_async'},
+          'performance': {'slow_frames'}}
+CATEGORIES = {**LEGACY, 'performance': {'slow_frames', 'frame_sample', 'transition'},
+              'playback': {'buffering', 'dropped_frames', 'playback_error'},
+              'syncplay': {'sync_drift', 'sync_reconnect', 'sync_error'}}
+CONTEXT = {
+    'device': {'phone', 'tablet', 'tv', 'desktop', 'handheld', 'web', 'unknown'},
+    'page': {'home', 'library', 'search', 'details', 'player', 'settings', 'syncplay', 'remote', 'login', 'other'},
+    'action': {'none', 'navigate', 'back', 'play', 'pause', 'seek', 'subtitle', 'audio',
+               'join', 'leave', 'reconnect', 'correct', 'load', 'remote'},
+}
+ERROR_CODES = {'timeout', 'network', 'format', 'state', 'argument', 'range', 'type',
+               'platform', 'assertion', 'other'}
+PLAYBACK = {
+    'method': {'direct', 'remux', 'transcode', 'unknown'},
+    'decoder': {'hardware', 'software', 'unknown'},
+    'subtitle': {'off', 'ass', 'srt', 'other', 'unknown'},
+}
 MAX_BODY = 4096
 
 
+def _choice(value, options):
+    if not isinstance(value, str) or value not in options:
+        raise ValueError('category')
+
+
+def _integer(value, minimum, maximum):
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise ValueError('metrics')
+
+
+def _validate_metrics(category, metrics, schema):
+    if not isinstance(metrics, dict):
+        raise ValueError('metrics')
+    if category in {'slow_frames', 'frame_sample'}:
+        fields = {'frameCount', 'slowFrameCount', 'worstFrameMs', 'totalDurationMs'}
+        if category == 'frame_sample' or (schema == 2 and 'fps' in metrics):
+            _integer(metrics.get('fps'), 1, 240)
+            fields.add('fps')
+        if fields != metrics.keys():
+            raise ValueError('metrics')
+        _integer(metrics['frameCount'], 1, 100000)
+        _integer(metrics['slowFrameCount'], 0 if category == 'frame_sample' else 1, metrics['frameCount'])
+        for name in ('worstFrameMs', 'totalDurationMs'):
+            duration = metrics[name]
+            if type(duration) not in (int, float) or not 0 <= duration <= 600000 or not math.isfinite(duration):
+                raise ValueError('metrics')
+    elif category in CATEGORIES['playback']:
+        if not PLAYBACK.keys() <= metrics.keys() <= PLAYBACK.keys() | {'bufferMs', 'droppedFrames'}:
+            raise ValueError('metrics')
+        for name, options in PLAYBACK.items():
+            _choice(metrics[name], options)
+        if 'bufferMs' in metrics:
+            _integer(metrics['bufferMs'], 0, 600000)
+        if category == 'dropped_frames' or 'droppedFrames' in metrics:
+            _integer(metrics.get('droppedFrames'), int(category == 'dropped_frames'), 1000000)
+    elif category == 'transition' and metrics.keys() == {'durationMs'}:
+        _integer(metrics['durationMs'], 0, 60000)
+    elif category == 'sync_drift' and metrics.keys() == {'offsetMs'}:
+        _integer(metrics['offsetMs'], -600000, 600000)
+    elif category in {'sync_reconnect', 'sync_error'} and metrics.keys() == {'result'}:
+        _choice(metrics['result'], {'attempt', 'success', 'failure'})
+    else:
+        raise ValueError('metrics')
+
+
 def validate_event(value):
-    allowed = {'schemaVersion', 'event', 'platform', 'version', 'buildId',
-               'sourceCommit', 'category', 'metrics'}
+    if not isinstance(value, dict) or type(value.get('schemaVersion')) is not int:
+        raise ValueError('schema')
+    schema = value['schemaVersion']
+    if schema not in (1, 2):
+        raise ValueError('schema')
     required = {'schemaVersion', 'event', 'platform', 'version', 'buildId', 'category'}
-    if not isinstance(value, dict) or not required <= value.keys() or value.keys() - allowed:
+    if schema == 2:
+        required.update(CONTEXT)
+        if value.get('event') == 'runtime_error':
+            required.add('errorCode')
+    if value.get('event') != 'runtime_error':
+        required.add('metrics')
+    if not required <= value.keys() <= required | {'sourceCommit'}:
         raise ValueError('schema')
-    if type(value['schemaVersion']) is not int or value['schemaVersion'] != 1:
-        raise ValueError('schema')
-    if value['event'] not in CATEGORIES or value['platform'] not in PLATFORMS:
-        raise ValueError('category')
-    if value['category'] not in CATEGORIES[value['event']]:
-        raise ValueError('category')
+    categories = LEGACY if schema == 1 else CATEGORIES
+    _choice(value['event'], categories)
+    _choice(value['platform'], PLATFORMS)
+    _choice(value['category'], categories[value['event']])
+    if schema == 2:
+        for name, options in CONTEXT.items():
+            _choice(value[name], options)
+        if value['event'] == 'runtime_error':
+            _choice(value['errorCode'], ERROR_CODES)
     if not isinstance(value['version'], str) or not re.fullmatch(r'\d+\.\d+\.\d+-jms\.\d+', value['version']):
         raise ValueError('version')
     if not isinstance(value['buildId'], str) or not re.fullmatch(
@@ -36,24 +109,21 @@ def validate_event(value):
     if 'sourceCommit' in value and (not isinstance(value['sourceCommit'], str) or
                                  not re.fullmatch('[a-f0-9]{40}', value['sourceCommit'])):
         raise ValueError('source')
-    if value['event'] == 'runtime_error':
-        if 'metrics' in value:
-            raise ValueError('metrics')
-    else:
-        metrics = value.get('metrics')
-        if not isinstance(metrics, dict) or set(metrics) != {
-                'frameCount', 'slowFrameCount', 'worstFrameMs', 'totalDurationMs'}:
-            raise ValueError('metrics')
-        for name in ('frameCount', 'slowFrameCount'):
-            if type(metrics[name]) is not int or not 0 <= metrics[name] <= 100000:
-                raise ValueError('metrics')
-        if not 1 <= metrics['slowFrameCount'] <= metrics['frameCount']:
-            raise ValueError('metrics')
-        for name in ('worstFrameMs', 'totalDurationMs'):
-            if type(metrics[name]) not in (int, float) or not math.isfinite(metrics[name]) or not 0 <= metrics[name] <= 600000:
-                raise ValueError('metrics')
+    if 'metrics' in value:
+        _validate_metrics(value['category'], value['metrics'], schema)
     # Copy only the validated object; headers, remote addresses and logs are not stored.
     return json.loads(json.dumps(value, allow_nan=False))
+
+
+def _unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError('duplicate field')
+    return result
+
+
+def parse_event(raw):
+    return validate_event(json.loads(raw, object_pairs_hook=_unique_fields))
 
 
 class EventStore:
@@ -161,8 +231,8 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(length)
             if len(raw) != length:
                 raise ValueError('incomplete')
-            event = validate_event(json.loads(raw))
-        except (ValueError, TypeError, KeyError, UnicodeError, TimeoutError):
+            event = parse_event(raw)
+        except (ValueError, TypeError, KeyError, UnicodeError, TimeoutError, RecursionError):
             self.reply(400)
             return
         try:

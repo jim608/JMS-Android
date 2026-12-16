@@ -25,6 +25,7 @@ import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/audio_lyrics_provider.dart';
+import 'package:jms/providers/diagnostics_provider.dart';
 import 'package:jms/providers/live_tv_provider.dart';
 import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
@@ -38,6 +39,8 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/providers/window_title_provider.dart';
 import 'package:jms/services/playback_diagnostics.dart';
+import 'package:jms/services/playback_health.dart';
+import 'package:jms/util/diagnostic_event.dart';
 import 'package:jms/services/remote_control/remote_control_models.dart';
 import 'package:jms/services/syncplay/syncplay_player_commands.dart';
 import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
@@ -72,6 +75,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   BasePlayer? _player;
   BasePlayer? _initializingDiagnosticPlayer;
   PlaybackAttemptRef? _diagnosticAttempt;
+  PlaybackHealth? _health;
 
   void attachPlaybackAttempt(PlaybackAttemptRef attempt) {
     _diagnosticAttempt = attempt;
@@ -281,6 +285,7 @@ class MediaControlsWrapper extends BaseAudioHandler
     _resourceOwningPlaybackModel = null;
     _setupGeneration++;
     _videoLoadGeneration++;
+    _health = null;
     final player = _player;
     _player = null;
     try {
@@ -306,6 +311,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   Future<void> setup(BasePlayer newPlayer) async {
     final generation = ++_setupGeneration;
     _videoLoadGeneration++;
+    _health = null;
     final oldPlayer = _player;
     _player = null;
     _initializationFailure = '';
@@ -378,7 +384,10 @@ class MediaControlsWrapper extends BaseAudioHandler
         ref.listen(subtitleSettingsProvider, (_, next) {
       _player?.applySubtitleSettings(next);
     });
-    _playbackModelSubscription = ref.listen(playBackModel, (_, _) {
+    _playbackModelSubscription = ref.listen(playBackModel, (previous, next) {
+      if (_health != null && !_samePlaybackOccurrence(previous, next)) {
+        _health = null;
+      }
       _subscribePlayerState();
     });
   }
@@ -406,7 +415,9 @@ class MediaControlsWrapper extends BaseAudioHandler
 
     _playerStateSubscription = player.stateStream.listen((state) {
       if (identical(_player, player) && !_stateController.isClosed) {
-        if (current()) _stateController.add(_ScopedPlayerState(state, current));
+        if (!current()) return;
+        _stateController.add(_ScopedPlayerState(state, current));
+        _health?.observe(state);
       }
     });
   }
@@ -422,6 +433,13 @@ class MediaControlsWrapper extends BaseAudioHandler
     final reportingScope = model.reportingScope;
     if (reportingScope != null && !reportingScope.isOwned) return;
     final generation = ++_videoLoadGeneration;
+    _health = null;
+    // Android Media3 reports via its native bridge, both on phones and TV.
+    final session = !kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android &&
+            player is NativePlayer
+        ? null
+        : DiagnosticSession.start(ref.read(diagnosticSinkProvider));
     _nativeRemoteOccurrence = null;
     bool current() =>
         generation == _videoLoadGeneration &&
@@ -475,6 +493,27 @@ class MediaControlsWrapper extends BaseAudioHandler
         return;
       }
       if (player is NativePlayer) _nativeRemoteOccurrence = model.currentPlaylistItemId;
+      if (session != null && session.active && !model.isAudioPlayback) {
+        late final PlaybackHealth health;
+        health = PlaybackHealth(
+          session: session,
+          method: playbackMethod(model),
+          isCurrent: () => identical(_health, health) &&
+              generation == _videoLoadGeneration && identical(player, _player) &&
+              (reportingScope?.isCurrent ?? true),
+          counters: player is LibMPV ? player.readFrameCounters : null,
+          subtitle: () {
+            if (player is LibMPV) return player.diagnosticSubtitle;
+            final streams = ref.read(playBackModel)?.mediaStreams;
+            final index = streams?.defaultSubStreamIndex;
+            if (index == null) return DiagnosticSubtitle.unknown;
+            if (index < 0) return DiagnosticSubtitle.off;
+            final track = streams?.subStreams.firstWhereOrNull((s) => s.index == index);
+            return subtitleKind(track?.codec ?? '');
+          },
+        );
+        _health = health;
+      }
       if (!model.serverManagedQueue && model.reportingScope?.isCurrent == true && model.item is EpisodeModel) {
         unawaited(ref.read(rewatchProvider.notifier).onOpened(model.item as EpisodeModel, model.playbackQueue));
       }
@@ -742,6 +781,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   /// and UI work. Ordinary local controls keep their existing entry points.
   Future<void> playRemotely({required bool Function() isCurrent}) async {
     final (player, current) = _remoteOperation(isCurrent);
+    _health?.mark(DiagnosticAction.remote);
     final sleepTimer = ref.read(sleepTimerProvider);
     sleepTimer.manualPlay();
     sleepTimer.refresh();
@@ -769,6 +809,7 @@ class MediaControlsWrapper extends BaseAudioHandler
 
   Future<void> pauseRemotely({required bool Function() isCurrent}) async {
     final (player, current) = _remoteOperation(isCurrent);
+    _health?.mark(DiagnosticAction.remote);
     if (!(nativePlayWhenReady ?? player.lastState.playing)) return;
     await player.pause();
     _requireRemoteCurrent(current);
@@ -790,6 +831,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   Future<void> seekRemotely(Duration position,
       {required bool Function() isCurrent}) async {
     final (player, current) = _remoteOperation(isCurrent);
+    _health?.mark(DiagnosticAction.remote);
     final duration = player.lastState.duration;
     if (position.isNegative ||
         duration <= Duration.zero ||
@@ -811,6 +853,7 @@ class MediaControlsWrapper extends BaseAudioHandler
 
   @override
   Future<void> pause() async {
+    _health?.mark(DiagnosticAction.pause);
     final commands = syncPlayCommands;
     if (commands?.active == true) return commands!.pause();
     return pauseFromSyncPlay();
@@ -844,6 +887,7 @@ class MediaControlsWrapper extends BaseAudioHandler
 
   @override
   Future<void> play({bool userInitiated = true}) async {
+    if (userInitiated) _health?.mark(DiagnosticAction.play);
     final commands = syncPlayCommands;
     if (commands?.active == true) return commands!.play();
     return _playLocally(userInitiated: userInitiated);
@@ -1062,6 +1106,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   Future<void> _performLocalStop(
       {required bool preserveSleepTimer, required bool reportProgress}) async {
     final stopGeneration = ++_videoLoadGeneration;
+    _health = null;
     if (!preserveSleepTimer) ref.read(sleepTimerProvider).endSession();
     final playbackModel = ref.read(playBackModel);
     final rendererStopped = _isStopped;
@@ -1163,6 +1208,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   }
 
   Future<void> playOrPause() async {
+    _health?.mark(lastState?.playing == true ? DiagnosticAction.pause : DiagnosticAction.play);
     final commands = syncPlayCommands;
     if (commands?.active == true) {
       return lastState?.playing == true ? commands!.pause() : commands!.play();
@@ -1203,12 +1249,16 @@ class MediaControlsWrapper extends BaseAudioHandler
     return Uri.file(path);
   }
 
-  Future<int> setAudioTrack(AudioStreamModel? model, PlaybackModel playbackModel) async =>
-      await _player?.setAudioTrack(model, playbackModel) ?? -1;
+  Future<int> setAudioTrack(AudioStreamModel? model, PlaybackModel playbackModel) async {
+    if (model != null) _health?.mark(DiagnosticAction.audio);
+    return await _player?.setAudioTrack(model, playbackModel) ?? -1;
+  }
 
   Future<int> setSubtitleTrack(
-          SubStreamModel? model, PlaybackModel playbackModel) async =>
-      await _player?.setSubtitleTrack(model, playbackModel) ?? -1;
+          SubStreamModel? model, PlaybackModel playbackModel) async {
+    if (model != null) _health?.mark(DiagnosticAction.subtitle);
+    return await _player?.setSubtitleTrack(model, playbackModel) ?? -1;
+  }
 
   void cancelPendingSubtitleSelection() => _player?.cancelPendingSubtitleSelection();
 
@@ -1232,6 +1282,7 @@ class MediaControlsWrapper extends BaseAudioHandler
 
   @override
   Future<void> seek(Duration position) async {
+    _health?.mark(DiagnosticAction.seek);
     ref
         .read(segmentSkipSessionProvider)
         .manualSeek(ref.read(mediaPlaybackProvider).position, position);

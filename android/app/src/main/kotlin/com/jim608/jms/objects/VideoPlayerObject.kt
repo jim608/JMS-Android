@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.map
 import com.jim608.jms.VideoPlayerActivity
 import com.jim608.jms.fake.FakeHelperObjects
 import com.jim608.jms.messengers.VideoPlayerImplementation
+import com.jim608.jms.player.AndroidDiagnosticAction
+import com.jim608.jms.player.AndroidDiagnosticsChannel
 import com.jim608.jms.utility.InternalTrack
 
 object VideoPlayerObject {
@@ -63,6 +65,7 @@ object VideoPlayerObject {
     fun setSubtitleTrackIndex(value: Int, init: Boolean = false) {
         currentSubtitleTrackIndex.value = value
         if (!init) {
+            AndroidDiagnosticsChannel.active?.action(AndroidDiagnosticAction.subtitle)
             videoPlayerControls?.swapSubtitleTrack(value.toLong(), callback = {})
         }
     }
@@ -70,6 +73,7 @@ object VideoPlayerObject {
     fun setAudioTrackIndex(value: Int, init: Boolean = false) {
         currentAudioTrackIndex.value = value
         if (!init) {
+            AndroidDiagnosticsChannel.active?.action(AndroidDiagnosticAction.audio)
             videoPlayerControls?.swapAudioTrack(value.toLong(), callback = {})
         }
     }

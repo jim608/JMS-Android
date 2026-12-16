@@ -5,6 +5,8 @@ import 'dart:ui';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
@@ -14,14 +16,46 @@ import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/util/app_diagnostics.dart';
 import 'package:jms/util/application_info.dart';
 import 'package:jms/util/build_info.dart';
+import 'package:jms/util/diagnostic_event.dart';
+import 'package:jms/util/handheld_session.dart';
 import 'package:jms/util/jms_config.dart';
 import 'package:jms/util/jms_test_profile_policy.dart';
+
+// Only the running application wires the sink. Isolated players and tests
+// never bootstrap a network client or read preferences just to emit an event.
+final diagnosticSinkProvider = Provider<DiagnosticSink?>((ref) => null);
+
+DiagnosticDevice _device() {
+  if (kIsWeb) return DiagnosticDevice.web;
+  if (const bool.fromEnvironment('JMS_ANDROID_TV')) return DiagnosticDevice.tv;
+  switch (defaultTargetPlatform) {
+    case TargetPlatform.android:
+    case TargetPlatform.iOS:
+      final view = PlatformDispatcher.instance.implicitView;
+      if (view == null || view.physicalSize.isEmpty) {
+        return DiagnosticDevice.unknown;
+      }
+      return view.physicalSize.shortestSide / view.devicePixelRatio >= 600
+          ? DiagnosticDevice.tablet
+          : DiagnosticDevice.phone;
+    case TargetPlatform.linux:
+      return automaticSteamDeckGamingMode
+          ? DiagnosticDevice.handheld
+          : DiagnosticDevice.desktop;
+    case TargetPlatform.macOS:
+    case TargetPlatform.windows:
+      return DiagnosticDevice.desktop;
+    default:
+      return DiagnosticDevice.unknown;
+  }
+}
 
 final diagnosticsProvider = ChangeNotifierProvider<DiagnosticsSettings>((ref) {
   final info = ref.read(applicationInfoProvider);
   return DiagnosticsSettings(
     preferences: ref.read(sharedPreferencesProvider),
     version: info.version,
+    device: _device(),
     buildId: JmsBuildInfo.id,
     platform: kIsWeb
         ? 'web'
@@ -38,18 +72,19 @@ final diagnosticsProvider = ChangeNotifierProvider<DiagnosticsSettings>((ref) {
   );
 });
 
-class DiagnosticsSettings extends ChangeNotifier {
+class DiagnosticsSettings extends ChangeNotifier implements DiagnosticSink {
   DiagnosticsSettings({
     required this.preferences,
     required this.version,
     required this.buildId,
     required this.platform,
+    this.device = DiagnosticDevice.unknown,
     this.configuredEndpoint,
     this.webOrigin,
     this.clientFactory,
     bool disabledForTestProfile = false,
   }) : disabledForTestProfile =
-            JmsTestProfilePolicy.enabled || disabledForTestProfile {
+           JmsTestProfilePolicy.enabled || disabledForTestProfile {
     if (this.disabledForTestProfile) {
       _awaitingActivation = true;
       return;
@@ -57,7 +92,8 @@ class DiagnosticsSettings extends ChangeNotifier {
     // Native server/account state is loaded later. A legacy global consent must
     // not install hooks or send a report before that scope is known.
     _awaitingActivation = platform != 'web';
-    _enabled = !_awaitingActivation &&
+    _enabled =
+        !_awaitingActivation &&
         (preferences.getBool(consentKey) ?? false) &&
         _receiverMatchesConsent(allowLegacy: true);
     _start();
@@ -68,13 +104,15 @@ class DiagnosticsSettings extends ChangeNotifier {
   static const _activeScopeKey = 'jms.diagnostics.active-scope.v1';
   static const _migrationKey = 'jms.diagnostics.legacy-manual-migrated.v1';
   static const _legacyScope = 'legacy';
-  static const _buildEndpoint =
-      String.fromEnvironment('JMS_DIAGNOSTICS_ENDPOINT');
+  static const _buildEndpoint = String.fromEnvironment(
+    'JMS_DIAGNOSTICS_ENDPOINT',
+  );
   static const _sourceCommit = String.fromEnvironment('JMS_SOURCE_COMMIT');
   final SharedPreferences preferences;
   final String version;
   final String buildId;
   final String platform;
+  final DiagnosticDevice device;
   final String? configuredEndpoint;
   final Uri? webOrigin;
   final bool disabledForTestProfile;
@@ -87,6 +125,7 @@ class DiagnosticsSettings extends ChangeNotifier {
   int _generation = 0;
   String? _serverScope;
   String? _providedEndpoint;
+  final _budget = DiagnosticBudget();
   AppDiagnostics? _reporter;
   DiagnosticsHooks? _hooks;
 
@@ -102,7 +141,37 @@ class DiagnosticsSettings extends ChangeNotifier {
       ? 'jms.diagnostics.consent-receiver.v1'
       : '$_prefix.consent-receiver';
 
+  String get _extendedKey => 'jms.diagnostics.extended.v2.$_prefix';
   bool get enabled => _enabled;
+  @override
+  int get generation => _generation;
+  @override
+  bool get extendedEnabled =>
+      enabled && configured && _reporter?.extended == true;
+
+  @override
+  void record(DiagnosticEvent event) {
+    if (!extendedEnabled) return;
+    _reporter!.markAction(event.action);
+    unawaited(_reporter!.report(event));
+  }
+
+  @override
+  void markAction(DiagnosticAction action) {
+    if (extendedEnabled) _reporter!.markAction(action);
+  }
+
+  int _pageRevision = 0;
+  int get pageRevision => _pageRevision;
+  DiagnosticPage get activePage => _reporter?.page ?? DiagnosticPage.other;
+
+  void enterPage(DiagnosticPage page, DiagnosticAction action) {
+    if (!extendedEnabled) return;
+    _pageRevision++;
+    _hooks?.changePage(page);
+    markAction(action);
+  }
+
   String? get activeServerScope => _serverScope;
   bool get serverProvided =>
       !disabledForTestProfile &&
@@ -134,12 +203,16 @@ class DiagnosticsSettings extends ChangeNotifier {
   /// An unchanged persisted scope may resume its explicitly accepted receiver;
   /// changing scope or receiver revokes both the old and selected consent.
   Future<bool> activateServer(
-      String? serverScope, String? providedEndpoint) async {
+    String? serverScope,
+    String? providedEndpoint,
+  ) async {
     if (disabledForTestProfile) return false;
     final trimmed = serverScope?.trim();
     final scope = trimmed == null || trimmed.isEmpty ? null : trimmed;
-    final provided =
-        diagnosticEndpoint(providedEndpoint, webOrigin: webOrigin)?.toString();
+    final provided = diagnosticEndpoint(
+      providedEndpoint,
+      webOrigin: webOrigin,
+    )?.toString();
     final prefix = _scopePrefix(scope);
     final previousPrefix = _activated
         ? _prefix
@@ -152,8 +225,9 @@ class DiagnosticsSettings extends ChangeNotifier {
         provided == _providedEndpoint) {
       return true;
     }
-    final oldConsentKey =
-        previousPrefix == _legacyScope ? consentKey : '$previousPrefix.consent';
+    final oldConsentKey = previousPrefix == _legacyScope
+        ? consentKey
+        : '$previousPrefix.consent';
     final initialActivation = !_activated;
     final generation = ++_generation;
     _stopReporting();
@@ -191,6 +265,14 @@ class DiagnosticsSettings extends ChangeNotifier {
       if (!resume) {
         if (!await preferences.setBool(oldConsentKey, false)) return false;
         if (_disposed || generation != _generation) return false;
+        if (!await preferences.remove(
+          'jms.diagnostics.extended.v2.$previousPrefix',
+        )) {
+          return false;
+        }
+        if (_disposed || generation != _generation) return false;
+        if (!await preferences.remove(_extendedKey)) return false;
+        if (_disposed || generation != _generation) return false;
         if (!await preferences.setBool(targetConsentKey, false)) return false;
       }
       if (_disposed || generation != _generation) return false;
@@ -206,27 +288,55 @@ class DiagnosticsSettings extends ChangeNotifier {
     }
   }
 
-  Future<bool> setEnabled(bool value) async {
+  Future<bool> setEnabled(bool value, {bool extended = false}) async {
     if (disabledForTestProfile) return false;
     if (_disposed || (value && !configured)) return false;
     final generation = ++_generation;
     final consent = _consentKey;
+    final extendedKey = _extendedKey;
     final receiverKey = _consentReceiverKey;
     final receiver = endpoint?.toString();
     _stopReporting();
     notifyListeners();
     try {
+      // Disable persistently before changing scope-specific preferences. An
+      // interrupted settings save must never turn a basic grant into v2.
+      if (!await preferences.setBool(consent, false)) return false;
+      if (_disposed || generation != _generation) return false;
+      // New fields need their own affirmative consent. Never infer it from
+      // a v1 preference or from an earlier server/receiver.
+      if (!await preferences.remove(extendedKey)) return false;
+      if (_disposed || generation != _generation) return false;
       if (value && !await preferences.setString(receiverKey, receiver!)) {
         return false;
       }
       if (_disposed || generation != _generation) return false;
-      if (!await preferences.setBool(consent, value)) return false;
+      if (value && extended) {
+        if (!await preferences.setString(extendedKey, receiver!)) return false;
+        if (_disposed || generation != _generation) return false;
+      }
+      if (value && !await preferences.setBool(consent, true)) {
+        if (!_disposed && generation == _generation) {
+          await preferences.setBool(consent, false);
+        }
+        return false;
+      }
       if (_disposed || generation != _generation) return false;
     } catch (_) {
+      // SharedPreferences updates its memory cache before awaiting the store.
+      if (!_disposed && generation == _generation) {
+        try {
+          await preferences.setBool(consent, false);
+        } catch (_) {
+          // Reporting remains stopped even when persistence is unavailable.
+        }
+      }
       return false;
     }
     _enabled = value;
+    _reporter?.extended = value && extended;
     _reporter?.enabled = value;
+    if (value && extended) _reporter?.page = DiagnosticPage.settings;
     if (value) _hooks?.start();
     notifyListeners();
     return true;
@@ -249,6 +359,8 @@ class DiagnosticsSettings extends ChangeNotifier {
     notifyListeners();
     try {
       if (!await preferences.setBool(consent, false)) return false;
+      if (_disposed || generation != _generation) return false;
+      if (!await preferences.remove(_extendedKey)) return false;
       if (_disposed || generation != _generation) return false;
       if (!await preferences.setString(endpointPreference, normalized)) {
         return false;
@@ -273,14 +385,22 @@ class DiagnosticsSettings extends ChangeNotifier {
     if (disabledForTestProfile) return;
     _hooks?.stop();
     _reporter?.dispose();
-    _reporter = AppDiagnostics(
-      endpoint: endpoint,
-      platform: platform,
-      version: version,
-      buildId: buildId,
-      sourceCommit: _sourceCommit,
-      clientFactory: clientFactory,
-    )..enabled = enabled;
+    _reporter =
+        AppDiagnostics(
+            endpoint: endpoint,
+            platform: platform,
+            version: version,
+            buildId: buildId,
+            sourceCommit: _sourceCommit,
+            clientFactory: clientFactory,
+            budget: _budget,
+          )
+          ..device = device
+          ..extended =
+              enabled &&
+              endpoint != null &&
+              preferences.getString(_extendedKey) == endpoint.toString()
+          ..enabled = enabled;
     _hooks = DiagnosticsHooks(_reporter!);
     if (enabled && configured) _hooks!.start();
   }
@@ -295,17 +415,40 @@ class DiagnosticsSettings extends ChangeNotifier {
   }
 }
 
+DiagnosticError classifyDiagnosticError(Object error) => switch (error) {
+  TimeoutException() => DiagnosticError.timeout,
+  http.ClientException() => DiagnosticError.network,
+  FormatException() => DiagnosticError.format,
+  StateError() => DiagnosticError.state,
+  RangeError() => DiagnosticError.range,
+  ArgumentError() => DiagnosticError.argument,
+  TypeError() => DiagnosticError.type,
+  PlatformException() => DiagnosticError.platform,
+  AssertionError() => DiagnosticError.assertion,
+  _ => DiagnosticError.other,
+};
+
 /// Hooks augment the local crash recorder. They never consume its error details
 /// or change whether an unhandled platform error was handled.
 class DiagnosticsHooks with WidgetsBindingObserver {
   DiagnosticsHooks(this.reporter, {DateTime Function()? now})
-      : _now = now ?? DateTime.now {
+    : _now = now ?? DateTime.now {
     _flutterHandler = (details) {
-      unawaited(reporter.runtimeError(DiagnosticCategory.flutterFramework));
+      unawaited(
+        reporter.runtimeError(
+          DiagnosticCategory.flutterFramework,
+          error: classifyDiagnosticError(details.exception),
+        ),
+      );
       _previousFlutter?.call(details);
     };
     _platformHandler = (error, stack) {
-      unawaited(reporter.runtimeError(DiagnosticCategory.unhandledAsync));
+      unawaited(
+        reporter.runtimeError(
+          DiagnosticCategory.unhandledAsync,
+          error: classifyDiagnosticError(error),
+        ),
+      );
       return _previousPlatform?.call(error, stack) ?? false;
     };
   }
@@ -323,6 +466,16 @@ class DiagnosticsHooks with WidgetsBindingObserver {
   int _slowFrameCount = 0;
   int _worstFrameMs = 0;
   int _totalDurationMs = 0;
+  int? _lastVsync;
+  int _activeMicros = 0;
+  int _intervals = 0;
+
+  void changePage(DiagnosticPage page) {
+    if (reporter.page == page) return;
+    if (_started && _foreground && _frameCount > 0) _flush();
+    _resetFrames();
+    reporter.page = page;
+  }
 
   void start() {
     if (_started ||
@@ -331,7 +484,8 @@ class DiagnosticsHooks with WidgetsBindingObserver {
       return;
     }
     _started = true;
-    _foreground = WidgetsBinding.instance.lifecycleState == null ||
+    _foreground =
+        WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     _resetFrames();
     _previousFlutter = FlutterError.onError;
@@ -367,6 +521,19 @@ class DiagnosticsHooks with WidgetsBindingObserver {
     for (final timing in timings) {
       final duration = timing.totalSpan.inMilliseconds;
       if (duration < 0 || duration > 60000) continue;
+      // Only consecutive active frames contribute. A still screen does not
+      // mean low FPS, and totalSpan includes pipelined build/raster work.
+      if (reporter.extended) {
+        final vsync = timing.timestampInMicroseconds(FramePhase.vsyncStart);
+        final previous = _lastVsync;
+        _lastVsync = vsync;
+        if (previous != null &&
+            vsync > previous &&
+            vsync - previous <= 250000) {
+          _activeMicros += vsync - previous;
+          _intervals++;
+        }
+      }
       _windowStart ??= _now();
       _frameCount++;
       if (duration > 50) _slowFrameCount++;
@@ -375,21 +542,38 @@ class DiagnosticsHooks with WidgetsBindingObserver {
       if (_frameCount >= 600 ||
           _totalDurationMs >= 120000 ||
           _now().difference(_windowStart!) >= const Duration(seconds: 30)) {
-        if (_slowFrameCount > 0 &&
-            (_slowFrameCount / _frameCount >= 0.1 || _worstFrameMs >= 250)) {
-          unawaited(reporter.performance(
-            frameCount: _frameCount,
-            slowFrameCount: _slowFrameCount,
-            worstFrameMs: _worstFrameMs,
-            totalDurationMs: _totalDurationMs,
-          ));
-        }
+        _flush();
         _resetFrames();
       }
     }
   }
 
+  void _flush() {
+    final slow =
+        _worstFrameMs >= 250 ||
+        (_slowFrameCount > 0 && _slowFrameCount / _frameCount >= 0.1);
+    final fps = _intervals >= 12
+        ? (1000000 * _intervals / _activeMicros).round()
+        : null;
+    if (!slow && (!reporter.extended || fps == null || _frameCount < 60)) {
+      return;
+    }
+    unawaited(
+      reporter.performance(
+        frameCount: _frameCount,
+        slowFrameCount: _slowFrameCount,
+        worstFrameMs: _worstFrameMs,
+        totalDurationMs: _totalDurationMs,
+        fps: fps,
+        baseline: !slow,
+      ),
+    );
+  }
+
   void _resetFrames() {
+    _lastVsync = null;
+    _activeMicros = 0;
+    _intervals = 0;
     _windowStart = null;
     _frameCount = 0;
     _slowFrameCount = 0;

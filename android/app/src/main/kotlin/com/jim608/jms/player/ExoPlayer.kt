@@ -134,6 +134,8 @@ internal fun ExoPlayer(
             )
     }
 
+    val diagnostics = rememberPlaybackDiagnostics(exoPlayer)
+
     fun updatePlaybackState() {
         videoHost.setPlaybackState(
             PlaybackState(
@@ -147,6 +149,7 @@ internal fun ExoPlayer(
                 failed = exoPlayer.playbackState == Player.STATE_IDLE
             )
         )
+        diagnostics?.tick(exoPlayer)
     }
 
     LaunchedEffect(exoPlayer) {
