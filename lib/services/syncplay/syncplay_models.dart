@@ -308,6 +308,7 @@ class SyncPlayDiagnostics {
     this.clockSampleAge,
     this.playbackDrift,
     this.driftSampleAge,
+    this.driftBeforeCorrection = false,
     this.lastCorrection,
     this.correctionCount = 0,
   });
@@ -317,6 +318,10 @@ class SyncPlayDiagnostics {
   final Duration? clockSampleAge;
   final Duration? playbackDrift;
   final Duration? driftSampleAge;
+
+  /// A correction has completed since this measurement. Only a fresh sample
+  /// can establish the remaining offset, so never present it as current.
+  final bool driftBeforeCorrection;
   final Duration? lastCorrection;
   final int correctionCount;
 

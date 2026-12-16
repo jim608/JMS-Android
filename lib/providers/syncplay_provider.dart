@@ -111,6 +111,18 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   bool _preparingPlayback = false;
   bool _localLeaveIntent = false;
   _CreatorPlaybackIntent? _creatorPlaybackIntent;
+  String? _hostGroupId;
+
+  // Creating permission alone must never promote a guest. Only the session
+  // that actually created this group owns the host controls.
+  bool get isRoomHost => !_disposed && !_localLeaveIntent && canCreate &&
+      _hostGroupId != null && state.room.isJoined &&
+      state.room.group?.groupId == _hostGroupId;
+
+  bool get canChangeRoomItem => isRoomHost && !state.busy &&
+      state.room.canControl && state.room.queue?.current != null &&
+      _controller?.isLoading == false && _controller?.initialQueueUncertain == false &&
+      !_preparingPlayback && !state.recoveryActive;
   Future<void>? _leaveSettlement;
   SyncPlayControllerState? _backgroundLeaveResult;
 
@@ -145,7 +157,12 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         account.credentials.deviceId.isNotEmpty;
   }
 
-  int? beginHomeJoin(String code) {
+  int? beginHomeJoin(String code) => _beginHomeJoin(code);
+
+  int? beginListedHomeJoin(String code, String expectedGroupId) =>
+      _beginHomeJoin(code, expectedGroupId: expectedGroupId);
+
+  int? _beginHomeJoin(String code, {String? expectedGroupId}) {
     if (_disposed ||
         state.busy ||
         _preparingPlayback ||
@@ -158,7 +175,28 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
     _readyHomeJoin = null;
     _homeMode = true;
     _preparingPlayback = true;
-    unawaited(joinRoom(code));
+    unawaited(joinRoom(code, expectedGroupId: expectedGroupId));
+    return ticket;
+  }
+
+  // Create against the selected item without starting a second, solo player.
+  // The confirmed room queue drives the same authorized load as a home join.
+  int? beginHomeCreate(String itemId) {
+    if (_disposed || state.busy || _preparingPlayback || _localLeaveIntent ||
+        !canCreate || !canJoinFromHome || state.room.status != SyncPlayStatus.idle) {
+      return null;
+    }
+    try {
+      itemId = syncPlayId(itemId);
+    } on FormatException {
+      return null;
+    }
+    final ticket = ++_homeSerial;
+    _homeJoinAttempt = ticket;
+    _readyHomeJoin = null;
+    _homeMode = true;
+    _preparingPlayback = true;
+    unawaited(_createRoom(homeItemId: itemId));
     return ticket;
   }
 
@@ -324,9 +362,16 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         _sameLogin(account, ref.read(userProvider));
     final playbackHeaders =
         Map<String, String>.unmodifiable(account.credentials.header(ref));
-    final isolateControlSession = !kIsWeb &&
-        ref.read(applicationInfoProvider).platform == TargetPlatform.windows;
-    var controlHeaders = playbackHeaders;
+    final platform = ref.read(applicationInfoProvider).platform;
+    final isolateControlSession = !kIsWeb && platform == TargetPlatform.windows;
+    final useTokenClient = !kIsWeb && platform == TargetPlatform.android;
+    // Older servers route GroupJoined by the client saved in the login token.
+    // On Android keep the saved device ID but let REST use that same client as
+    // the socket, even if the application name changed after sign-in.
+    var controlHeaders = useTokenClient
+        ? Map<String, String>.unmodifiable(
+            account.credentials.header(ref, includeClient: false))
+        : playbackHeaders;
     var controlDeviceId = account.credentials.deviceId;
     if (isolateControlSession) {
       final random = Random.secure();
@@ -357,7 +402,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
                 isCurrent: current, headers: playbackHeaders)
             : null,
         socketHeaders: isolateControlSession ? controlHeaders : null,
-        traceRestHeaders: isolateControlSession ? controlHeaders : null,
+        traceRestHeaders: isolateControlSession || useTokenClient ? controlHeaders : null,
         isCurrent: current,
       );
       constructedTransport = transport;
@@ -596,11 +641,17 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
     }
   }
 
-  Future<void> createRoom() => _run(() async {
-        if (!canCreate || !supported) return;
+  Future<void> createRoom() => _createRoom();
+
+  Future<void> _createRoom({String? homeItemId}) => _run(() async {
+        if (!canCreate || !(homeItemId == null ? supported : canJoinFromHome) ||
+            state.room.status != SyncPlayStatus.idle || _localLeaveIntent) {
+          return;
+        }
         final operationId = _uiOperation;
-        final itemId = ref.read(playBackModel)?.item.id;
-        final initialPlayer = ref.read(videoPlayerProvider).lastState;
+        final itemId = homeItemId ?? ref.read(playBackModel)?.item.id;
+        final initialPlayer = homeItemId == null
+            ? ref.read(videoPlayerProvider).lastState : null;
         final position = initialPlayer?.position ?? Duration.zero;
         final startPaused = initialPlayer?.playing == false;
         final intent = _CreatorPlaybackIntent(operationId, startPaused);
@@ -610,7 +661,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         try {
           if (itemId == null || !await _ensureSession()) return;
           if (_localLeaveIntent || operationId != _uiOperation) return;
-          if (!intent.explicit) {
+          if (homeItemId == null && !intent.explicit) {
             // Until New, a local control may have changed the original player
             // before the room wrapper was bound. No room load has paused it yet.
             intent.paused =
@@ -628,30 +679,94 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
               !controller.state.isJoined) {
             return;
           }
+          _hostGroupId = controller.state.group!.groupId;
           await controller.synchronizeClock();
           if (_disposed ||
               _localLeaveIntent ||
               operationId != _uiOperation ||
-              generation != _generation) {
+              generation != _generation ||
+              !controller.state.isJoined ||
+              controller.state.group?.groupId != _hostGroupId) {
             return;
           }
           await controller.setQueue([itemId],
               position: position, startPaused: intent.paused);
         } finally {
+          if (homeItemId != null && operationId == _uiOperation &&
+              !_disposed && !state.room.isJoined) {
+            _preparingPlayback = false;
+          }
           if (identical(intent, _creatorPlaybackIntent)) {
             _creatorPlaybackIntent = null;
           }
         }
       });
 
-  Future<void> joinRoom(String code) => _run(() async {
+  Future<void> joinRoom(String code, {String? expectedGroupId}) => _run(() async {
         final operationId = _uiOperation;
         if (!canJoin || !(_homeMode || supported) || !await _ensureSession()) {
           return;
         }
         if (_localLeaveIntent || operationId != _uiOperation) return;
-        await _controller!.joinRoom(code);
+        if (state.room.status == SyncPlayStatus.idle) _hostGroupId = null;
+        await _controller!.joinRoom(code, expectedGroupId: expectedGroupId);
       });
+
+  /// Replace the server queue, never a participant's local player. Bind the
+  /// picker to the exact queue snapshot so stale selections cannot move a new
+  /// room, a different episode or a replacement login.
+  Future<bool> replaceRoomItem(String itemId, {required SyncPlayQueue expectedQueue}) async {
+    final controller = _controller;
+    if (!canChangeRoomItem || controller == null ||
+        !identical(controller.state.queue, expectedQueue) ||
+        state.room.membershipFreshness == SyncPlayMembershipFreshness.uncertain) {
+      return false;
+    }
+    try {
+      itemId = syncPlayId(itemId);
+    } on FormatException {
+      return false;
+    }
+    final oldEntry = expectedQueue.current!;
+    if (oldEntry.mediaId == itemId) return false;
+    final groupId = _hostGroupId;
+    final generation = _generation;
+    var applied = false;
+    await _run(() async {
+      final confirmation = Completer<bool>();
+      bool current() => !_disposed && generation == _generation &&
+          identical(_controller, controller) && isRoomHost &&
+          _hostGroupId == groupId;
+      void observe(SyncPlayControllerState next) {
+        if (confirmation.isCompleted) return;
+        if (!current() || !next.isJoined || !next.connected ||
+            next.group?.groupId != groupId) {
+          confirmation.complete(false);
+          return;
+        }
+        final entry = next.queue?.current;
+        if (entry != null && entry.playlistItemId != oldEntry.playlistItemId) {
+          confirmation.complete(entry.mediaId == itemId);
+        }
+      }
+      // A PlayQueue event may precede the HTTP response. A 204 alone does
+      // not prove the room actually switched. Never resend an ambiguous POST.
+      final subscription = controller.states.listen(observe, onDone: () {
+        if (!confirmation.isCompleted) confirmation.complete(false);
+      });
+      try {
+        if (!current() || !identical(controller.state.queue, expectedQueue)) return;
+        if (!await controller.setQueue([itemId], userInitiated: true)) return;
+        observe(controller.state);
+        applied = await confirmation.future.timeout(controller.operationTimeout,
+            onTimeout: () => false) && current() &&
+            controller.state.queue?.current?.mediaId == itemId;
+      } finally {
+        await subscription.cancel();
+      }
+    });
+    return applied;
+  }
 
   /// Return solo control immediately. Server settlement has its own bounded
   /// lifetime and must never keep the dialog or local player waiting.
@@ -698,6 +813,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   }
 
   void _releaseLocalSync() {
+    _hostGroupId = null;
     _localLeaveIntent = true;
     _backgroundLeaveResult = null;
     ++_uiOperation; // Revoke New/Join continuations even while they are busy.
@@ -772,6 +888,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   }
 
   void _detach() {
+    _hostGroupId = null;
     _localLeaveIntent = false;
     _recovery?.dispose();
     _recovery = null;

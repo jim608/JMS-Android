@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/syncplay_drift_status.dart';
+import 'package:jms/screens/video_player/components/syncplay_host_controls.dart';
+import 'package:jms/screens/video_player/components/syncplay_room_list.dart';
 import 'package:jms/services/syncplay/syncplay_models.dart';
 import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
 import 'package:jms/widgets/shared/controller_navigation.dart';
@@ -60,7 +63,11 @@ class SyncPlayButton extends ConsumerWidget {
 }
 
 class SyncPlayDialog extends ConsumerStatefulWidget {
-  const SyncPlayDialog({super.key, this.joinFromHome = false});
+  const SyncPlayDialog({super.key, this.joinFromHome = false, this.createItemId})
+      : assert(createItemId == null || joinFromHome);
+
+  /// A TV detail page can request an explicit confirmation for this title.
+  final String? createItemId;
 
   final bool joinFromHome;
 
@@ -76,6 +83,9 @@ class _SyncPlayDialogState extends ConsumerState<SyncPlayDialog> {
   bool _cancelJoinOnDispose = false;
   int? _homeTicket;
   String? _lastCode;
+  String? _lastGroupId;
+  bool _sessionChanged = false;
+  bool _choosing = false;
   late final SyncPlayNotifier _notifier;
 
   @override
@@ -92,18 +102,59 @@ class _SyncPlayDialogState extends ConsumerState<SyncPlayDialog> {
     if (mounted) setState(() => _opening = false);
   }
 
-  Future<void> _join(String code) async {
-    if (_closing || _startingJoin) return;
+  // A second tap can arrive before the waiting controls rebuild. Never
+  // cancel a live handoff just because an old button still exists this frame.
+  bool get _canStartFromHome {
+    if (!mounted || _closing || _opening || _startingJoin ||
+        _sessionChanged || _choosing || !_notifier.canJoinFromHome) {
+      return false;
+    }
+    final state = ref.read(syncPlayProvider);
+    return !state.busy && !state.preparingPlayback && !state.leavePending &&
+        state.room.status == SyncPlayStatus.idle;
+  }
+
+  Future<void> _join(String code, {String? groupId}) async {
+    if (!mounted || _closing) return;
     if (!widget.joinFromHome) return _notifier.joinRoom(code);
+    if (!_canStartFromHome) return;
+    return _startFromHome(() {
+      _lastCode = code;
+      _lastGroupId = groupId;
+      return groupId == null
+          ? _notifier.beginHomeJoin(code)
+          : _notifier.beginListedHomeJoin(code, groupId);
+    });
+  }
+
+  Future<void> _createFromHome() async {
+    if (!_canStartFromHome || !_notifier.canCreate) return;
+    _choosing = true;
+    try {
+      final itemId = widget.createItemId ?? await showSyncPlayMediaPicker(context);
+      if (!mounted || itemId == null || _closing || _sessionChanged ||
+          !_notifier.canCreate || ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      await _startFromHome(() {
+        _lastCode = null;
+        _lastGroupId = null;
+        return _notifier.beginHomeCreate(itemId);
+      });
+    } finally {
+      _choosing = false;
+    }
+  }
+
+  Future<void> _startFromHome(int? Function() start) async {
     setState(() => _startingJoin = true);
     try {
       final oldTicket = _homeTicket;
       if (oldTicket != null) {
         await _notifier.cancelHomeJoin(oldTicket);
-        if (!mounted || _closing) return;
+        if (!mounted || _closing || _sessionChanged) return;
       }
-      _lastCode = code;
-      setState(() => _homeTicket = _notifier.beginHomeJoin(code));
+      setState(() => _homeTicket = start());
     } finally {
       if (mounted) setState(() => _startingJoin = false);
     }
@@ -202,11 +253,24 @@ class _SyncPlayDialogState extends ConsumerState<SyncPlayDialog> {
     final state = ref.watch(syncPlayProvider);
     _cancelJoinOnDispose = _joining(state);
     final account = ref.watch(userProvider);
-    if (!widget.joinFromHome) {
+    if (widget.joinFromHome) {
+      _ready(state.readyHomeJoin);
+      ref.listen(userProvider, (previous, next) {
+        if (previous?.id == next?.id &&
+            previous?.credentials == next?.credentials) {
+          return;
+        }
+        _sessionChanged = true;
+        final route = ModalRoute.of(context);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && route != null && route.isActive) {
+            Navigator.of(context).removeRoute(route);
+          }
+        });
+      });
+    } else {
       ref.watch(playBackModel);
       ref.watch(videoPlayerProvider);
-    } else {
-      _ready(state.readyHomeJoin);
     }
     return SyncPlayKeyGuard(
       child: PopScope(
@@ -230,7 +294,14 @@ class _SyncPlayDialogState extends ConsumerState<SyncPlayDialog> {
                 account.credentials.token.isNotEmpty &&
                 account.credentials.deviceId.isNotEmpty,
             joinFromHome: widget.joinFromHome,
-            closing: _closing,
+            confirmSelectedVideo: widget.createItemId != null,
+            createFromHome: widget.joinFromHome ? _createFromHome : null,
+            roomList: widget.joinFromHome && widget.createItemId == null
+                ? SyncPlayRoomList(
+                    onJoin: (room) => _join(room.code, groupId: room.groupId))
+                : null,
+            hostControls: const SyncPlayHostControls(),
+            closing: _closing || _sessionChanged,
             transitioning: _startingJoin,
             createRoom: _notifier.createRoom,
             joinRoom: _join,
@@ -238,7 +309,7 @@ class _SyncPlayDialogState extends ConsumerState<SyncPlayDialog> {
             reconnect: _reconnect,
             refreshPermission: _refreshPermission,
             retry: widget.joinFromHome && _lastCode != null
-                ? () => _join(_lastCode!)
+                ? () => _join(_lastCode!, groupId: _lastGroupId)
                 : null,
             close: _close,
           ),
@@ -265,6 +336,10 @@ class SyncPlayRoomPanel extends StatefulWidget {
     this.permissionKnown = true,
     this.signedIn = true,
     this.joinFromHome = false,
+    this.confirmSelectedVideo = false,
+    this.createFromHome,
+    this.roomList,
+    this.hostControls,
     this.closing = false,
     this.transitioning = false,
     this.refreshPermission,
@@ -283,6 +358,10 @@ class SyncPlayRoomPanel extends StatefulWidget {
   final bool permissionKnown;
   final bool signedIn;
   final bool joinFromHome;
+  final bool confirmSelectedVideo;
+  final Future<void> Function()? createFromHome;
+  final Widget? roomList;
+  final Widget? hostControls;
   final bool closing;
   final bool transitioning;
   final Future<void> Function()? refreshPermission;
@@ -481,12 +560,15 @@ class _SyncPlayRoomPanelState extends State<SyncPlayRoomPanel> {
                 Text(s.members(room.group!.participants.length)),
                 const SizedBox(height: 12),
                 if (!uncertain) Text(s.roomConfirmation(room)),
+                if (!uncertain && !pending) SyncPlayDriftStatus(room: room),
                 const SizedBox(height: 8),
                 SyncPlayLocalBufferPanel(
                   room: room,
                   prebuffer: state.prebuffer,
                 ),
                 SyncPlayDiagnosticsPanel(diagnostics: room.diagnostics),
+                if (room.isJoined && !pending && widget.hostControls != null)
+                  widget.hostControls!,
                 const SizedBox(height: 12),
               ],
               if (failure != null &&
@@ -531,40 +613,56 @@ class _SyncPlayRoomPanelState extends State<SyncPlayRoomPanel> {
                     icon: const Icon(Icons.group_add_outlined),
                     label: Text(s.create),
                   ),
+                if (widget.joinFromHome &&
+                    widget.createFromHome != null &&
+                    available &&
+                    widget.canCreate)
+                  FilledButton.icon(
+                    key: const Key('syncplay-home-create'),
+                    autofocus: widget.confirmSelectedVideo,
+                    icon: const Icon(Icons.group_add_outlined),
+                    label: Text(widget.confirmSelectedVideo
+                        ? s.create
+                        : s.chooseVideo),
+                    onPressed: widget.createFromHome,
+                  ),
                 if (widget.signedIn && widget.permissionKnown && widget.canJoin && !widget.canCreate)
                   Text(s.joinOnly),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _code,
-                  enabled: available,
-                  autofocus: widget.joinFromHome,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(6),
-                  ],
-                  decoration: InputDecoration(
-                    labelText: s.roomCode,
-                    hintText: '123456',
-                    border: const OutlineInputBorder(),
+                if (!widget.confirmSelectedVideo) ...[
+                  if (available && widget.roomList != null) widget.roomList!,
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _code,
+                    enabled: available,
+                    autofocus: widget.joinFromHome && widget.roomList == null,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
+                    decoration: InputDecoration(
+                      labelText: s.roomCode,
+                      hintText: '123456',
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) {
+                      if (available && _code.text.length == 6) {
+                        _runAction(() => widget.joinRoom(_code.text));
+                      }
+                    },
                   ),
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) {
-                    if (available && _code.text.length == 6) {
-                      _runAction(() => widget.joinRoom(_code.text));
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: available && _code.text.length == 6
-                      ? () => _runAction(() => widget.joinRoom(_code.text))
-                      : null,
-                  child: Text(s.join),
-                ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: available && _code.text.length == 6
+                        ? () => _runAction(() => widget.joinRoom(_code.text))
+                        : null,
+                    child: Text(s.join),
+                  ),
+                ],
               ],
             ],
           ),
@@ -699,8 +797,8 @@ class SyncPlayStrings {
   String get retry => zh ? '重新加入並載入' : 'Rejoin and reload';
   String get retryPermission => zh ? '重新檢查權限' : 'Check permission again';
   String get explanation => zh
-      ? '朋友各自登入同一台 Jellyfin，輸入 6 位房間碼，一起同步播放、暫停與跳轉。'
-      : 'Sign in to the same Jellyfin with your own accounts. Use a six-digit room code to synchronize playback, pause and seeking.';
+      ? '朋友各自登入同一台 Jellyfin，選擇房間或輸入 6 位房間碼，即可同步播放、暫停與跳轉。'
+      : 'Sign in to the same Jellyfin with your own accounts. Choose a room or enter a six-digit code to synchronize playback, pause and seeking.';
   String get unsupported => zh
       ? '請先開啟線上影片。一起看目前支援內建播放器，不支援離線、音樂、直播或外部 Native 播放器。'
       : 'Open an online video first. Watch together supports the built-in player; offline, music, live TV and external Native players are not supported.';
@@ -815,6 +913,7 @@ class SyncPlayStrings {
   String get solo => zh ? '已切回單獨播放' : 'Playing solo';
   String get roomInformation => zh ? '房間資訊' : 'Room information';
   String get create => zh ? '以目前影片建立房間' : 'Create room with this video';
+  String get chooseVideo => zh ? '選片建立房間' : 'Choose a video to host';
   String get join => zh ? '加入房間' : 'Join room';
   String get joinOnly => zh
       ? '此帳號可加入房間，無法建立房間。'

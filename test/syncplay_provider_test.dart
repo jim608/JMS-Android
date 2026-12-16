@@ -34,6 +34,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _group = '11111111111111111111111111111111';
 const _media = '22222222222222222222222222222222';
 const _queueEntry = '33333333333333333333333333333333';
+const _otherMedia = '66666666666666666666666666666666';
+const _otherQueueEntry = '77777777777777777777777777777777';
 const _legacyTokenClient = 'JMS-legacy-token-client';
 typedef _SessionKey = ({String client, String deviceId});
 const _item = jellyfin.BaseItemDto(
@@ -250,6 +252,7 @@ class _Server {
               {'RequestReceptionTime': time, 'ResponseTransmissionTime': time},
               clockStatus);
         case 'SetNewQueue':
+          final requested = (body['PlayingQueue'] as List).single as String;
           if (legacyQueueStartsPlaying) {
             _resumePlaying = true;
             _waitingForInitialReady = true;
@@ -258,7 +261,7 @@ class _Server {
             'Reason': 'NewPlaylist',
             'LastUpdate': DateTime.now().toUtc().toIso8601String(),
             'Playlist': [
-              {'ItemId': _media, 'PlaylistItemId': _queueEntry}
+              {'ItemId': requested, 'PlaylistItemId': requested == _otherMedia ? _otherQueueEntry : _queueEntry}
             ],
             'PlayingItemIndex': 0,
             'StartPositionTicks': body['StartPositionTicks'],
@@ -270,11 +273,12 @@ class _Server {
           emit('PlayQueue', queue);
           await queueResponseGate?.future;
           await _reply(request, null, 204);
+        case _otherMedia:
         case _media:
           mediaUsers.add(request.uri.queryParameters['userId']);
           if (!itemStarted.isCompleted) itemStarted.complete();
           await itemGate?.future;
-          await _reply(request, _item.toJson(), itemStatus);
+          await _reply(request, {..._item.toJson(), 'Id': endpoint}, itemStatus);
         case 'PlaybackInfo':
           await _reply(request, {
             'PlaySessionId': 'synthetic-play-session',
@@ -584,6 +588,21 @@ void main() {
     return scope;
   }
 
+  test('Android receives legacy 204 room confirmation after an app rename', () async {
+    final server = _Server()..legacyNewNoContent = true;
+    final scope = await creatorScope(server, platform: TargetPlatform.android);
+    await scope.notifier.createRoom();
+    await _until(() => scope.video.loaded.isNotEmpty, 'Android room queue');
+    expect(scope.state.room.isJoined, isTrue);
+    expect(scope.notifier.isRoomHost, isTrue);
+    expect(server.requests.where((r) => r == 'New'), hasLength(1));
+    final rest = server.identities.singleWhere((r) => r.endpoint == 'New');
+    final socket = server.identities.singleWhere((r) => r.endpoint == 'socket');
+    expect(rest.session, socket.session);
+    expect(rest.deviceId, 'synthetic-device-a');
+    expect(server.identities.firstWhere((r) => r.endpoint == 'PlaybackInfo').client, 'JMS-test');
+  });
+
   for (final pending in [false, true]) {
     test('Android preserves Pause ${pending ? "during" : "before"} room creation', () async {
       final server = _Server()..legacyQueueStartsPlaying = true;
@@ -784,6 +803,67 @@ void main() {
     expect(scope.notifier.consumeHomeJoin(ticket!), isTrue);
     expect(scope.notifier.consumeHomeJoin(ticket), isFalse);
     expect(scope.state.readyHomeJoin, isNull);
+    await scope.notifier.stop();
+  });
+
+  test('home creates without a solo player and only the creator replaces a confirmed queue', () async {
+    final server = _Server()..legacyNewNoContent = true;
+    final scope = await homeScope(server);
+    expect(scope.notifier.beginHomeCreate('invalid'), isNull);
+    expect(scope.container.read(videoPlayerProvider.exists), isFalse);
+    final ticket = scope.notifier.beginHomeCreate(_media);
+    expect(ticket, isNotNull);
+    expect(scope.notifier.beginHomeCreate(_otherMedia), isNull);
+    await _until(() => scope.state.readyHomeJoin == ticket && !scope.state.busy,
+        'confirmed creator queue');
+    expect(scope.notifier.consumeHomeJoin(ticket!), isTrue);
+    expect(scope.notifier.isRoomHost, isTrue);
+    await _until(() => scope.notifier.canChangeRoomItem, 'host ready');
+    final first = scope.state.room.queue!;
+    expect(server.requests.where((r) => r == 'New'), hasLength(1));
+    expect(server.requests, isNot(contains('Join')));
+    expect(scope.video.prepares, 1);
+    final changing = scope.notifier.replaceRoomItem(_otherMedia, expectedQueue: first);
+    expect(await scope.notifier.replaceRoomItem(_otherMedia, expectedQueue: first), isFalse);
+    expect(await changing, isTrue);
+    await _until(() => scope.video.loaded.length == 2 && scope.notifier.canChangeRoomItem,
+        'queue switched');
+    expect(scope.state.room.queue!.current!.mediaId, _otherMedia);
+    expect(scope.state.room.queue!.position, Duration.zero);
+    expect(scope.video.prepares, 1);
+    expect(await scope.notifier.replaceRoomItem(_media, expectedQueue: first), isFalse);
+    expect(server.requests.where((r) => r == 'SetNewQueue'), hasLength(2));
+    expect(scope.notifier.consumeHomeJoin(ticket), isFalse);
+    await scope.notifier.leaveRoom();
+    expect(scope.notifier.isRoomHost, isFalse);
+    expect(await scope.notifier.replaceRoomItem(_media, expectedQueue: first), isFalse);
+  });
+
+  test('a listed code cannot join a replacement room with the same code', () async {
+    final server = _Server()..name = 'JMS-123456'..queue = homeQueue();
+    final scope = await homeScope(server);
+    final ticket = scope.notifier.beginListedHomeJoin('123456', _otherQueueEntry);
+    expect(ticket, isNotNull);
+    await _until(() => !scope.state.busy, 'room rechecked');
+    expect(scope.state.room.failure?.code, SyncPlayFailureCode.noGroup);
+    expect(server.requests, isNot(contains('Join')));
+    expect(scope.container.read(videoPlayerProvider.exists), isFalse);
+    await scope.notifier.cancelHomeJoin(ticket!);
+  });
+
+  test('a guest with create permission cannot submit a host queue change', () async {
+    final server = _Server()..name = 'JMS-123456'..queue = homeQueue();
+    final scope = await homeScope(server);
+    final ticket = scope.notifier.beginListedHomeJoin('123456', _group);
+    expect(ticket, isNotNull);
+    await _until(() => scope.state.readyHomeJoin == ticket && scope.state.room.canControl,
+        'guest ready');
+    expect(scope.notifier.consumeHomeJoin(ticket!), isTrue);
+    expect(scope.notifier.canCreate, isTrue);
+    expect(scope.notifier.isRoomHost, isFalse);
+    expect(await scope.notifier.replaceRoomItem(_otherMedia,
+        expectedQueue: scope.state.room.queue!), isFalse);
+    expect(server.requests, isNot(contains('SetNewQueue')));
     await scope.notifier.stop();
   });
 
@@ -1274,7 +1354,8 @@ void main() {
             .firstWhere((identity) => identity.endpoint == 'New');
         final firstSocket = server.identities
             .singleWhere((identity) => identity.endpoint == 'socket');
-        expect(first.client, windows ? isNull : 'JMS-test');
+        expect(first.client, isNull);
+        expect(first.session, firstSocket.session);
         expect(firstSocket.client, isNull);
         expect(
             first.deviceId,
@@ -1321,7 +1402,8 @@ void main() {
         final secondSocket = server.identities
             .where((identity) => identity.endpoint == 'socket')
             .last;
-        expect(second.client, windows ? isNull : 'JMS-test');
+        expect(second.client, isNull);
+        expect(second.session, secondSocket.session);
         expect(secondSocket.client, isNull);
         expect(secondSocket.queryDeviceId, second.deviceId);
         if (windows) {

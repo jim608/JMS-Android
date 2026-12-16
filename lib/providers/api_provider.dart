@@ -50,10 +50,15 @@ class JellyApi extends _$JellyApi {
   }
 }
 
+// Each captured session owns its own transport. Tests can supply a local
+// client on Web as well as native without changing the browser cookie policy.
+final jellyfinPrivateClientFactoryProvider =
+    Provider<http.Client Function()>((ref) => createJellyfinHttpClient);
+
 JellyfinOpenApi createJellyfinApiForAccount(Ref ref, String baseUrl, Map<String, String> headers,
     {bool privateLink = false}) {
   return JellyfinOpenApi.create(
-    httpClient: privateLink ? createJellyfinHttpClient() : null,
+    httpClient: privateLink ? ref.read(jellyfinPrivateClientFactoryProvider)() : null,
     interceptors: [
       _TempJellyRequest(baseUrl: baseUrl, headers: headers),
       if (!privateLink) JellyResponse(ref),

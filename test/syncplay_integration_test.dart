@@ -407,6 +407,40 @@ void main() {
         'all owned loopback sockets close');
   }, timeout: const Timeout(Duration(seconds: 20)));
 
+  test('host changes video and advances an episode on both room clients', () async {
+    final server = _LoopbackJellyfin();
+    await server.start();
+    final host = _Client(server, 'friend-a');
+    final guest = _Client(server, 'friend-b');
+    addTearDown(() async {
+      await host.close();
+      await guest.close();
+      await server.close();
+    });
+    await Future.wait([host.transport.connect(), guest.transport.connect()]);
+    await host.controller.createRoom('012345');
+    await guest.controller.joinRoom('012345', expectedGroupId: _groupId);
+    await _until(() => host.controller.state.canControl && guest.controller.state.canControl,
+        'both clocks ready');
+    const videos = [_mediaId, '33333333333333333333333333333333',
+        '44444444444444444444444444444444'];
+    for (final (index, id) in videos.indexed) {
+      final previous = host.player.playlistItemId;
+      expect(await host.controller.setQueue([id], userInitiated: true), isTrue);
+      await _until(() => host.player.mediaId == id && guest.player.mediaId == id &&
+          server.count('Ready') >= (index + 1) * 2, 'both clients loaded and ready');
+      expect(host.player.playlistItemId, isNot(previous));
+      expect(guest.player.playlistItemId, host.player.playlistItemId);
+      expect(server.count('SetNewQueue'), index + 1);
+      expect(server.positionTicks, 0);
+    }
+    expect(server.count('New'), 1);
+    expect(server.count('Join'), 1);
+    expect(server.count('SetNewQueue', token: 'friend-b'), 0);
+    await guest.controller.leaveRoom();
+    await host.controller.leaveRoom();
+  });
+
   test(
       'manual Pause during a pending remote Future crosses HTTP exactly once without echo',
       () async {

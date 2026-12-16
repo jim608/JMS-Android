@@ -123,6 +123,8 @@ class SyncPlayController {
   bool _leaveRequested = false;
   bool get leaveRequested => _leaveRequested;
   Duration? _lastDrift;
+  Duration? _lastMeasuredPosition;
+  bool _driftBeforeCorrection = false;
   DateTime? _driftObservedAt;
   Duration? _lastCorrection;
   int _correctionCount = 0;
@@ -183,6 +185,7 @@ class SyncPlayController {
   /// ticks or ordinary pause/unpause. No player or room command is generated.
   void notifyMediaReloaded() {
     if (_disposed) return;
+    _clearDriftSample();
     _mediaBufferEpoch++;
     _mediaReadySample = null;
     _aheadSample = null;
@@ -203,6 +206,7 @@ class SyncPlayController {
     final previous = _mediaReadySample;
     final ready = _sampleMedia() && !_rawBuffering;
     if (!ready || _loading) {
+      _clearDriftSample();
       _armSlowWait();
     } else {
       _slowWaitTimer?.cancel();
@@ -432,6 +436,7 @@ class SyncPlayController {
       clockSampleAge: estimate?.age,
       playbackDrift: driftCurrent ? _lastDrift : null,
       driftSampleAge: driftCurrent ? age : null,
+      driftBeforeCorrection: driftCurrent && _driftBeforeCorrection,
       lastCorrection: joined ? _lastCorrection : null,
       correctionCount: joined ? _correctionCount : 0,
     );
@@ -593,7 +598,7 @@ class SyncPlayController {
     }
   }
 
-  Future<void> joinRoom(String code) async {
+  Future<void> joinRoom(String code, {String? expectedGroupId}) async {
     final name = _roomName(code);
     if (name == null || !_canBegin()) return;
     final source = _sourceEpoch;
@@ -608,6 +613,10 @@ class SyncPlayController {
       }
       if (matches.length != 1) {
         throw const SyncPlayFailure(SyncPlayFailureCode.ambiguousCode);
+      }
+      if (expectedGroupId != null &&
+          syncPlayId(matches.single.groupId) != syncPlayId(expectedGroupId)) {
+        throw const SyncPlayFailure(SyncPlayFailureCode.noGroup);
       }
       _expectedGroupId = syncPlayId(matches.single.groupId);
       _awaitingConfirmation = true;
@@ -1060,10 +1069,11 @@ class SyncPlayController {
     }
   }
 
-  Future<void> setQueue(List<String> mediaIds,
+  Future<bool> setQueue(List<String> mediaIds,
       {int startIndex = 0,
       Duration position = Duration.zero,
-      bool startPaused = false}) async {
+      bool startPaused = false,
+      bool userInitiated = false}) async {
     try {
       if (mediaIds.isEmpty || startIndex < 0 || startIndex >= mediaIds.length) {
         throw const FormatException('Invalid queue');
@@ -1083,7 +1093,7 @@ class SyncPlayController {
             'StartPositionTicks': syncPlayTicks(position),
           }),
           requireClock: false,
-          userInitiated: intent != null);
+          userInitiated: intent != null || userInitiated);
       if (intent != null) {
         if (accepted && _current(intent.source, intent.operation)) {
           // SetNewQueue makes Jellyfin's Waiting state resume by default.
@@ -1094,9 +1104,11 @@ class SyncPlayController {
           intent.settling = false;
         }
       }
+      return accepted && !initialQueueUncertain;
     } on FormatException {
       _failure = const SyncPlayFailure(SyncPlayFailureCode.protocol);
       _emit();
+      return false;
     }
   }
 
@@ -1179,6 +1191,7 @@ class SyncPlayController {
       // The raw probe is authoritative when available; it never creates a
       // Buffer request on its own, and short seek pulses need no group pause.
       _buffering = buffering;
+      if (buffering) _clearDriftSample(notify: true);
       if (_adaptive && (buffering || !_sampleMedia())) _armSlowWait();
       if (!buffering &&
           (_lastReportedBuffering != false || _reportingBuffering == true)) {
@@ -1611,8 +1624,7 @@ class SyncPlayController {
     _driftTimer?.cancel();
     _driftTimer = null;
     _anchor = null;
-    _lastDrift = null;
-    _driftObservedAt = null;
+    _clearDriftSample();
     _scheduledCommand?.cancel();
     _scheduledCommand = null;
     _deferredCommand = command;
@@ -1742,6 +1754,9 @@ class SyncPlayController {
           serial == _commandSerial &&
           command.type != SyncPlayCommandType.stop) {
         _anchor = command;
+        if (command.type == SyncPlayCommandType.unpause) {
+          _lastMeasuredPosition = _player.position;
+        }
         if (recovering && !_ignoreWaitUncertain) {
           final elapsed = clock.serverNow.difference(command.when);
           final currentTarget =
@@ -1798,37 +1813,61 @@ class SyncPlayController {
     });
   }
 
+  void _clearDriftSample({bool notify = false, Duration? frozenPosition}) {
+    final hadSample = _lastDrift != null;
+    _lastMeasuredPosition = frozenPosition;
+    _lastDrift = null;
+    _driftObservedAt = null;
+    _driftBeforeCorrection = false;
+    if (notify && hadSample) _emit();
+  }
+
   Future<void> _correctDrift(int source, int epoch, int serial) async {
-    final anchor = _anchor;
-    if (anchor == null ||
-        anchor.type != SyncPlayCommandType.unpause ||
-        _loading ||
-        _buffering ||
-        _rawBuffering ||
-        (_adaptive && !_sampleMedia()) ||
-        !state.canControl ||
-        !_playerMatchesQueue()) {
-      if (_lastDrift != null) {
-        _lastDrift = null;
-        _driftObservedAt = null;
-        _emit();
-      }
-      _scheduleDrift();
-      return;
-    }
+    bool current() => _current(source) &&
+        epoch == _playbackEpoch &&
+        serial == _commandSerial;
+    // A reload can replace the backend without changing the room command.
+    // Ignore that previous backend's result, but keep the sampling loop.
+    var mediaEpoch = _mediaBufferEpoch;
     try {
-      final playing = anchor.type == SyncPlayCommandType.unpause;
-      if (_player.isPlaying != playing) return;
-      var target = anchor.position;
-      if (playing) {
-        final elapsed = clock.serverNow.difference(anchor.when);
-        if (!elapsed.isNegative) target += elapsed;
+      final anchor = _anchor;
+      final estimate = clock.estimate;
+      if (anchor == null ||
+          anchor.type != SyncPlayCommandType.unpause ||
+          estimate == null ||
+          _loading ||
+          _buffering ||
+          _rawBuffering ||
+          (_adaptive && !_sampleMedia()) ||
+          !state.canControl ||
+          !_playerMatchesQueue() ||
+          !_player.isPlaying) {
+        _clearDriftSample(notify: true);
+        return;
       }
+      final now = clock.now;
+      final elapsed = now.add(estimate.offset).difference(anchor.when);
       final position = _player.position;
+      if (elapsed.isNegative || position.isNegative) {
+        _clearDriftSample(notify: true);
+        return;
+      }
+      // Some backends retain "playing" and the last position during a stall.
+      // Wait for media time to advance instead of repeatedly seeking a frozen
+      // frame. A new room command or queue entry starts a fresh observation.
+      if (position == _lastMeasuredPosition) {
+        _clearDriftSample(notify: true, frozenPosition: position);
+        return;
+      }
+      _lastMeasuredPosition = position;
+      var target = anchor.position + elapsed;
       final difference = target - position;
       _lastDrift = difference;
-      _driftObservedAt = clock.now;
-      if (difference.abs() <= driftThreshold) {
+      _driftObservedAt = now;
+      _driftBeforeCorrection = false;
+      // A midpoint clock estimate can be off by half the round trip if the
+      // network delay is asymmetric. Do not chase that uncertainty with seeks.
+      if (difference.abs() <= driftThreshold + estimate.networkRoundTrip ~/ 2) {
         _emit();
         return;
       }
@@ -1840,39 +1879,28 @@ class SyncPlayController {
                 : maximumDriftCorrection);
       }
       syncPlayTicks(target);
-      _mediaBufferEpoch++;
+      mediaEpoch = ++_mediaBufferEpoch;
       _mediaReadySample = null;
       _aheadSample = null;
       _remoteDepth++;
       try {
         await _bounded(_player.applyRemote(SyncPlayPlayerAction(
-          type: playing
-              ? SyncPlayPlayerActionType.unpause
-              : SyncPlayPlayerActionType.seek,
+          type: SyncPlayPlayerActionType.unpause,
           position: target,
           queueItem: _queue?.current,
           queue: _queue,
         )));
-        if (_current(source) &&
-            epoch == _playbackEpoch &&
-            serial == _commandSerial) {
+        if (current() && mediaEpoch == _mediaBufferEpoch) {
           _lastCorrection = target - position;
           _correctionCount++;
+          _driftBeforeCorrection = _lastDrift != null;
           _emit();
-        }
-        if (_current(source) &&
-            epoch == _playbackEpoch &&
-            serial == _commandSerial &&
-            !playing) {
-          await reportReady();
         }
       } finally {
         _finishRemote(source);
       }
     } catch (_) {
-      if (_current(source) &&
-          epoch == _playbackEpoch &&
-          serial == _commandSerial) {
+      if (current() && mediaEpoch == _mediaBufferEpoch) {
         _cancelPlayerActions();
         _needsReady = false;
         _anchor = null;
@@ -1880,11 +1908,7 @@ class SyncPlayController {
         _emit();
       }
     } finally {
-      if (_current(source) &&
-          epoch == _playbackEpoch &&
-          serial == _commandSerial) {
-        _scheduleDrift();
-      }
+      if (current()) _scheduleDrift();
     }
   }
 
@@ -1903,8 +1927,7 @@ class SyncPlayController {
     // A disconnect, removed room or replaced queue must not resume an old
     // Unpause when buffering happens to finish after invalidation.
     _cancelPlayerActions();
-    _lastDrift = null;
-    _driftObservedAt = null;
+    _clearDriftSample();
     _lastCorrection = null;
     _correctionCount = 0;
     _participantRefresh++;

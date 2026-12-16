@@ -7,10 +7,16 @@ import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
 
 /// The home entry is available before a player or a playback model exists.
 class SyncPlayHomeEntry extends ConsumerStatefulWidget {
-  const SyncPlayHomeEntry({super.key, this.onPressed, this.builder});
+  const SyncPlayHomeEntry({
+    super.key,
+    this.onPressed,
+    this.builder,
+    this.createItemId,
+  });
 
   final VoidCallback? onPressed;
   final Widget Function(BuildContext context, VoidCallback onPressed)? builder;
+  final String? createItemId;
 
   @override
   ConsumerState<SyncPlayHomeEntry> createState() => _SyncPlayHomeEntryState();
@@ -22,11 +28,15 @@ class _SyncPlayHomeEntryState extends ConsumerState<SyncPlayHomeEntry> {
   Future<void> _open() async {
     if (_opening) return;
     final account = ref.read(userProvider);
+    final createItemId = widget.createItemId;
     setState(() => _opening = true);
     try {
       final ready = await showDialog<bool>(
         context: context,
-        builder: (_) => const SyncPlayDialog(joinFromHome: true),
+        builder: (_) => SyncPlayDialog(
+          joinFromHome: true,
+          createItemId: createItemId,
+        ),
       );
       if (!mounted || ready != true) return;
       final currentAccount = ref.read(userProvider);

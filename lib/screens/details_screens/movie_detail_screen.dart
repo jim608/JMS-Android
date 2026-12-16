@@ -32,6 +32,7 @@ import 'package:jms/widgets/shared/item_actions.dart';
 import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 import 'package:jms/widgets/shared/remote_control_entry.dart';
 import 'package:jms/widgets/shared/selectable_icon_button.dart';
+import 'package:jms/widgets/shared/syncplay_item_button.dart';
 
 class MovieDetailScreen extends ConsumerStatefulWidget {
   final ItemBaseModel item;
@@ -138,6 +139,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                       alignment: wrapAlignment,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        SyncPlayItemButton(item: details),
                         RemotePlayButton(item: details),
                         Tooltip(
                           message: details.userData.isFavourite ? strings.removeAsFavorite : strings.addAsFavorite,
