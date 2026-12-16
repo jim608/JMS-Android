@@ -1,7 +1,33 @@
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
 import 'package:jms/services/remote_control/remote_control_models.dart';
 
-class RemoteControlCommand {
+abstract interface class RemoteSequencedCommand {
+  String get controllerId;
+  String get requestId;
+  int get sequence;
+}
+
+class RemoteOpenCommand implements RemoteSequencedCommand {
+  const RemoteOpenCommand(
+    this.itemId,
+    this.position,
+    this.controllerId,
+    this.requestId,
+    this.sequence,
+    this.expiresAt,
+  );
+  final String itemId;
+  final Duration position;
+  @override
+  final String controllerId;
+  @override
+  final String requestId;
+  @override
+  final int sequence;
+  final DateTime expiresAt;
+}
+
+class RemoteControlCommand implements RemoteSequencedCommand {
   const RemoteControlCommand({
     required this.action,
     required this.binding,
@@ -17,8 +43,11 @@ class RemoteControlCommand {
   final RemoteAction action;
   final RemotePlaybackBinding binding;
   final String sessionId;
+  @override
   final String controllerId;
+  @override
   final String requestId;
+  @override
   final int sequence;
   final DateTime issuedAt;
   final DateTime expiresAt;
@@ -47,17 +76,28 @@ class RemoteControlProtocol {
     r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?Z$',
   );
 
-  static RemoteControlCommand? parse(
+  // Both command types share the account, expiry and replay window. An
+  // idle receiver accepts only an explicitly idle binding, never a wildcard.
+  static ({
+    String name,
+    Map<String, String> args,
+    String controllerId,
+    String requestId,
+    int sequence,
+    DateTime issuedAt,
+    DateTime expiresAt,
+  })?
+  _parseEnvelope(
     Object? message, {
     required String userId,
     required String sessionId,
-    required RemotePlaybackBinding binding,
+    required RemotePlaybackBinding? binding,
     required DateTime now,
   }) {
     if (message is! Map ||
         !_validId(userId) ||
         !_validId(sessionId) ||
-        !_validBinding(binding)) {
+        (binding != null && !_validBinding(binding))) {
       return null;
     }
     Map command = message;
@@ -68,7 +108,8 @@ class RemoteControlProtocol {
       }
       command = message['Data'] as Map;
     }
-    if (command['ControllingUserId'] != userId ||
+    if (command['Name'] is! String ||
+        command['ControllingUserId'] != userId ||
         command['Arguments'] is! Map) {
       return null;
     }
@@ -87,9 +128,9 @@ class RemoteControlProtocol {
     final requestId = arguments['JmsRequestId'];
     if (arguments['JmsRemoteVersion'] != '1' ||
         arguments['JmsTargetSessionId'] != sessionId ||
-        arguments['JmsItemId'] != binding.itemId ||
-        arguments['JmsMediaSourceId'] != binding.mediaSourceId ||
-        arguments['JmsPlaybackId'] != binding.playbackId ||
+        arguments['JmsItemId'] != (binding?.itemId ?? '') ||
+        arguments['JmsMediaSourceId'] != (binding?.mediaSourceId ?? '') ||
+        arguments['JmsPlaybackId'] != (binding?.playbackId ?? '') ||
         !_validId(controllerId, maxLength: 128) ||
         !_validId(requestId, maxLength: 128)) {
       return null;
@@ -111,8 +152,74 @@ class RemoteControlProtocol {
       return null;
     }
 
+    return (
+      name: command['Name'] as String,
+      args: arguments,
+      controllerId: controllerId!,
+      requestId: requestId!,
+      sequence: sequence,
+      issuedAt: issuedAt,
+      expiresAt: expiresAt,
+    );
+  }
+
+  static final _itemId = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
+
+  static RemoteOpenCommand? parseOpen(
+    Object? message, {
+    required String userId,
+    required String sessionId,
+    required RemotePlaybackBinding? binding,
+    required DateTime now,
+  }) {
+    final data = _parseEnvelope(
+      message,
+      userId: userId,
+      sessionId: sessionId,
+      binding: binding,
+      now: now,
+    );
+    if (data == null ||
+        data.name != 'Play' ||
+        !_hasOnlyArguments(data.args, const {
+          'JmsOpenItemId',
+          'StartPositionTicks',
+        })) {
+      return null;
+    }
+    final itemId = data.args['JmsOpenItemId'];
+    final ticks = _nonnegativeInteger(data.args['StartPositionTicks']);
+    if (itemId == null || !_itemId.hasMatch(itemId) || ticks == null) {
+      return null;
+    }
+    return RemoteOpenCommand(
+      itemId,
+      Duration(microseconds: ticks ~/ 10),
+      data.controllerId,
+      data.requestId,
+      data.sequence,
+      data.expiresAt,
+    );
+  }
+
+  static RemoteControlCommand? parse(
+    Object? message, {
+    required String userId,
+    required String sessionId,
+    required RemotePlaybackBinding binding,
+    required DateTime now,
+  }) {
+    final data = _parseEnvelope(
+      message,
+      userId: userId,
+      sessionId: sessionId,
+      binding: binding,
+      now: now,
+    );
+    if (data == null) return null;
+    final arguments = data.args;
     final RemoteAction action;
-    switch (command['Name']) {
+    switch (data.name) {
       case 'PlayState':
         switch (arguments['Command']) {
           case 'Unpause':
@@ -148,12 +255,85 @@ class RemoteControlProtocol {
       action: action,
       binding: binding,
       sessionId: sessionId,
-      controllerId: controllerId!,
-      requestId: requestId!,
-      sequence: sequence,
-      issuedAt: issuedAt,
-      expiresAt: expiresAt,
+      controllerId: data.controllerId,
+      requestId: data.requestId,
+      sequence: data.sequence,
+      issuedAt: data.issuedAt,
+      expiresAt: data.expiresAt,
       controllingUserId: userId,
+    );
+  }
+
+  static Map<String, String> _metadata({
+    required String userId,
+    required String sessionId,
+    required RemotePlaybackBinding? binding,
+    required String controllerId,
+    required String requestId,
+    required int sequence,
+    required DateTime now,
+    required Duration ttl,
+  }) {
+    if (!_validId(userId) ||
+        !_validId(sessionId) ||
+        (binding != null && !_validBinding(binding)) ||
+        !_validId(controllerId, maxLength: 128) ||
+        !_validId(requestId, maxLength: 128) ||
+        sequence < 1 ||
+        sequence > _maximumInteger ||
+        ttl <= Duration.zero ||
+        ttl > _maximumTtl) {
+      throw ArgumentError('Invalid remote control command metadata.');
+    }
+    final issuedAt = now.toUtc();
+    return <String, String>{
+      'JmsRemoteVersion': '1',
+      'JmsTargetSessionId': sessionId,
+      'JmsItemId': binding?.itemId ?? '',
+      'JmsMediaSourceId': binding?.mediaSourceId ?? '',
+      'JmsPlaybackId': binding?.playbackId ?? '',
+      'JmsControllerId': controllerId,
+      'JmsRequestId': requestId,
+      'JmsSequence': sequence.toString(),
+      'JmsIssuedAt': issuedAt.toIso8601String(),
+      'JmsExpiresAt': issuedAt.add(ttl).toIso8601String(),
+    };
+  }
+
+  static jellyfin.GeneralCommand encodeOpen({
+    required String userId,
+    required String sessionId,
+    required RemotePlaybackBinding? binding,
+    required String itemId,
+    required Duration position,
+    required String controllerId,
+    required String requestId,
+    required int sequence,
+    required DateTime now,
+    Duration ttl = const Duration(seconds: 10),
+  }) {
+    if (!_itemId.hasMatch(itemId) ||
+        position.isNegative ||
+        position.inMicroseconds > _maximumInteger ~/ 10) {
+      throw const RemoteControlFailure(RemoteFailureCode.invalidAction);
+    }
+    return jellyfin.GeneralCommand(
+      name: jellyfin.GeneralCommandType.play,
+      controllingUserId: userId,
+      arguments: {
+        ..._metadata(
+          userId: userId,
+          sessionId: sessionId,
+          binding: binding,
+          controllerId: controllerId,
+          requestId: requestId,
+          sequence: sequence,
+          now: now,
+          ttl: ttl,
+        ),
+        'JmsOpenItemId': itemId,
+        'StartPositionTicks': (position.inMicroseconds * 10).toString(),
+      },
     );
   }
 
@@ -168,30 +348,16 @@ class RemoteControlProtocol {
     required DateTime now,
     Duration ttl = const Duration(seconds: 10),
   }) {
-    if (!_validId(userId) ||
-        !_validId(sessionId) ||
-        !_validBinding(binding) ||
-        !_validId(controllerId, maxLength: 128) ||
-        !_validId(requestId, maxLength: 128) ||
-        sequence < 1 ||
-        sequence > _maximumInteger ||
-        ttl <= Duration.zero ||
-        ttl > _maximumTtl) {
-      throw ArgumentError('Invalid remote control command metadata.');
-    }
-    final issuedAt = now.toUtc();
-    final arguments = <String, String>{
-      'JmsRemoteVersion': '1',
-      'JmsTargetSessionId': sessionId,
-      'JmsItemId': binding.itemId,
-      'JmsMediaSourceId': binding.mediaSourceId,
-      'JmsPlaybackId': binding.playbackId,
-      'JmsControllerId': controllerId,
-      'JmsRequestId': requestId,
-      'JmsSequence': sequence.toString(),
-      'JmsIssuedAt': issuedAt.toIso8601String(),
-      'JmsExpiresAt': issuedAt.add(ttl).toIso8601String(),
-    };
+    final arguments = _metadata(
+      userId: userId,
+      sessionId: sessionId,
+      binding: binding,
+      controllerId: controllerId,
+      requestId: requestId,
+      sequence: sequence,
+      now: now,
+      ttl: ttl,
+    );
     final jellyfin.GeneralCommandType name;
     switch (action.type) {
       case RemoteActionType.play:
@@ -209,8 +375,8 @@ class RemoteControlProtocol {
         }
         name = jellyfin.GeneralCommandType.playstate;
         arguments['Command'] = 'Seek';
-        arguments['SeekPositionTicks'] =
-            (position.inMicroseconds * 10).toString();
+        arguments['SeekPositionTicks'] = (position.inMicroseconds * 10)
+            .toString();
       case RemoteActionType.subtitle:
         final index = action.subtitleIndex;
         if (index == null || index < -1 || index > _maximumInteger) {
@@ -290,7 +456,7 @@ class RemoteCommandGuard {
   final _requests = <(String, String), bool>{};
   final _sequences = <String, int>{};
 
-  bool accept(RemoteControlCommand command) {
+  bool accept(RemoteSequencedCommand command) {
     if (command.sequence < 1 ||
         command.sequence > RemoteControlProtocol._maximumInteger) {
       return false;

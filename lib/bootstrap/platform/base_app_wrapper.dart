@@ -17,6 +17,7 @@ import 'package:jms/providers/arguments_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/discord_presence_provider.dart';
 import 'package:jms/providers/discord_browsing_provider.dart';
+import 'package:jms/providers/remote_play_now_provider.dart';
 import 'package:jms/services/discord/discord_activity.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
@@ -58,6 +59,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
   bool get enableAppLinks => true;
 
   late final DeepLinkNotifier _deepLinks = ref.read(deepLinkProvider.notifier);
+  late final RemotePlayNowNavigator _remoteNavigator = ref.read(remotePlayNowNavigatorProvider);
   bool _platformReady = false;
 
   @override
@@ -67,6 +69,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
     autoRouter.addListener(_updateDiscordBrowsing);
     WidgetsBinding.instance.addObserver(this);
     _deepLinks.attach(autoRouter, ref);
+    _remoteNavigator.attach(autoRouter.navigatorKey);
     _initializeAppLinks();
     ref.listenManual(
       lowResourceModeProvider,
@@ -222,6 +225,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
     _notificationSub?.cancel();
     _appLinkSub?.cancel();
     _deepLinks.detach(autoRouter);
+    _remoteNavigator.detach(autoRouter.navigatorKey);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

@@ -603,11 +603,10 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         final initialPlayer = ref.read(videoPlayerProvider).lastState;
         final position = initialPlayer?.position ?? Duration.zero;
         final startPaused = initialPlayer?.playing == false;
-        final preserveIntent = !kIsWeb &&
-            ref.read(applicationInfoProvider).platform ==
-                TargetPlatform.windows;
         final intent = _CreatorPlaybackIntent(operationId, startPaused);
-        if (preserveIntent) _creatorPlaybackIntent = intent;
+        // A room load can pause the local player while Jellyfin starts its
+        // queue. Keep the user's last explicit choice until Ready is sent.
+        _creatorPlaybackIntent = intent;
         try {
           if (itemId == null || !await _ensureSession()) return;
           if (_localLeaveIntent || operationId != _uiOperation) return;
@@ -621,7 +620,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
           final generation = _generation;
           final code = (100000 + Random.secure().nextInt(900000)).toString();
           await controller.createRoom(code,
-              startPaused: preserveIntent ? intent.paused : null);
+              startPaused: intent.paused);
           if (_disposed ||
               _localLeaveIntent ||
               operationId != _uiOperation ||
@@ -637,7 +636,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
             return;
           }
           await controller.setQueue([itemId],
-              position: position, startPaused: preserveIntent && intent.paused);
+              position: position, startPaused: intent.paused);
         } finally {
           if (identical(intent, _creatorPlaybackIntent)) {
             _creatorPlaybackIntent = null;

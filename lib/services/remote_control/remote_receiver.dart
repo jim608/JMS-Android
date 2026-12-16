@@ -29,19 +29,19 @@ class RemotePlaybackSnapshot {
   final int? audioStreamIndex;
 
   PlaybackProgressInfo toProgress() => PlaybackProgressInfo(
-        itemId: binding.itemId,
-        mediaSourceId: binding.mediaSourceId,
-        playlistItemId: binding.playbackId,
-        nowPlayingQueue: [
-          QueueItem(id: binding.itemId, playlistItemId: binding.playbackId),
-        ],
-        playSessionId: playSessionId,
-        positionTicks: positionTicks,
-        isPaused: paused,
-        canSeek: canSeek,
-        subtitleStreamIndex: subtitleIndex,
-        audioStreamIndex: audioStreamIndex,
-      );
+    itemId: binding.itemId,
+    mediaSourceId: binding.mediaSourceId,
+    playlistItemId: binding.playbackId,
+    nowPlayingQueue: [
+      QueueItem(id: binding.itemId, playlistItemId: binding.playbackId),
+    ],
+    playSessionId: playSessionId,
+    positionTicks: positionTicks,
+    isPaused: paused,
+    canSeek: canSeek,
+    subtitleStreamIndex: subtitleIndex,
+    audioStreamIndex: audioStreamIndex,
+  );
 }
 
 abstract interface class RemotePlaybackPort {
@@ -51,6 +51,14 @@ abstract interface class RemotePlaybackPort {
   Future<void> pause(RemotePlaybackBinding binding);
   Future<void> seek(Duration position, RemotePlaybackBinding binding);
   Future<void> setSubtitle(int index, RemotePlaybackBinding binding);
+}
+
+abstract interface class RemotePlaybackForeground {
+  bool get isNativeForeground;
+}
+
+abstract interface class RemoteSubtitleSupport {
+  bool get supportsSubtitles;
 }
 
 /// Revokes unfinished work without invalidating a future explicit opt-in.
@@ -84,6 +92,8 @@ class RemoteReceiverController {
     required this.currentUserId,
     required this.player,
     required this.isCurrent,
+    this.canOpenItem,
+    this.onOpenItem,
     DateTime Function()? now,
     this.progressInterval = const Duration(seconds: 2),
     this.keepAliveInterval = const Duration(seconds: 30),
@@ -96,6 +106,24 @@ class RemoteReceiverController {
   final String currentUserId;
   final RemotePlaybackPort player;
   final bool Function() isCurrent;
+  final bool Function()? canOpenItem;
+  final Future<void> Function(
+    String itemId,
+    Duration position,
+    bool Function() current,
+    bool Function() canReplace,
+  )?
+  onOpenItem;
+  bool _opening = false;
+  bool get _canOpen =>
+      _ready &&
+      !_waitingForRevokedInput &&
+      !player.blockedBySyncPlay &&
+      onOpenItem != null &&
+      canOpenItem?.call() == true;
+  // A launcher must be in the foreground even when it already has media.
+  // Legacy control-only ports still require a live playback binding.
+  bool get _advertisable => onOpenItem == null ? _available : _canOpen;
   final DateTime Function() now;
   final Duration progressInterval;
   final Duration keepAliveInterval;
@@ -195,6 +223,12 @@ class RemoteReceiverController {
         }
         try {
           socket.send('{"MessageType":"KeepAlive"}');
+          // Idle sessions have no progress reports. Refresh their opt-in
+          // inside the 30-second discovery window, never replay a command.
+          if (_canOpen && !_available && _capabilityIdle == null) {
+            _clearCapabilityCache();
+            _refresh(generation);
+          }
         } catch (_) {
           unawaited(_disconnect(generation));
         }
@@ -212,10 +246,10 @@ class RemoteReceiverController {
       player.blockedBySyncPlay
           ? RemoteReceiverState.blocked
           : _waitingForRevokedInput
-              ? RemoteReceiverState.busy
-              : RemoteReceiverState.enabled,
+          ? RemoteReceiverState.busy
+          : RemoteReceiverState.enabled,
     );
-    _capabilities(_available, generation);
+    _capabilities(_advertisable, generation);
   }
 
   // One physical request and one latest desired value, even on a stalled API.
@@ -226,8 +260,8 @@ class RemoteReceiverController {
     // pending advertisement, particularly when Jellyfin assigned a new session.
     if (_closed) return Future<void>.value();
     if (!isCurrent() ||
-        (value && (!_valid(generation) || !_available)) ||
-        (!value && _enabled && _ready && _available)) {
+        (value && (!_valid(generation) || !_advertisable)) ||
+        (!value && _enabled && _ready && _advertisable)) {
       return _capabilityIdle?.future ?? Future<void>.value();
     }
     _desiredCapabilities = value;
@@ -251,11 +285,11 @@ class RemoteReceiverController {
         if (!isCurrent() ||
             (value &&
                 (!_valid(generation) ||
-                    !_available ||
+                    !_advertisable ||
                     sessionId != _sessionId))) {
           continue;
         }
-        if (!value && _enabled && _ready && _available) continue;
+        if (!value && _enabled && _ready && _advertisable) continue;
         if (_advertised == value &&
             (!value || _advertisedSessionId == sessionId)) {
           continue;
@@ -300,8 +334,12 @@ class RemoteReceiverController {
       unawaited(_disconnect(generation));
       return;
     }
-    if (!_ready) return;
-    if (!_available) {
+    if (!_ready || _opening) return;
+    if (onOpenItem != null && !_canOpen) {
+      _refresh(generation);
+      return;
+    }
+    if (!_available && !_canOpen) {
       _refresh(generation);
       return;
     }
@@ -313,6 +351,21 @@ class RemoteReceiverController {
         return;
       }
     }
+    if (_canOpen && _drainingGeneration == null) {
+      final previous = player.snapshot?.binding;
+      final open = RemoteControlProtocol.parseOpen(
+        message,
+        userId: currentUserId,
+        sessionId: _sessionId!,
+        binding: previous,
+        now: now(),
+      );
+      if (open != null) {
+        if (_guard.accept(open)) unawaited(_open(open, previous, generation));
+        return;
+      }
+    }
+    if (!_available) return;
     final command = RemoteControlProtocol.parse(
       message,
       userId: currentUserId,
@@ -327,11 +380,49 @@ class RemoteReceiverController {
     if (_drainingGeneration == null) unawaited(_drain(generation));
   }
 
+  Future<void> _open(
+    RemoteOpenCommand command,
+    RemotePlaybackBinding? previous,
+    int generation,
+  ) async {
+    _opening = true;
+    _drainingGeneration = generation;
+    _pending.clear();
+    // Recheck the old binding through the asynchronous item lookup. The
+    // player may be replaced only by the user-approved transition.
+    bool current() => _valid(generation) && !player.blockedBySyncPlay;
+    bool canReplace() =>
+        current() &&
+        _canOpen &&
+        command.expiresAt.isAfter(now()) &&
+        player.snapshot?.binding == previous;
+    try {
+      if (canReplace()) {
+        await onOpenItem!(
+          command.itemId,
+          command.position,
+          current,
+          canReplace,
+        );
+      }
+      if (_valid(generation) &&
+          player.snapshot?.binding.itemId == command.itemId) {
+        _queueReport(generation);
+      }
+    } catch (_) {
+      // No positive acknowledgement on a failed or cancelled item load.
+    } finally {
+      _opening = false;
+      _drainingGeneration = null;
+      _refresh(_generation);
+    }
+  }
+
   int _category(RemoteActionType type) => switch (type) {
-        RemoteActionType.play || RemoteActionType.pause => 0,
-        RemoteActionType.seek => 1,
-        RemoteActionType.subtitle => 2,
-      };
+    RemoteActionType.play || RemoteActionType.pause => 0,
+    RemoteActionType.seek => 1,
+    RemoteActionType.subtitle => 2,
+  };
 
   Future<void> _drain(int generation) async {
     _drainingGeneration = generation;

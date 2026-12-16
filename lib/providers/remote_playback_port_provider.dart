@@ -6,6 +6,7 @@ import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/services/remote_control/remote_control_models.dart';
@@ -80,7 +81,14 @@ class JmsRemotePlaybackPort
   bool get blockedBySyncPlay {
     if (!_current) return true;
     try {
-      return ref.read(videoPlayerProvider).syncPlayActive;
+      // A home join owns playback before a wrapper is bound. Once a user
+      // leaves, remote cleanup alone must not block the local player.
+      final sync = ref.read(syncPlayProvider);
+      return sync.busy ||
+          sync.preparingPlayback ||
+          sync.readyHomeJoin != null ||
+          ref.read(syncPlayProvider.notifier).active ||
+          ref.read(videoPlayerProvider).syncPlayActive;
     } catch (_) {
       return true;
     }

@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/account_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/jellyfin_session_socket_provider.dart';
+import 'package:jms/providers/remote_play_now_provider.dart';
 import 'package:jms/providers/remote_playback_port_provider.dart';
 import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/providers/user_provider.dart';
@@ -184,13 +187,16 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
   }
 
   RemoteControlTransport _transport(
-          JellyfinOpenApi api, AccountModel account, int generation) =>
+          JellyfinOpenApi api, AccountModel account, int generation,
+          {bool canOpenItems = false, bool supportsSubtitles = true}) =>
       RemoteControlTransport(
           api: api,
           userId: account.id,
           deviceId: account.credentials.deviceId,
           serverId: account.credentials.serverId,
           client: Brand.name,
+          canOpenItems: canOpenItems,
+          supportsSubtitles: supportsSubtitles,
           isCurrent: () => _current(account, generation));
 
   Future<void> startController() async {
@@ -271,6 +277,9 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
 
   Future<void> selectTarget(RemoteTarget? target) async =>
       _controller?.select(target);
+  Future<void> openItem(
+          RemoteTarget target, String itemId, Duration position) async =>
+      _controller?.openItem(target, itemId, position);
   Future<void> dispatch(RemoteAction action) async =>
       _controller?.dispatch(action);
 
@@ -353,8 +362,21 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
       if (!state.receivingEnabled || !_current(account, generation)) {
         return;
       }
-      final transport = _transport(api, account, generation);
       final player = ref.read(remotePlaybackPortProvider);
+      final launcher = ref.read(remotePlayNowProvider);
+      // Legacy native players cannot report an occurrence for handoff.
+      // Advertise the installed feature independent of temporary room/lock
+      // state. The receiver re-evaluates availability before every command.
+      final supportsLaunch =
+          ref.read(remotePlayNowNavigatorProvider).context != null &&
+          (player is RemotePlaybackForeground ||
+              ref.read(videoPlayerProvider).backend != PlayerOptions.nativePlayer);
+      final transport = _transport(api, account, generation,
+          canOpenItems: supportsLaunch,
+          supportsSubtitles: switch (player) {
+            RemoteSubtitleSupport support => support.supportsSubtitles,
+            _ => true,
+          });
       _playerPort = player;
       final receiver = RemoteReceiverController(
           api: _ReceiverApi(transport, ref, player, () {
@@ -371,6 +393,15 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
           socketUri: _socketUri(account),
           currentUserId: account.id,
           player: player,
+          keepAliveInterval: const Duration(seconds: 20),
+          canOpenItem: () =>
+              launcher.available &&
+              (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed ||
+                  switch (player) {
+                    RemotePlaybackForeground host => host.isNativeForeground,
+                    _ => false,
+                  }),
+          onOpenItem: supportsLaunch ? launcher.open : null,
           isCurrent: () => _current(account, generation));
       _receiver = receiver;
       _receiverTransport = transport;

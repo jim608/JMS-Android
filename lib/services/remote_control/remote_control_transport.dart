@@ -12,6 +12,7 @@ import 'remote_control_protocol.dart';
 class RemoteControlTransport
     implements
         RemoteControlApi,
+        RemoteItemApi,
         RemoteControlCancellation,
         RemoteControlSendObservation {
   RemoteControlTransport({
@@ -24,10 +25,12 @@ class RemoteControlTransport
     DateTime Function()? now,
     this.requestTimeout = const Duration(seconds: 10),
     this.ownsApi = true,
-  })  : _api = api,
-        _isCurrent = isCurrent ?? _alwaysCurrent,
-        _now = now ?? DateTime.now,
-        _controllerId = _nonce();
+    this.canOpenItems = false,
+    this.supportsSubtitles = true,
+  }) : _api = api,
+       _isCurrent = isCurrent ?? _alwaysCurrent,
+       _now = now ?? DateTime.now,
+       _controllerId = _nonce();
 
   final jellyfin.JellyfinOpenApi _api;
   final String userId;
@@ -38,6 +41,8 @@ class RemoteControlTransport
   final DateTime Function() _now;
   final Duration requestTimeout;
   final bool ownsApi;
+  final bool canOpenItems;
+  final bool supportsSubtitles;
   final String _controllerId;
   int _sequence = 0;
   bool _closed = false;
@@ -54,10 +59,10 @@ class RemoteControlTransport
   );
   late final _LatestMutationLane<_ReportIntent> _reportLane =
       _LatestMutationLane(
-    timeout: requestTimeout,
-    checkCurrent: _checkCurrent,
-    request: _writeReport,
-  );
+        timeout: requestTimeout,
+        checkCurrent: _checkCurrent,
+        request: _writeReport,
+      );
 
   static bool _alwaysCurrent() => true;
   static String _nonce() {
@@ -96,8 +101,9 @@ class RemoteControlTransport
     _checkCurrent();
     try {
       final actual = request();
-      final response =
-          bounded ? await actual.timeout(requestTimeout) : await actual;
+      final response = bounded
+          ? await actual.timeout(requestTimeout)
+          : await actual;
       _checkCurrent();
       if (response.statusCode == 401 || response.statusCode == 403) {
         throw const RemoteControlFailure(RemoteFailureCode.denied);
@@ -172,9 +178,14 @@ class RemoteControlTransport
     final result = <RemoteTarget>[];
     final ids = <String>{};
     for (final session in sessions) {
-      final commands = session.supportedCommands ??
+      final commands =
+          session.supportedCommands ??
           session.capabilities?.supportedCommands ??
           const [];
+      final opens = commands.contains(enums.GeneralCommandType.play);
+      final subtitles = commands.contains(
+        enums.GeneralCommandType.setsubtitlestreamindex,
+      );
       if (!_freshOwned(session) ||
           session.deviceId?.isNotEmpty != true ||
           session.deviceId == deviceId ||
@@ -182,7 +193,7 @@ class RemoteControlTransport
           session.supportsMediaControl != true ||
           session.supportsRemoteControl != true ||
           !commands.contains(enums.GeneralCommandType.playstate) ||
-          !commands.contains(enums.GeneralCommandType.setsubtitlestreamindex)) {
+          (!opens && !subtitles)) {
         continue;
       }
       // Duplicate IDs are an ambiguous target, never choose one arbitrarily.
@@ -204,9 +215,12 @@ class RemoteControlTransport
               ? session.deviceName!
               : client,
           userId: userId,
-          serverId:
-              session.serverId?.isNotEmpty == true ? session.serverId : null,
+          serverId: session.serverId?.isNotEmpty == true
+              ? session.serverId
+              : null,
           binding: binding.isComplete ? binding : null,
+          canOpenItem: opens && (item == null || binding.isComplete),
+          supportsSubtitles: subtitles,
           positionTicks: play?.positionTicks,
           durationTicks: item?.runTimeTicks,
           paused: play?.isPaused,
@@ -261,7 +275,8 @@ class RemoteControlTransport
         items.single.id != binding.itemId) {
       throw const RemoteControlFailure(RemoteFailureCode.protocol);
     }
-    final sources = items.single.mediaSources
+    final sources =
+        items.single.mediaSources
             ?.where((source) => source.id == binding.mediaSourceId)
             .toList() ??
         const <jellyfin.MediaSourceInfo>[];
@@ -285,10 +300,10 @@ class RemoteControlTransport
           label: stream.displayTitle?.isNotEmpty == true
               ? stream.displayTitle!
               : stream.title?.isNotEmpty == true
-                  ? stream.title!
-                  : stream.language?.isNotEmpty == true
-                      ? stream.language!
-                      : 'Subtitle ${index + 1}',
+              ? stream.title!
+              : stream.language?.isNotEmpty == true
+              ? stream.language!
+              : 'Subtitle ${index + 1}',
           language: stream.language,
         ),
       );
@@ -309,13 +324,27 @@ class RemoteControlTransport
       }
     }
     if (action.type == RemoteActionType.subtitle &&
-        action.subtitleIndex! < -1) {
+        (!target.supportsSubtitles || action.subtitleIndex! < -1)) {
       throw const RemoteControlFailure(RemoteFailureCode.invalidAction);
     }
   }
 
   @override
-  Future<void> send(RemoteTarget target, RemoteAction action) async {
+  Future<void> send(RemoteTarget target, RemoteAction action) =>
+      _send(target, action: action);
+
+  @override
+  Future<void> openItem(
+    RemoteTarget target,
+    String itemId,
+    Duration position,
+  ) => _send(target, open: (itemId, position));
+
+  Future<void> _send(
+    RemoteTarget target, {
+    RemoteAction? action,
+    (String, Duration)? open,
+  }) async {
     if (_commandOutstanding) {
       throw const RemoteControlFailure(RemoteFailureCode.timeoutUnknown);
     }
@@ -333,10 +362,27 @@ class RemoteControlTransport
     }
 
     try {
-      var fresh = await _revalidate(target);
-      checkSend();
-      _validateAction(fresh, action);
-      if (action.type == RemoteActionType.subtitle &&
+      late RemoteTarget fresh;
+      if (open != null) {
+        final devices = await discover();
+        checkSend();
+        final matches = devices.where(
+          (d) =>
+              d.sameEndpoint(target) &&
+              d.canOpenItem &&
+              d.binding == target.binding,
+        );
+        if (!target.canOpenItem || matches.length != 1) {
+          throw const RemoteControlFailure(RemoteFailureCode.stale);
+        }
+        fresh = matches.single;
+      } else {
+        fresh = await _revalidate(target);
+        checkSend();
+        _validateAction(fresh, action!);
+      }
+      if (action != null &&
+          action.type == RemoteActionType.subtitle &&
           action.subtitleIndex! >= 0) {
         final options = await subtitles(fresh);
         checkSend();
@@ -352,32 +398,48 @@ class RemoteControlTransport
         _validateAction(fresh, action);
       }
       checkSend();
-      final body = RemoteControlProtocol.encode(
-        userId: userId,
-        sessionId: fresh.id,
-        binding: fresh.binding!,
-        action: action,
-        controllerId: _controllerId,
-        requestId: _nonce(),
-        sequence: ++_sequence,
-        now: _now().toUtc(),
-      );
-      await _request(
-        () {
-          _commandOutstanding = true;
-          final request = _api.sessionsSessionIdCommandPost(
-              sessionId: fresh.id, body: body);
-          // A Future.timeout does not cancel its HTTP request. Do not start a
-          // replacement command while that original request is still pending.
-          unawaited(request.then<void>((_) {
-            _commandOutstanding = false;
-          }, onError: (Object _, StackTrace _) {
-            _commandOutstanding = false;
-          }));
-          return request;
-        },
-        mutation: true,
-      );
+      final body = open != null
+          ? RemoteControlProtocol.encodeOpen(
+              userId: userId,
+              sessionId: fresh.id,
+              binding: fresh.binding,
+              itemId: open.$1,
+              position: open.$2,
+              controllerId: _controllerId,
+              requestId: _nonce(),
+              sequence: ++_sequence,
+              now: _now().toUtc(),
+            )
+          : RemoteControlProtocol.encode(
+              userId: userId,
+              sessionId: fresh.id,
+              binding: fresh.binding!,
+              action: action!,
+              controllerId: _controllerId,
+              requestId: _nonce(),
+              sequence: ++_sequence,
+              now: _now().toUtc(),
+            );
+      await _request(() {
+        _commandOutstanding = true;
+        final request = _api.sessionsSessionIdCommandPost(
+          sessionId: fresh.id,
+          body: body,
+        );
+        // A Future.timeout does not cancel its HTTP request. Do not start a
+        // replacement command while that original request is still pending.
+        unawaited(
+          request.then<void>(
+            (_) {
+              _commandOutstanding = false;
+            },
+            onError: (Object _, StackTrace _) {
+              _commandOutstanding = false;
+            },
+          ),
+        );
+        return request;
+      }, mutation: true);
       checkSend();
       _lastAcceptedBaseline = fresh;
     } finally {
@@ -406,9 +468,11 @@ class RemoteControlTransport
           supportsMediaControl: enabled,
           supportsPersistentIdentifier: true,
           supportedCommands: enabled
-              ? const [
+              ? [
                   enums.GeneralCommandType.playstate,
-                  enums.GeneralCommandType.setsubtitlestreamindex,
+                  if (supportsSubtitles)
+                    enums.GeneralCommandType.setsubtitlestreamindex,
+                  if (canOpenItems) enums.GeneralCommandType.play,
                 ]
               : const [],
         ),
@@ -418,8 +482,10 @@ class RemoteControlTransport
     );
   }
 
-  Future<void> report(jellyfin.PlaybackProgressInfo info,
-      {bool Function()? isCurrent}) async {
+  Future<void> report(
+    jellyfin.PlaybackProgressInfo info, {
+    bool Function()? isCurrent,
+  }) async {
     // The captured authenticated session is the only report destination.
     final own = info.copyWithWrapped(
       sessionId: const jellyfin.Wrapped<String?>.value(null),
@@ -558,9 +624,11 @@ class _LatestMutationLane<T> {
       await request(entry.value); // Never timeout the actual request.
       entry.succeed();
     } catch (error) {
-      entry.fail(error is RemoteControlFailure
-          ? error
-          : const RemoteControlFailure(RemoteFailureCode.timeoutUnknown));
+      entry.fail(
+        error is RemoteControlFailure
+            ? error
+            : const RemoteControlFailure(RemoteFailureCode.timeoutUnknown),
+      );
     } finally {
       _active = null;
       final next = _queued;
@@ -574,9 +642,11 @@ class _LatestMutationLane<T> {
           _active = next;
           unawaited(_run(next));
         } catch (error) {
-          next.fail(error is RemoteControlFailure
-              ? error
-              : const RemoteControlFailure(RemoteFailureCode.stale));
+          next.fail(
+            error is RemoteControlFailure
+                ? error
+                : const RemoteControlFailure(RemoteFailureCode.stale),
+          );
         }
       }
     }

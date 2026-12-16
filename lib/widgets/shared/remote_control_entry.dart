@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jms/models/item_base_model.dart';
 import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/remote_control/remote_control_models.dart';
 import 'package:jms/services/remote_control/remote_receiver.dart';
+import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/navigation_scaffold/components/navigation_button.dart';
+import 'package:jms/widgets/shared/selectable_icon_button.dart';
 
 class RemoteControlStrings {
   RemoteControlStrings(BuildContext context)
@@ -14,6 +17,7 @@ class RemoteControlStrings {
   final bool zh;
   String text(String chinese, String english) => zh ? chinese : english;
   String get title => text('遠端遙控', 'Remote control');
+  String get playElsewhere => text('在其他裝置播放', 'Play on another device');
   String get receiving =>
       text('接受此帳號的遙控', 'Allow this account to control this device');
   String get description => text('先在播放裝置開啟此選項，並讓 JMS 分頁或應用程式保持前景開啟。',
@@ -104,8 +108,35 @@ class RemoteControlEntry extends ConsumerWidget {
   }
 }
 
+class RemotePlayButton extends ConsumerWidget {
+  const RemotePlayButton({required this.item, super.key});
+  final ItemBaseModel item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(userProvider);
+    if (user == null ||
+        user.policy?.isDisabled == true ||
+        user.policy?.enableMediaPlayback == false ||
+        !item.playAble ||
+        item.id.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Tooltip(
+      message: RemoteControlStrings(context).playElsewhere,
+      child: SelectableIconButton(
+        icon: Icons.cast,
+        refreshOnEnd: false,
+        onPressed: () => unawaited(showDialog<void>(
+            context: context, builder: (_) => RemoteControlDialog(item: item))),
+      ),
+    );
+  }
+}
+
 class RemoteControlDialog extends ConsumerStatefulWidget {
-  const RemoteControlDialog({super.key});
+  const RemoteControlDialog({this.item, super.key});
+  final ItemBaseModel? item;
   @override
   ConsumerState<RemoteControlDialog> createState() =>
       _RemoteControlDialogState();
@@ -119,6 +150,9 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
   double? _seekSeconds;
   bool _seeking = false;
   int? _desiredSubtitle;
+  RemoteTarget? _chosen;
+  RemoteTarget? _requested;
+  bool _handoff = false;
 
   @override
   void initState() {
@@ -138,6 +172,115 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
   static String _time(double seconds) {
     final total = seconds.isFinite ? seconds.floor().clamp(0, 86400000) : 0;
     return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _open(RemoteTarget device, Duration position) async {
+    final item = widget.item!;
+    if (device.canControl) {
+      final strings = RemoteControlStrings(context);
+      final title = item.windowTitle(context.localized);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text(strings.text('取代目前的播放？', 'Replace current playback?')),
+          content: Text(strings.text(
+              '${device.name} 正在播放影片。要改播《$title》嗎？',
+              '${device.name} is playing a video. Switch to “$title”?')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(strings.text('取消', 'Cancel'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(strings.text('確認播放', 'Confirm playback'))),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+    final state = ref.read(remoteControlProvider).controller;
+    if (state.openingItemId != null || !_available(state, device)) return;
+    setState(() => _requested = device);
+    await controls.openItem(device, item.id, position);
+  }
+
+  bool _available(RemoteControlState state, RemoteTarget device) =>
+      state.targets.any((d) =>
+          d.canOpenItem && d.sameEndpoint(device) && d.binding == device.binding);
+
+  Widget _picker(ItemBaseModel item, RemoteControlState state, String? status) {
+    final strings = RemoteControlStrings(context);
+    final devices = state.targets.where((d) => d.canOpenItem);
+    final chosen = _chosen;
+    final waiting = state.openingItemId != null;
+    final position = item.userData.playBackPosition;
+    final duration = item.overview.runTime;
+    final canResume = position > Duration.zero &&
+        (duration == null || position < duration);
+    final time = _time(position.inSeconds.toDouble());
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      scrollable: true,
+      title: Text(strings.playElsewhere),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(item.windowTitle(context.localized),
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 16),
+            if (state.refreshing) const LinearProgressIndicator(),
+            if (devices.isEmpty && !state.refreshing) ...[
+              Text(strings.text('此帳號沒有可開播的裝置。',
+                  'No devices on this account can start playback.')),
+              Text(strings.description),
+            ] else if (devices.isNotEmpty)
+              Text(strings.choose),
+            for (final device in devices)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.connected_tv),
+                title: Text(device.name),
+                subtitle: Text(device.canControl
+                    ? strings.text('播放中', 'Playing')
+                    : strings.text('待機中', 'Idle')),
+                selected: chosen?.sameEndpoint(device) == true,
+                trailing: chosen?.sameEndpoint(device) == true
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: waiting ? null : () => setState(() => _chosen = device),
+              ),
+            if (chosen != null && !waiting)
+              if (!_available(state, chosen))
+                Text(strings.failure(
+                    const RemoteControlFailure(RemoteFailureCode.stale)))
+              else ...[
+                if (canResume)
+                  FilledButton(
+                      onPressed: () => unawaited(_open(chosen, position)),
+                      child: Text(strings.text('從 $time 繼續播放', 'Resume at $time'))),
+                FilledButton.tonal(
+                    onPressed: () => unawaited(_open(chosen, Duration.zero)),
+                    child: Text(strings.text('從頭播放', 'Play from start'))),
+              ],
+            if (status != null)
+              Semantics(liveRegion: true, child: Text(status)),
+          ],
+        ),
+      ),
+      actions: [
+        IconButton(
+            tooltip: strings.refresh,
+            onPressed: waiting ? null : () => unawaited(controls.refresh()),
+            icon: const Icon(Icons.refresh)),
+        TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(strings.text('關閉', 'Close'))),
+      ],
+    );
   }
 
   @override
@@ -174,7 +317,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
     final targetValue = state.targets.any((device) => device.id == target?.id)
         ? target?.id
         : null;
-    final canControl = target?.canControl == true;
+    final canControl = state.canControl;
     final options = state.subtitles;
     final chosenSubtitle = _desiredSubtitle ?? target?.subtitleIndex;
     final subtitleValue =
@@ -192,6 +335,30 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
             RemoteCommandStatus.unknown => strings.unknown,
             _ => null,
           };
+    final item = widget.item;
+    if (item != null && !_handoff) {
+      ref.listen(remoteControlProvider.select((v) => v.controller), (_, next) {
+        final remote = next.target;
+        final requested = _requested;
+        if (requested == null || next.openingItemId != null) return;
+        if (next.status == RemoteCommandStatus.confirmed ||
+            next.status == RemoteCommandStatus.unknown ||
+            next.status == RemoteCommandStatus.failed) {
+          setState(() {
+            _handoff = next.status == RemoteCommandStatus.confirmed &&
+                next.canControl &&
+                remote != null &&
+                remote.sameEndpoint(requested) &&
+                remote.binding?.itemId == item.id &&
+                remote.binding?.playbackId != requested.binding?.playbackId;
+            _requested = null;
+            _chosen = null;
+          });
+        }
+      });
+      return _picker(item, state,
+          state.status == RemoteCommandStatus.confirmed ? null : commandStatus);
+    }
     final scrollableControls = SingleChildScrollView(
               child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -234,7 +401,10 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                 if (target != null && !canControl)
                   Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(strings.idle)),
+                      child: Text(target.canOpenItem
+                          ? strings.text('請在電影或單集詳情選擇「在其他裝置播放」。',
+                              'Choose “Play on another device” on a movie or episode page.')
+                          : strings.idle)),
                 const SizedBox(height: 16),
                 FilledButton.icon(
                     icon: Icon((_desiredPaused ?? target?.paused ?? true)
@@ -285,6 +455,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                                 : null)),
                 Text('${_time(reported)} / ${_time(duration)}',
                     textAlign: TextAlign.center),
+                if (target?.supportsSubtitles != false) ...[
                 const SizedBox(height: 16),
                 DropdownButtonFormField<int>(
                     key: ValueKey((
@@ -313,6 +484,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                                 .dispatch(RemoteAction.subtitle(index)));
                           }
                         : null),
+                ],
               ]));
     return AlertDialog(
       title: Row(children: [

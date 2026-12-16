@@ -19,6 +19,7 @@ import 'package:jms/providers/captured_playback_reporting_provider.dart';
 import 'package:jms/providers/incognito_mode_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
 import 'package:jms/providers/remote_playback_port_provider.dart';
+import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/services/jellyfin_session_socket.dart';
@@ -220,9 +221,16 @@ class _Reload extends Fake implements PlaybackModelHelper {
   }
 }
 
+class _Joining extends SyncPlayNotifier {
+  _Joining(super.ref) {
+    state = const SyncPlayViewState(busy: true, preparingPlayback: true);
+  }
+}
+
 class _Fixture {
-  _Fixture() {
+  _Fixture({bool joining = false}) {
     container = ProviderContainer(overrides: [
+      if (joining) syncPlayProvider.overrideWith((ref) => _Joining(ref)),
       userProvider.overrideWith(() => _User(account)),
       playBackModel.overrideWith((_) => null),
       incognitoProvider.overrideWithValue(false),
@@ -324,6 +332,15 @@ class _ReceiverSocket implements JellyfinSessionSocket {
 }
 
 void main() {
+  test('home join blocks remote input before the room attaches a player', () async {
+    final fx = _Fixture(joining: true);
+    addTearDown(fx.dispose);
+    expect(fx.player.syncPlayActive, isFalse);
+    await expectLater(fx.port.seek(const Duration(seconds: 5), fx.binding),
+        throwsA(_failure(RemoteFailureCode.denied)));
+    expect(fx.player.actions, isEmpty);
+  });
+
   for (final disconnect in ['error', 'done', 'disable', 'close']) {
     test('socket $disconnect revokes a pending remote subtitle selection',
         () async {

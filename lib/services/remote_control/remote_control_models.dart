@@ -2,21 +2,21 @@ enum RemoteActionType { play, pause, seek, subtitle }
 
 class RemoteAction {
   const RemoteAction.play()
-      : type = RemoteActionType.play,
-        position = null,
-        subtitleIndex = null;
+    : type = RemoteActionType.play,
+      position = null,
+      subtitleIndex = null;
   const RemoteAction.pause()
-      : type = RemoteActionType.pause,
-        position = null,
-        subtitleIndex = null;
+    : type = RemoteActionType.pause,
+      position = null,
+      subtitleIndex = null;
   const RemoteAction.seek(Duration value)
-      : type = RemoteActionType.seek,
-        position = value,
-        subtitleIndex = null;
+    : type = RemoteActionType.seek,
+      position = value,
+      subtitleIndex = null;
   const RemoteAction.subtitle(int value)
-      : type = RemoteActionType.subtitle,
-        subtitleIndex = value,
-        position = null;
+    : type = RemoteActionType.subtitle,
+      subtitleIndex = value,
+      position = null;
 
   final RemoteActionType type;
   final Duration? position;
@@ -70,6 +70,8 @@ class RemoteTarget {
     this.durationTicks,
     this.paused,
     this.canSeek = false,
+    this.canOpenItem = false,
+    this.supportsSubtitles = true,
     this.subtitleIndex,
     this.lastPlaybackCheckIn,
   });
@@ -83,6 +85,8 @@ class RemoteTarget {
   final int? durationTicks;
   final bool? paused;
   final bool canSeek;
+  final bool canOpenItem;
+  final bool supportsSubtitles;
   final int? subtitleIndex;
   final DateTime? lastPlaybackCheckIn;
 
@@ -139,6 +143,10 @@ abstract interface class RemoteControlApi {
   Future<void> close();
 }
 
+abstract interface class RemoteItemApi {
+  Future<void> openItem(RemoteTarget target, String itemId, Duration position);
+}
+
 /// Invalidates a sender's asynchronous preflight without closing its receiver.
 abstract interface class RemoteControlCancellation {
   void invalidatePending();
@@ -159,6 +167,7 @@ class RemoteControlState {
     this.status = RemoteCommandStatus.idle,
     this.failure,
     this.refreshing = false,
+    this.openingItemId,
   });
   final List<RemoteTarget> targets;
   final RemoteTarget? target;
@@ -166,6 +175,8 @@ class RemoteControlState {
   final RemoteCommandStatus status;
   final RemoteControlFailure? failure;
   final bool refreshing;
-  bool get canControl => target?.canControl == true;
-  bool get busy => status == RemoteCommandStatus.pending;
+  final String? openingItemId;
+  bool get canControl => openingItemId == null && target?.canControl == true;
+  bool get busy =>
+      openingItemId != null || status == RemoteCommandStatus.pending;
 }

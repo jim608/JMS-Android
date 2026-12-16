@@ -30,15 +30,20 @@ class RemoteControlController {
     DateTime Function()? now,
     this.pollInterval = const Duration(seconds: 2),
     this.confirmationTimeout = const Duration(seconds: 6),
-  })  : _api = api,
-        _isCurrent = isCurrent ?? _alwaysCurrent,
-        _now = now ?? DateTime.now;
+    this.openTimeout = const Duration(seconds: 30),
+  }) : _api = api,
+       _isCurrent = isCurrent ?? _alwaysCurrent,
+       _now = now ?? DateTime.now;
 
   final RemoteControlApi _api;
   final bool Function() _isCurrent;
   final DateTime Function() _now;
   final Duration pollInterval;
   final Duration confirmationTimeout;
+  final Duration openTimeout;
+  String? _openingItemId;
+  int? _openAfterRead;
+  DateTime? _openStarted;
   final _states = StreamController<RemoteControlState>.broadcast(sync: true);
   final _pending = <RemoteActionType, _Intent>{};
   RemoteControlState _state = const RemoteControlState();
@@ -78,13 +83,15 @@ class RemoteControlController {
       target: identical(target, _unchanged)
           ? _state.target
           : target as RemoteTarget?,
-      subtitles:
-          subtitles == null ? _state.subtitles : List.unmodifiable(subtitles),
+      subtitles: subtitles == null
+          ? _state.subtitles
+          : List.unmodifiable(subtitles),
       status: status ?? _state.status,
       failure: identical(failure, _unchanged)
           ? _state.failure
           : failure as RemoteControlFailure?,
       refreshing: refreshing ?? _state.refreshing,
+      openingItemId: _openingItemId,
     );
     _states.add(_state);
   }
@@ -97,6 +104,9 @@ class RemoteControlController {
 
   void _invalidateSelection() {
     _generation++;
+    _openingItemId = null;
+    _openAfterRead = null;
+    _openStarted = null;
     if (_api case RemoteControlCancellation cancellation) {
       cancellation.invalidatePending();
     }
@@ -119,8 +129,9 @@ class RemoteControlController {
     _invalidateSelection();
     RemoteTarget? candidate;
     if (target != null) {
-      final matches =
-          _state.targets.where((entry) => entry.sameEndpoint(target)).toList();
+      final matches = _state.targets
+          .where((entry) => entry.sameEndpoint(target))
+          .toList();
       if (matches.length != 1) {
         _emit(
           target: null,
@@ -144,6 +155,7 @@ class RemoteControlController {
   }
 
   Future<void> _loadSubtitles(RemoteTarget target, int generation) async {
+    if (!target.supportsSubtitles) return;
     try {
       final options = await _api.subtitles(target);
       if (_sameScope(generation, target)) {
@@ -156,10 +168,72 @@ class RemoteControlController {
     }
   }
 
+  /// Bind the controls only after a fresh report for a new occurrence of the
+  /// requested movie/episode. Never replay a launch on timeout or reconnect.
+  Future<void> openItem(
+    RemoteTarget target,
+    String itemId,
+    Duration position,
+  ) async {
+    if (!_current || _openingItemId != null) return;
+    final api = _api;
+    final matches = _state.targets.where((t) => t.sameEndpoint(target));
+    if (api is! RemoteItemApi ||
+        matches.length != 1 ||
+        !matches.single.canOpenItem ||
+        matches.single.binding != target.binding ||
+        !target.canOpenItem ||
+        itemId.isEmpty ||
+        position.isNegative ||
+        _draining != null) {
+      _emit(
+        status: RemoteCommandStatus.failed,
+        failure: const RemoteControlFailure(RemoteFailureCode.invalidTarget),
+      );
+      return;
+    }
+    _invalidateSelection();
+    final generation = _generation;
+    _openingItemId = itemId;
+    _openStarted = _now();
+    _emit(
+      target: matches.single,
+      subtitles: const [],
+      status: RemoteCommandStatus.pending,
+      failure: null,
+    );
+    void fail(RemoteControlFailure failure) {
+      if (!_current || generation != _generation) return;
+      _invalidateSelection();
+      _emit(
+        target: null,
+        status: failure.code == RemoteFailureCode.timeoutUnknown
+            ? RemoteCommandStatus.unknown
+            : RemoteCommandStatus.failed,
+        failure: failure,
+      );
+    }
+
+    _confirmation = Timer(
+      openTimeout,
+      () => fail(const RemoteControlFailure(RemoteFailureCode.timeoutUnknown)),
+    );
+    try {
+      await (api as RemoteItemApi).openItem(target, itemId, position);
+      if (!_current || generation != _generation) return;
+      _openAfterRead = _readSerial;
+      _emit(status: RemoteCommandStatus.accepted);
+      await refresh();
+    } catch (error) {
+      fail(_safeFailure(error));
+    }
+  }
+
   Future<void> refresh() {
     if (!_current) return Future.value();
-    return _refreshing ??=
-        Future<void>.microtask(_refresh).whenComplete(() => _refreshing = null);
+    return _refreshing ??= Future<void>.microtask(
+      _refresh,
+    ).whenComplete(() => _refreshing = null);
   }
 
   Future<void> _refresh() async {
@@ -174,8 +248,40 @@ class RemoteControlController {
         _emit(targets: targets, failure: null);
         return;
       }
-      final matches =
-          targets.where((entry) => entry.sameEndpoint(selected)).toList();
+      final matches = targets
+          .where((entry) => entry.sameEndpoint(selected))
+          .toList();
+      if (_openingItemId != null) {
+        // Session progress may disappear briefly while a renderer is replaced.
+        // Never adopt another device, a paused preload, or the previous stream.
+        _emit(targets: targets);
+        if (matches.length != 1 ||
+            _openAfterRead == null ||
+            readSerial <= _openAfterRead!) {
+          return;
+        }
+        final fresh = matches.single;
+        final report = fresh.lastPlaybackCheckIn;
+        final previous = selected.lastPlaybackCheckIn;
+        if (!fresh.canControl ||
+            fresh.binding!.itemId != _openingItemId ||
+            fresh.binding!.playbackId == selected.binding?.playbackId ||
+            fresh.paused != false ||
+            report == null ||
+            (previous != null && !report.isAfter(previous)) ||
+            report.isBefore(_openStarted!.subtract(const Duration(seconds: 5)))) {
+          return;
+        }
+        _invalidateSelection();
+        _emit(
+          target: fresh,
+          subtitles: const [],
+          status: RemoteCommandStatus.confirmed,
+          failure: null,
+        );
+        unawaited(_loadSubtitles(fresh, _generation));
+        return;
+      }
       if (matches.length != 1) {
         _invalidateSelection();
         _emit(
@@ -230,8 +336,8 @@ class RemoteControlController {
 
   static RemoteControlFailure _safeFailure(Object error) =>
       error is RemoteControlFailure
-          ? error
-          : const RemoteControlFailure(RemoteFailureCode.server);
+      ? error
+      : const RemoteControlFailure(RemoteFailureCode.server);
 
   void _confirmFrom(RemoteTarget fresh, int readSerial) {
     final waiting = _awaiting;
@@ -257,9 +363,11 @@ class RemoteControlController {
       RemoteActionType.play => fresh.paused == false,
       RemoteActionType.pause => fresh.paused == true,
       RemoteActionType.subtitle => fresh.subtitleIndex == action.subtitleIndex,
-      RemoteActionType.seek => fresh.positionTicks != null &&
-          (fresh.positionTicks! - action.position!.inMicroseconds * 10).abs() <=
-              20000000 + (fresh.paused == false ? elapsedTicks : 0),
+      RemoteActionType.seek =>
+        fresh.positionTicks != null &&
+            (fresh.positionTicks! - action.position!.inMicroseconds * 10)
+                    .abs() <=
+                20000000 + (fresh.paused == false ? elapsedTicks : 0),
     };
     if (!confirmed) return;
     _confirmation?.cancel();
@@ -269,7 +377,7 @@ class RemoteControlController {
   }
 
   Future<void> dispatch(RemoteAction action) {
-    if (!_current) return Future.value();
+    if (!_current || _openingItemId != null) return Future.value();
     final target = _state.target;
     if (target?.canControl != true) {
       _emit(

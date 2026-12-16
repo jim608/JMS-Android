@@ -571,9 +571,10 @@ void main() {
     return scope;
   }
 
-  Future<_Scope> creatorScope(_Server server, {bool playing = false}) async {
+  Future<_Scope> creatorScope(_Server server,
+      {bool playing = false, TargetPlatform platform = TargetPlatform.windows}) async {
     await server.start();
-    final scope = _Scope(server, preferences);
+    final scope = _Scope(server, preferences, platform: platform);
     scope.wrapper.raw.position = const Duration(minutes: 9, seconds: 29);
     scope.wrapper.raw.playing = playing;
     addTearDown(() async {
@@ -581,6 +582,27 @@ void main() {
       await server.close();
     });
     return scope;
+  }
+
+  for (final pending in [false, true]) {
+    test('Android preserves Pause ${pending ? "during" : "before"} room creation', () async {
+      final server = _Server()..legacyQueueStartsPlaying = true;
+      if (pending) server.newGate = Completer<void>();
+      final scope = await creatorScope(server,
+          platform: TargetPlatform.android, playing: pending);
+      final creating = scope.notifier.createRoom();
+      if (pending) {
+        await server.newStarted.future;
+        await scope.wrapper.pause();
+        server.newGate!.complete();
+      }
+      await creating;
+      await _until(() => server.readyPlayingValues.isNotEmpty, 'paused Ready');
+      expect(server.readyPlayingValues, [false]);
+      expect(scope.wrapper.plays, 0);
+      expect(scope.wrapper.raw.playing, isFalse);
+      expect(scope.state.room.failure, isNull);
+    });
   }
 
   _Server legacyCreatorServer() => _Server()
