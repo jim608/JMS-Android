@@ -30,6 +30,9 @@ import 'package:jms/util/dual_subtitle.dart';
 import 'package:jms/util/subtitle_offset.dart';
 import 'package:jms/util/subtitle_offset_preference.dart';
 import 'package:jms/util/web_subtitle_timing.dart';
+import 'package:jms/services/remote_control/remote_playback_progress.dart';
+import 'package:jms/util/remote_browser_playback_stub.dart'
+    if (dart.library.js_interop) 'package:jms/util/remote_browser_playback_web.dart';
 import 'package:jms/util/subtitle_selection_failure.dart';
 import 'package:jms/widgets/dual_subtitle_text.dart';
 import 'package:jms/util/mpv_subtitle_selection.dart';
@@ -51,6 +54,13 @@ class LibMPV extends BasePlayer {
   final SubtitleOffsetPreference? Function(PlaybackModel, int, bool)? subtitlePreference;
 
   mpv.Player? _player;
+  final _remoteProgress = RemotePlaybackProgress();
+  final _needsPlayGesture = ValueNotifier(false);
+  bool get remotePaused => _remoteProgress.paused;
+  ValueListenable<bool> get needsPlayGesture => _needsPlayGesture;
+
+  Future<void> playFromGesture() => requestBrowserPlayback(_player?.platform);
+
   Object _ambientFrameSource = Object();
   @override
   Object get ambientFrameSource => _ambientFrameSource;
@@ -564,6 +574,8 @@ class LibMPV extends BasePlayer {
     _syncPlayBufferPlayer = null;
     final generation = ++_mediaLoadGeneration;
     _desiredPlaying = false;
+    _remoteProgress.reset();
+    _needsPlayGesture.value = false;
     _loadReadiness?.cancel();
     _loadReadiness = null;
     final player = _player;
@@ -606,6 +618,7 @@ class LibMPV extends BasePlayer {
     _fadeTimer = null;
     _crossfadeGeneration++;
     _cancelPlayerStreams();
+    _needsPlayGesture.dispose();
     _player = null;
     _controller = null;
     _retryTimer?.cancel();
@@ -650,7 +663,15 @@ class LibMPV extends BasePlayer {
   void _setupPlayerStreams(mpv.Player player) {
     _playerStreamSubs.addAll([
       player.stream.error.listen(
-        (message) => _recordNativeFailure(player, message),
+        (message) {
+          _recordNativeFailure(player, message);
+          if (kIsWeb && player == _player && _desiredPlaying &&
+              browserNeedsPlayGesture(player.platform)) {
+            _remoteProgress.reset();
+            _needsPlayGesture.value = true;
+            setState(lastState.update(playing: false));
+          }
+        },
       ),
       player.stream.log.listen((entry) {
         if (entry.level == 'error' || entry.level == 'fatal') {
@@ -668,6 +689,8 @@ class LibMPV extends BasePlayer {
       player.stream.playing.listen((value) {
         _recordPlaybackTransition(player);
         if (player != _player || _hdrPreparing) return;
+        if (!value) _remoteProgress.reset();
+        if (kIsWeb && value) _needsPlayGesture.value = false;
         setState(lastState.update(playing: value));
       }),
       player.stream.buffering.listen((value) {
@@ -678,7 +701,11 @@ class LibMPV extends BasePlayer {
         }
       }),
       player.stream.position.listen((value) {
-        if (player == _player) setState(lastState.update(position: value));
+        if (player != _player) return;
+        _remoteProgress.observe(value,
+            playing: player.state.playing && !player.state.completed,
+            buffering: player.state.buffering || _hdrPreparing);
+        setState(lastState.update(position: value));
       }),
       player.stream.duration.listen((value) {
         if (player == _player) setState(lastState.update(duration: value));
@@ -911,6 +938,8 @@ class LibMPV extends BasePlayer {
             _hdrToneMapper!.applied ||
             !_hdrSurfaceReady.value);
     _desiredPlaying = play;
+    _remoteProgress.reset();
+    _needsPlayGesture.value = false;
     _loadReadiness?.cancel();
     _loadReadiness = null;
     if (_loadCompleter?.isCompleted == false) _loadCompleter!.complete();
@@ -1237,6 +1266,8 @@ class LibMPV extends BasePlayer {
   @override
   Future<void> pause() async {
     _desiredPlaying = false;
+    _remoteProgress.reset();
+    _needsPlayGesture.value = false;
     pauseCount++;
     _musicPaused = true;
     setState(lastState.update(playing: false));
@@ -1901,6 +1932,8 @@ class LibMPV extends BasePlayer {
   Future<void> stop() async {
     final generation = ++_mediaLoadGeneration;
     _desiredPlaying = false;
+    _remoteProgress.reset();
+    _needsPlayGesture.value = false;
     _loadReadiness?.cancel();
     _loadReadiness = null;
     _activeDiagnosticAttempt = null;

@@ -13,6 +13,7 @@ import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/screens/video_player/components/video_player_guide_wrapper.dart';
 import 'package:jms/screens/video_player/components/playback_diagnostics.dart';
 import 'package:jms/screens/video_player/components/centered_video_viewport.dart';
@@ -81,6 +82,10 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
     final videoFit = ref.watch(videoPlayerSettingsProvider.select((value) => value.videoFit));
 
     final playerController = ref.watch(videoPlayerProvider.select((value) => value));
+
+    final gesture = kIsWeb && ref.watch(remoteControlProvider.select((s) => s.receivingEnabled))
+        ? playerController.needsPlayGesture
+        : null;
 
     //Watch playbackModel type changes to switch between normal players
     ref.listen(
@@ -195,6 +200,21 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                     ),
                 },
                 PlaybackDiagnostics(ambient: _ambientDiagnostics, composition: _ambientComposition),
+                if (gesture != null && !pip && !playerDisposed && !errorPlaying)
+                  Center(
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: gesture,
+                      builder: (context, blocked, _) => blocked
+                          ? FilledButton.icon(
+                              icon: const Icon(Icons.play_arrow),
+                              onPressed: () => unawaited(playerController.playFromGesture()),
+                              label: Text(Localizations.localeOf(context).languageCode == 'zh'
+                                  ? '點一下開始播放'
+                                  : 'Tap to start playback'),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
               ]),
             ),
           ),

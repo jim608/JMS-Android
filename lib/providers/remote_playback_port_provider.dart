@@ -6,6 +6,7 @@ import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
@@ -22,7 +23,11 @@ final remotePlaybackPortProvider = Provider<RemotePlaybackPort>((ref) {
 
 /// Keeps remote input on the same player, subtitle owner and seek rules as UI.
 class JmsRemotePlaybackPort
-    implements RemotePlaybackPort, RemotePlaybackCancellation {
+    implements
+        RemotePlaybackPort,
+        RemotePlaybackCancellation,
+        RemoteSubtitleSupport,
+        RemotePlaybackForeground {
   JmsRemotePlaybackPort(this.ref, this.owner);
   final Ref ref;
   final AccountModel? owner;
@@ -95,6 +100,21 @@ class JmsRemotePlaybackPort
   }
 
   @override
+  bool get supportsSubtitles {
+    if (!_current) return false;
+    final active = ref.read(playBackModel) != null
+        ? ref.read(videoPlayerProvider).backend
+        : null;
+    final backend =
+        active ?? ref.read(videoPlayerSettingsProvider).wantedPlayer;
+    return backend != PlayerOptions.nativePlayer;
+  }
+
+  @override
+  bool get isNativeForeground =>
+      _current && ref.read(videoPlayerProvider).nativeForeground;
+
+  @override
   RemotePlaybackSnapshot? get snapshot {
     if (!_current) return null;
     final model = ref.read(playBackModel);
@@ -107,25 +127,32 @@ class JmsRemotePlaybackPort
       return null;
     }
     final player = ref.read(videoPlayerProvider);
-    // Legacy NativeActivity cannot confirm remote subtitle changes or progress.
-    if (player.backend == PlayerOptions.nativePlayer) return null;
-    final subtitle = ref.read(primarySubtitleSelectionProvider);
-    final applied = subtitle.isFor(model, player) &&
-            !subtitle.pending &&
-            subtitle.error == null
-        ? subtitle.appliedIndex
-        : null;
+    final native = player.backend == PlayerOptions.nativePlayer;
+    final confirmed = native ? player.nativeRemoteState : null;
+    if (native && confirmed == null) return null;
+    final position = confirmed?.position ?? media.position;
+    final duration = confirmed?.duration ?? media.duration;
+    int? applied;
+    if (!native) {
+      final subtitle = ref.read(primarySubtitleSelectionProvider);
+      if (subtitle.isFor(model, player) &&
+          !subtitle.pending &&
+          subtitle.error == null) {
+        applied = subtitle.appliedIndex;
+      }
+    }
     return RemotePlaybackSnapshot(
-        binding: binding,
-        positionTicks: media.position.inMicroseconds * 10,
-        durationTicks: media.duration > Duration.zero
-            ? media.duration.inMicroseconds * 10
-            : null,
-        paused: !media.playing,
-        canSeek: media.duration > Duration.zero,
-        subtitleIndex: applied,
-        playSessionId: model!.playbackInfo?.playSessionId,
-        audioStreamIndex: model.mediaStreams?.defaultAudioStreamIndex);
+      binding: binding,
+      positionTicks: position.inMicroseconds * 10,
+      durationTicks: duration > Duration.zero
+          ? duration.inMicroseconds * 10
+          : null,
+      paused: confirmed?.paused ?? player.mpvRemotePaused ?? !media.playing,
+      canSeek: duration > Duration.zero,
+      subtitleIndex: applied,
+      playSessionId: model!.playbackInfo?.playSessionId,
+      audioStreamIndex: model.mediaStreams?.defaultAudioStreamIndex,
+    );
   }
 
   (PlaybackModel, MediaControlsWrapper, int, int) _capture(
@@ -203,6 +230,11 @@ class JmsRemotePlaybackPort
   @override
   Future<void> setSubtitle(int index, RemotePlaybackBinding binding) async {
     final (model, player, stopEpoch, renderer) = _capture(binding);
+    // NativeActivity owns tracks. Its Dart setter only echoes the requested
+    // index, so never report a successful track change (including Off).
+    if (!supportsSubtitles) {
+      throw const RemoteControlFailure(RemoteFailureCode.unsupported);
+    }
     final matches = (model.subStreams ?? <SubStreamModel>[])
         .where((track) => track.index == index)
         .toList();

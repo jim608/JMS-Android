@@ -6,6 +6,10 @@ import 'package:jms/models/account_model.dart';
 import 'package:jms/models/credentials_model.dart';
 import 'package:jms/providers/jellyfin_session_socket_provider.dart';
 import 'package:jms/providers/remote_control_provider.dart';
+import 'package:jms/providers/remote_play_now_provider.dart';
+import 'package:jms/services/remote_control/remote_control_protocol.dart';
+import 'package:jms/services/remote_control/remote_playback_progress.dart';
+import 'package:flutter/widgets.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/jellyfin_session_socket.dart';
 import 'package:jms/services/remote_control/remote_control_models.dart';
@@ -91,7 +95,25 @@ class _Socket implements JellyfinSessionSocket {
   }
 }
 
-class _Player implements RemotePlaybackPort {
+class _OpenPort implements RemotePlayNowPort {
+  final calls = <(String, Duration)>[];
+  @override
+  bool available = true;
+  @override
+  Future<void> open(
+    String itemId,
+    Duration position,
+    bool Function() current,
+    bool Function() canReplace,
+  ) async {
+    if (current() && canReplace()) calls.add((itemId, position));
+  }
+}
+
+class _Player implements RemotePlaybackPort, RemotePlaybackForeground {
+  @override
+  bool isNativeForeground = false;
+
   @override
   bool blockedBySyncPlay = false;
   @override
@@ -203,6 +225,7 @@ class _Fixture {
           buildNumber: '0',
           platform: TargetPlatform.windows)),
       remotePlaybackPortProvider.overrideWithValue(player),
+      remotePlayNowProvider.overrideWithValue(launcher),
       remoteAccountApiFactoryProvider.overrideWithValue((account) {
         final record = _ApiRecord(account, handler);
         apis.add(record);
@@ -226,6 +249,7 @@ class _Fixture {
   final _Handler? handler;
   final bool pendingSockets;
   final player = _Player();
+  final launcher = _OpenPort();
   final apis = <_ApiRecord>[];
   final sockets = <_Socket>[];
   final socketUris = <Uri>[];
@@ -253,6 +277,181 @@ class _Fixture {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'visible desktop and browser surfaces accept remote input without keyboard focus',
+    () {
+      for (final platform in TargetPlatform.values) {
+        for (final web in [false, true]) {
+          bool eligible(AppLifecycleState? state) =>
+              remotePlaybackVisible(state, platform: platform, web: web);
+          expect(eligible(AppLifecycleState.resumed), isTrue);
+          expect(
+            eligible(AppLifecycleState.inactive),
+            web ||
+                const {
+                  TargetPlatform.windows,
+                  TargetPlatform.linux,
+                  TargetPlatform.macOS,
+                }.contains(platform),
+          );
+          for (final state in [
+            null,
+            AppLifecycleState.hidden,
+            AppLifecycleState.paused,
+            AppLifecycleState.detached,
+          ]) {
+            expect(eligible(state), isFalse);
+          }
+        }
+      }
+    },
+  );
+
+  test(
+    'identical device labels use account-scoped hints without changing routing IDs',
+    () {
+      const receiver = RemoteTarget(
+        id: 'session',
+        deviceId: 'local-device',
+        name: 'Android',
+        userId: _userA,
+      );
+      expect(receiver.deviceCode, remoteDeviceCode(_userA, 'local-device'));
+      expect(receiver.deviceCode, matches(RegExp(r'^[0-9A-F]{6}$')));
+      expect(
+        receiver.deviceCode,
+        isNot(remoteDeviceCode(_userB, 'local-device')),
+      );
+      expect(
+        receiver.deviceCode,
+        isNot(remoteDeviceCode(_userA, 'other-device')),
+      );
+      expect(receiver.id, 'session');
+    },
+  );
+
+  test(
+    'MPV handoff waits for media clock advancement after startup, resume or replacement',
+    () {
+      final progress = RemotePlaybackProgress();
+      void sample(int ms, {bool playing = true, bool buffering = false}) =>
+          progress.observe(
+            Duration(milliseconds: ms),
+            playing: playing,
+            buffering: buffering,
+          );
+      sample(0);
+      sample(25000);
+      sample(25000);
+      sample(25100, buffering: true);
+      expect(progress.paused, isTrue);
+      sample(25200);
+      expect(progress.paused, isFalse);
+      sample(25200, buffering: true);
+      expect(progress.paused, isFalse);
+      sample(25200, playing: false);
+      sample(25200);
+      expect(progress.paused, isTrue);
+      sample(25300);
+      expect(progress.paused, isFalse);
+      progress.reset();
+      sample(0);
+      expect(progress.paused, isTrue);
+    },
+  );
+
+  testWidgets(
+    'idle receiver handles focus changes, privacy and real command routing',
+    (tester) async {
+      final key = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xFF000000),
+          navigatorKey: key,
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => const SizedBox(),
+          ),
+        ),
+      );
+      // Keep the session socket, HTTP client and their asynchronous shutdown
+      // on one event loop, including when the browser tab becomes hidden.
+      await tester.runAsync(() async {
+        final f = _Fixture();
+        final navigator = f.container.read(remotePlayNowNavigatorProvider);
+        navigator.attach(key);
+        f.player.snapshot = null;
+        final binding = tester.binding;
+        try {
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          await f.notifier.setReceiving(true);
+          await _turns(2);
+          final api = f.apis.single;
+          final code = remoteDeviceCode(_userA, f.initial.credentials.deviceId);
+          expect(f.state.deviceCode, code);
+          expect(api.capabilityCompleted.last, isTrue);
+          final cap = api.requests.lastWhere(
+            (r) => r.url.path.endsWith('/Capabilities/Full'),
+          );
+          expect(jsonDecode(cap.body)['SupportedCommands'], contains('Play'));
+          void send(int n) {
+            final command = RemoteControlProtocol.encodeOpen(
+              userId: _userA,
+              sessionId: 'receiver-$_userA',
+              binding: null,
+              itemId: _item,
+              position: const Duration(seconds: 42),
+              controllerId: 'phone',
+              requestId: 'request-$n',
+              sequence: n,
+              now: DateTime.now(),
+            );
+            f.sockets.single.incoming.add(
+              jsonEncode({'MessageType': 'GeneralCommand', 'Data': command}),
+            );
+          }
+
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          await _turns(2);
+          send(1);
+          await _turns(2);
+          final acceptsInactive =
+              kIsWeb || defaultTargetPlatform != TargetPlatform.android;
+          expect(f.launcher.calls.length, acceptsInactive ? 1 : 0);
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+          await _turns(2);
+          expect(api.capabilityCompleted.last, isFalse);
+          send(2);
+          await _turns(2);
+          expect(f.launcher.calls.length, acceptsInactive ? 1 : 0);
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          await _turns(2);
+          expect(api.capabilityCompleted.last, isTrue);
+          send(3);
+          await _turns(2);
+          expect(f.launcher.calls.last, (_item, const Duration(seconds: 42)));
+          expect(f.sockets, hasLength(1));
+          await f.notifier
+              .setReceiving(false)
+              .timeout(const Duration(seconds: 1));
+          expect(f.sockets.single.closes, 1);
+          expect(api.capabilityCompleted.last, isFalse);
+          expect(f.state.deviceCode, isNull);
+        } finally {
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          navigator.detach(key);
+          await f.dispose();
+        }
+      });
+      await tester.pump();
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    }),
+  );
 
   test('reading the provider opens no API, socket or capability advertisement',
       () async {
@@ -499,8 +698,13 @@ void main() {
     expect(fixture.apis.last.account.id, _userB);
     expect(fixture.socketUris.single.queryParameters['deviceId'],
         fixture.initial.credentials.deviceId);
-    expect(fixture.socketHeaders.single.values.single,
-        contains('synthetic-$_userA'));
+    expect(fixture.socketUris.single.queryParameters['ApiKey'], 'synthetic-$_userA');
+    if (kIsWeb) {
+      expect(fixture.socketHeaders.single, isEmpty);
+    } else {
+      expect(fixture.socketHeaders.single.values.single,
+          contains('synthetic-$_userA'));
+    }
   });
 
   test(

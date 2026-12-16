@@ -1,12 +1,17 @@
 # Local remote-control browser acceptance
 
-`test/remote_control_web_probe.dart` mounts the production remote provider,
-dialog, transport, protocol and receiver. It replaces persisted accounts with
-fixed synthetic identities and replaces only `RemotePlaybackPort` with a thin
-adapter around a real HTML video and browser TextTrack. It does not validate
-the normal app's login/navigation, MediaControlsWrapper, `.57` subtitle
-selection adapter, a Tesla browser, or a physical phone. Those require separate
-normal-app regression/device evidence.
+`test/remote_control_web_probe.dart` mounts the production movie shortcut,
+device picker, remote provider, dialog, transport, protocol and receiver.
+It uses fixed synthetic identities. The `RemotePlayNowPort` and
+`RemotePlaybackPort` adapters load a single known movie into a real, muted HTML
+video and use browser TextTrack cues. The launch adapter checks the receiver's
+authorization and playback guards across the load. The receiver uses the
+actual Flutter lifecycle and the application navigator key.
+
+This test does not cover the normal app's login, media lookup, player route,
+MediaControlsWrapper, media_kit subtitle adapter, unmuted autoplay or gesture
+recovery, a Tesla browser, or a physical phone. Those require separate
+normal-app regression and device evidence.
 
 The probe explicitly uses the already bundled OpenSans font so text renders
 without any external font download. The network policy is unchanged.
@@ -35,7 +40,14 @@ mouse input. Acceptance compares controller state, receiver HTML video and
 TextTrack active cues, and the fixture's commands/progress ledger. A successful
 HTTP 204 remains accepted until a fresh matching session report confirms it.
 
-The scenarios cover opt-in, discovery/selection, play/pause/seek, subtitle
+The receiver starts with no media loaded. The phone selects it from the
+movie shortcut and resumes at three seconds. Before sending the command the
+test requires zero media requests and zero playback reports. It delays
+delivery of the `Play` command, checks that the slider stays hidden after
+HTTP acceptance, then verifies a fresh report, the advancing video playhead,
+the automatic handoff to the same receiver and no playback on the phone.
+
+The other scenarios cover opt-in, discovery/selection, play/pause/seek, subtitle
 A/Off/B, equal subtitle indexes on different media sources, rapid seeks, slow
 command delivery and progress, duplicate/expired/foreign commands, account
 switch, disconnect and stale session removal. All assets, fonts, renderer,

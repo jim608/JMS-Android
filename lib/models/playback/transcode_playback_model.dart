@@ -90,7 +90,7 @@ class TranscodePlaybackModel extends PlaybackModel {
         playbackStartTimeTicks: DateTime.now().millisecondsSinceEpoch * 10000,
         playMethod: PlayMethod.transcode,
         isMuted: false,
-        isPaused: false,
+        isPaused: pausedForReport(ref, playing: true),
         repeatMode: RepeatMode.repeatall,
       ),
     );
@@ -137,7 +137,7 @@ class TranscodePlaybackModel extends PlaybackModel {
         volumeLevel: 100,
         positionTicks: position.toRuntimeTicks,
         playMethod: PlayMethod.transcode,
-        isPaused: !isPlaying,
+        isPaused: pausedForReport(ref, playing: isPlaying),
         isMuted: false,
         repeatMode: RepeatMode.repeatall,
       ),

@@ -240,6 +240,12 @@ class RemoteReceiverController {
     }
   }
 
+  /// Background browser timers may be suspended before the next heartbeat.
+  /// Withdraw or renew discovery immediately without reopening the socket.
+  void visibilityChanged() {
+    if (_enabled && _ready) _refresh(_generation);
+  }
+
   void _refresh(int generation) {
     if (!_valid(generation) || !_ready) return;
     _setState(

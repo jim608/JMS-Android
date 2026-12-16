@@ -79,7 +79,13 @@ class VideoPlayerActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        VideoPlayerObject.videoPlayerListener?.onActivityForegroundChanged(true) {}
+    }
+
     override fun onPause() {
+        VideoPlayerObject.videoPlayerListener?.onActivityForegroundChanged(false) {}
         super.onPause()
         VideoPlayerObject.implementation.pause()
     }

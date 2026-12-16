@@ -21,7 +21,8 @@ export const fixtureConstants = Object.freeze({
 });
 
 const C = fixtureConstants;
-const commandTypes = ['PlayState', 'SetSubtitleStreamIndex'];
+const commandTypes = ['PlayState', 'SetSubtitleStreamIndex', 'Play'];
+const bindingKeys = ['JmsItemId', 'JmsMediaSourceId', 'JmsPlaybackId'];
 const metadataKeys = ['JmsRemoteVersion', 'JmsTargetSessionId', 'JmsItemId',
   'JmsMediaSourceId', 'JmsPlaybackId', 'JmsControllerId', 'JmsRequestId',
   'JmsSequence', 'JmsIssuedAt', 'JmsExpiresAt'];
@@ -66,7 +67,15 @@ function validCommand(command) {
   if (!args || Array.isArray(args) || typeof args !== 'object' ||
       Object.entries(args).some(([key, value]) => typeof key !== 'string' || typeof value !== 'string' || value.length > 4096)) return false;
   let extras;
-  if (command.Name === 'SetSubtitleStreamIndex') {
+  const launch = command.Name === 'Play';
+  if (launch) {
+    if (args.JmsOpenItemId !== C.itemId ||
+        !/^(?:0|[1-9][0-9]*)$/.test(args.StartPositionTicks || '') ||
+        !Number.isSafeInteger(Number(args.StartPositionTicks))) return false;
+    // This launcher supports exactly one known movie on an idle endpoint.
+    if (!bindingKeys.every(key => args[key] === '')) return false;
+    extras = ['JmsOpenItemId', 'StartPositionTicks'];
+  } else if (command.Name === 'SetSubtitleStreamIndex') {
     if (!/^(?:-1|0|[1-9][0-9]*)$/.test(args.Index || '')) return false;
     extras = ['Index'];
   } else if (args.Command === 'Seek') {
@@ -79,7 +88,7 @@ function validCommand(command) {
   const keys = [...metadataKeys, ...extras].sort();
   return args.JmsRemoteVersion === '1' &&
     keys.length === Object.keys(args).length && keys.every((key, i) => key === Object.keys(args).sort()[i]) &&
-    metadataKeys.every(key => args[key].length > 0) &&
+    metadataKeys.every(key => (launch && bindingKeys.includes(key)) || args[key].length > 0) &&
     /^[1-9][0-9]*$/.test(args.JmsSequence) && Number.isSafeInteger(Number(args.JmsSequence));
 }
 
@@ -294,7 +303,8 @@ export function createRemoteControlFixture({ bundleDir, mediaPath, host = '127.0
           const commands = body.SupportedCommands || [];
           if (!Array.isArray(commands) || commands.some(value => !commandTypes.includes(value))) { reply(res, 400, { Error: 'Unsupported fixture capability' }); return; }
           own.SupportsMediaControl = body.SupportsMediaControl === true;
-          own.SupportsRemoteControl = own.SupportsMediaControl && commandTypes.every(value => commands.includes(value));
+          own.SupportsRemoteControl = own.SupportsMediaControl && commands.includes('PlayState') &&
+            (commands.includes('SetSubtitleStreamIndex') || commands.includes('Play'));
           own.SupportedCommands = [...commands]; own.Capabilities = clone(body);
           own.LastActivityDate = timestamp(own.LastActivityDate);
           record(state.capabilities, { sessionId: own.Id, enabled: own.SupportsRemoteControl, body: clone(body), at: Date.now() });
@@ -325,6 +335,9 @@ export function createRemoteControlFixture({ bundleDir, mediaPath, host = '127.0
           const target = sessions.get(commandPath[1]), body = await readBody(req);
           if (!target || target.UserId !== identity.userId) { reply(res, 403, { Error: 'Synthetic target denied' }); return; }
           if (!validCommand(body) || body.Arguments.JmsTargetSessionId !== target.Id) { reply(res, 400, { Error: 'Invalid JMS command envelope' }); return; }
+          if (!target.SupportedCommands.includes(body.Name) || (body.Name === 'Play' && target.NowPlayingItem)) {
+            reply(res, 400, { Error: 'Capability or playback mismatch' }); return;
+          }
           // Jellyfin replaces client-supplied ownership with the authenticated UID.
           const command = { ...body, ControllingUserId: identity.userId };
           const entry = { targetSessionId: target.Id, controllerSessionId: identity.sessionId,
@@ -439,6 +452,14 @@ export function runFixtureUnitChecks() {
     JmsRequestId: 'request-test', JmsSequence: '1', JmsIssuedAt: '2026-11-02T00:00:00.000Z',
     JmsExpiresAt: '2026-11-02T00:00:10.000Z', Command: 'Pause' } };
   assert.ok(validCommand(command));
+  const { Command, ...base } = command.Arguments;
+  const launch = { Name: 'Play', Arguments: { ...base, JmsItemId: '', JmsMediaSourceId: '', JmsPlaybackId: '',
+    JmsOpenItemId: C.itemId, StartPositionTicks: '30000000' } };
+  assert.ok(validCommand(launch));
+  for (const invalid of [{ JmsMediaSourceId: C.sourceA }, { StartPositionTicks: -1 },
+    { StartPositionTicks: '-1' }, { JmsOpenItemId: 'unknown' }, { Command }]) {
+    assert.ok(!validCommand({ ...launch, Arguments: { ...launch.Arguments, ...invalid } }));
+  }
   assert.ok(!validCommand({ ...command, Arguments: { ...command.Arguments, Unknown: 'x' } }));
   assert.ok(!validCommand({ ...command, Arguments: { ...command.Arguments, JmsSequence: 1 } }));
   assert.ok(!validCommand({ ...command, Arguments: { ...command.Arguments, Command: 'Seek' } }));
@@ -461,5 +482,5 @@ export function runFixtureUnitChecks() {
   assert.equal(hasSubtitleMetadataFields(new URL('http://127.0.0.1/?fields=MediaStreams')), false);
   assert.equal(hasSubtitleMetadataFields(new URL('http://127.0.0.1/?fields=MediaSources,MediaStreams,Other')), false);
   assert.equal(hasSubtitleMetadataFields(new URL('http://127.0.0.1/?fields=MediaSources,MediaStreams&fields=MediaStreams')), false);
-  return { status: 'PASS', checks: 17, networkStarted: false, browserStarted: false };
+  return { status: 'PASS', checks: 23, networkStarted: false, browserStarted: false };
 }

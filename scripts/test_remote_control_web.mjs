@@ -94,7 +94,11 @@ async function loopbackProxy(origin, audit) {
   });
   server.on('connect', (request, socket, head) => {
     if (!isOwnedConnectAuthority(request.url, origin) || head.length > 65536) {
-      audit.denied.push({ kind: 'connect', ownedDestination: request.url === allowed.host });
+      const denial = { kind: 'connect', ownedDestination: request.url === allowed.host };
+      audit.denied.push(denial);
+      // Chrome may reset a background tunnel while the proxy sends its 403.
+      // CONNECT sockets have left Node's HTTP parser and need their own handler.
+      socket.once('error', error => { denial.socketError = error.code; socket.destroy(); });
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
     }
     // Ignore the client's authority when choosing the upstream: it is always
@@ -245,7 +249,7 @@ export async function runBrowserAcceptance(args) {
   const inputs = inputFiles(args);
   fs.mkdirSync(inputs.out, { recursive: true });
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'jms-remote57-'));
-  const record = { schemaVersion: 1, passed: false, scope: 'production remote stack and dialog; synthetic account + thin HTML video/TextTrack port',
+  const record = { schemaVersion: 1, passed: false, scope: 'production remote stack and dialog; synthetic account + HTML launcher, video and TextTrack ports',
     physicalDeviceTested: false, productionDeploymentPerformed: false, sourceRoot: ROOT,
     mainSha256: inputs.mainSha256, mediaSha256: digest(fs.readFileSync(inputs.media)),
     runnerSha256: digest(fs.readFileSync(fileURLToPath(import.meta.url))), fixtureSha256: digest(fs.readFileSync(path.join(HERE, 'remote_control_fixture.mjs'))),
@@ -335,20 +339,69 @@ export async function runBrowserAcceptance(args) {
       const report = fixture.state.reports.at(-1); assert.ok(report, 'Receiver report required');
       return { index, cue, actualTextTrack: true };
     };
-    await phase('opt in discover and choose same account device', async () => {
-      await receiver.click('Start fixture');
-      await until(async () => (await receiver.probe())?.started === true, 'real video metadata');
-      await receiver.click('Remote control'); await receiver.click('Allow this account to control this device');
+    await phase('opt in and choose an idle device on the same account', async () => {
+      await receiver.click('Remote control');
+      const optIn = 'Allow this account to control this device';
+      await until(() => receiver.rectangle(optIn), 'receiver opt-in dialog');
+      // Wait for the dialog entrance and the initial empty device list to settle.
+      await sleep(450);
+      await receiver.click(optIn);
       await until(async () => (await receiver.probe())?.receiver === 'enabled', 'receiver enabled');
-      await phone.click('Remote control');
-      await until(async () => (await phone.probe())?.targets.includes(C.receiver.sessionId), 'discovery');
+      await phone.click('Play on another device');
+      await until(async () => (await phone.probe())?.launchTargets.includes(C.receiver.sessionId), 'idle discovery');
       assert.deepEqual((await phone.probe()).targets, [C.receiver.sessionId], 'Foreign, stale, disabled and own sessions excluded');
-      await selected(); return { excludedNegativeSessions: true };
+      assert.deepEqual((await phone.probe()).launchTargets, [C.receiver.sessionId]);
+      assert.equal(fixture.state.sessions.get(C.receiver.sessionId).NowPlayingItem, undefined);
+      await phone.click(C.receiver.deviceName);
+      await until(() => phone.rectangle('Resume at 0:03'), 'real playback choice');
+      assert.equal(fixture.state.commands.length, 0);
+      assert.equal(fixture.state.reports.length, 0);
+      assert.equal(fixture.state.mediaRequests.length, 0);
+      assert.equal((await receiver.probe()).launches, 0);
+      const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, phone.sessionId);
+      fs.writeFileSync(path.join(inputs.out, 'phone-device-picker.png'), Buffer.from(shot.data, 'base64'), { flag: 'wx' });
+      return { excludedNegativeSessions: true, idle: true, receiverLifecycle: (await receiver.probe()).lifecycle };
     });
-    await phase('play pause seek verified by video and progress', async () => {
-      await phone.click('Play'); await until(async () => !(await receiver.video()).paused, 'HTML video playing'); await confirmed();
+    await phase('phone Play opens a real video and only a fresh report enables controls', async () => {
+      fixture.setCommandDelay(1250);
+      await phone.click('Resume at 0:03');
+      await until(async () => (await phone.probe())?.status === 'accepted', 'accepted idle launch');
+      assert.equal((await phone.probe()).openingItem, C.itemId);
+      assert.equal(await phone.rectangle('Playback position'), null);
+      assert.equal((await receiver.probe()).started, false);
+      assert.equal(fixture.state.commands.length, 1);
+      const request = fixture.state.commands[0];
+      assert.equal(request.command.Name, 'Play');
+      assert.equal(request.controllerSessionId, C.controller.sessionId);
+      assert.equal(request.command.Arguments.JmsOpenItemId, C.itemId);
+      assert.equal(request.command.Arguments.StartPositionTicks, '30000000');
+      await until(async () => (await receiver.probe())?.started === true, 'remote HTML video launch');
+      fixture.setCommandDelay(0);
+      const { video, checkIn } = await confirmed();
+      await until(() => phone.rectangle('Playback position'), 'automatic handoff to remote controls');
+      const state = await phone.probe();
+      assert.equal(state.openingItem, null);
+      assert.equal(state.target, C.receiver.sessionId);
+      assert.equal(state.targetItem, C.itemId);
+      assert.equal(state.started, false);
+      assert.equal(state.launches, 0);
+      assert.equal((await receiver.probe()).launches, 1);
+      assert.ok(request.delivered && fixture.state.mediaRequests.length > 0);
+      assert.ok(video.ready >= 2 && !video.paused && Math.abs(video.duration - inputs.duration) < .5);
+      const report = fixture.state.reports[0];
+      assert.equal(report.body.ItemId, C.itemId);
+      assert.equal(report.sessionId, C.receiver.sessionId);
+      assert.equal(report.body.IsPaused, false);
+      assert.ok(report.body.PositionTicks >= 29000000 && report.body.PositionTicks < 60000000);
+      await until(async () => (await receiver.video()).time > video.time + .25, 'real video advances');
+      return { request: request.command.Name, item: state.targetItem, target: state.target,
+        startTicks: report.body.PositionTicks, video, checkIn, controllerPlayback: state.started };
+    });
+    await phase('pause seek and resume after handoff verified by video and progress', async () => {
       await phone.click('Pause'); await until(async () => (await receiver.video()).paused, 'HTML video paused'); await confirmed();
       await phone.seek(.35); await until(async () => Math.abs((await receiver.video()).time / inputs.duration - .35) < .12, 'HTML video seek'); await confirmed();
+      await phone.click('Play'); await until(async () => !(await receiver.video()).paused, 'HTML video playing'); await confirmed();
+      await phone.click('Pause'); await until(async () => (await receiver.video()).paused, 'HTML video paused'); await confirmed();
       return { video: await receiver.video() };
     });
     await phase('subtitle A Off B and exact MediaSourceId pairing', async () => {
@@ -425,7 +478,10 @@ export async function runBrowserAcceptance(args) {
       await sleep(400); assert.equal((await receiver.probe()).mutations, before);
       return { replayedCommands: 0 };
     });
-    assert.ok(fixture.state.commands.length >= 8, 'Controls must traverse the server command ledger');
+    assert.ok(fixture.state.commands.length >= 10, 'Controls must traverse the server command ledger');
+    assert.equal(fixture.state.commands.filter(entry => entry.command.Name === 'Play').length, 1);
+    assert.equal((await receiver.probe()).launches, 1);
+    assert.equal((await phone.probe()).launches, 0);
     assert.ok(fixture.state.commands.every(entry => entry.controllingUserId === C.userId &&
       entry.targetSessionId === C.receiver.sessionId && entry.command.ControllingUserId === C.userId), 'Commands remain within the authenticated account and selected receiver');
     assert.deepEqual(fixture.state.failures, [], 'Fixture protocol failure');
@@ -452,6 +508,7 @@ export async function runBrowserAcceptance(args) {
     try { await proxy?.close(); await fixture.close(); record.ownedListenersClosed = true; } catch { record.passed = false; record.ownedListenersClosed = false; }
     record.finishedAt = new Date().toISOString();
     record.ledger = { requests: fixture.state.requests, commands: fixture.state.commands, reports: fixture.state.reports, capabilities: fixture.state.capabilities,
+      mediaRequests: fixture.state.mediaRequests, subtitleRequests: fixture.state.subtitleRequests,
       denied: fixture.state.denied, sockets: fixture.state.sockets, failures: fixture.state.failures };
     fs.writeFileSync(path.join(inputs.out, 'result.json'), JSON.stringify(record, null, 2) + '\n', { flag: 'wx' });
     // Keep the owned profile path as evidence; only its validated temporary root

@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
@@ -21,11 +22,24 @@ import 'package:jms/util/brand.dart';
 
 export 'remote_playback_port_provider.dart' show remotePlaybackPortProvider;
 
+/// Flutter desktop windows and browser tabs can still be visible after
+/// losing keyboard focus. Native mobile apps must be resumed.
+bool remotePlaybackVisible(AppLifecycleState? state,
+    {required TargetPlatform platform, required bool web}) {
+  if (state == AppLifecycleState.resumed) return true;
+  if (state != AppLifecycleState.inactive) return false;
+  return web ||
+      platform == TargetPlatform.windows ||
+      platform == TargetPlatform.linux ||
+      platform == TargetPlatform.macOS;
+}
+
 class RemoteControlViewState {
   const RemoteControlViewState({
     this.controller = const RemoteControlState(),
     this.receiverStatus = RemoteReceiverState.disabled,
     this.receivingEnabled = false,
+    this.deviceCode,
     this.receiverBusy = false,
     this.controllerOpen = false,
     this.failure,
@@ -33,6 +47,7 @@ class RemoteControlViewState {
   final RemoteControlState controller;
   final RemoteReceiverState receiverStatus;
   final bool receivingEnabled;
+  final String? deviceCode;
   final bool receiverBusy;
   final bool controllerOpen;
   final RemoteControlFailure? failure;
@@ -41,6 +56,7 @@ class RemoteControlViewState {
           {RemoteControlState? controller,
           RemoteReceiverState? receiverStatus,
           bool? receivingEnabled,
+          String? deviceCode,
           bool? receiverBusy,
           bool? controllerOpen,
           RemoteControlFailure? failure,
@@ -49,6 +65,9 @@ class RemoteControlViewState {
         controller: controller ?? this.controller,
         receiverStatus: receiverStatus ?? this.receiverStatus,
         receivingEnabled: receivingEnabled ?? this.receivingEnabled,
+        deviceCode: (receivingEnabled ?? this.receivingEnabled)
+            ? deviceCode ?? this.deviceCode
+            : null,
         receiverBusy: receiverBusy ?? this.receiverBusy,
         controllerOpen: controllerOpen ?? this.controllerOpen,
         failure: clearFailure ? null : failure ?? this.failure,
@@ -139,6 +158,7 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
   RemoteControlController? _controller;
   RemoteControlTransport? _controllerTransport;
   RemoteReceiverController? _receiver;
+  AppLifecycleListener? _lifecycle;
   RemoteControlTransport? _receiverTransport;
   RemotePlaybackPort? _playerPort;
   StreamSubscription<RemoteControlState>? _controllerSubscription;
@@ -396,7 +416,8 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
           keepAliveInterval: const Duration(seconds: 20),
           canOpenItem: () =>
               launcher.available &&
-              (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed ||
+              (remotePlaybackVisible(WidgetsBinding.instance.lifecycleState,
+                      platform: defaultTargetPlatform, web: kIsWeb) ||
                   switch (player) {
                     RemotePlaybackForeground host => host.isNativeForeground,
                     _ => false,
@@ -404,12 +425,19 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
           onOpenItem: supportsLaunch ? launcher.open : null,
           isCurrent: () => _current(account, generation));
       _receiver = receiver;
+      if (supportsLaunch) {
+        _lifecycle = AppLifecycleListener(
+            onStateChange: (_) => receiver.visibilityChanged());
+      }
+      final code = remoteDeviceCode(account.id, account.credentials.deviceId);
       _receiverTransport = transport;
       handedOff = true;
       _receiverSubscription = receiver.states.listen((next) {
         if (identical(_receiver, receiver) && _current(account, generation)) {
           state = state.copyWith(
-              receiverStatus: next, receivingEnabled: receiver.enabled);
+              receiverStatus: next,
+              deviceCode: code,
+              receivingEnabled: receiver.enabled);
         }
       });
     } finally {
@@ -443,6 +471,8 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
     final rt = _receiverTransport;
     _controller = null;
     _controllerTransport = null;
+    _lifecycle?.dispose();
+    _lifecycle = null;
     _receiver = null;
     _receiverTransport = null;
     final cs = _controllerSubscription?.cancel();

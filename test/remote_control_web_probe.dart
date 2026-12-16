@@ -1,17 +1,19 @@
 // Test-only browser entrypoint. Production remote provider, dialog, transport,
 // protocol and receiver are used unchanged. Only account persistence and the
-// player port are replaced: this port forwards to a real HTML video/TextTrack.
+// player/launcher ports are replaced. They use a real HTML video/TextTrack.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart'
-    show UserPolicy;
+    show BaseItemDto, UserItemDataDto, UserPolicy;
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/models/account_model.dart';
 import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/providers/remote_control_provider.dart';
+import 'package:jms/providers/remote_play_now_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/remote_control/remote_control_models.dart';
@@ -46,6 +48,7 @@ Future<void> main() async {
   SharedPreferences.setMockInitialValues({});
   final preferences = await SharedPreferences.getInstance();
   final player = _HtmlPlaybackPort(origin.resolve('/remote-fixture.mp4'));
+  final navigatorKey = GlobalKey<NavigatorState>();
   ui_web.platformViewRegistry
       .registerViewFactory('remote-fixture-video', (_) => player.video);
   runApp(ProviderScope(
@@ -61,8 +64,12 @@ Future<void> main() async {
           )),
       userProvider.overrideWith(() => _ProbeUser(role!, origin)),
       remotePlaybackPortProvider.overrideWithValue(player),
+      remotePlayNowNavigatorProvider.overrideWithValue(
+          RemotePlayNowNavigator()..attach(navigatorKey)),
+      remotePlayNowProvider.overrideWithValue(player),
     ],
     child: MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'JMS local remote control probe',
       theme: ThemeData(
           useMaterial3: true,
@@ -111,22 +118,30 @@ class _ProbeUser extends User {
   }
 }
 
-class _HtmlPlaybackPort implements RemotePlaybackPort {
-  _HtmlPlaybackPort(Uri media) : video = web.HTMLVideoElement() {
+class _HtmlPlaybackPort
+    implements RemotePlaybackPort, RemotePlayNowPort, RemotePlaybackForeground {
+  _HtmlPlaybackPort(this.media) : video = web.HTMLVideoElement() {
     video
       ..id = 'remote-fixture-video'
-      ..src = media.toString()
-      ..preload = 'auto'
+      ..preload = 'none'
       ..muted = true
       ..playsInline = true
       ..loop = true;
     video.style
+      ..pointerEvents = 'none'
       ..width = '100%'
       ..height = '100%'
       ..objectFit = 'contain';
   }
 
   final web.HTMLVideoElement video;
+  final Uri media;
+  int launches = 0;
+  @override
+  bool get isNativeForeground => false;
+
+  @override
+  bool get available => Uri.base.queryParameters['role'] == 'receiver';
   final _tracks = <int, web.HTMLTrackElement>{};
   String sourceId = 'source-a';
   int subtitleIndex = -1;
@@ -158,9 +173,25 @@ class _HtmlPlaybackPort implements RemotePlaybackPort {
   @override
   bool get blockedBySyncPlay => false;
 
-  Future<void> start() async {
+  @override
+  Future<void> open(String itemId, Duration position, bool Function() isCurrent,
+      bool Function() canReplace) async {
+    if (!available || started || itemId != _item || !canReplace()) {
+      throw StateError('Invalid fixture item or receiver');
+    }
+    launches++;
+    video.preload = 'auto';
+    video.src = media.toString();
+    video.load();
+    await _until(() => video.duration.isFinite && video.duration > 0);
+    if (!canReplace()) throw StateError('Playback changed before load');
+    video.currentTime = position.inMicroseconds / 1000000;
     await video.play().toDart;
-    video.pause();
+    await _until(() => !video.paused && !video.seeking && video.readyState >= 2);
+    if (!isCurrent() || !canReplace()) {
+      video.pause();
+      throw StateError('Stale fixture launch');
+    }
     started = true;
   }
 
@@ -266,7 +297,11 @@ class _ProbeState extends ConsumerState<_Probe> {
   SemanticsHandle? _semantics;
   Timer? _timer;
   JSFunction? _accountEvent;
-  String? _failure;
+  final _movie = MovieModel.fromBaseDto(
+      const BaseItemDto(
+          id: _item, name: 'Loopback clip',
+          userData: UserItemDataDto(playbackPositionTicks: 30000000)),
+      null);
 
   @override
   void initState() {
@@ -304,6 +339,8 @@ class _ProbeState extends ConsumerState<_Probe> {
       'role': widget.role,
       'user': ref.watch(userProvider)?.id,
       'started': player.started,
+      'launches': player.launches,
+      'lifecycle': WidgetsBinding.instance.lifecycleState?.name,
       'source': player.sourceId,
       'subtitle': player.subtitleIndex,
       'cue': player.cueText,
@@ -319,12 +356,18 @@ class _ProbeState extends ConsumerState<_Probe> {
           target.id: target.binding?.mediaSourceId,
       },
       'target': controller.target?.id,
+      'targetItem': controller.target?.binding?.itemId,
+      'openingItem': controller.openingItemId,
+      'launchTargets': [
+        for (final target in controller.targets)
+          if (target.canOpenItem) target.id
+      ],
       'targetSource': controller.target?.binding?.mediaSourceId,
       'subtitles': controller.subtitles
           .map((subtitle) =>
               '${subtitle.sourceId}:${subtitle.index}:${subtitle.label}')
           .toList(),
-      'failure': _failure,
+      'failure': (remote.failure ?? controller.failure)?.code.name,
     });
     // Modal routes intentionally hide underlying Flutter semantics. Keep this
     // read-only test status available while driving the production dialog.
@@ -339,23 +382,11 @@ class _ProbeState extends ConsumerState<_Probe> {
           const SizedBox(
               height: 220,
               child: HtmlElementView(viewType: 'remote-fixture-video')),
-          FilledButton(
-            onPressed: player.started
-                ? null
-                : () async {
-                    try {
-                      await player.start();
-                    } catch (_) {
-                      _failure = 'media-start-failed';
-                    }
-                    if (mounted) setState(() {});
-                  },
-            child: const Text('Start fixture'),
-          ),
           TextButton(
               onPressed: () => setState(player.switchSource),
               child: const Text('Switch source')),
         ],
+        if (widget.role == 'phone') RemotePlayButton(item: _movie),
         TextButton(
           onPressed: () =>
               (ref.read(userProvider.notifier) as _ProbeUser).changeAccount(),

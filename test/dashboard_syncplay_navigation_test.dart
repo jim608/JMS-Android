@@ -1,6 +1,7 @@
 import 'package:jms/widgets/navigation_scaffold/components/cinema_navigation.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:auto_route/auto_route.dart';
 import 'package:chopper/chopper.dart' show Response;
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
@@ -20,6 +21,7 @@ import 'package:jms/providers/dashboard_provider.dart';
 import 'package:jms/providers/jellyfin_websocket_provider.dart';
 import 'package:jms/providers/music_dashboard_provider.dart';
 import 'package:jms/providers/playlist_provider.dart';
+import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
@@ -37,6 +39,8 @@ import 'package:jms/screens/shared/media/poster_row.dart';
 import 'package:jms/screens/shared/user_icon.dart';
 import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
 import 'package:jms/services/syncplay/syncplay_models.dart';
+import 'package:jms/services/remote_control/remote_receiver.dart';
+import 'package:jms/widgets/shared/remote_control_entry.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:jms/util/poster_defaults.dart';
@@ -184,6 +188,22 @@ class _Room extends SyncPlayNotifier {
   }
 }
 
+class _HomeRemote extends RemoteControlNotifier {
+  _HomeRemote(super.ref);
+  @override
+  Future<void> startController() async {}
+  @override
+  Future<void> stopController() async {}
+  @override
+  Future<void> setReceiving(bool value) async {
+    state = state.copyWith(
+      receivingEnabled: value,
+      receiverStatus: value ? RemoteReceiverState.enabled : RemoteReceiverState.disabled,
+      deviceCode: value ? '810473' : null,
+    );
+  }
+}
+
 void main() {
   Future<ProviderContainer> dashboard(
     WidgetTester tester, {
@@ -199,6 +219,9 @@ void main() {
     bool? classic,
     bool withSearch = false,
     bool deck = false,
+    bool remote = false,
+    bool tablet = false,
+    Locale locale = const Locale('en'),
     double textScale = 1,
   }) async {
     tester.view.physicalSize = size;
@@ -224,6 +247,7 @@ void main() {
       clientSettingsProvider
           .overrideWith((ref) => _Client(ref, expanded, television)),
       offlineStateProvider.overrideWithValue(false),
+      if (remote) remoteControlProvider.overrideWith(_HomeRemote.new),
       hasNewUpdateProvider.overrideWithValue(false),
       syncPlayProvider.overrideWith((ref) => _Room(ref, signedIn)),
       jellyApiProvider.overrideWith(
@@ -290,7 +314,7 @@ void main() {
       container: container,
       child: MaterialApp.router(
         routerConfig: router.config(navigatorObservers: () => [observer]),
-        locale: const Locale('en'),
+        locale: locale,
         localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
@@ -313,13 +337,13 @@ void main() {
                     : LayoutMode.dual,
                 inputDevice: controller
                     ? InputDevice.dPad
-                    : phone
+                    : phone || tablet
                         ? InputDevice.touch
                         : InputDevice.pointer,
                 controllerMode: controller,
                 platform:
-                    phone ? TargetPlatform.android : deck ? TargetPlatform.linux : TargetPlatform.windows,
-                isDesktop: !phone,
+                    phone || tablet ? TargetPlatform.android : deck ? TargetPlatform.linux : TargetPlatform.windows,
+                isDesktop: !phone && !tablet,
                 posterDefaults: const PosterDefaults(size: 240, ratio: 0.55),
                 controller: controllers,
                 sideBarWidth: 0,
@@ -346,6 +370,112 @@ void main() {
   Finder entry() => find.byType(SyncPlayNavigationButton).hitTestable();
 
   FocusNode headerTab(WidgetTester tester) =>tester.widget<CinemaHeader>(find.byType(CinemaHeader)).homeFocus;
+
+  group('remote home', () {
+    for (final (label, size, classic, zh) in [
+      ('phone', const Size(360, 740), false, true),
+      ('phone', const Size(844, 390), false, false),
+      ('tablet', const Size(820, 1180), false, false),
+      ('desktop', const Size(1920, 1080), false, false),
+      ('phone', const Size(390, 844), true, false),
+      ('desktop', const Size(1280, 800), true, false),
+    ]) {
+      testWidgets('$label at ${size.width} with classic=$classic enables and disables receiving before playback',
+          (tester) async {
+        final phone = label == 'phone';
+        final container = await dashboard(
+          tester,
+          size: size,
+          phone: phone,
+          tablet: label == 'tablet',
+          remote: true,
+          classic: classic,
+          withSearch: true,
+          locale: zh ? const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant') : const Locale('en'),
+        );
+        if (classic) {
+          if (phone) {
+            await tester.tap(find.byIcon(IconsaxPlusLinear.menu));
+            await tester.pumpAndSettle();
+          }
+          final entry = find.byType(RemoteControlEntry).first;
+          await tester.ensureVisible(entry);
+          await tester.pumpAndSettle();
+          await tester.tap(entry);
+        } else {
+          final more = zh ? '更多' : 'More';
+          await tester.tap(phone ? find.text(more) : find.byTooltip(more));
+          await tester.pumpAndSettle();
+          final entry = find.text(zh ? '遠端遙控' : 'Remote control');
+          await tester.ensureVisible(entry);
+          await tester.pumpAndSettle();
+          await tester.tap(entry);
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(RemoteControlDialog), findsOneWidget);
+        expect(container.read(playBackModel), isNull);
+        final toggle = find.byType(SwitchListTile);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(container.read(remoteControlProvider).receivingEnabled, isTrue);
+        expect(find.textContaining('810473'), findsOneWidget);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(container.read(remoteControlProvider).receivingEnabled, isFalse);
+        expect(find.textContaining('810473'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets(
+        kIsWeb
+            ? 'compact web can enable receiving and return using arrows and Enter/Escape'
+            : 'Steam Deck can enable receiving and return using the directional pad and A/B', (tester) async {
+      final container = await dashboard(tester, size: const Size(853, 533), remote: true,
+          controller: true, deck: true, classic: false, withSearch: true);
+      // Flutter's web key map has no gamepad events. Validate the equivalent
+      // keyboard path in Chrome and the actual controller keys on native.
+      const activate = kIsWeb ? LogicalKeyboardKey.enter : LogicalKeyboardKey.gameButtonA;
+      const back = kIsWeb ? LogicalKeyboardKey.escape : LogicalKeyboardKey.gameButtonB;
+      Future<void> key(LogicalKeyboardKey value) async {
+        await tester.sendKeyEvent(value, platform: kIsWeb ? 'web' : 'android');
+        await tester.pumpAndSettle();
+      }
+      bool focused(Finder finder) {
+        final element = finder.evaluate().single;
+        final current = FocusManager.instance.primaryFocus?.context;
+        var found = identical(current, element);
+        current?.visitAncestorElements((ancestor) {
+          if (identical(ancestor, element)) found = true;
+          return !found;
+        });
+        return found;
+      }
+      headerTab(tester).requestFocus();
+      await tester.pumpAndSettle();
+      final more = find.widgetWithIcon(IconButton, Icons.more_horiz_rounded);
+      for (var i = 0; i < 10 && !focused(more); i++) {
+        await key(LogicalKeyboardKey.arrowRight);
+      }
+      expect(focused(more), isTrue);
+      await key(activate);
+      final remote = find.widgetWithText(ListTile, 'Remote control');
+      for (var i = 0; i < 8 && !focused(remote); i++) {
+        await key(LogicalKeyboardKey.arrowDown);
+      }
+      expect(focused(remote), isTrue);
+      await key(activate);
+      final toggle = find.byType(SwitchListTile);
+      if (!focused(toggle)) await key(LogicalKeyboardKey.arrowDown);
+      expect(focused(toggle), isTrue);
+      await key(activate);
+      expect(container.read(remoteControlProvider).receivingEnabled, isTrue);
+      await key(back);
+      expect(find.byType(RemoteControlDialog), findsNothing);
+      expect(container.read(remoteControlProvider).receivingEnabled, isTrue);
+      expect(focused(more), isTrue);
+    });
+  });
 
   for (final scale in [1.25, 2.0]) {
     testWidgets('short landscape phone keeps play above the dock at $scale text scale', (tester) async {

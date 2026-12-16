@@ -86,7 +86,7 @@ class DirectPlaybackModel extends PlaybackModel {
         playbackStartTimeTicks: DateTime.now().millisecondsSinceEpoch * 10000,
         playMethod: PlayMethod.directplay,
         isMuted: false,
-        isPaused: false,
+        isPaused: pausedForReport(ref, playing: true),
         repeatMode: RepeatMode.repeatall,
       ),
     );
@@ -131,7 +131,7 @@ class DirectPlaybackModel extends PlaybackModel {
         audioStreamIndex: mediaStreams?.defaultAudioStreamIndex,
         volumeLevel: 100,
         playMethod: PlayMethod.directplay,
-        isPaused: !isPlaying,
+        isPaused: pausedForReport(ref, playing: isPlaying),
         isMuted: false,
         positionTicks: position.toRuntimeTicks,
         repeatMode: RepeatMode.repeatall,

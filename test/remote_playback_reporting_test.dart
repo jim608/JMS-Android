@@ -13,9 +13,13 @@ import 'package:jms/models/items/overview_model.dart';
 import 'package:jms/models/playback/direct_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/transcode_playback_model.dart';
+import 'package:jms/models/settings/arguments_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/providers/user_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/util/subtitle_selection_failure.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 import 'package:jms/services/playback_reporting_scope.dart';
@@ -68,7 +72,27 @@ class _QueueGateHelper extends PlaybackModelHelper {
   Future<List<ItemBaseModel>> collectQueue(ItemBaseModel model) => queue.future;
 }
 
+class _Controls extends RemoteControlNotifier {
+  _Controls(super.ref);
+
+  void receive(bool value) => state = state.copyWith(receivingEnabled: value);
+}
+
+class _Video extends VideoPlayerNotifier {
+  _Video(super.ref, _Player player) {
+    state = player;
+  }
+}
+
 class _Player extends Fake implements MediaControlsWrapper {
+  @override
+  PlayerOptions backend = PlayerOptions.nativePlayer;
+  @override
+  bool? mpvRemotePaused;
+  @override
+  ({bool paused, Duration position, Duration duration})? nativeRemoteState;
+  @override
+  Future<void> dispose() async {}
   int epoch = 0;
   int generation = 0;
   @override
@@ -168,6 +192,73 @@ void main() {
               queue: queue,
             );
     }
+
+    test('$label MPV opt-in requires confirmed playback, opt-out restores ordinary progress', () async {
+      final player = _Player()
+        ..backend = PlayerOptions.libMPV
+        ..mpvRemotePaused = true;
+      final container = ProviderContainer.test(overrides: [
+        videoPlayerProvider.overrideWith((ref) => _Video(ref, player)),
+        remoteControlProvider.overrideWith((ref) => _Controls(ref)),
+        userProvider.overrideWithValue(null),
+      ]);
+      final ref = playbackTestRef(container);
+      final controls = container.read(remoteControlProvider.notifier) as _Controls;
+      controls.receive(true);
+      final api = _Api();
+      final model = create(api: api);
+      await model.playbackStarted(Duration.zero, ref);
+      expect(api.starts.single.isPaused, isTrue);
+      await model.updatePlaybackPosition(Duration.zero, true, ref);
+      expect(api.progressReports.single.isPaused, isTrue);
+      player.mpvRemotePaused = false;
+      await model.updatePlaybackPosition(const Duration(seconds: 1), true, ref);
+      expect(api.progressReports.last.isPaused, isFalse);
+      player.mpvRemotePaused = null;
+      await model.updatePlaybackPosition(const Duration(seconds: 2), false, ref);
+      expect(api.progressReports.last.isPaused, isTrue);
+      controls.receive(false);
+      player.mpvRemotePaused = true;
+      await model.updatePlaybackPosition(const Duration(seconds: 3), true, ref);
+      expect(api.progressReports.last.isPaused, isFalse);
+    });
+
+    test('$label native Android start cannot confirm play or resume before Media3', () async {
+      final previous = leanBackMode;
+      addTearDown(() => leanBackMode = previous);
+      leanBackMode = false;
+      final player = _Player()..mpvRemotePaused = true;
+      final container = ProviderContainer.test(overrides: [
+        videoPlayerProvider.overrideWith((ref) => _Video(ref, player)),
+        remoteControlProvider.overrideWith((ref) => _Controls(ref)),
+        userProvider.overrideWithValue(null),
+      ]);
+      final ref = playbackTestRef(container);
+      final ordinary = _Api();
+      await create(api: ordinary).playbackStarted(Duration.zero, ref);
+      expect(ordinary.starts.single.isPaused, isFalse);
+      expect(ref.read(remoteControlProvider.exists), isFalse);
+      final controls = container.read(remoteControlProvider.notifier) as _Controls;
+      controls.receive(true);
+      final api = _Api();
+      final model = create(api: api);
+      await model.playbackStarted(Duration.zero, ref);
+      await model.updatePlaybackPosition(Duration.zero, true, ref);
+      expect(api.starts.single.isPaused, isTrue);
+      expect(api.progressReports.single.isPaused, isTrue);
+      for (final paused in [false, true]) {
+        player.nativeRemoteState = (
+          paused: paused,
+          position: const Duration(seconds: 1),
+          duration: const Duration(minutes: 1),
+        );
+        await model.updatePlaybackPosition(const Duration(seconds: 1), true, ref);
+        expect(api.progressReports.last.isPaused, paused);
+      }
+      controls.receive(false);
+      await model.updatePlaybackPosition(const Duration(seconds: 2), true, ref);
+      expect(api.progressReports.last.isPaused, isFalse);
+    });
 
     test(
       '$label Start Progress Stop report selected source streams and occurrence',

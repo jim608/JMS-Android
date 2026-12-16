@@ -1,3 +1,14 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
+/// A label for distinguishing identical device names, never an authorization
+/// or routing key. An account change gives the same device a different label.
+String remoteDeviceCode(String userId, String deviceId) {
+  final bytes = utf8.encode(jsonEncode(['JMS-remote', userId, deviceId]));
+  return sha256.convert(bytes).toString().substring(0, 6).toUpperCase();
+}
+
 enum RemoteActionType { play, pause, seek, subtitle }
 
 class RemoteAction {
@@ -90,6 +101,7 @@ class RemoteTarget {
   final int? subtitleIndex;
   final DateTime? lastPlaybackCheckIn;
 
+  String get deviceCode => remoteDeviceCode(userId, deviceId);
   RemotePlaybackBinding? get currentBinding => binding;
   bool get canControl => binding?.isComplete == true;
   bool sameEndpoint(RemoteTarget other) =>

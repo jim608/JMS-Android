@@ -188,6 +188,32 @@ Future<void> _open(WidgetTester tester, _Fixture fixture) async {
 }
 
 void main() {
+  testWidgets('same-name receivers remain distinguishable by their local codes', (tester) async {
+    final first = _target(id: 'first', name: 'Bedroom');
+    final second = _target(id: 'second', name: 'Bedroom');
+    final fixture = _Fixture(initial: _state(target: first, targets: [first, second]));
+    await _open(tester, fixture);
+    expect(find.text(first.deviceCode), findsOneWidget);
+    await tester.tap(_deviceField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(second.deviceCode).last);
+    await tester.pumpAndSettle();
+    expect(fixture.controls.selected.single, same(second));
+    expect(find.text(second.deviceCode), findsOneWidget);
+    expect(find.text(first.deviceId), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty panel explains how to enable the receiver and how to send a movie', (tester) async {
+    final fixture = _Fixture(initial: const RemoteControlState());
+    await _open(tester, fixture);
+    expect(find.textContaining('On the playback device, sign in to the same account.'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Play on another device'), findsOneWidget);
+  });
+
   testWidgets('revoked pending input is shown as unavailable, not receiving',
       (tester) async {
     final fixture = _Fixture();

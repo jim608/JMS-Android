@@ -89,6 +89,12 @@ class VideoPlayerImplementation(
     override fun open(url: String, play: Boolean, callback: (Result<Boolean>) -> Unit) {
         val requestId = ++openRequestId
         Handler(Looper.getMainLooper()).postDelayed(delayInMillis = 1.seconds.inWholeMilliseconds) {
+            // A stopped or replaced open must never install its old URL using a
+            // newer title's metadata after the native activity startup delay.
+            if (requestId != openRequestId) {
+                callback(Result.success(false))
+                return@postDelayed
+            }
             try {
                 playbackData.value?.let {
                     VideoPlayerObject.setAudioTrackIndex(it.defaultAudioTrack.toInt(), true)
@@ -199,6 +205,7 @@ class VideoPlayerImplementation(
     }
 
     override fun stop() {
+        openRequestId++
         stoppedByUser = true
         player?.stop()
     }

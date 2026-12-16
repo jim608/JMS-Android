@@ -232,6 +232,7 @@ class PlaybackState {
   final bool buffering;
   final bool completed;
   final bool failed;
+  final bool? playWhenReady;
 
   const PlaybackState({
     required this.position,
@@ -241,6 +242,7 @@ class PlaybackState {
     required this.buffering,
     required this.completed,
     required this.failed,
+    this.playWhenReady,
   });
 }
 
@@ -322,6 +324,8 @@ class GuideProgram {
 abstract class VideoPlayerListenerCallback {
   @asyncCallback
   void onPlaybackStateChanged(PlaybackState state);
+  @asyncCallback
+  void onActivityForegroundChanged(bool foreground);
 }
 
 @FlutterApi()

@@ -148,6 +148,46 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('same-name devices show the same code in the picker and replacement confirmation', (tester) async {
+    final selected = _playing('old-item');
+    const other = RemoteTarget(
+      id: 'second',
+      deviceId: 'second-display',
+      name: 'Living room',
+      userId: 'owner',
+      canOpenItem: true,
+    );
+    final controls = await _mount(tester, _movie, [other, selected], scale: 1.4);
+    await _tap(tester, find.byTooltip('Play on another device'));
+    expect(find.text(other.deviceCode), findsOneWidget);
+    await _tap(tester, find.text(selected.deviceCode));
+    await _tap(tester, find.text('Play from start'));
+    expect(find.textContaining('Living room · ${selected.deviceCode}'), findsOneWidget);
+    expect(controls.sent, isEmpty);
+    await _tap(tester, find.text('Confirm playback'));
+    expect(controls.sent.single, (selected, 'movie', Duration.zero));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty picker explains receiver setup in Traditional Chinese', (tester) async {
+    await _mount(tester, _movie, [], locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'));
+    await _tap(tester, find.byTooltip('在其他裝置播放'));
+    expect(find.textContaining('從首頁「更多」或導覽列開啟「遠端遙控」'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNothing);
+  });
+
+  testWidgets('long duplicate names keep the matching device code visible on a narrow screen', (tester) async {
+    const name = 'Long household media center name with multiple browsers';
+    const first = RemoteTarget(id: 'a', deviceId: 'alpha', name: name, userId: 'owner', canOpenItem: true);
+    const next = RemoteTarget(id: 'b', deviceId: 'bravo', name: name, userId: 'owner', canOpenItem: true);
+    final controls = await _mount(tester, _movie, [first, next], scale: 1.8);
+    await _tap(tester, find.byTooltip('Play on another device'));
+    await _tap(tester, find.text(next.deviceCode));
+    await _tap(tester, find.text('Play from start'));
+    expect(controls.sent.single, (next, 'movie', Duration.zero));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the movie shortcut only offers capable devices and never opens the local player', (tester) async {
     final controls = await _mount(tester, _movie, [_old, _idle]);
     await _tap(tester, find.byTooltip('Play on another device'));
