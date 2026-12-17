@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for JMS Flatpak %i downloads while idle
+
+[Timer]
+OnStartupSec=15min
+OnUnitInactiveSec=8h
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

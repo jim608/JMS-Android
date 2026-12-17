@@ -12,6 +12,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:jms/wrappers/multi_window_media_session.dart';
 import 'package:jms/bootstrap/platform/base_app_wrapper.dart';
 import 'package:jms/logic/application_menu.dart';
+import 'package:jms/util/steam_deck_bridge.dart';
 import 'package:jms/providers/arguments_provider.dart';
 import 'package:jms/providers/discord_presence_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
@@ -68,6 +69,7 @@ class _DesktopAppWrapperState extends BaseAppWrapperState<DesktopAppWrapper>
     final startupArguments = ref.read(argumentsStateProvider);
     await windowManager.setupJmsWindowChrome(startupArguments, clientSettings, packageInfo);
     await toggleMacTrafficLights(await windowManager.isFullScreen());
+    if (!startupArguments.newWindow) await acknowledgeDeckLaunch();
   }
 
   @override

@@ -1,21 +1,18 @@
-# Steam Deck 更新契約設計草稿
+# Steam Deck TEST 更新與復原
 
-**此文件不新增更新來源，也不選定 Steam Deck 套件格式或渠道。** 未確認前，共用 App 的既有 Android／Windows／Linux 更新路徑維持原契約。
+## 使用方式
 
-## 目前程式邊界
+從「設定 → 關於」檢查更新，選擇安裝後確認版本。確認前可取消。下載成功後要經過完整性核對，接著由啟動器重新啟動。若重新啟動未完成，透過原捷徑再次啟動即可。
 
-- `lib/util/linux_update_bridge_io.dart` 的 Linux bridge 指向 `JMS-Linux`，目標為 `linux-x64`，查詢並驗證 pacman 套件，安裝走既有 PolicyKit／pacman 路徑。
-- `lib/util/update_checker.dart` 目前辨識 `android`、`windows-x64`、`linux-x64`；Linux metadata 檔名是 `update-linux.json`，並驗證 `JMS-Linux-…-x86_64.pkg.tar.xz` 與 Arch 套件資訊。
-- `scripts/jms_desktop_publication.py` 將 Linux 發行綁定 `JMS-Linux`；本輪保留既有變更，不改發布工具或加入 Steam Deck 遠端寫入。
+「自動下載更新」預設關閉，需開啟自動檢查。開啟後只在 JMS 回報 Wi-Fi 或有線網路、位於前景且沒有播放或參與同步觀影時預先下載。離開前景、開始播放、關閉選項或網路改變時會中斷自動下載。桌面平台仍可能連上計量型 Wi-Fi。下載不會自行安裝或重新啟動。
 
-因此，另設 `JMS-SteamDeck` 發行庫不會自動建立可用的 App 內更新渠道，也不能僅替換 repo 名稱便沿用 Arch 安裝器。Android 執行環境仍須按 Android 產物契約評估。
+## 來源與復原
 
-## 後續需確認的契約
+- 只接受 JMS-SteamDeck 的公開 TEST 預發行，版本和 build 都必須更高。安裝前再次比對 GitHub 發行資料、指定的 Linux x64 檔案、大小和 SHA-256。下載摘要來自同一個發行來源。
+- 啟動器驗證封裝格式、應用程式識別、來源指紋、檔案清單及各檔雜湊，拒絕路徑穿越及連結。更新到獨立目錄，保留前一版。
+- 試啟動前備份設定及資料。若超時、啟動失敗或中途斷電，下一次啟動會復原試啟動前的資料。啟動成功不代表所有影片或硬體都可用。
+- 成功後可以在同一頁選擇回到前一版。手動回退沿用當前資料，無法保證舊版讀取所有新版設定。系統鑰匙圈、快取、外部媒體與伺服器端紀錄不在復原範圍內。
 
-1. 目標執行環境、平台與架構識別，以及實際安裝格式。
-2. 更新 metadata 的 schema、產物名稱、下載來源及信任邊界。
-3. 共用來源 commit、版本、Build ID、大小、SHA-256 與授權材料的綁定方式。
-4. 同版／降級／錯平台／錯架構／缺 metadata 的拒絕行為。
-5. 下載與安裝確認、失敗重試、取消、設定保留與回復行為。
+## 其他安裝方式
 
-不得新增跨平台 fallback、略過完整性檢查，或為未驗證產物開放自動安裝。儲存庫可見性、建立、push 與發布需另行確認；本輪沒有執行上述操作。
+Android 手機、Android TV、Windows 與支援內建更新的 Arch 安裝版也有選用的自動下載。Android 額外要求系統判定為非計量網路。Flatpak 的選用預先下載使用[主機計時器](../../flatpak/prefetch/README.md)，只處理指定的已安裝頻道。Web 和 iOS 網頁版使用伺服器提供的版本。

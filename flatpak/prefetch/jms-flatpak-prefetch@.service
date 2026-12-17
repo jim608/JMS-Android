@@ -1,0 +1,11 @@
+[Unit]
+Description=Download JMS Flatpak updates for %i without deploying
+ConditionUser=!root
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B "%h/.local/lib/jms/jms_prefetch.py" %i
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes

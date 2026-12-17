@@ -97,9 +97,11 @@ class SteamDeckPackageTests(unittest.TestCase):
         self.assertEqual(metadata["sourceFingerprint"], "a" * 64)
         self.assertEqual(metadata["launcherArguments"], ["--handheld", "--skipNotifications"])
         for field in ("steamOsRuntimeVerified", "fullySelfContained", "nativeLinuxRawAxisImplemented",
-                      "nativeLicenseClosureVerified", "sessionKeyringAndIpcIsolated", "installerIncluded",
-                      "updateFeedIncluded"):
+                      "nativeLicenseClosureVerified", "sessionKeyringAndIpcIsolated", "installerIncluded"):
             self.assertFalse(metadata[field], field)
+        self.assertTrue(metadata["updateFeedIncluded"])
+        self.assertEqual(metadata["updateProtocol"], 1)
+        self.assertTrue(set(package.RUNTIME_FILES) <= contents.keys())
         self.assertEqual(metadata["bundleFingerprint"], hashlib.sha256(package.canonical(metadata["bundleFiles"])).hexdigest())
         for name in ("README-STEAMDECK-TEST.md", "JMS_STEAMDECK_TEST.json", "STEAMDECK_TEST_NOTICES.txt"):
             self.assertNotIn(str(self.root).encode(), contents[name])
@@ -314,6 +316,7 @@ class SteamDeckPackageTests(unittest.TestCase):
         fixture.mkdir()
         launcher = fixture / "Launch-JMS-SteamDeck.sh"
         launcher.write_bytes(package.launcher_bytes())
+        launcher.chmod(0o755)
         # A new shell stub in an independent temp directory, never the ELF
         # fixture from an archive and never a user-installed JMS executable.
         stub = fixture / "jms"

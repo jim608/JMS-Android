@@ -1,25 +1,16 @@
-# JMS-SteamDeck 本機發行設計草稿
+# JMS Steam Deck TEST
 
-此目錄是 JMS 共用原始碼內的本機文件 scaffolding，**不是已建立的 GitHub 儲存庫，也不是已發布的 Steam Deck 版本**。使用者已確認可將 Steam Deck 的安裝包、更新說明與手把使用指引分到專用發行庫；儲存庫可見性、實際建立與發布仍待確認。
+[Steam Deck TEST](https://github.com/jim608/JMS-SteamDeck/releases) 提供 Linux x64 可攜測試包。使用 Flatpak 的玩家請依 [JMS-Linux](https://github.com/jim608/JMS-Linux) 的說明操作。兩者各自更新，遊戲模式和桌面模式都不會改變安裝來源。
 
-## 原始碼與發行庫邊界
+本目錄說明目前原始碼。App 內更新需要附帶新版啟動器的 TEST 安裝包，已發布的 .78 沒有這項功能。
 
-- UI、輸入、播放器、字幕與 SyncPlay 留在既有共用 Flutter 原始碼，修正集中維護，不複製 `lib/` 建立另一套 App。
-- 擬議的 `JMS-SteamDeck` 發行庫只承載已驗證的安裝產物、安裝／更新文件、手把使用指引、版本與來源連結。
-- 既有 `JMS-Linux` 仍有自己的 Linux 發行與更新契約。硬體同為 Steam Deck，不足以判定 Android 執行環境與 SteamOS 使用相同套件或渠道。
-- 本輪不建立遠端庫、不指定 GitHub 可見性、不 push、不發布，不修改現有更新來源。
+- [初次安裝、移轉及播放相容性](INSTALL.zh-Hant.md)
+- [自動下載、確認更新與復原](UPDATE_POLICY.zh-Hant.md)
+- [手把與鍵盤](CONTROLLER_GUIDE.zh-Hant.md)
+- [驗收紀錄及待測硬體](ACCEPTANCE.zh-Hant.md)
 
-## 本輪狀態
+## English
 
-共用 UI／手把增量已完成本機實作：完整 Flutter **1,035 通過／3 既有跳過／0 失敗**、分析 **0 issues**、Kotlin policy **4/4**，Android Release Kotlin **offline exit 0**（非 APK 建置）。詳見 [實作與驗證邊界](../JMS_HANDHELD_DEVELOPMENT.md)。此處尚不宣稱任何 Steam Deck 實機或朋友的 Android 執行環境已驗收。
+Steam Deck TEST is a portable Linux x64 build. The in-app updater requires a release with the new launcher. Version .78 and earlier require a one-time manual migration. Keep your last working install intact. With JMS closed, extract the new package to a fresh writable folder. Copy only `.jms-steamdeck-test/config` and `.jms-steamdeck-test/data` before first launch. Point Steam to `Launch-JMS-SteamDeck.sh` and keep that shortcut across updates. Python 3.10 or later is required for updates.
 
-本輪只處理第一個手把／掌機 UI 增量。房間投票選片、同類型隨機選片留待後續；明確排除彈幕。Flatpak、作品評分與留言未確認納入。
-
-## 文件入口
-
-- [手把使用與待驗操作](CONTROLLER_GUIDE.zh-Hant.md)
-- [安裝路徑與待確認事項](INSTALL.zh-Hant.md)
-- [更新契約設計邊界](UPDATE_POLICY.zh-Hant.md)
-- [驗收記錄與實機清單](ACCEPTANCE.zh-Hant.md)
-
-只有確認包裝、更新契約與對應實機結果後，才將這些草稿改寫為可執行的發行說明。未確認前，不提供會改寫使用者系統或 App 的安裝命令。
+In Settings → About, automatic downloads are optional. Installation and restart require confirmation. If a trial fails to start, the launcher restores the previous build and its settings. You can also select the previous version after a successful update. Portable builds still require compatible system libraries, including libmpv. Keep using a working version if your Deck has playback or display issues. Flatpak users should stay on their selected JMS-Linux branch.

@@ -5,7 +5,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:jms/providers/update_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/screens/settings/widgets/auto_download_updates_tile.dart';
 import 'package:jms/screens/settings/widgets/flatpak_branch_settings.dart';
+import 'package:jms/screens/settings/widgets/steam_deck_update_information.dart';
+import 'package:jms/util/steam_deck_bridge.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/update_checker.dart';
 import 'package:jms/util/flatpak_update_capability.dart';
@@ -21,6 +24,10 @@ class SettingsUpdateInformation extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (kIsWeb) return const SizedBox.shrink();
+    final deck = ref.watch(deckUpdateProvider);
+    if (deck != null || portableDeckLaunch) {
+      return SteamDeckUpdateInformation(controller: deck);
+    }
     final updates = ref.watch(updateProvider);
     final labels = context.localized;
     if (updates.bridge.flatpakManaged) {
@@ -267,6 +274,8 @@ class SettingsUpdateInformation extends ConsumerWidget {
           value: updates.automatic,
           onChanged: updates.settingsReady ? updates.setAutomatic : null,
         ),
+        if (updates.ready)
+          AutoDownloadUpdatesTile(automatic: updates.automatic),
         SwitchListTile(
           title: Text(labels.jmsUpdatePrerelease),
           value: updates.prerelease,

@@ -34,9 +34,9 @@ Android 預設 MPV 的 Flutter 控制 UI 是本輪操作增量的目標。獨立
 
 實機後續須檢查控制器軸與按鍵、連續操作／回中／失焦、首頁至詳情及返回、播放選單／長內容捲動、真播放／字幕／SyncPlay。無需為本輪取得朋友裝置或登入。
 
-房間投票、同類型隨機選片留待後續；彈幕排除。Flatpak、作品評分、留言及新安裝／更新渠道均未實作。整體 UI 審視僅完成首批抽查與設定入口精簡，不能稱為全 App 改版。
+房間投票、同類型隨機選片留待後續；彈幕排除。作品評分及留言仍待後續。整體 UI 審視僅完成首批抽查與設定入口精簡，不能稱為全 App 改版。
 
-`JMS-SteamDeck` 僅有 [本機發行文件草稿](steam-deck-distribution/README.md)。UI／功能繼續共用原始碼；既有 `JMS-Linux` 的 Arch／pacman 更新契約不直接當成 SteamOS 更新契約。
+Steam Deck TEST 的 [安裝與更新說明](steam-deck-distribution/README.md) 獨立維護。UI／功能繼續共用原始碼；既有 `JMS-Linux` 的 Arch／pacman 更新契約不直接當成 SteamOS 更新契約。
 
 ## 隔離原生 runtime 結果
 

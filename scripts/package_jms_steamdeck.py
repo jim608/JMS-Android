@@ -23,7 +23,9 @@ REQUIRED_FILES = (
     "lib/libflutter_linux_gtk.so",
     "data/icudtl.dat",
 )
+RUNTIME_FILES = ("jms_steamdeck_runtime.py", "jms_steamdeck_extract.py")
 GENERATED_FILES = {
+    *RUNTIME_FILES,
     "Launch-JMS-SteamDeck.sh",
     "README-STEAMDECK-TEST.md",
     "JMS_STEAMDECK_TEST.json",
@@ -156,6 +158,16 @@ def launcher_bytes():
 set -eu
 umask 077
 _jms_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+if [ -f "$_jms_dir/jms_steamdeck_runtime.py" ] && [ -f "$_jms_dir/jms_steamdeck_extract.py" ] &&
+    [ -f "$_jms_dir/JMS_STEAMDECK_TEST.json" ] && command -v python3 >/dev/null 2>&1; then
+    exec python3 -I -B "$_jms_dir/jms_steamdeck_runtime.py" launch "$@"
+fi
+# Never silently boot a stale base over a newer profile when Python goes missing.
+if [ -f "$_jms_dir/.jms-steamdeck-test/updates/state.json" ]; then
+    echo "Restore Python 3 and the JMS launcher files to open this updated installation." >&2
+    exit 1
+fi
+export JMS_DECK_PORTABLE=1
 _jms_state="$_jms_dir/.jms-steamdeck-test"
 mkdir -p "$_jms_state/config" "$_jms_state/data" "$_jms_state/cache" "$_jms_state/tmp"
 XDG_CONFIG_HOME="$_jms_state/config"
@@ -191,8 +203,8 @@ Input keyboard layout from an ordinary desktop keyboard. Native Linux raw
 joystick/axis input has not been implemented; keyboard mapping is required.
 
 The launcher gives this test's file preferences/data/cache/temp their own
-.jms-steamdeck-test directory beside the executable (umask 077). It changes only
-the child process XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME and TMPDIR.
+.jms-steamdeck-test directory beside the executable (umask 077). The launcher sets the child process XDG_CONFIG_HOME, XDG_DATA_HOME,
+XDG_CACHE_HOME and TMPDIR plus JMS_DECK_* for the portable updater.
 It does not change XDG_RUNTIME_DIR or DBUS_SESSION_BUS_ADDRESS. This is NOT a
 sandbox or a separate security identity: Secret Service/libsecret uses JMS's
 existing com.jim608.jms.seerr-session schema and the session's shared keyring;
@@ -208,6 +220,10 @@ glibc/GLIBCXX versions, media codecs, GPU/audio/Wayland/X11 and SteamOS services
 must be checked against the real release bundle and target device. The previous
 Arch packaging's pacman/PolicyKit update mechanism is not supplied here. No
 dependency is installed or any SteamOS read-only protection changed.
+On loader failure (exit 127) the Python launcher uses ldd to identify missing
+libraries. Check the terminal or the kdialog/zenity message in Desktop Mode.
+Keep the last working build or use the official JMS-Linux Flatpak. Avoid
+copying .so files between systems.
 
 LICENSE and notices/PROVIDED-NATIVE-NOTICES.txt preserve the supplied materials;
 Flutter assets (including any bundled NOTICES.Z) are preserved byte-for-byte.
@@ -221,10 +237,17 @@ SHA256SUMS.txt covers each payload file except itself. JMS_STEAMDECK_TEST.json
 records the exact input bundle file hashes, bundle fingerprint and declared
 source identity. Header/AOT-layout checks reject known wrong-platform/debug
 payloads; they are not proof of runtime compatibility or build reproducibility.
-No Steam Deck update feed is supplied. The shared app's Linux in-app update
-route is not validated for this portable archive. The packaging command does
-not install, update, migrate profiles, broadcast or upload; the raw app retains
-shared JMS features and their usual controls and consent requirements.
+Updates in Settings > About use only GitHub JMS-SteamDeck TEST releases.
+Launch via the supplied script with Python 3.10+ available. Automatic download
+is opt-in. Installation and restart always require confirmation. Keep Steam
+pointing at this same launcher. The active build and previous version share
+the original settings directory. A failed trial restores config and data.
+This does not back up system keyrings, caches or external media. If Python is
+missing on a fresh extraction the base application can still run without updates.
+To migrate a pre-updater TEST build, quit JMS, extract into a fresh folder and
+copy config and data from the old hidden .jms-steamdeck-test directory into
+the same location here before first launch. Keep the old folder as a fallback.
+Never copy an updates directory across installations.
 """.encode("utf-8")
 
 
@@ -269,12 +292,14 @@ def package_portable(*, bundle, output, version, build_number, source_commit,
         "signing": "unsigned", "releaseAotLayoutChecked": True,
         "steamOsRuntimeVerified": False, "fullySelfContained": False,
         "nativeLinuxRawAxisImplemented": False, "installerIncluded": False,
-        "updateFeedIncluded": False, "launcherArguments": ["--handheld", "--skipNotifications"],
+        "updateFeedIncluded": True, "updateProtocol": 1, "launcherArguments": ["--handheld", "--skipNotifications"],
         "nativeLicenseClosureVerified": False,
         "fileState": ".jms-steamdeck-test/{config,data,cache,tmp}",
         "sessionKeyringAndIpcIsolated": False,
     }
     generated = {
+        **{name: Path(__file__).with_name(name).read_text("utf-8").encode("utf-8")
+           for name in RUNTIME_FILES},
         "LICENSE": license_bytes,
         "Launch-JMS-SteamDeck.sh": launcher_bytes(),
         "README-STEAMDECK-TEST.md": readme_bytes(),

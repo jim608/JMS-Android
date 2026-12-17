@@ -40,6 +40,7 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     private val allowed = AtomicBoolean(true)
+    private var autoToken: String? = null
     private val installing = AtomicBoolean(false)
     private val manager = WorkManager.getInstance(activity.applicationContext)
     private val transfer = AndroidUpdateTransfer(activity.applicationContext)
@@ -64,9 +65,13 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
                 }
                 "allowed" -> {
                     allowed.set(call.arguments == true)
-                    if (!allowed.get()) cancelActive()
+                    if (!allowed.get()) {
+                        cancelAutomatic()
+                        cancelActive()
+                    }
                     result.success(null)
                 }
+                "cancelAutomatic" -> cancelAutomatic(result)
                 "cancel" -> executor.execute {
                     try {
                         synchronized(workLock) {
@@ -89,6 +94,7 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
                     } catch (_: Exception) { result.error("systemBlocked", "System settings unavailable", null) }
                 }
                 "download" -> download(call.arguments as? Map<*, *>, result)
+                "downloadAutomatic" -> download(call.arguments as? Map<*, *>, result, automatic = true)
                 "install" -> install(result)
                 else -> result.notImplemented()
             }
@@ -102,6 +108,30 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
         if (active.isNotEmpty()) return active.single()
         return transfer.jobId()?.let {
             manager.getWorkInfoById(UUID.fromString(it)).get(10, TimeUnit.SECONDS)
+        }
+    }
+
+    private fun releaseAutomatic(token: String?) {
+        if (token == null) return
+        AndroidUpdateWorker.automaticLease.revoke(token)
+        if (token == autoToken) autoToken = null
+    }
+
+    private fun cancelAutomatic(result: MethodChannel.Result? = null) {
+        val token = autoToken
+        if (token == null) {
+            result?.success(null)
+            return
+        }
+        // Revoke immediately. The serial executor also handles a concurrent enqueue.
+        releaseAutomatic(token)
+        executor.execute {
+            try {
+                manager.cancelAllWorkByTag(token).result.get(10, TimeUnit.SECONDS)
+                handler.post { result?.success(null) }
+            } catch (_: Exception) {
+                handler.post { result?.error("download", "Update cancellation unavailable", null) }
+            }
         }
     }
 
@@ -122,8 +152,16 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
     private fun restore(result: MethodChannel.Result) {
         executor.execute {
             val value = runCatching {
-                val metadata = transfer.request() ?: return@runCatching null
                 val work = currentWork() ?: return@runCatching null
+                if (!work.state.isFinished && AndroidUpdateWorker.AUTO_TOKEN in work.tags) {
+                    // The process can die after enqueue and before request.json is
+                    // written. Never let that orphan block a later manual download.
+                    if (!AndroidUpdateWorker.automaticLease.ownsAny(work.tags)) {
+                        manager.cancelWorkById(work.id).result.get(10, TimeUnit.SECONDS)
+                    }
+                    return@runCatching null
+                }
+                val metadata = transfer.request() ?: return@runCatching null
                 if (metadata["_workId"] != work.id.toString()) return@runCatching null
                 val status = when (work.state) {
                     WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED -> "downloading"
@@ -143,19 +181,34 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
         }
     }
 
-    private fun download(metadata: Map<*, *>?, result: MethodChannel.Result) {
+    private fun download(metadata: Map<*, *>?, result: MethodChannel.Result, automatic: Boolean = false) {
         if (!allowed.get()) { result.error("playback", "Playback active", null); return }
         if (installing.get()) { result.error("busy", "Installation in progress", null); return }
         val userInitiatedInForeground = foreground()
+        val lease = AndroidUpdateWorker.automaticLease
+        if (automatic && !userInitiatedInForeground) {
+            result.error("cancelled", "App is not in the foreground", null)
+            return
+        }
+        val token = if (automatic) lease.acquire() else null
+        if (automatic && token == null) {
+            result.error("busy", "Another download is active", null)
+            return
+        }
+        if (token != null) autoToken = token
         executor.execute {
             synchronized(workLock) {
             try {
                 val request = metadata ?: throw UpdateError("invalidApk")
                 val key = transfer.key(request)
                 if (!allowed.get()) throw UpdateError("cancelled")
+                if (token != null && (!lease.owns(token) || !lease.networkAllowed(activity.applicationContext))) {
+                    throw UpdateError("cancelled")
+                }
                 val old = currentWork()
                 val previous = transfer.request()
                 if (old != null && !old.state.isFinished) {
+                    if (automatic || AndroidUpdateWorker.AUTO_TOKEN in old.tags) throw UpdateError("busy")
                     if (previous == null || previous["_workId"] != old.id.toString() ||
                         transfer.key(previous) != key || !old.tags.contains(AndroidUpdateWorker.TAG_PREFIX + key))
                         throw UpdateError("busy")
@@ -165,29 +218,43 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
                 val verified = transfer.verified()
                 if (verified != null && transfer.key(verified) == key) {
                     transfer.validate(transfer.installFile(), verified, true)
-                    handler.post { result.success(null) }
+                    handler.post {
+                        releaseAutomatic(token)
+                        result.success(null)
+                    }
                     return@execute
                 }
                 if (!userInitiatedInForeground) throw UpdateError("playback")
                 val worker = OneTimeWorkRequestBuilder<AndroidUpdateWorker>()
                     .addTag(AndroidUpdateWorker.TAG_PREFIX + key)
+                    .apply {
+                        if (token != null) {
+                            addTag(AndroidUpdateWorker.AUTO_TOKEN)
+                            addTag(token)
+                        }
+                    }
                     .setInputData(Data.Builder().putString(AndroidUpdateWorker.METADATA, JSONObject(request).toString())
+                        .putString(AndroidUpdateWorker.AUTO_TOKEN, token)
                         .putString(AndroidUpdateWorker.BINDING, key).build())
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(
+                        if (automatic) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
                     .build()
                 manager.enqueueUniqueWork(AndroidUpdateWorker.UNIQUE_WORK, ExistingWorkPolicy.KEEP, worker)
                     .result.get(10, TimeUnit.SECONDS)
                 transfer.saveRequest(request, worker.id.toString())
-                handler.post { observe(worker.id, result) }
+                handler.post { observe(worker.id, result, token) }
             } catch (error: Exception) {
-                handler.post { result.error((error as? UpdateError)?.reason ?: "download", "Update transfer unavailable", null) }
+                handler.post {
+                    releaseAutomatic(token)
+                    result.error((error as? UpdateError)?.reason ?: "download", "Update transfer unavailable", null)
+                }
             }
             }
         }
     }
 
-    private fun observe(id: UUID, result: MethodChannel.Result) {
+    private fun observe(id: UUID, result: MethodChannel.Result, token: String? = null) {
         detachObserver()
         downloadResult?.error("detached", "Update observer replaced", null)
         downloadResult = result
@@ -197,6 +264,7 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
             val progress = work.progress.getDouble(AndroidUpdateWorker.PROGRESS, -1.0)
             if (progress >= 0.0) channel.invokeMethod("progress", progress)
             if (work.state.isFinished) {
+                releaseAutomatic(token)
                 val pending = downloadResult
                 downloadResult = null
                 detachObserver()
@@ -260,13 +328,16 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
         observer = null
         if (oldId != null && oldObserver != null) manager.getWorkInfoByIdLiveData(oldId).removeObserver(oldObserver)
     }
+    override fun onPause(owner: LifecycleOwner) = cancelAutomatic()
+
     override fun onDestroy(owner: LifecycleOwner) {
+        cancelAutomatic()
         detachObserver()
         downloadResult?.error("detached", "Update observer detached", null)
         downloadResult = null
         executor.shutdown()
         channel.setMethodCallHandler(null)
-        // The application-context Worker owns transport; Activity destruction must not cancel it.
+        // Manual transfers remain owned by WorkManager after Activity destruction.
     }
     companion object { private val workLock = Any() }
 }

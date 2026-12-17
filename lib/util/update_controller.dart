@@ -23,6 +23,8 @@ abstract class UpdateBridge {
   Future<void> setAllowed(bool allowed);
   Future<void> cancel();
   Future<void> download(ReleaseInfo release);
+  Future<void> downloadAutomatic(ReleaseInfo release) => download(release);
+  Future<void> cancelAutomatic() => cancel();
   Future<bool> canInstall();
   Future<void> permission();
   Future<String> install();
@@ -80,8 +82,15 @@ class AndroidUpdateBridge extends UpdateBridge {
   @override
   Future<void> cancel() => channel.invokeMethod('cancel');
   @override
-  Future<void> download(ReleaseInfo release) =>
-      channel.invokeMethod('download', {
+  Future<void> cancelAutomatic() => channel.invokeMethod('cancelAutomatic');
+  @override
+  Future<void> download(ReleaseInfo release) => _download('download', release);
+  @override
+  Future<void> downloadAutomatic(ReleaseInfo release) =>
+      _download('downloadAutomatic', release);
+
+  Future<void> _download(String method, ReleaseInfo release) =>
+      channel.invokeMethod(method, {
         ...release.manifest.json,
         'url': release.apkUrl.toString(),
         'repository': release.repository,
@@ -141,12 +150,22 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   bool _checking = false;
   bool _installing = false;
   bool _downloading = false;
+  bool _allowAutoDownload = false;
+  bool _automaticTransfer = false;
+  bool _cancelling = false;
+  final Set<int> _manualOnly = {};
   int _generation = 0;
   String? _verifiedAsset;
   bool? _verifiedChannel;
   bool _foreground = true;
   bool playback = false;
-  bool automatic = true;
+  bool _automatic = true;
+  bool get automatic => _automatic;
+  set automatic(bool value) {
+    _automatic = value;
+    _refreshAutoDownload();
+  }
+
   bool prerelease = false;
   int? skipped;
   bool deferred = false;
@@ -315,6 +334,10 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
           status = transfer.status;
           progress = transfer.progress;
           failure = transfer.failure;
+          if (status == UpdateStatus.downloadFailed ||
+              status == UpdateStatus.cancelled) {
+            _manualOnly.add(transfer.release.manifest.versionCode);
+          }
           if (status == UpdateStatus.downloading) {
             _downloading = true;
             unawaited(_completeDownload(transfer.release, ++_generation));
@@ -343,6 +366,38 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Combines opt-in, network and SyncPlay policy from the provider. A
+  /// permission change alone never triggers an extra release feed request.
+  void setAutoDownloadAllowed(bool allowed) {
+    if (_disposed || disabledForTestProfile || allowed == _allowAutoDownload) {
+      return;
+    }
+    _allowAutoDownload = allowed;
+    _refreshAutoDownload();
+  }
+
+  void _refreshAutoDownload() {
+    if (_disposed || disabledForTestProfile || !supported || !ready) return;
+    final release = latestRelease;
+    final eligible =
+        _allowAutoDownload &&
+        automatic &&
+        hasNewUpdate &&
+        release != null &&
+        _validRelease(release) &&
+        !_manualOnly.contains(release.manifest.versionCode) &&
+        _prefs?.getInt('jms.update.skipped') != release.manifest.versionCode &&
+        _prefs?.getInt('jms.update.pending') == null;
+    if (_automaticTransfer && !eligible) {
+      unawaited(_cancel(forPolicy: true));
+    } else if (eligible &&
+        !busy &&
+        status == UpdateStatus.available &&
+        !hasVerifiedDownload) {
+      unawaited(_download(auto: true));
+    }
+  }
+
   Future<void> setAutomatic(bool value) async {
     if (disabledForTestProfile) return;
     automatic = value;
@@ -368,6 +423,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> skip() async {
     if (disabledForTestProfile) return;
     skipped = latestRelease?.manifest.versionCode;
+    _refreshAutoDownload();
     if (skipped != null) await _prefs?.setInt('jms.update.skipped', skipped!);
     _notify();
   }
@@ -375,6 +431,10 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   void later() {
     if (disabledForTestProfile) return;
     deferred = true;
+    if (latestRelease != null) {
+      _manualOnly.add(latestRelease!.manifest.versionCode);
+    }
+    _refreshAutoDownload();
     _notify();
   }
 
@@ -383,9 +443,12 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     playback = value;
     if (supported) {
       unawaited(bridge.setAllowed(_transferAllowed).catchError((Object _) {}));
-      if (!_transferAllowed && status == UpdateStatus.downloading) {
+      if (!_automaticTransfer &&
+          !_transferAllowed &&
+          status == UpdateStatus.downloading) {
         unawaited(cancel());
       }
+      _refreshAutoDownload();
     }
     _notify();
     if (!blocked && ready) unawaited(check(manual: false));
@@ -397,9 +460,12 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     _foreground = state == AppLifecycleState.resumed;
     if (supported) {
       unawaited(bridge.setAllowed(_transferAllowed).catchError((Object _) {}));
-      if (!_transferAllowed && status == UpdateStatus.downloading) {
+      if (!_automaticTransfer &&
+          !_transferAllowed &&
+          status == UpdateStatus.downloading) {
         unawaited(cancel());
       }
+      _refreshAutoDownload();
     }
     if (_foreground) unawaited(check(manual: false));
     _notify();
@@ -498,6 +564,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       _checking = false;
       _notify();
+      _refreshAutoDownload();
     }
   }
 
@@ -525,7 +592,9 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     status = sameVerified ? UpdateStatus.downloaded : result.status;
   }
 
-  Future<void> download() async {
+  Future<void> download() => _download(auto: false);
+
+  Future<void> _download({required bool auto}) async {
     if (disabledForTestProfile ||
         _disposed ||
         !ready ||
@@ -549,12 +618,16 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     _invalidateDownload();
     final generation = ++_generation;
     _downloading = true;
+    _automaticTransfer = auto;
     status = UpdateStatus.downloading;
     failure = null;
     progress = 0;
     _notify();
-    final savedChannel =
-        _prefs?.setBool('jms.update.transferChannel', prerelease);
+    if (_disposed || generation != _generation) return;
+    final savedChannel = _prefs?.setBool(
+      'jms.update.transferChannel',
+      prerelease,
+    );
     final transfer = _completeDownload(release, generation);
     try {
       await savedChannel;
@@ -569,7 +642,11 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     final identity = _assetIdentity(release);
     final channel = prerelease;
     try {
-      await bridge.download(release);
+      if (_automaticTransfer) {
+        await bridge.downloadAutomatic(release);
+      } else {
+        await bridge.download(release);
+      }
       if (!_current(generation, identity)) return;
       _verifiedAsset = identity;
       _verifiedChannel = channel;
@@ -587,28 +664,51 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       if (!_disposed && generation == _generation) {
         _downloading = false;
+        _automaticTransfer = false;
         if (!_current(generation, identity) || prerelease != channel) {
           _invalidateDownload();
           failure = 'notVerified';
           status = UpdateStatus.downloadFailed;
+        }
+        if (status == UpdateStatus.downloadFailed ||
+            status == UpdateStatus.cancelled) {
+          _manualOnly.add(release.manifest.versionCode);
         }
       }
       _notify();
     }
   }
 
-  Future<void> cancel() async {
+  Future<void> cancel() => _cancel(forPolicy: false);
+
+  Future<void> _cancel({required bool forPolicy}) async {
     if (disabledForTestProfile || _disposed || !_downloading) return;
+    final code = latestRelease?.manifest.versionCode;
+    if (!forPolicy && code != null) _manualOnly.add(code);
+    if (_cancelling) return;
+    final auto = _automaticTransfer;
+    _automaticTransfer = false;
+    _cancelling = true;
     ++_generation;
     _invalidateDownload();
     status = UpdateStatus.cancelled;
     try {
-      await bridge.cancel();
+      if (auto) {
+        await bridge.cancelAutomatic();
+      } else {
+        await bridge.cancel();
+      }
+      if (forPolicy && !_manualOnly.contains(code)) {
+        status = UpdateStatus.available;
+      }
     } catch (_) {
       failure = 'download';
+      if (code != null) _manualOnly.add(code);
     } finally {
+      _cancelling = false;
       _downloading = false;
       _notify();
+      if (forPolicy) _refreshAutoDownload();
     }
   }
 
@@ -722,7 +822,11 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     if (!disabledForTestProfile) {
       bridge.onProgress = null;
       WidgetsBinding.instance.removeObserver(this);
-      if (supported && !bridge.supportsBackgroundDownload) {
+      if (_automaticTransfer) {
+        unawaited(bridge.cancelAutomatic().catchError((Object _) {}));
+      } else if (supported &&
+          !_cancelling &&
+          !bridge.supportsBackgroundDownload) {
         unawaited(bridge.cancel().catchError((Object _) {}));
       }
     }
