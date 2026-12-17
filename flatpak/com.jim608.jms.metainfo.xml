@@ -25,6 +25,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.81" date="2026-12-17" type="development">
+      <description>
+        <p>Continue playback across devices and control tracks and quality on compatible receivers.</p>
+        <p>Follow series, view local viewing statistics and adjust subtitle timing by line.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.80" date="2026-12-17" type="development">
       <description>
         <p>This playback update is for Android phones only. The Linux beta remains at 0.12.1-jms.79.</p>

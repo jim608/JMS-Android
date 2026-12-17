@@ -1,3 +1,25 @@
+# JMS 0.12.1-jms.81
+
+## Added
+
+- Playback diagnostics suggest possible causes of buffering or dropped frames. Sustained drops reduce ambient lighting in steps. Effects recover when playback stabilizes. A performance-first option is also available.
+- Remember audio, subtitles and timing by series. Choose a spoken line to adjust timing on supported text tracks.
+- Tap the bell on a series to follow its weekly schedule, new arrivals and possible gaps. View monthly watch time, yearly totals and top genres on this device.
+- Watch Together adds readiness, reactions and host-proposed controls. Restrictions apply only to JMS members who accept them.
+- Android phones offer adjustable swipe zones and sensitivity, one-handed controls, touch lock and per-video automatic, original, fill and cinema zoom.
+- Transfer playback at the current position or take it back from the remote. Compatible receivers expose audio, subtitles, timing and quality. Android phones can opt into lock screen controls while the remote is open.
+- Smart downloads can fetch the next episode after you finish one. Optional cleanup only removes a watched smart download after its successor finishes downloading.
+
+## Changed
+
+- Improved adjacent artwork preloading, seek previews, directional key repeats and controller hints.
+
+## Update notes
+
+- Cross-device controls and Watch Together depend on server permissions, connectivity and compatible clients. Check both devices if a transfer is unconfirmed.
+- New arrivals are checked on the home screen. Local viewing statistics start when enabled and can be turned off or cleared. Private sessions are excluded.
+- Series track memory and smart downloads are off by default. Web does not support offline downloads. Line-based timing requires readable server text tracks. Use the default MPV player for Android phone transfers.
+
 # JMS 0.12.1-jms.80
 
 ## Changed
