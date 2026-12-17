@@ -112,7 +112,11 @@ def validate_event(value):
     if 'metrics' in value:
         _validate_metrics(value['category'], value['metrics'], schema)
     # Copy only the validated object; headers, remote addresses and logs are not stored.
-    return json.loads(json.dumps(value, allow_nan=False))
+    # The only nested field is a flat map of validated scalar metrics.
+    result = value.copy()
+    if 'metrics' in result:
+        result['metrics'] = result['metrics'].copy()
+    return result
 
 
 def _unique_fields(pairs):
@@ -136,13 +140,29 @@ class EventStore:
         self.connection.commit()
 
     def add(self, event):
+        payload = json.dumps(event, separators=(',', ':'), allow_nan=False)
         with self.lock, self.connection:
             now = int(self.clock())
             self.connection.execute('DELETE FROM events WHERE received < ?', (now - 7 * 86400,))
-            self.connection.execute('INSERT INTO events(received,payload) VALUES (?,?)',
-                                    (now, json.dumps(event, separators=(',', ':'), allow_nan=False)))
-            self.connection.execute('DELETE FROM events WHERE id <= COALESCE((SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET ?), -1)',
-                                    (self.max_rows,))
+            self.connection.execute('INSERT INTO events(received,payload) VALUES (?,?)', (now, payload))
+            # SQLite can count on the small expiry index. Never walk the last
+            # 20,000 payloads to find the oldest row on every insert.
+            excess = self.connection.execute('SELECT count(*) FROM events').fetchone()[0] - self.max_rows
+            if excess > 0:
+                self.connection.execute('DELETE FROM events WHERE id IN (SELECT id FROM events ORDER BY id LIMIT ?)',
+                                        (excess,))
+
+    def healthy(self):
+        # Check the actual table without exposing rows or generating test data.
+        if not self.lock.acquire(timeout=1):
+            return False
+        try:
+            self.connection.execute('SELECT 1 FROM events LIMIT 1').fetchone()
+            return True
+        except sqlite3.Error:
+            return False
+        finally:
+            self.lock.release()
 
     def close(self):
         self.connection.close()
@@ -207,7 +227,10 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def do_GET(self):
-        self.reply(204 if self.path == '/healthz' else 404)
+        if self.path != '/healthz':
+            self.reply(404)
+            return
+        self.reply(204 if self.server.store.healthy() else 503)
 
     def do_POST(self):
         if self.path != API_PATH:

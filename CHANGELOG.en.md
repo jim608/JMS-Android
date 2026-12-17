@@ -1,3 +1,15 @@
+# JMS 0.12.1-jms.78
+
+## Added
+
+- After enabling basic reports in Settings → About, you can opt in to extended diagnostics to help identify errors, slow frames and delays when switching screens.
+- Playback reports can include the playback method, decoder type, subtitle format, buffer level and dropped frames. SyncPlay reports can include timing drift before correction and reconnection outcomes.
+
+## Update notes
+
+- Updating does not enable extended diagnostics. Reports exclude accounts, titles, room codes and device identifiers. You can switch back to basic reports or turn reporting off at any time. Switching accounts or receivers requires new consent.
+- Update the diagnostics receiver before enabling extended reports. Older receivers cannot accept the new fields.
+
 # JMS 0.12.1-jms.76
 
 ## Added

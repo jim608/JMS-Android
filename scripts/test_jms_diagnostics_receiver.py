@@ -153,10 +153,32 @@ class ReceiverTests(unittest.TestCase):
                 self.assertEqual(request('GET', receiver.API_PATH), 404)
                 rows = store.connection.execute('SELECT payload FROM events ORDER BY id').fetchall()
                 self.assertEqual([json.loads(row[0]) for row in rows], [event(), detailed()])
+                store.connection.execute('DROP TABLE events')
+                self.assertEqual(request('GET', '/healthz'), 503)
+                self.assertEqual(request('GET', '/dashboard'), 404)
             finally:
                 server.shutdown()
                 server.server_close()
                 thread.join()
+                store.close()
+
+    def test_retention_across_restart_with_gaps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'events.db'
+            store = receiver.EventStore(path)
+            try:
+                for _ in range(5):
+                    store.add(event())
+                with store.connection:
+                    store.connection.execute('DELETE FROM events WHERE id IN (1, 3)')
+            finally:
+                store.close()
+            store = receiver.EventStore(path, max_rows=2)
+            try:
+                self.assertTrue(store.healthy())
+                store.add(detailed())
+                self.assertEqual(store.connection.execute('SELECT id FROM events ORDER BY id').fetchall(), [(5,), (6,)])
+            finally:
                 store.close()
 
     def test_storage_retention_and_row_limit(self):

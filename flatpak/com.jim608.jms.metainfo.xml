@@ -25,6 +25,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.78" date="2026-12-17" type="development">
+      <description>
+        <p>Opt in to extended diagnostics for playback, interface performance and SyncPlay in Settings.</p>
+        <p>Review the receiver and switch back to basic reporting at any time.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.76" date="2026-12-16" type="development">
       <description>
         <p>Start a movie or episode on another device and control playback from your phone.</p>
