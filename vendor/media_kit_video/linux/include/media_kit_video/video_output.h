@@ -15,6 +15,8 @@
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
 
+#include "video_frame.h"
+
 typedef struct _VideoOutputConfiguration {
   gint64 width;
   gint64 height;
@@ -94,14 +96,11 @@ const gchar* video_output_get_render_api(VideoOutput* self);
 
 GdkGLContext* video_output_get_gdk_gl_context(VideoOutput* self);
 
-guint8* video_output_get_pixel_buffer(VideoOutput* self);
-
-gint64 video_output_get_width(VideoOutput* self);
-
-gint64 video_output_get_height(VideoOutput* self);
+media_kit::VideoFrameSize video_output_get_size(VideoOutput* self);
 
 gint64 video_output_get_texture_id(VideoOutput* self);
 
-void video_output_notify_texture_update(VideoOutput* self);
+void video_output_notify_texture_update(VideoOutput* self,
+                                        media_kit::VideoFrameSize size);
 
 #endif  // VIDEO_OUTPUT_H_

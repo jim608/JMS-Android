@@ -24,10 +24,12 @@ class LinuxImpellerNotifier extends StateNotifier<bool> {
 class LinuxImpellerSettings {
   LinuxImpellerSettings(Map<String, String> environment)
     : _base = _configHome(environment),
+      _deckCompatibility = environment['JMS_DECK_COMPATIBILITY'] == '1',
       _forcedOff = (environment['JMS_DISABLE_IMPELLER'] ?? environment['FLADDER_DISABLE_IMPELLER']) == '1';
 
   final String _base;
   final bool _forcedOff;
+  final bool _deckCompatibility;
 
   static String _configHome(Map<String, String> environment) {
     final xdg = environment['XDG_CONFIG_HOME'];
@@ -42,7 +44,7 @@ class LinuxImpellerSettings {
   File get _legacy => File('$_base/$_legacyId/disable_impeller');
   static const _legacyId = 'nl.jknaapen.fladder';
 
-  bool get enabled => !_forcedOff && !_disabled.existsSync() && (_enabled.existsSync() || !_legacy.existsSync());
+  bool get enabled => !_forcedOff && !_disabled.existsSync() && (_enabled.existsSync() || (!_deckCompatibility && !_legacy.existsSync()));
 
   void setEnabled(bool enabled) {
     // A positive override keeps a legacy opt-out from coming back on restart.

@@ -25,18 +25,12 @@ G_DECLARE_FINAL_TYPE(TextureSW,
   (G_TYPE_CHECK_INSTANCE_CAST((obj), texture_sw_get_type(), TextureSW))
 
 TextureSW* texture_sw_new(VideoOutput* video_output);
+void texture_sw_detach(TextureSW* self);
 
 gboolean texture_sw_copy_pixels(FlPixelBufferTexture* texture,
                                 const guint8** buffer,
                                 guint32* width,
                                 guint32* height,
                                 GError** error);
-
-// Limit the frame size to 1080p in software rendering.
-// This is for performance reasons & to avoid allocating too much memory.
-#define SW_RENDERING_MAX_WIDTH 1920
-#define SW_RENDERING_MAX_HEIGHT 1080
-#define SW_RENDERING_PIXEL_BUFFER_SIZE \
-  (SW_RENDERING_MAX_WIDTH) * (SW_RENDERING_MAX_HEIGHT) * (4)
 
 #endif  // TEXTURE_SW_H_

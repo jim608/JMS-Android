@@ -46,6 +46,18 @@ void main() {
     },
   );
 
+  test('Deck avoids shared GL and requests copyback only with acceleration', () {
+    for (final enabled in [false, true]) {
+      final result = mpvVideoConfiguration(
+        hardwareAcceleration: enabled,
+        platform: TargetPlatform.linux,
+        deckCompatibility: true,
+      );
+      expect(result.enableHardwareAcceleration, isFalse);
+      expect(result.hwdec, enabled ? 'auto-copy' : 'no');
+    }
+  });
+
   test('other platforms preserve their existing controller defaults', () {
     for (final platform in TargetPlatform.values.where(
       (value) =>

@@ -8,6 +8,8 @@
 
 #include "include/media_kit_video/texture_gl.h"
 
+#include "include/media_kit_video/scoped_gl_context.h"
+
 #include <epoxy/gl.h>
 
 struct _TextureGL {
@@ -17,6 +19,7 @@ struct _TextureGL {
   guint32 current_width;
   guint32 current_height;
   VideoOutput* video_output;
+  GMutex render_mutex;
 };
 
 G_DEFINE_TYPE(TextureGL, texture_gl, fl_texture_gl_get_type())
@@ -27,42 +30,32 @@ static void texture_gl_init(TextureGL* self) {
   self->current_width = 1;
   self->current_height = 1;
   self->video_output = NULL;
+  g_mutex_init(&self->render_mutex);
 }
 
-static void texture_gl_dispose(GObject* object) {
-  TextureGL* self = TEXTURE_GL(object);
-  // Only delete OpenGL resources if there is a valid OpenGL context.
-  gboolean deleted = FALSE;
-  if (self->video_output != NULL) {
-    GdkGLContext* ctx = video_output_get_gdk_gl_context(self->video_output);
-    if (ctx != NULL) {
-      gdk_gl_context_make_current(ctx);
-      if (gdk_gl_context_get_current() == ctx) {
-        if (self->name != 0) {
-          glDeleteTextures(1, &self->name);
-          self->name = 0;
-        }
-        if (self->fbo != 0) {
-          glDeleteFramebuffers(1, &self->fbo);
-          self->fbo = 0;
-        }
-        deleted = TRUE;
-      }
+void texture_gl_detach(TextureGL* self) {
+  g_autoptr(GMutexLocker) locker = g_mutex_locker_new(&self->render_mutex);
+  if (self->video_output && (self->name || self->fbo)) {
+    ScopedGLContext current(video_output_get_gdk_gl_context(self->video_output));
+    if (current.current()) {
+      glDeleteTextures(1, &self->name);
+      glDeleteFramebuffers(1, &self->fbo);
     }
   }
-  if (!deleted) {
-    self->name = 0;
-    self->fbo = 0;
-  }
-  self->current_width = 1;
-  self->current_height = 1;
-  self->video_output = NULL;
-  G_OBJECT_CLASS(texture_gl_parent_class)->dispose(object);
+  self->name = 0;
+  self->fbo = 0;
+  self->video_output = nullptr;
+}
+
+static void texture_gl_finalize(GObject* object) {
+  TextureGL* self = TEXTURE_GL(object);
+  g_mutex_clear(&self->render_mutex);
+  G_OBJECT_CLASS(texture_gl_parent_class)->finalize(object);
 }
 
 static void texture_gl_class_init(TextureGLClass* klass) {
   FL_TEXTURE_GL_CLASS(klass)->populate = texture_gl_populate_texture;
-  G_OBJECT_CLASS(klass)->dispose = texture_gl_dispose;
+  G_OBJECT_CLASS(klass)->finalize = texture_gl_finalize;
 }
 
 TextureGL* texture_gl_new(VideoOutput* video_output) {
@@ -78,92 +71,88 @@ gboolean texture_gl_populate_texture(FlTextureGL* texture,
                                      guint32* height,
                                      GError** error) {
   TextureGL* self = TEXTURE_GL(texture);
+  g_autoptr(GMutexLocker) locker = g_mutex_locker_new(&self->render_mutex);
   VideoOutput* video_output = self->video_output;
-
-  // Save the current GL context state of Flutter
-  GdkGLContext* ctx = video_output_get_gdk_gl_context(video_output);
-  GdkGLContext* current_ctx = gdk_gl_context_get_current();
-
-  // Only switch if our context is not the current context
-  gboolean need_context_switch = (ctx != NULL && current_ctx != ctx);
-  if (need_context_switch) {
-    gdk_gl_context_make_current(ctx);
+  if (!video_output) {
+    g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_CLOSED,
+                        "Video texture has been detached");
+    return FALSE;
+  }
+  ScopedGLContext current(video_output_get_gdk_gl_context(video_output));
+  auto* context = video_output_get_render_context(video_output);
+  if (!current.current() || !context) {
+    g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                        "Failed to activate mpv's OpenGL context");
+    return FALSE;
   }
 
-  gint32 required_width = (guint32)video_output_get_width(video_output);
-  gint32 required_height = (guint32)video_output_get_height(video_output);
-  if (required_width > 0 && required_height > 0) {
-    gboolean first_frame = self->name == 0 || self->fbo == 0;
-    gboolean resize = self->current_width != required_width ||
-                      self->current_height != required_height;
-    if (first_frame || resize) {
-      g_print("media_kit: TextureGL: Resize: (%d, %d)\n", required_width,
-              required_height);
-      // Free previous texture & FBO.
-      if (!first_frame) {
-        glDeleteTextures(1, &self->name);
-        glDeleteFramebuffers(1, &self->fbo);
-      }
-      // Create new texture & FBO.
-      glGenFramebuffers(1, &self->fbo);
-      glBindFramebuffer(GL_FRAMEBUFFER, self->fbo);
-      glGenTextures(1, &self->name);
-      glBindTexture(GL_TEXTURE_2D, self->name);
-      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, required_width, required_height,
-                   0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-      // Attach the texture to the FBO.
-      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                             GL_TEXTURE_2D, self->name, 0);
-      glBindFramebuffer(GL_FRAMEBUFFER, self->fbo);
-      self->current_width = required_width;
-      self->current_height = required_height;
-      // Notify Flutter about the change in texture's dimensions.
-      video_output_notify_texture_update(video_output);
-    } else {
-      glBindTexture(GL_TEXTURE_2D, self->name);
-      glBindFramebuffer(GL_FRAMEBUFFER, self->fbo);
+  const auto size = video_output_get_size(video_output);
+  // Supply a complete placeholder before mpv has decoded the first frame.
+  const guint32 w = size.valid() ? size.width : 1;
+  const guint32 h = size.valid() ? size.height : 1;
+  const bool resize = !self->name || self->current_width != w ||
+                      self->current_height != h;
+  if (resize) {
+    if (self->name) {
+      glDeleteTextures(1, &self->name);
+      glDeleteFramebuffers(1, &self->fbo);
     }
-    mpv_render_context* render_context =
-        video_output_get_render_context(video_output);
-    // Render the frame.
-    mpv_opengl_fbo fbo{(gint32)self->fbo, required_width, required_height, 0};
-    mpv_render_param params[] = {
-        {MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
-        {MPV_RENDER_PARAM_INVALID, NULL},
-    };
-    mpv_render_context_render(render_context, params);
-  }
-
-  // Unbind the FBO before returning to Flutter to avoid interfering with Flutter's rendering
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-  *target = GL_TEXTURE_2D;
-  *name = self->name;
-  *width = self->current_width;
-  *height = self->current_height;
-  if (self->name == 0 && self->fbo == 0) {
-    // This means that required_width > 0 && required_height > 0 code-path
-    // hasn't been executed yet (because first frame isn't available yet).
-    // Just creating a dummy texture & FBO; prevent Flutter from complaining.
     glGenFramebuffers(1, &self->fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, self->fbo);
     glGenTextures(1, &self->name);
     glBindTexture(GL_TEXTURE_2D, self->name);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    *name = self->name;
-    *width = 1;
-    *height = 1;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                           self->name, 0);
+    if (!self->name || !self->fbo ||
+        glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+      glDeleteTextures(1, &self->name);
+      glDeleteFramebuffers(1, &self->fbo);
+      self->name = self->fbo = 0;
+      glBindFramebuffer(GL_FRAMEBUFFER, 0);
+      g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                          "Incomplete mpv OpenGL framebuffer");
+      return FALSE;
+    }
+  } else {
+    glBindFramebuffer(GL_FRAMEBUFFER, self->fbo);
   }
-
-  // If we switched to our context, restore the previous context
-  if (need_context_switch && current_ctx != NULL) {
-    gdk_gl_context_make_current(current_ctx);
-  } else if (need_context_switch) {
-    // If there was no previous context, clear the current context
-    gdk_gl_context_clear_current();
+  if (size.valid()) {
+    mpv_opengl_fbo fbo{static_cast<int>(self->fbo), size.width, size.height, 0};
+    int block = 0;
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    const int status = mpv_render_context_render(context, params);
+    if (status < 0) {
+      glBindFramebuffer(GL_FRAMEBUFFER, 0);
+      if (resize) {
+        glDeleteTextures(1, &self->name);
+        glDeleteFramebuffers(1, &self->fbo);
+        self->name = self->fbo = 0;
+      }
+      g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                  "mpv GL render failed: %s", mpv_error_string(status));
+      return FALSE;
+    }
   }
-
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glFlush();
+  if (resize) {
+    self->current_width = w;
+    self->current_height = h;
+    if (size.valid()) {
+      video_output_notify_texture_update(video_output, size);
+    }
+  }
+  *target = GL_TEXTURE_2D;
+  *name = self->name;
+  *width = w;
+  *height = h;
   return TRUE;
 }

@@ -86,7 +86,8 @@ static void my_application_activate(GApplication *application)
 	const gboolean disable_impeller = g_strcmp0(override_value, "1") == 0 ||
 	                                  g_file_test(disabled, G_FILE_TEST_IS_REGULAR) ||
 	                                  (!g_file_test(enabled, G_FILE_TEST_IS_REGULAR) &&
-	                                   g_file_test(legacy, G_FILE_TEST_IS_REGULAR));
+	                                   (g_file_test(legacy, G_FILE_TEST_IS_REGULAR) ||
+                                        g_strcmp0(g_getenv("JMS_DECK_COMPATIBILITY"), "1") == 0));
 	fl_dart_project_set_enable_impeller(project, !disable_impeller);
 
 	FlView *view = fl_view_new(project);

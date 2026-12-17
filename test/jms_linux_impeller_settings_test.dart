@@ -33,6 +33,16 @@ void main() {
     expect(legacy.readAsStringSync(), 'original');
   });
 
+  test('Deck defaults to Skia unless explicitly enabled', () {
+    final env = {'HOME': root.path, 'JMS_DECK_COMPATIBILITY': '1'};
+    expect(LinuxImpellerSettings(env).enabled, isFalse);
+    LinuxImpellerSettings(env).setEnabled(true);
+    expect(LinuxImpellerSettings(env).enabled, isTrue);
+    expect(LinuxImpellerSettings({...env, 'JMS_DISABLE_IMPELLER': '1'}).enabled, isFalse);
+    LinuxImpellerSettings(env).setEnabled(false);
+    expect(LinuxImpellerSettings(env).enabled, isFalse);
+  });
+
   test('HOME fallback, new flag and environment override match startup', () {
     final env = {'HOME': root.path, 'XDG_CONFIG_HOME': ''};
     expect(LinuxImpellerSettings(env).enabled, isTrue);

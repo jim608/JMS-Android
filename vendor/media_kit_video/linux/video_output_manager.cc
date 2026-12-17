@@ -42,19 +42,20 @@ VideoOutputManager* video_output_manager_new(
   return video_output_manager;
 }
 
-void video_output_manager_create(VideoOutputManager* self,
-                                 gint64 handle,
-                                 VideoOutputConfiguration configuration,
-                                 TextureUpdateCallback texture_update_callback,
-                                 gpointer texture_update_callback_context) {
-  if (!g_hash_table_contains(self->video_outputs, GINT_TO_POINTER(handle))) {
-    g_autoptr(VideoOutput) video_output = video_output_new(
-        self->texture_registrar, self->view, handle, configuration);
-    video_output_set_texture_update_callback(
-        video_output, texture_update_callback, texture_update_callback_context);
-    g_hash_table_insert(self->video_outputs, GINT_TO_POINTER(handle),
-                        g_object_ref(video_output));
+VideoOutput* video_output_manager_create(VideoOutputManager* self,
+                                         gint64 handle,
+                                         VideoOutputConfiguration configuration) {
+  if (g_hash_table_contains(self->video_outputs, GINT_TO_POINTER(handle))) {
+    return nullptr;
   }
+  VideoOutput* output = video_output_new(self->texture_registrar, self->view,
+                                         handle, configuration);
+  if (!video_output_get_render_context(output)) {
+    g_object_unref(output);
+    return nullptr;
+  }
+  g_hash_table_insert(self->video_outputs, GINT_TO_POINTER(handle), output);
+  return output;
 }
 
 void video_output_manager_set_size(VideoOutputManager* self,

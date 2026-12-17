@@ -416,6 +416,11 @@ class LibMPV extends BasePlayer {
     }
   }
 
+  bool get _deckCompatibility =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.linux &&
+      Platform.environment['JMS_DECK_COMPATIBILITY'] == '1';
+
   Future<void> _initializePlayer(VideoPlayerSettingsModel settings) async {
     _settings = settings;
     _initializationPhase = 'previous_cleanup';
@@ -440,8 +445,10 @@ class LibMPV extends BasePlayer {
       _initializationPhase = 'video_controller';
       _controller = VideoController(
         _player!,
-        configuration:
-            mpvVideoConfiguration(hardwareAcceleration: settings.hardwareAccel),
+        configuration: mpvVideoConfiguration(
+          hardwareAcceleration: settings.hardwareAccel,
+          deckCompatibility: _deckCompatibility,
+        ),
       );
       final player = _player!;
       final controller = _controller!;
@@ -481,7 +488,7 @@ class LibMPV extends BasePlayer {
       final nativePlayer = _player!.platform as dynamic;
       if (useLinuxFlatpakSoftwareDecodeFallback(
         linux: !kIsWeb && defaultTargetPlatform == TargetPlatform.linux,
-        flatpak: !kIsWeb &&
+        flatpak: !_deckCompatibility && !kIsWeb &&
             defaultTargetPlatform == TargetPlatform.linux &&
             (Platform.environment['FLATPAK_ID']?.isNotEmpty ?? false),
         hardwareRequested: settings.hardwareAccel,
@@ -1870,7 +1877,10 @@ class LibMPV extends BasePlayer {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
       values['Linux acceleration (saved)'] = '${_settings.hardwareAccel}';
       values['Linux decoder (requested)'] =
-          !_settings.hardwareAccel || _softwareDecodeFallback ? 'no' : 'auto';
+          !_settings.hardwareAccel || _softwareDecodeFallback
+              ? 'no'
+              : _deckCompatibility ? 'auto-copy' : 'auto';
+      if (_deckCompatibility) values['Linux renderer (requested)'] = 'Steam Deck software texture';
       values['Linux software decoder fallback'] = _softwareDecodeFallback
           ? 'confirmed software texture in Flatpak'
           : 'not applied';

@@ -11,18 +11,22 @@ bool mpvUsesWindowsSoftwareTexture({TargetPlatform? platform, bool web = kIsWeb}
 /// The pinned Windows software renderer limits output to 1920x1080.
 VideoControllerConfiguration mpvVideoConfiguration({
   required bool hardwareAcceleration,
+  bool deckCompatibility = false,
   TargetPlatform? platform,
   bool web = kIsWeb,
 }) {
   final windows = mpvUsesWindowsSoftwareTexture(platform: platform, web: web);
   final linux =
       !web && (platform ?? defaultTargetPlatform) == TargetPlatform.linux;
+  // On Deck, avoid sharing a GL context with Gamescope. Copy decoded
+  // frames back to the CPU texture while preserving the saved preference.
+  final copyBack = windows || (linux && deckCompatibility);
   return VideoControllerConfiguration(
-    enableHardwareAcceleration: windows ? false : hardwareAcceleration,
+    enableHardwareAcceleration: copyBack ? false : hardwareAcceleration,
     // The native controller defaults a null hwdec to auto, independently of
     // enableHardwareAcceleration. Linux's disabled preference must disable
     // decoding as well as selecting a software texture.
-    hwdec: windows
+    hwdec: copyBack
         ? (hardwareAcceleration ? 'auto-copy' : 'no')
         : linux && !hardwareAcceleration
             ? 'no'

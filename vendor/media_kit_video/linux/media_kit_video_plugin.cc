@@ -28,6 +28,53 @@ struct _MediaKitVideoPlugin {
 
 G_DEFINE_TYPE(MediaKitVideoPlugin, media_kit_video_plugin, g_object_get_type())
 
+struct ResizeContext {
+  GCancellable* lifetime;
+  FlMethodChannel* channel;
+  gint64 handle;
+};
+
+struct PendingResize {
+  GCancellable* lifetime;
+  FlMethodChannel* channel;
+  FlValue* result;
+};
+
+// Rendering happens on the raster thread. Deliver on the platform thread only
+// while this output exists, even if a later player reuses the same mpv handle.
+static void queue_resize(gint64 id, gint64 width, gint64 height, gpointer context) {
+  auto* data = static_cast<ResizeContext*>(context);
+  auto* pending = g_new0(PendingResize, 1);
+  pending->lifetime = G_CANCELLABLE(g_object_ref(data->lifetime));
+  pending->channel = FL_METHOD_CHANNEL(g_object_ref(data->channel));
+  pending->result = fl_value_new_map();
+  FlValue* rect = fl_value_new_map();
+  fl_value_set_string_take(rect, "left", fl_value_new_int(0));
+  fl_value_set_string_take(rect, "top", fl_value_new_int(0));
+  fl_value_set_string_take(rect, "width", fl_value_new_int(width));
+  fl_value_set_string_take(rect, "height", fl_value_new_int(height));
+  fl_value_set_string_take(pending->result, "handle", fl_value_new_int(data->handle));
+  fl_value_set_string_take(pending->result, "id", fl_value_new_int(id));
+  fl_value_set_string_take(pending->result, "rect", rect);
+  g_idle_add_full(
+      G_PRIORITY_DEFAULT_IDLE,
+      [](gpointer user_data) -> gboolean {
+        auto* resize = static_cast<PendingResize*>(user_data);
+        if (!g_cancellable_is_cancelled(resize->lifetime)) {
+          fl_method_channel_invoke_method(resize->channel, "VideoOutput.Resize",
+                                          resize->result, nullptr, nullptr, nullptr);
+        }
+        return G_SOURCE_REMOVE;
+      },
+      pending, [](gpointer user_data) {
+        auto* resize = static_cast<PendingResize*>(user_data);
+        g_object_unref(resize->lifetime);
+        g_object_unref(resize->channel);
+        fl_value_unref(resize->result);
+        g_free(resize);
+      });
+}
+
 static void media_kit_video_plugin_handle_method_call(
     MediaKitVideoPlugin* self,
     FlMethodCall* method_call) {
@@ -60,52 +107,26 @@ static void media_kit_video_plugin_handle_method_call(
     configuration_value.enable_hardware_acceleration =
         configuration_enable_hardware_acceleration;
 
-    typedef struct _VideoOutputTextureUpdateCallbackData {
-      FlMethodChannel* channel;
-      gint64 handle;
-    } VideoOutputTextureUpdateCallbackData;
-    // TODO(@alexmercerind): Fix memory leak.
-    VideoOutputTextureUpdateCallbackData* data =
-        g_new0(VideoOutputTextureUpdateCallbackData, 1);
-    data->channel = self->channel;
-    data->handle = handle_value;
-    video_output_manager_create(
-        self->video_output_manager, handle_value, configuration_value,
-        [](gint64 id, gint64 width, gint64 height, gpointer context) {
-          auto data = (VideoOutputTextureUpdateCallbackData*)context;
-          FlMethodChannel* channel = data->channel;
-          gint64 handle = data->handle;
-          FlValue* rect = fl_value_new_map();
-          fl_value_set_string_take(rect, "left", fl_value_new_int(0));
-          fl_value_set_string_take(rect, "top", fl_value_new_int(0));
-          fl_value_set_string_take(rect, "width", fl_value_new_int(width));
-          fl_value_set_string_take(rect, "height", fl_value_new_int(height));
-          FlValue* result = fl_value_new_map();
-          fl_value_set_string_take(result, "handle", fl_value_new_int(handle));
-          fl_value_set_string_take(result, "id", fl_value_new_int(id));
-          fl_value_set_string_take(result, "rect", rect);
-
-          typedef struct {
-            FlMethodChannel* channel;
-            FlValue* result;
-          } IdleCallbackData;
-
-          IdleCallbackData* idle_data = g_new0(IdleCallbackData, 1);
-          idle_data->channel = channel;
-          idle_data->result = result;
-
-          // `fl_method_channel_invoke_method` should be called from PlatformThread.
-          g_idle_add([](gpointer user_data) -> gboolean {
-            IdleCallbackData* idle_data = (IdleCallbackData*)user_data;
-            fl_method_channel_invoke_method(idle_data->channel, "VideoOutput.Resize",
-                                          idle_data->result, NULL, NULL, NULL);
-            g_free(idle_data);
-            return G_SOURCE_REMOVE;
-          }, idle_data);
-        },
-        data);
-    FlValue* result = fl_value_new_null();
-    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+    auto* output = video_output_manager_create(
+        self->video_output_manager, handle_value, configuration_value);
+    if (!output) {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "VideoOutputError", "Could not create mpv video output", nullptr));
+    } else {
+      auto* data = g_new0(ResizeContext, 1);
+      data->lifetime = g_cancellable_new();
+      data->channel = self->channel;
+      data->handle = handle_value;
+      g_object_set_data_full(G_OBJECT(output), "media-kit-resize", data,
+                             [](gpointer context) {
+                               auto* data = static_cast<ResizeContext*>(context);
+                               g_cancellable_cancel(data->lifetime);
+                               g_object_unref(data->lifetime);
+                               g_free(data);
+                             });
+      video_output_set_texture_update_callback(output, queue_resize, data);
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    }
   } else if (g_strcmp0(method, "VideoOutputManager.SetSize") == 0) {
     FlValue* arguments = fl_method_call_get_args(method_call);
     FlValue* handle = fl_value_lookup_string(arguments, "handle");
