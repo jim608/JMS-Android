@@ -24,7 +24,7 @@
     "pubspec.lock": "9dc9d12ca09815712da48a5891787f1f0a542ae8074d01121c8e8109d143a727",
     "config/jms_native_materials.json": "a7d04934ed53d5556ae64e12cfe03c5d762c81a58f0ea3a9041d15dbfbdc9a77",
     "config/jms_windows_native.json": "c6f14993add1fe241d9bcc3b23ec31277762215b7241707306c2a8ff9c3f9dc7",
-    "vendor/media_kit_video": "c8a32a20aa4dee2813c6c211b75754a798d08b49a855a016f2e4c0e683a5c806",
+    "vendor/media_kit_video": "1986533715510da7c75be25adfc5f38f2d3bcb828219b9fbb39f7668605287c8",
     "third_party/fvp": "ceb38f7731d50999da1d1fd5a14bc84504acc59125195333cb4e7712165c35ec",
     "third_party/background_downloader": "fbdcaca66f4d4c47ff4ba6be8b2d7484e59bad158dafb8f5b10935caaed8b174",
     "third_party/screen_brightness_windows": "240cb4eea3400393850b98474e2a25840fe3a2e1f5b052abbcadf679af5fc147",

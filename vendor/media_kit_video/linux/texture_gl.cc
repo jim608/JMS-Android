@@ -34,7 +34,7 @@ static void texture_gl_init(TextureGL* self) {
 }
 
 void texture_gl_detach(TextureGL* self) {
-  g_autoptr(GMutexLocker) locker = g_mutex_locker_new(&self->render_mutex);
+  g_autoptr(GMutexLocker) locker G_GNUC_UNUSED = g_mutex_locker_new(&self->render_mutex);
   if (self->video_output && (self->name || self->fbo)) {
     ScopedGLContext current(video_output_get_gdk_gl_context(self->video_output));
     if (current.current()) {
@@ -71,7 +71,7 @@ gboolean texture_gl_populate_texture(FlTextureGL* texture,
                                      guint32* height,
                                      GError** error) {
   TextureGL* self = TEXTURE_GL(texture);
-  g_autoptr(GMutexLocker) locker = g_mutex_locker_new(&self->render_mutex);
+  g_autoptr(GMutexLocker) locker G_GNUC_UNUSED = g_mutex_locker_new(&self->render_mutex);
   VideoOutput* video_output = self->video_output;
   if (!video_output) {
     g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_CLOSED,

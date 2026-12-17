@@ -47,7 +47,7 @@ TextureSW* texture_sw_new(VideoOutput* video_output) {
 }
 
 void texture_sw_detach(TextureSW* self) {
-  g_autoptr(GMutexLocker) locker = g_mutex_locker_new(&self->render_mutex);
+  g_autoptr(GMutexLocker) locker G_GNUC_UNUSED = g_mutex_locker_new(&self->render_mutex);
   self->video_output = nullptr;
 }
 
@@ -57,7 +57,7 @@ gboolean texture_sw_copy_pixels(FlPixelBufferTexture* texture,
                                 guint32* height,
                                 GError** error) {
   TextureSW* self = TEXTURE_SW(texture);
-  g_autoptr(GMutexLocker) locker = g_mutex_locker_new(&self->render_mutex);
+  g_autoptr(GMutexLocker) locker G_GNUC_UNUSED = g_mutex_locker_new(&self->render_mutex);
   VideoOutput* video_output = self->video_output;
   if (!video_output) {
     g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_CLOSED,

@@ -250,7 +250,7 @@ void video_output_set_texture_update_callback(
 }
 
 void video_output_set_size(VideoOutput* self, gint64 width, gint64 height) {
-  g_autoptr(GMutexLocker) locker = g_mutex_locker_new(&self->size_mutex);
+  g_autoptr(GMutexLocker) locker G_GNUC_UNUSED = g_mutex_locker_new(&self->size_mutex);
   self->width = width;
   self->height = height;
 }
@@ -271,7 +271,7 @@ GdkGLContext* video_output_get_gdk_gl_context(VideoOutput* self) {
 media_kit::VideoFrameSize video_output_get_size(VideoOutput* self) {
   const bool software = self->texture_sw != nullptr;
   {
-    g_autoptr(GMutexLocker) locker = g_mutex_locker_new(&self->size_mutex);
+    g_autoptr(GMutexLocker) locker G_GNUC_UNUSED = g_mutex_locker_new(&self->size_mutex);
     if (self->width > 0 && self->height > 0) {
       return media_kit::frame_size(self->width, self->height, 0, software);
     }
