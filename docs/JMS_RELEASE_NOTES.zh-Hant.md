@@ -1,33 +1,33 @@
-# JMS 0.12.1-jms.79
+# JMS 0.12.1-jms.80
 
 ## 繁體中文 / Traditional Chinese
 
-### 新增
+### 調整
 
-- 在「設定 → 關於」開啟自動檢查後，可選擇「自動下載更新」。Android、Windows、支援內建更新的 Arch 套件及 Steam Deck TEST 會在前景閒置且使用 Wi-Fi 或有線網路時預先下載。開始播放或加入「一起看」會中斷自動下載，安裝仍需確認。
-- Steam Deck TEST 可從設定更新、保留設定並回到上一版。新版啟動失敗時，啟動器會嘗試復原原本的版本和資料。
+- Android 手機橫向使用 MPV 播放時，若偵測到影片上下黑邊且左右還有空間，會等比例放大畫面。字幕延伸到黑邊時會保留空間。雙指向內縮可還原原始比例。
+- 在畫面左半邊上下滑可調整亮度，右半邊可調整音量。短滑和略帶傾斜的操作更容易觸發，左右功能仍可在設定中對調。
 
 ### 修正
 
-- 修正 Linux 部分寬銀幕影片畫面尺寸計算及軟體繪圖問題，改善影片縮放與關閉時的穩定性。
+- 修正快速滑動時音量沒有變化，以及首次滑動調整亮度時畫面突然變亮的問題。
+- 改善環境光在影片黑邊與四角的銜接，保留字幕的清晰度。
 
 ### 更新注意事項
 
-- 自動下載預設關閉。Android 另要求非計量網路。Flatpak 由主機管理，可選用預先下載計時器，原有頻道維持不變。
-- Steam Deck TEST 舊版需先手動安裝這一版，之後請透過隨附的啟動器開啟。更新需 Python 3.10 以上，播放仍需要相容的系統函式庫。掌機預設採用相容模式，實機閃爍問題仍在確認中。
+- 本次預發行版僅提供 Android 手機版更新。
 
 ## English
 
-### Added
+### Changed
 
-- Enable automatic checks in Settings → About to opt in to automatic downloads. Android, Windows, supported Arch packages and Steam Deck TEST can download updates while JMS is idle in the foreground on Wi-Fi or Ethernet. Playback or joining SyncPlay interrupts automatic downloads. Installation still requires confirmation.
-- Steam Deck TEST can update from Settings, keep your preferences and return to the previous version. If a new build fails to start, the launcher tries to restore the previous version and data.
+- On Android phones in landscape, MPV now enlarges letterboxed movies when there is room at the sides. It preserves the aspect ratio and leaves room for captions that extend into the bars. Pinch inward to restore the original fit.
+- Swipe vertically on the left half to adjust brightness or on the right half to adjust volume. Short and slightly angled swipes are easier to use. You can still swap sides in Settings.
 
 ### Fixed
 
-- Corrected video sizing for some widescreen titles and software rendering on Linux. Improved stability when resizing or closing a video.
+- Fixed missed volume changes after a quick swipe and sudden jumps in brightness on the first swipe.
+- Smoothed ambient lighting along black bars and corners while keeping captions legible.
 
 ### Update notes
 
-- Automatic downloads default to off. Android also requires an unmetered connection. Flatpak users can opt in to a host timer for their existing branch.
-- Older Steam Deck TEST builds require a one-time manual upgrade. Start JMS with the included launcher. Updates require Python 3.10 or later and playback still requires compatible system libraries. Compatibility mode is on by default on Deck. Screen flicker on physical devices remains under investigation.
+- This prerelease updates the Android phone app only.

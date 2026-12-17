@@ -1,3 +1,19 @@
+# JMS 0.12.1-jms.80
+
+## Changed
+
+- On Android phones in landscape, MPV now enlarges letterboxed movies when there is room at the sides. It preserves the aspect ratio and leaves room for captions that extend into the bars. Pinch inward to restore the original fit.
+- Swipe vertically on the left half to adjust brightness or on the right half to adjust volume. Short and slightly angled swipes are easier to use. You can still swap sides in Settings.
+
+## Fixed
+
+- Fixed missed volume changes after a quick swipe and sudden jumps in brightness on the first swipe.
+- Smoothed ambient lighting along black bars and corners while keeping captions legible.
+
+## Update notes
+
+- This prerelease updates the Android phone app only.
+
 # JMS 0.12.1-jms.79
 
 ## Added
