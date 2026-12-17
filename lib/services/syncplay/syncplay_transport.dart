@@ -7,6 +7,7 @@ import 'package:jms/services/jellyfin_session_socket.dart';
 
 import 'syncplay_clock.dart';
 import 'syncplay_models.dart';
+import 'syncplay_room_activity.dart';
 import 'syncplay_test_trace.dart';
 
 export 'package:jms/services/jellyfin_session_socket.dart'
@@ -24,7 +25,7 @@ typedef SyncPlaySocketFactory = JellyfinSessionSocketFactory;
 /// [isCurrent] must compare the owner's account/credential generation. Close
 /// this instance when that generation changes; it never reconnects or retries
 /// an ambiguous mutation, and never moves its credentials to another source.
-class SyncPlayTransport implements SyncPlayApiPort {
+class SyncPlayTransport implements SyncPlayApiPort, RoomActivityApi {
   SyncPlayTransport({
     required jellyfin.JellyfinOpenApi api,
     required Uri baseUri,
@@ -79,6 +80,23 @@ class SyncPlayTransport implements SyncPlayApiPort {
   bool _connected = false;
   bool _disposed = false;
   bool _socketEnded = false;
+
+  void Function(Object?)? onRoomMessage;
+
+  JellyfinSessionSocket playbackSocket(JellyfinSessionSocketFactory factory, String deviceId) =>
+      factory(_socketUri.replace(queryParameters: {..._socketUri.queryParameters, 'deviceId': deviceId}));
+
+  @override
+  Future<List<jellyfin.SessionInfoDto>> roomSessions() async {
+    final response = await _request(() => _api.sessionsGet(activeWithinSeconds: 45), requiresSocket: true);
+    return response.body ?? const [];
+  }
+
+  @override
+  Future<void> sendRoomMessage(String destination, jellyfin.GeneralCommand command) async {
+    await _request(() => _api.sessionsSessionIdCommandPost(sessionId: destination, body: command),
+        requiresSocket: true, ambiguousMutation: true);
+  }
 
   Stream<Map<String, dynamic>> get events => _events.stream;
   Stream<bool> get connections => _connections.stream;
@@ -217,6 +235,10 @@ class SyncPlayTransport implements SyncPlayApiPort {
       final type = envelope['MessageType'];
       if (type == 'ForceKeepAlive') {
         _startKeepAlive(envelope['Data']);
+        return;
+      }
+      if (type == 'GeneralCommand') {
+        if (text.length <= 8192) onRoomMessage?.call(envelope['Data']);
         return;
       }
       if (type != 'SyncPlayGroupUpdate' && type != 'SyncPlayCommand') return;

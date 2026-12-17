@@ -6,6 +6,8 @@ import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:jms/providers/viewing_activity_provider.dart';
+import 'package:jms/widgets/shared/viewing_hub.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/collection_types.dart';
@@ -69,8 +71,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void initState() {
     super.initState();
     _lifecycleListener = AppLifecycleListener(onResume: _refreshOnReturn);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkArrivals());
     _refreshTimer = Timer.periodic(const Duration(minutes: 2), (timer) {
       if (!_canRefresh) return;
+      unawaited(_checkArrivals());
       if (!ref.read(jellyfinWebSocketConnectedProvider)) {
         _refresh();
       } else if (!ref.read(musicDashboardModeProvider)) {
@@ -85,8 +89,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         : ref.read(dashboardProvider.notifier).refreshLoadedSections();
   }
 
+  Future<void> _checkArrivals() async {
+    if (!mounted || !_canRefresh) return;
+    final tracker = ref.read(seriesTrackerProvider);
+    if (tracker == null || tracker.store.ids.isEmpty) return;
+    final count = await tracker.refresh();
+    if (!mounted || !_canRefresh || count < 1 || !identical(tracker, ref.read(seriesTrackerProvider))) return;
+    final chinese = Localizations.localeOf(context).languageCode == 'zh';
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(chinese ? '追番有 $count 集新上架' : 'New episodes in Following ($count)'),
+      action: SnackBarAction(label: chinese ? '查看' : 'View', onPressed: () {
+        if (mounted) showViewingHub(context);
+      }),
+    ));
+  }
+
   void _refreshOnReturn() {
-    if (_canRefresh) _refresh();
+    if (_canRefresh) {
+      unawaited(_checkArrivals());
+      _refresh();
+    }
   }
 
   bool get _canRefresh {

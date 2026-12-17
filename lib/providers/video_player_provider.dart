@@ -15,6 +15,7 @@ import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/providers/diagnostics_provider.dart';
+import 'package:jms/providers/series_track_memory_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
@@ -478,6 +479,19 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
             subtitleSelections.recordInitial(model, state,
                 token: initialSubtitleToken!, appliedIndex: appliedSubtitle);
             initialSubtitleRecorded = true;
+          }
+          final streams = model.mediaStreams;
+          if (streams != null && state.supportsSecondarySubtitles && appliedSubtitle >= 0 &&
+              appliedSubtitle == streams.defaultSubStreamIndex && identical(ref.read(playBackModel), model)) {
+            final secondary = playbackTracks(ref, model)?.secondary(streams);
+            if (secondary != null) {
+              try {
+                await state.setSecondarySubtitleTrack(secondary, model);
+              } catch (_) {
+                reportFailure(DiagnosticAction.subtitle);
+              }
+              if (!stillCurrent()) return false;
+            }
           }
         } on SubtitleSelectionFailure catch (failure) {
           if (!stillCurrent()) return false;

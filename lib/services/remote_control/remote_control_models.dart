@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import 'package:jms/util/bitrate_helper.dart';
+
 /// A label for distinguishing identical device names, never an authorization
 /// or routing key. An account change gives the same device a different label.
 String remoteDeviceCode(String userId, String deviceId) {
@@ -9,38 +11,87 @@ String remoteDeviceCode(String userId, String deviceId) {
   return sha256.convert(bytes).toString().substring(0, 6).toUpperCase();
 }
 
-enum RemoteActionType { play, pause, seek, subtitle }
+enum RemoteActionType {
+  play,
+  pause,
+  seek,
+  subtitle,
+  audio,
+  subtitleOffset,
+  quality,
+}
 
 class RemoteAction {
-  const RemoteAction.play()
-    : type = RemoteActionType.play,
-      position = null,
-      subtitleIndex = null;
-  const RemoteAction.pause()
-    : type = RemoteActionType.pause,
-      position = null,
-      subtitleIndex = null;
+  const RemoteAction._(
+    this.type, {
+    this.position,
+    this.subtitleIndex,
+    this.audioIndex,
+    this.offset,
+    this.bitrate,
+  });
+  const RemoteAction.play() : this._(RemoteActionType.play);
+  const RemoteAction.pause() : this._(RemoteActionType.pause);
   const RemoteAction.seek(Duration value)
-    : type = RemoteActionType.seek,
-      position = value,
-      subtitleIndex = null;
+    : this._(RemoteActionType.seek, position: value);
   const RemoteAction.subtitle(int value)
-    : type = RemoteActionType.subtitle,
-      subtitleIndex = value,
-      position = null;
+    : this._(RemoteActionType.subtitle, subtitleIndex: value);
+  const RemoteAction.audio(int value)
+    : this._(RemoteActionType.audio, audioIndex: value);
+  const RemoteAction.subtitleOffset(Duration value, {int? subtitleIndex})
+    : this._(
+        RemoteActionType.subtitleOffset,
+        offset: value,
+        subtitleIndex: subtitleIndex,
+      );
+  const RemoteAction.quality(Bitrate value)
+    : this._(RemoteActionType.quality, bitrate: value);
 
   final RemoteActionType type;
   final Duration? position;
   final int? subtitleIndex;
-
+  final int? audioIndex;
+  final Duration? offset;
+  final Bitrate? bitrate;
   @override
   bool operator ==(Object other) =>
       other is RemoteAction &&
       other.type == type &&
       other.position == position &&
-      other.subtitleIndex == subtitleIndex;
+      other.subtitleIndex == subtitleIndex &&
+      other.audioIndex == audioIndex &&
+      other.offset == offset &&
+      other.bitrate == bitrate;
+
   @override
-  int get hashCode => Object.hash(type, position, subtitleIndex);
+  int get hashCode =>
+      Object.hash(type, position, subtitleIndex, audioIndex, offset, bitrate);
+}
+
+/// A response to a one-use challenge for this exact occurrence. Jellyfin's
+/// ordinary PlayState does not carry track timing or available bitrate limits.
+class RemoteSettings {
+  const RemoteSettings({
+    this.audioIndex,
+    this.subtitleIndex,
+    this.offset,
+    this.quality,
+    this.options = const [],
+    this.audioSupported = false,
+  });
+  final int? audioIndex;
+  final int? subtitleIndex;
+  final Duration? offset;
+  final Bitrate? quality;
+  final List<Bitrate> options;
+  final bool audioSupported;
+}
+
+abstract interface class RemoteSettingsApi {
+  Future<RemoteSettings?> readSettings(RemoteTarget target);
+  Future<({List<RemoteSubtitle> audio, List<RemoteSubtitle> subtitles})> tracks(
+    RemoteTarget target,
+  );
 }
 
 class RemotePlaybackBinding {
@@ -83,6 +134,13 @@ class RemoteTarget {
     this.canSeek = false,
     this.canOpenItem = false,
     this.supportsSubtitles = true,
+    this.audioIndex,
+    this.supportsAudio = false,
+    this.supportsSettings = false,
+    this.quality,
+    this.qualityOptions = const [],
+    this.subtitleOffset,
+    this.settingsVerified = false,
     this.subtitleIndex,
     this.lastPlaybackCheckIn,
   });
@@ -99,6 +157,50 @@ class RemoteTarget {
   final bool canOpenItem;
   final bool supportsSubtitles;
   final int? subtitleIndex;
+  final int? audioIndex;
+  final bool supportsAudio;
+  final bool supportsSettings;
+  final Bitrate? quality;
+  final List<Bitrate> qualityOptions;
+  final Duration? subtitleOffset;
+  final bool settingsVerified;
+  bool get supportsSubtitleOffset =>
+      supportsSubtitles && subtitleOffset != null && (subtitleIndex ?? -1) >= 0;
+  bool get supportsQuality => qualityOptions.isNotEmpty;
+
+  RemoteTarget withSettings(RemoteSettings settings, {bool verified = true}) =>
+      RemoteTarget(
+        id: id,
+        deviceId: deviceId,
+        name: name,
+        userId: userId,
+        serverId: serverId,
+        binding: binding,
+        positionTicks: positionTicks,
+        durationTicks: durationTicks,
+        paused: paused,
+        canSeek: canSeek,
+        canOpenItem: canOpenItem,
+        supportsSubtitles: supportsSubtitles,
+        supportsSettings: supportsSettings,
+        lastPlaybackCheckIn: lastPlaybackCheckIn,
+        supportsAudio: supportsAudio && settings.audioSupported,
+        audioIndex: settings.audioIndex,
+        subtitleIndex: settings.subtitleIndex,
+        subtitleOffset: settings.offset,
+        quality: settings.quality,
+        qualityOptions: settings.options,
+        settingsVerified: verified,
+      );
+
+  RemoteSettings get settings => RemoteSettings(
+    audioIndex: audioIndex,
+    subtitleIndex: subtitleIndex,
+    offset: subtitleOffset,
+    quality: quality,
+    options: qualityOptions,
+    audioSupported: supportsAudio,
+  );
   final DateTime? lastPlaybackCheckIn;
 
   String get deviceCode => remoteDeviceCode(userId, deviceId);
@@ -175,6 +277,7 @@ class RemoteControlState {
   const RemoteControlState({
     this.targets = const [],
     this.target,
+    this.audioTracks = const [],
     this.subtitles = const [],
     this.status = RemoteCommandStatus.idle,
     this.failure,
@@ -183,6 +286,7 @@ class RemoteControlState {
   });
   final List<RemoteTarget> targets;
   final RemoteTarget? target;
+  final List<RemoteSubtitle> audioTracks;
   final List<RemoteSubtitle> subtitles;
   final RemoteCommandStatus status;
   final RemoteControlFailure? failure;

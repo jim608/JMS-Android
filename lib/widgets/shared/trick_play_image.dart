@@ -13,8 +13,9 @@ import 'package:jms/models/items/trick_play_model.dart';
 class TrickPlayImage extends ConsumerStatefulWidget {
   final TrickPlayModel trickPlay;
   final Duration? position;
+  final Widget fallback;
 
-  const TrickPlayImage(this.trickPlay, {this.position, super.key});
+  const TrickPlayImage(this.trickPlay, {this.position, this.fallback = const SizedBox.shrink(), super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _TrickPlayImageState();
@@ -26,8 +27,8 @@ class _TrickPlayImageState extends ConsumerState<TrickPlayImage> {
   late Duration time = widget.position ?? Duration.zero;
   late Offset currentOffset = const Offset(0, 0);
   String? currentUrl;
-
-  bool _isMounted = true;
+  int _request = 0;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -38,14 +39,14 @@ class _TrickPlayImageState extends ConsumerState<TrickPlayImage> {
   @override
   void dispose() {
     image?.dispose();
-    _isMounted = false;
+    _request++;
     super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant TrickPlayImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.position?.inMilliseconds != widget.position?.inMilliseconds) {
+    if (oldWidget.position != widget.position || oldWidget.trickPlay != widget.trickPlay) {
       time = widget.position ?? Duration.zero;
       model = widget.trickPlay;
       loadImage();
@@ -56,72 +57,62 @@ class _TrickPlayImageState extends ConsumerState<TrickPlayImage> {
   Widget build(BuildContext context) {
     return Container(
       child: image != null
-          ? CustomPaint(
-              painter: _TrickPlayPainter(image!, currentOffset, widget.trickPlay),
-            )
+          ? CustomPaint(painter: TrickPlayPainter(image!, currentOffset, widget.trickPlay))
+          : _failed
+          ? widget.fallback
           : const SizedBox.shrink(),
     );
   }
 
   Future<void> loadImage() async {
-    if (!_isMounted) return;
-    if (model.images.isEmpty) return;
     final newUrl = model.getTile(time);
     currentOffset = model.offset(time);
-    if (newUrl != currentUrl) {
-      currentUrl = newUrl;
-      final tempUrl = currentUrl;
-      if (tempUrl == null) return;
-      if (tempUrl.startsWith('http')) {
-        await loadNetworkImage(tempUrl);
+    if (newUrl == currentUrl && newUrl != null) return;
+    currentUrl = newUrl;
+    final request = ++_request;
+    image?.dispose();
+    image = null;
+    _failed = newUrl == null || newUrl.isEmpty;
+    if (newUrl == null || newUrl.isEmpty) return;
+    ui.Codec? codec;
+    try {
+      final Uint8List bytes;
+      if (newUrl.startsWith('http')) {
+        final response = await http.get(Uri.parse(newUrl)).timeout(const Duration(seconds: 8));
+        if (response.statusCode != 200) throw const FormatException();
+        bytes = response.bodyBytes;
       } else {
-        await loadFileImage(tempUrl);
+        bytes = await File(newUrl).readAsBytes();
       }
+      if (!mounted || request != _request) return;
+      codec = await ui.instantiateImageCodec(bytes);
+      if (!mounted || request != _request) return;
+      final frame = await codec.getNextFrame();
+      if (!mounted || request != _request) {
+        frame.image.dispose();
+        return;
+      }
+      setState(() => image = frame.image);
+    } catch (_) {
+      // An unavailable sheet must not break seeking or log a private tile URL.
+      if (mounted && request == _request) setState(() => _failed = true);
+    } finally {
+      codec?.dispose();
     }
-  }
-
-  Future<void> loadNetworkImage(String url) async {
-    final http.Response response = await http.get(Uri.parse(url));
-    if (response.statusCode == 200) {
-      await _decodeImage(url, response.bodyBytes);
-    } else {
-      throw Exception('Failed to load network image');
-    }
-  }
-
-  Future<void> loadFileImage(String path) async => _decodeImage(path, await File(path).readAsBytes());
-
-  Future<void> _decodeImage(String url, Uint8List bytes) async {
-    final ui.Codec codec = await ui.instantiateImageCodec(bytes);
-    final ui.FrameInfo frameInfo = await codec.getNextFrame();
-    codec.dispose();
-    if (!_isMounted || url != currentUrl) {
-      frameInfo.image.dispose();
-      return;
-    }
-    final oldImage = image;
-    setState(() {
-      image = frameInfo.image;
-    });
-    oldImage?.dispose();
   }
 }
 
-class _TrickPlayPainter extends CustomPainter {
+@visibleForTesting
+class TrickPlayPainter extends CustomPainter {
   final ui.Image image;
   final Offset offset;
   final TrickPlayModel model;
 
-  _TrickPlayPainter(this.image, this.offset, this.model);
+  TrickPlayPainter(this.image, this.offset, this.model);
 
   @override
   void paint(Canvas canvas, Size size) {
-    Rect srcRect = Rect.fromLTWH(
-      offset.dx,
-      offset.dy,
-      model.width.toDouble(),
-      model.height.toDouble(),
-    );
+    Rect srcRect = Rect.fromLTWH(offset.dx, offset.dy, model.width.toDouble(), model.height.toDouble());
 
     Paint paint = Paint();
     Rect dstRect = Rect.fromLTWH(0, 0, size.width, size.height);
@@ -129,7 +120,6 @@ class _TrickPlayPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CustomPainter oldDelegate) {
-    return false;
-  }
+  bool shouldRepaint(TrickPlayPainter oldDelegate) =>
+      image != oldDelegate.image || offset != oldDelegate.offset || model != oldDelegate.model;
 }

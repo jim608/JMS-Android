@@ -21,14 +21,20 @@ abstract class TrickPlayModel with _$TrickPlayModel {
 
   int get imagesPerTile => tileWidth * tileHeight;
 
+  bool get hasPreview => width > 0 && height > 0 && tileWidth > 0 && tileHeight > 0 &&
+      thumbnailCount > 0 && interval.inMilliseconds > 0 && images.isNotEmpty;
+
+  int _frame(Duration position) =>
+      (position.inMilliseconds ~/ interval.inMilliseconds).clamp(0, thumbnailCount - 1);
+
   String? getTile(Duration position) {
-    final int currentIndex = (position.inMilliseconds ~/ interval.inMilliseconds).clamp(0, thumbnailCount);
-    final int indexOfTile = (currentIndex ~/ imagesPerTile).clamp(0, images.length);
-    return images.elementAtOrNull(indexOfTile);
+    if (!hasPreview) return null;
+    return images.elementAtOrNull(_frame(position) ~/ imagesPerTile);
   }
 
   Offset offset(Duration position) {
-    final int currentIndex = (position.inMilliseconds ~/ interval.inMilliseconds).clamp(0, thumbnailCount - 1);
+    if (!hasPreview) return Offset.zero;
+    final int currentIndex = _frame(position);
     final int tileIndex = currentIndex % imagesPerTile;
     final int column = tileIndex % tileWidth;
     final int row = tileIndex ~/ tileWidth;

@@ -28,6 +28,7 @@ import 'package:jms/services/syncplay/syncplay_player.dart';
 import 'package:jms/services/syncplay/syncplay_player_commands.dart';
 import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
 import 'package:jms/services/syncplay/syncplay_prebuffer_coordinator.dart';
+import 'package:jms/services/syncplay/syncplay_room_activity.dart';
 import 'package:jms/services/syncplay/syncplay_transport.dart';
 import 'package:jms/services/syncplay/syncplay_recovery.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
@@ -48,6 +49,7 @@ class SyncPlayViewState {
     this.prebuffer,
     this.recoveryActive = false,
     this.recoveryExhausted = false,
+    this.activity = const RoomActivityState(),
     this.leavePending = false,
   });
   final SyncPlayControllerState room;
@@ -58,6 +60,7 @@ class SyncPlayViewState {
   final SyncPlayPrebufferDecision? prebuffer;
   final bool recoveryActive;
   final bool recoveryExhausted;
+  final RoomActivityState activity;
   final bool leavePending;
 }
 
@@ -116,6 +119,15 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   bool _preparingPlayback = false;
   bool _localLeaveIntent = false;
   _CreatorPlaybackIntent? _creatorPlaybackIntent;
+  SyncPlayRoomActivity? _activity;
+
+  Future<void> markReady(bool value) async => _activity?.setReady(value);
+  Future<void> react(RoomReaction reaction) async => _activity?.react(reaction);
+  Future<void> followRules(String? member) async => _activity?.follow(member);
+  Future<void> setMemberRules(String member, RoomRules rules) async {
+    if (isRoomHost) await _activity?.setRules(member, rules);
+  }
+
   String? _hostGroupId;
 
   // Creating permission alone must never promote a guest. Only the session
@@ -150,6 +162,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
           prebuffer: _prebuffer?.decision,
           recoveryActive: _recovery?.active ?? false,
           recoveryExhausted: _recovery?.exhausted ?? false,
+          activity: _activity?.state ?? const RoomActivityState(),
           leavePending: _localLeaveIntent && _controller != null);
 
   /// Home joining is independent of the currently selected media/backend.
@@ -477,6 +490,27 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         cancelPendingPlayerActions: player.cancelPendingActions,
       );
       _controller = controller;
+      final activity = SyncPlayRoomActivity(
+        api: transport,
+        userId: account.id,
+        name: account.name,
+        deviceId: account.credentials.deviceId,
+        serverId: account.credentials.serverId,
+        isCurrent: () => current() && !_localLeaveIntent && controller.state.isJoined &&
+            controller.state.connected && !controller.leaveRequested,
+        isHost: () => isRoomHost,
+        openPlaybackSocket: !isolateControlSession ? null : () => transport.playbackSocket(
+          jellyfinSessionSocketFactoryForAccount(ref, account, isCurrent: current, headers: playbackHeaders),
+          account.credentials.deviceId,
+        ),
+        changed: () {
+          if (current() && !_localLeaveIntent) {
+            state = _view(room: controller.state, busy: state.busy, failure: state.failure);
+          }
+        },
+      );
+      _activity = activity;
+      transport.onRoomMessage = (data) => unawaited(activity.receive(data));
       controller.setConnected(false);
       _recovery = SyncPlayRecovery(
         readState: () => controller.state,
@@ -515,6 +549,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
       );
       _stateSubscription = controller.states.listen((room) {
         if (current()) {
+          if (!_localLeaveIntent) activity.update(room);
           if (!_localLeaveIntent) _health?.observe(room);
           if (_localLeaveIntent &&
               !controller.leaveRequested &&
@@ -838,6 +873,9 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   }
 
   void _releaseLocalSync() {
+    _activity?.dispose();
+    _activity = null;
+    _transport?.onRoomMessage = null;
     _hostGroupId = null;
     _localLeaveIntent = true;
     _backgroundLeaveResult = null;
@@ -893,6 +931,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
 
   @override
   Future<void> pause() async {
+    if (_activity?.allows(RoomPermission.playback) == false) return;
     _health?.mark(DiagnosticAction.pause);
     final intent = _creatorPlaybackIntent;
     if (intent != null && intent.operation == _uiOperation) {
@@ -904,6 +943,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
 
   @override
   Future<void> play() async {
+    if (_activity?.allows(RoomPermission.playback) == false) return;
     _health?.mark(DiagnosticAction.play);
     final intent = _creatorPlaybackIntent;
     if (intent != null && intent.operation == _uiOperation) {
@@ -915,6 +955,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
 
   @override
   Future<void> seek(Duration position) async {
+    if (_activity?.allows(RoomPermission.seek) == false) return;
     _health?.mark(DiagnosticAction.seek);
     await _controller?.requestSeek(position, userInitiated: true);
   }
@@ -925,6 +966,9 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   }
 
   void _detach() {
+    _activity?.dispose();
+    _activity = null;
+    _transport?.onRoomMessage = null;
     _health = null;
     _hostGroupId = null;
     _localLeaveIntent = false;

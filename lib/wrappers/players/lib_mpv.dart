@@ -1231,6 +1231,28 @@ class LibMPV extends BasePlayer {
   mpv.AudioTrack get audioTrack =>
       _player?.state.track.audio ?? mpv.AudioTrack.no();
 
+  // Compare the selected track, not setAudioTrack's requested-index return.
+  int? remoteAudioIndex(PlaybackModel model) {
+    final tracks = audioTracks.skip(2).toList();
+    final streams = model.audioStreams?.where((s) => s.index >= 0).toList() ?? [];
+    if (model.isServerTranscoded && tracks.length == 1 && audioTrack.id == tracks.single.id) {
+      return model.mediaStreams?.defaultAudioStreamIndex;
+    }
+    if (streams.length != tracks.length) return null;
+    final index = tracks.indexWhere((track) => track.id == audioTrack.id);
+    return index < 0 ? null : streams[index].index;
+  }
+
+  Future<bool> selectRemoteAudio(PlaybackModel model, int wanted) async {
+    final player = _player;
+    final tracks = audioTracks.skip(2).toList();
+    final streams = model.audioStreams?.where((s) => s.index >= 0).toList() ?? [];
+    final index = streams.indexWhere((s) => s.index == wanted);
+    if (player == null || index < 0 || tracks.length != streams.length) return false;
+    await player.setAudioTrack(tracks[index]);
+    return identical(player, _player);
+  }
+
   void _startPlaybackFade(bool fadingIn) {
     final player = _player;
     if (player == null) return;

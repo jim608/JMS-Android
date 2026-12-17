@@ -281,7 +281,11 @@ class _HandheldHints extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Row(
                         spacing: 6,
-                        children: [keyCap('L1'), keyCap('R1'), Text(zh ? '切換推薦' : 'Browse featured')],
+                        children: [
+                          keyCap('✚'), Text(zh ? '移動' : 'Move'),
+                          const SizedBox(width: 8),
+                          keyCap('L1'), keyCap('R1'), Text(zh ? '切換推薦' : 'Browse featured'),
+                        ],
                       ),
                     ),
                   ),
@@ -298,6 +302,9 @@ class _HandheldHints extends StatelessWidget {
                         const SizedBox(width: 8),
                         keyCap('B'),
                         Text(labels.backButtonTooltip),
+                        const SizedBox(width: 8),
+                        keyCap('View'),
+                        Text(zh ? '按鍵說明' : 'Buttons'),
                       ],
                     ),
                   ),

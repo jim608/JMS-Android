@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:jms/providers/phone_player_preferences.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
@@ -20,9 +21,12 @@ import 'package:jms/screens/video_player/components/playback_diagnostics.dart';
 import 'package:jms/screens/video_player/components/centered_video_viewport.dart';
 import 'package:jms/screens/video_player/components/phone_movie_viewport.dart';
 import 'package:jms/screens/video_player/components/video_player_next_wrapper.dart';
+import 'package:jms/screens/video_player/components/syncplay_room_panel.dart';
 import 'package:jms/screens/video_player/video_player_controls.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/ambient_interval.dart';
+import 'package:jms/providers/playback_performance_provider.dart';
+import 'package:jms/services/playback_performance.dart';
 import 'package:jms/util/themes_data.dart';
 import 'package:jms/widgets/shared/ambient_blur.dart';
 import 'package:jms/widgets/shared/back_intent_dpad.dart';
@@ -37,7 +41,6 @@ class VideoPlayer extends ConsumerStatefulWidget {
 class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingObserver {
   late final PlaybackOrientation _orientation;
   double lastScale = 1.0;
-  Object? _manualContainSource;
 
   bool errorPlaying = false;
   final _overlayVisible = ValueNotifier(true);
@@ -81,8 +84,13 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
 
   @override
   Widget build(BuildContext context) {
-    final fillScreen = ref.watch(videoPlayerSettingsProvider.select((value) => value.fillScreen));
-    final videoFit = ref.watch(videoPlayerSettingsProvider.select((value) => value.videoFit));
+    final globalFill = ref.watch(videoPlayerSettingsProvider.select((value) => value.fillScreen));
+    final globalFit = ref.watch(videoPlayerSettingsProvider.select((value) => value.videoFit));
+    final mobile = _orientation.isAndroidPhone;
+    final zoom = mobile ? ref.watch(phoneZoomProvider) : PhoneZoom.automatic;
+    final locked = mobile && ref.watch(phoneLockedProvider);
+    final fillScreen = mobile ? zoom == PhoneZoom.fill : globalFill;
+    final videoFit = mobile ? BoxFit.contain : globalFit;
 
     final playerController = ref.watch(videoPlayerProvider.select((value) => value));
 
@@ -120,7 +128,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
         : CenteredVideoViewport(
             child: playerController.videoWidget(
               const Key("VideoPlayer"),
-              fillScreen ? (MediaQuery.of(context).orientation == Orientation.portrait ? videoFit : BoxFit.cover) : videoFit,
+              fillScreen && (mobile || MediaQuery.orientationOf(context) == Orientation.landscape) ? BoxFit.cover : videoFit,
             ),
           );
     final ambientEnabled = ref.watch(videoPlayerSettingsProvider.select((value) => value.ambientBlur));
@@ -133,7 +141,8 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
       valueListenable: _ambientComposition,
       child: phone
           ? PhoneMovieViewport(
-              enabled: fitMovie && !identical(source, _manualContainSource),
+              enabled: fitMovie && zoom != PhoneZoom.original,
+              cinema: zoom == PhoneZoom.cinema,
               playing: ambientPlaying,
               source: source,
               child: video,
@@ -144,15 +153,17 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
         builder: (context, ref, child) {
           final appearance = ref.watch(ambientAppearanceProvider);
           final interval = ref.watch(ambientIntervalProvider);
+          final work = ref.watch(ambientWorkProvider);
           final sync = ref.watch(videoPlayerSettingsProvider.select((settings) => settings.ambientSyncToPlayback));
           return AmbientBlur(
-            enabled: ambientEnabled,
+            enabled: ambientEnabled && work != AmbientWork.suspended,
+            maxCaptureDimension: work.captureDimension,
             playing: ambientPlaying,
             composition: composition,
             diagnostics: _ambientDiagnostics,
             opacity: appearance.intensity,
             spread: appearance.spread,
-            duration: ambientIntervalDuration(interval),
+            duration: work.interval(ambientIntervalDuration(interval)),
             synchronizeToPlayback: sync,
             frameSource: source,
             captureFrame: kIsWeb ? playerController.captureAmbientFrame : null,
@@ -172,15 +183,18 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
             child: GestureDetector(
               onScaleStart: (_) => lastScale = 1.0,
               onScaleUpdate: (details) {
-                if (!phone || details.pointerCount >= 2) lastScale = details.scale;
+                if (!locked && (!mobile || details.pointerCount >= 2)) lastScale = details.scale;
               },
               onScaleEnd: (details) {
                 final threshold = phone ? .04 : 0.0;
-                if (lastScale < 1.0 - threshold) {
-                  if (fitMovie) setState(() => _manualContainSource = source);
+                if (locked) return;
+                if (mobile && (lastScale - 1.0).abs() > .04) {
+                  ref.read(phonePlayerPreferencesProvider.notifier).setZoom(
+                    ref.read(playBackModel)?.item.id, lastScale > 1 ? PhoneZoom.fill : PhoneZoom.original,
+                  );
+                } else if (!mobile && lastScale < 1.0 - threshold) {
                   ref.read(videoPlayerSettingsProvider.notifier).setFillScreen(false, context: context);
-                } else if (lastScale > 1.0 + threshold) {
-                  _manualContainSource = null;
+                } else if (!mobile && lastScale > 1.0 + threshold) {
                   ref.read(videoPlayerSettingsProvider.notifier).setFillScreen(true, context: context);
                 }
                 lastScale = 1.0;
@@ -217,6 +231,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                       ],
                     ),
                 },
+                if (!pip) const SyncPlayReactionOverlay(),
                 PlaybackDiagnostics(ambient: _ambientDiagnostics, composition: _ambientComposition),
                 if (gesture != null && !pip && !playerDisposed && !errorPlaying)
                   Center(

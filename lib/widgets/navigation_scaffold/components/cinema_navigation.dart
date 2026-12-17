@@ -1,3 +1,4 @@
+import 'package:jms/widgets/shared/viewing_hub.dart';
 import 'package:jms/widgets/shared/jms_guide.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -121,6 +122,7 @@ Future<void> _openMore(BuildContext context, List<DestinationModel> destinations
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
+                tile(hubTitle(context), const Icon(Icons.calendar_month_outlined), () => showViewingHub(context)),
                 tile(guideTitle(context), const Icon(Icons.help_outline_rounded), () => showJmsGuide(context)),
                 tile(context.localized.settings, const Icon(Icons.settings_outlined), () => router.push(settings)),
                 tile(context.localized.switchUser, const Icon(Icons.switch_account_outlined), () async {

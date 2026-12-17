@@ -6,6 +6,8 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:jms/providers/playback_orientation_provider.dart';
+import 'package:jms/screens/video_player/components/phone_player_tools.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/models/items/media_streams_model.dart';
@@ -297,7 +299,9 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
               ref.read(videoPlayerSettingsProvider.notifier).setAmbientBlur(value == true);
             },
           ),
-          if (!AdaptiveLayout.of(context).isDesktop)
+          if (ref.watch(playbackOrientationProvider).isAndroidPhone)
+            const PhonePlayerTools()
+          else if (!AdaptiveLayout.of(context).isDesktop)
             ListTile(
               onTap: () => ref.read(videoPlayerSettingsProvider.notifier).setFillScreen(!videoSettings.fillScreen),
               title: Row(
@@ -762,7 +766,22 @@ Future<void> showSecondarySubSelection(BuildContext context) => _showTrackSelect
                 trailing: selected ? const Icon(Icons.check_rounded) : null,
                 title: Text(candidate.label(context)),
                 subtitle: Text(issue == null ? candidate.language : secondarySubtitleIssueText(context, issue)),
-                onTap: issue != null ? null : () => player.setSecondarySubtitleTrack(candidate, model),
+                onTap: issue != null ? null : () async {
+                    final container = ProviderScope.containerOf(context, listen: false);
+                    final current = container.read(playBackModel.notifier);
+                    final renderer = player.rendererGeneration;
+                    final stopEpoch = player.playbackStopEpoch;
+                    await player.setSecondarySubtitleTrack(candidate, model);
+                    if (!current.mounted || !identical(current.state, model) ||
+                        !identical(container.read(videoPlayerProvider), player) ||
+                        renderer != player.rendererGeneration || stopEpoch != player.playbackStopEpoch) {
+                      return;
+                    }
+                    final actual = player.secondarySubtitleState.value;
+                    if ((actual.selected?.index ?? -1) == candidate.index && actual.issue == null) {
+                      player.rememberSecondary(model, candidate);
+                    }
+                  },
               );
             }),
           ],

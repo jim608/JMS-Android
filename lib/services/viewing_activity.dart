@@ -1,0 +1,203 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+class ViewingYear {
+  final List<int> seconds = List.filled(12, 0);
+  final Map<String, int> genres = {};
+  int get total => seconds.fold(0, (a, b) => a + b);
+  List<String> get topGenres {
+    final names = genres.keys.toList()..sort((a, b) => genres[b]!.compareTo(genres[a]!));
+    return names.take(5).toList();
+  }
+
+  void record(int month, int value, List<String> labels) {
+    seconds[month - 1] += value;
+    for (final genre in labels.map((s) => s.trim()).where((s) => s.isNotEmpty && s.length <= 80).toSet().take(12)) {
+      if (genres.length < 256 || genres.containsKey(genre)) genres[genre] = (genres[genre] ?? 0) + value;
+    }
+  }
+
+  Map<String, dynamic> toJson() => {'months': seconds, 'genres': genres};
+  static ViewingYear? parse(Object? data) {
+    if (data is! Map) return null;
+    final months = data['months'], genres = data['genres'];
+    if (months is! List || months.length != 12 || genres is! Map<String, dynamic>) return null;
+    final out = ViewingYear();
+    for (int i = 0; i < 12; i++) {
+      final n = months[i];
+      if (n is! int || n < 0) return null;
+      out.seconds[i] = n;
+    }
+    for (final entry in genres.entries.take(256)) {
+      final n = entry.value;
+      if (n is int && n > 0) out.genres[entry.key] = n;
+    }
+    return out;
+  }
+}
+
+/// Measures elapsed viewing time only when the playback clock advances.
+/// No media IDs, titles, paths or timestamps are written to the activity log.
+class ViewingActivity {
+  final SharedPreferences store;
+  final String key;
+  final Map<int, ViewingYear> years = {};
+  bool enabled;
+  String? _lastId;
+  Duration? _position;
+  Duration? _at;
+  int _remainder = 0;
+  bool _dirty = false;
+  ViewingActivity(this.store, this.key) : enabled = store.getBool('$key.enabled') ?? true {
+    try {
+      final data = jsonDecode(store.getString(key) ?? '{}');
+      if (data is Map<String, dynamic>) {
+        for (final entry in data.entries) {
+          final year = int.tryParse(entry.key);
+          final info = ViewingYear.parse(entry.value);
+          if (year != null && info != null) years[year] = info;
+        }
+      }
+    } on FormatException {
+      /* Rebuild from new sessions. */
+    }
+  }
+  Future<void> setEnabled(bool value) async {
+    enabled = value;
+    reset();
+    await store.setBool('$key.enabled', value);
+  }
+
+  Future<void> clear() async {
+    reset();
+    years.clear();
+    _dirty = false;
+    await store.remove(key);
+  }
+
+  void reset() {
+    _lastId = null;
+    _at = null;
+    _position = null;
+    _remainder = 0;
+  }
+
+  void observe({
+    required String id,
+    required List<String> genres,
+    required Duration position,
+    required Duration elapsed,
+    required DateTime now,
+  }) {
+    if (!enabled || id.isEmpty) {
+      reset();
+      return;
+    }
+    final same = _lastId == id;
+    final previous = _position, start = _at;
+    // Repeated buffer-only events must not reset the clock between frames.
+    if (same && previous == position && start != null && elapsed - start < const Duration(seconds: 1)) return;
+    _position = position;
+    _at = elapsed;
+    _lastId = id;
+    if (!same || previous == null || start == null) {
+      _remainder = 0;
+      return;
+    }
+    final delta = (position - previous).inMilliseconds;
+    final wall = (elapsed - start).inMilliseconds;
+    if (wall <= 0 || wall > 30000 || delta <= 0 || delta > wall * 4 + 900) return;
+    // Bound time attributed to the last frame when a backend failed to
+    // signal buffering. Retain normal real-time and half-speed playback.
+    _remainder += math.min(wall, delta * 2 + 50);
+    if (_remainder < 1000) return;
+    final seconds = _remainder ~/ 1000;
+    _remainder %= 1000;
+    (years[now.year] ??= ViewingYear()).record(now.month, seconds, genres);
+    _dirty = true;
+  }
+
+  Future<void> flush() async {
+    if (!_dirty) return;
+    _dirty = false;
+    if (!await store.setString(key, jsonEncode(years.map((k, v) => MapEntry(k.toString(), v.toJson()))))) _dirty = true;
+  }
+}
+
+class FollowEpisode {
+  const FollowEpisode(this.series, this.id, this.season, this.number, this.end, this.date, this.available, this.label);
+  final String series, id, label;
+  final int season, number, end;
+  final DateTime? date;
+  final bool available;
+  String get code => 'S$season · E$number';
+}
+
+class FollowCalendar {
+  final List<FollowEpisode> entries;
+  const FollowCalendar(this.entries);
+  List<FollowEpisode> week(DateTime firstDay) {
+    final start = DateTime(firstDay.year, firstDay.month, firstDay.day);
+    final end = DateTime(start.year, start.month, start.day + 7);
+    return entries.where((e) => e.date != null && !e.date!.isBefore(start) && e.date!.isBefore(end)).toList()
+      ..sort((a, b) => a.date!.compareTo(b.date!));
+  }
+
+  /// Show explicit past missing episodes and interior numbering gaps. Never
+  /// guess a missing first episode for absolute-numbered anime or a finale.
+  List<String> missing(DateTime now) {
+    final gaps = <String>[];
+    final bySeason = <int, List<FollowEpisode>>{};
+    for (final e in entries) {
+      if (e.season <= 0 || e.number <= 0 || (e.date?.isAfter(now) ?? false)) continue;
+      (bySeason[e.season] ??= []).add(e);
+    }
+    for (final episodes in bySeason.values) {
+      episodes.sort((a, b) => a.number.compareTo(b.number));
+      int? last;
+      for (final e in episodes) {
+        if (last != null && e.number > last + 1) {
+          final from = last + 1, to = e.number - 1;
+          gaps.add('S${e.season} · E$from${from == to ? '' : '–$to'}');
+        }
+        if (!e.available && e.date != null && (last == null || e.number > last)) gaps.add(e.code);
+        last = math.max(last ?? 0, math.max(e.number, e.end));
+      }
+    }
+    return gaps;
+  }
+}
+
+class FollowStore {
+  FollowStore(this.store, this.key);
+  final SharedPreferences store;
+  final String key;
+  Set<String> get ids => (store.getStringList(key) ?? []).toSet();
+  Future<void> toggle(String id) async {
+    if (id.isEmpty) return;
+    final next = ids;
+    final removed = next.remove(id);
+    if (!removed) next.add(id);
+    await store.setStringList(key, next.toList());
+    if (removed) {
+      await store.remove('$key.seen.$id');
+      await store.remove('$key.new.$id');
+    }
+  }
+
+  Set<String> arrivals(String series) => (store.getStringList('$key.new.$series') ?? []).toSet();
+  Future<void> acknowledge(String id) => store.remove('$key.new.$id');
+  Future<int> update(String series, List<FollowEpisode> list) async {
+    if (!ids.contains(series)) return 0;
+    final known = store.getStringList('$key.seen.$series')?.toSet();
+    final current = list.where((e) => e.available && e.series == series && e.id.isNotEmpty).map((e) => e.id).toSet();
+    final added = known == null ? <String>{} : current.difference(known);
+    final unread = arrivals(series).intersection(current)..addAll(added);
+    await store.setStringList('$key.seen.$series', {...?known, ...current}.toList());
+    if (!ids.contains(series)) return 0;
+    await store.setStringList('$key.new.$series', unread.toList());
+    return added.length;
+  }
+}

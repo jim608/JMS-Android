@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:jms/util/bitrate_helper.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
 import 'package:jms/services/remote_control/remote_control_models.dart';
 
@@ -5,6 +8,22 @@ abstract interface class RemoteSequencedCommand {
   String get controllerId;
   String get requestId;
   int get sequence;
+}
+
+class RemoteSettingsRequest implements RemoteSequencedCommand {
+  const RemoteSettingsRequest(
+    this.controllerId,
+    this.requestId,
+    this.sequence,
+    this.expiresAt,
+  );
+  @override
+  final String controllerId; // Jellyfin session for the authenticated reply.
+  @override
+  final String requestId;
+  @override
+  final int sequence;
+  final DateTime expiresAt;
 }
 
 class RemoteOpenCommand implements RemoteSequencedCommand {
@@ -241,7 +260,35 @@ class RemoteControlProtocol {
           default:
             return null;
         }
+      case 'SetAudioStreamIndex':
+        if (!_hasOnlyArguments(arguments, const {'Index'})) return null;
+        final index = _nonnegativeInteger(arguments['Index']);
+        if (index == null || index > 0x7fffffff) return null;
+        action = RemoteAction.audio(index);
+      case 'SetMaxStreamingBitrate':
+        if (!_hasOnlyArguments(arguments, const {'Bitrate'})) return null;
+        final bitrate = _bitrate(arguments['Bitrate']);
+        if (bitrate == null) return null;
+        action = RemoteAction.quality(bitrate);
       case 'SetSubtitleStreamIndex':
+        if (_hasOnlyArguments(arguments, const {'Index', 'JmsOffsetMs'})) {
+          final index = _nonnegativeInteger(arguments['Index']);
+          final ms = arguments['JmsOffsetMs'];
+          final offset = int.tryParse(ms ?? '');
+          if (index == null ||
+              index > 0x7fffffff ||
+              offset == null ||
+              offset.toString() != ms ||
+              offset < -60000 ||
+              offset > 60000) {
+            return null;
+          }
+          action = RemoteAction.subtitleOffset(
+            Duration(milliseconds: offset),
+            subtitleIndex: index,
+          );
+          break;
+        }
         if (!_hasOnlyArguments(arguments, const {'Index'})) return null;
         final rawIndex = arguments['Index'];
         final index = rawIndex == '-1' ? -1 : _nonnegativeInteger(rawIndex);
@@ -377,6 +424,29 @@ class RemoteControlProtocol {
         arguments['Command'] = 'Seek';
         arguments['SeekPositionTicks'] = (position.inMicroseconds * 10)
             .toString();
+      case RemoteActionType.audio:
+        if (action.audioIndex! < 0 || action.audioIndex! > 0x7fffffff) {
+          throw ArgumentError('Invalid remote audio index.');
+        }
+        name = jellyfin.GeneralCommandType.setaudiostreamindex;
+        arguments['Index'] = action.audioIndex.toString();
+      case RemoteActionType.quality:
+        name = jellyfin.GeneralCommandType.setmaxstreamingbitrate;
+        arguments['Bitrate'] = action.bitrate!.calculatedBitRate.toString();
+      case RemoteActionType.subtitleOffset:
+        final offset = action.offset!;
+        final index = action.subtitleIndex;
+        if (index == null ||
+            index < 0 ||
+            index > 0x7fffffff ||
+            offset.inMicroseconds.remainder(1000) != 0 ||
+            offset.inMilliseconds > 60000 ||
+            offset.inMilliseconds < -60000) {
+          throw ArgumentError('Invalid remote subtitle offset.');
+        }
+        name = jellyfin.GeneralCommandType.setsubtitlestreamindex;
+        arguments['Index'] = index.toString();
+        arguments['JmsOffsetMs'] = offset.inMilliseconds.toString();
       case RemoteActionType.subtitle:
         final index = action.subtitleIndex;
         if (index == null || index < -1 || index > _maximumInteger) {
@@ -390,6 +460,162 @@ class RemoteControlProtocol {
       controllingUserId: userId,
       arguments: arguments,
     );
+  }
+
+  static Bitrate? _bitrate(String? value) => Bitrate.values
+      .where((rate) => rate.calculatedBitRate.toString() == value)
+      .firstOrNull;
+
+  // Query and response messages are read-only. Keep their sequence window
+  // independent from player mutations, so polling never drops a user action.
+  static jellyfin.GeneralCommand settingsMessage({
+    required String userId,
+    required String sessionId,
+    required RemotePlaybackBinding binding,
+    required String originSessionId,
+    required String requestId,
+    required int sequence,
+    required DateTime now,
+    RemoteSettings? response,
+  }) => jellyfin.GeneralCommand(
+    name: jellyfin.GeneralCommandType.playstate,
+    controllingUserId: userId,
+    arguments: {
+      ..._metadata(
+        userId: userId,
+        sessionId: sessionId,
+        binding: binding,
+        controllerId: originSessionId,
+        requestId: requestId,
+        sequence: sequence,
+        now: now,
+        ttl: const Duration(seconds: 5),
+      ),
+      'Command': response == null ? 'JmsQuerySettings' : 'JmsSettings',
+      if (response != null)
+        'JmsValues': jsonEncode({
+          'audio': response.audioIndex,
+          'subtitle': response.subtitleIndex,
+          'ms': response.offset?.inMilliseconds,
+          'audioSupported': response.audioSupported,
+          'quality': response.quality?.calculatedBitRate,
+          'options': response.options
+              .map((rate) => rate.calculatedBitRate)
+              .toList(),
+        }),
+    },
+  );
+
+  static RemoteSettingsRequest? parseSettingsRequest(
+    Object? message, {
+    required String userId,
+    required String sessionId,
+    required RemotePlaybackBinding binding,
+    required DateTime now,
+  }) {
+    final data = _parseEnvelope(
+      message,
+      userId: userId,
+      sessionId: sessionId,
+      binding: binding,
+      now: now,
+    );
+    if (data == null ||
+        data.name != 'PlayState' ||
+        data.args['Command'] != 'JmsQuerySettings' ||
+        !_hasOnlyArguments(data.args, const {'Command'}) ||
+        data.controllerId == sessionId) {
+      return null;
+    }
+    return RemoteSettingsRequest(
+      data.controllerId,
+      data.requestId,
+      data.sequence,
+      data.expiresAt,
+    );
+  }
+
+  static RemoteSettings? parseSettings(
+    Object? message, {
+    required String userId,
+    required String sessionId,
+    required RemotePlaybackBinding binding,
+    required String originSessionId,
+    required String requestId,
+    required int sequence,
+    required DateTime now,
+  }) {
+    try {
+      if (message is String && message.length <= 32768) {
+        message = jsonDecode(message);
+      }
+      final data = _parseEnvelope(
+        message,
+        userId: userId,
+        sessionId: sessionId,
+        binding: binding,
+        now: now,
+      );
+      if (data == null ||
+          data.name != 'PlayState' ||
+          data.args['Command'] != 'JmsSettings' ||
+          !_hasOnlyArguments(data.args, const {'Command', 'JmsValues'}) ||
+          data.controllerId != originSessionId ||
+          data.requestId != requestId ||
+          data.sequence != sequence) {
+        return null;
+      }
+      final map = jsonDecode(data.args['JmsValues']!);
+      if (map is! Map ||
+          map.length != 6 ||
+          !map.keys.toSet().containsAll(const {
+            'audio',
+            'subtitle',
+            'ms',
+            'quality',
+            'options',
+            'audioSupported',
+          })) {
+        return null;
+      }
+      final audio = map['audio'];
+      final subtitle = map['subtitle'];
+      final ms = map['ms'];
+      final values = map['options'];
+      final quality = map['quality'];
+      bool validIndex(Object? value) =>
+          value == null || (value is int && value >= -1 && value <= 0x7fffffff);
+      if (!validIndex(audio) ||
+          !validIndex(subtitle) ||
+          map['audioSupported'] is! bool ||
+          (ms != null &&
+              (ms is! int ||
+                  ms < -60000 ||
+                  ms > 60000 ||
+                  subtitle is! int ||
+                  subtitle < 0)) ||
+          values is! List ||
+          values.length > Bitrate.values.length ||
+          (quality != null && (quality is! int || !values.contains(quality)))) {
+        return null;
+      }
+      final options = <Bitrate>[];
+      for (final value in values) {
+        final rate = value is int ? _bitrate(value.toString()) : null;
+        if (rate == null || options.contains(rate)) return null;
+        options.add(rate);
+      }
+      return RemoteSettings(
+        audioIndex: audio,
+        subtitleIndex: subtitle,
+        offset: ms == null ? null : Duration(milliseconds: ms),
+        audioSupported: map['audioSupported'],
+        quality: _bitrate(quality?.toString()),
+        options: List.unmodifiable(options),
+      );
+    } on FormatException {
+      return null;
+    }
   }
 
   static bool _validId(String? value, {int maxLength = 1024}) =>

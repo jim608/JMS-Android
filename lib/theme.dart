@@ -8,6 +8,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:jms/theme/fonts.dart';
 import 'package:jms/theme/rounded_predictive_back.dart';
 import 'package:jms/util/custom_color_themes.dart';
+import 'package:jms/util/interface_motion.dart';
 
 ColorScheme? generateDynamicColourSchemes(ColorScheme? theme, DynamicSchemeVariant dynamicSchemeVariant) {
   if (theme == null) return null;
@@ -59,6 +60,11 @@ class JmsTheme {
       },
     );
 
+    final controlStyle = ButtonStyle(
+      animationDuration: InterfaceMotion.feedback,
+      shape: WidgetStatePropertyAll(smallShape),
+      side: buttonSides,
+    );
     final typography = ThemeData(useMaterial3: true, colorScheme: scheme);
     final textTheme = JmsFonts.interfaceTextTheme(
       typography.textTheme,
@@ -156,6 +162,13 @@ class JmsTheme {
         backgroundColor: scheme?.surface,
       ),
       buttonTheme: ButtonThemeData(shape: defaultShape),
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          shape: WidgetStatePropertyAll(useClassicInterface ? defaultShape : smallShape),
+          backgroundColor: WidgetStatePropertyAll(useClassicInterface ? scheme?.secondaryContainer : scheme?.surfaceContainerHigh),
+        ),
+      ),
+      menuButtonTheme: MenuButtonThemeData(style: controlStyle),
       chipTheme: ChipThemeData(
         side: BorderSide(width: 1, color: scheme?.onSurface.withValues(alpha: 0.05) ?? Colors.white),
         shape: defaultShape,
@@ -177,6 +190,8 @@ class JmsTheme {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
+          shape: WidgetStatePropertyAll(smallShape),
+          animationDuration: InterfaceMotion.feedback,
           backgroundColor: WidgetStateProperty.resolveWith((state) {
             if (state.contains(WidgetState.selected)) {
               return scheme?.primaryContainer;
@@ -188,36 +203,11 @@ class JmsTheme {
           side: const WidgetStatePropertyAll(BorderSide.none),
         ),
       ),
-      iconButtonTheme: IconButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(smallShape),
-          side: buttonSides,
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(smallShape),
-          side: buttonSides,
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(smallShape),
-          side: buttonSides,
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(smallShape),
-          side: buttonSides,
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(smallShape),
-          side: buttonSides,
-        ),
-      ),
+      iconButtonTheme: IconButtonThemeData(style: controlStyle),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: controlStyle),
+      filledButtonTheme: FilledButtonThemeData(style: controlStyle),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: controlStyle),
+      textButtonTheme: TextButtonThemeData(style: controlStyle),
       textTheme: textTheme,
     );
   }

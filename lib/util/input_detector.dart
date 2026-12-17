@@ -43,11 +43,19 @@ class _InputDetectorState extends State<InputDetector> {
 
   late InputDevice _currentInput = _initialInput;
   late bool _controllerActive = widget.htpcMode || widget.controllerMode;
+  final _repeats = ControllerRepeatGate();
+
+  KeyEventResult _filterRepeats(KeyEvent event) =>
+      identical(InputDetector._activeDetector, this) && _controllerActive &&
+          !isEditableTextFocused() && _repeats.skip(event)
+      ? KeyEventResult.handled
+      : KeyEventResult.ignored;
 
   @override
   void initState() {
     super.initState();
     InputDetector._activeDetector = this;
+    FocusManager.instance.addEarlyKeyEventHandler(_filterRepeats);
     _startListeningToKeyboard();
   }
 
@@ -71,6 +79,7 @@ class _InputDetectorState extends State<InputDetector> {
       InputDetector._activeDetector = null;
     }
     ServicesBinding.instance.keyboard.removeHandler(_handleKeyPress);
+    FocusManager.instance.removeEarlyKeyEventHandler(_filterRepeats);
     super.dispose();
   }
 

@@ -16,3 +16,25 @@ bool isDirectionalInputKey(LogicalKeyboardKey key) =>
     directionalKeys.contains(key) ||
     key == LogicalKeyboardKey.select ||
     isControllerKey(key);
+
+/// Bound directional autorepeat, preserving every physical tap and release.
+class ControllerRepeatGate {
+  LogicalKeyboardKey? _last;
+  Duration? _time;
+
+  bool skip(KeyEvent event) {
+    final key = event.logicalKey;
+    if (!directionalKeys.contains(key)) return false;
+    if (event is KeyUpEvent) {
+      if (_last == key) _last = null;
+      return false;
+    }
+    if (event is KeyRepeatEvent && key == _last && _time != null) {
+      final gap = event.timeStamp - _time!;
+      if (!gap.isNegative && gap < const Duration(milliseconds: 85)) return true;
+    }
+    _last = key;
+    _time = event.timeStamp;
+    return false;
+  }
+}

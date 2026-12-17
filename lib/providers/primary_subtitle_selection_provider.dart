@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 
 import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/providers/series_track_memory_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/util/dual_subtitle.dart';
 import 'package:jms/util/local_subtitle_selection.dart';
@@ -254,6 +255,7 @@ class PrimarySubtitleSelectionController
         : model.mediaStreams?.defaultSubStreamIndex;
     var applied = false;
     final previousSecondary = player.secondarySubtitleState.value.selected;
+    final memory = owner == null && track != null ? playbackTracks(ref, model) : null;
 
     void publish({required bool pending, SubtitleSelectionFailure? error}) {
       state = PrimarySubtitleSelectionState(
@@ -287,6 +289,7 @@ class PrimarySubtitleSelectionController
       appliedIndex = selected.mediaStreams?.defaultSubStreamIndex;
       operation.model = selected;
       ref.read(playBackModel.notifier).state = selected;
+      memory?.remember(SeriesTrack.primary, canonical);
       publish(pending: true);
       await ref.read(playbackModelHelper).shouldReload(selected);
       if (!_current(operation)) return const PrimarySubtitleSelectionResult();

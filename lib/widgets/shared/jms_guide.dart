@@ -48,8 +48,8 @@ class JmsGuide extends StatelessWidget {
               'Move left or right across the top tabs and down to a title. Press OK to open it. Back on Home asks before exiting.',
             ),
             GuideInput.handheld => t(
-              '使用方向鍵移動，A 確認，B 返回。在首頁推薦影片上按 L1 或 R1 切換。',
-              'Move with the D-pad. Press A to select or B to go back. Use L1 and R1 on featured titles to switch recommendations.',
+              '使用方向鍵移動，A 確認，長按 A 開啟海報選項，B 返回。在首頁推薦影片上按 L1 或 R1 切換。按 View 查看完整按鍵說明。',
+              'Move with the D-pad. Press A to select, hold A for poster options, or press B to go back. Use L1 and R1 on featured titles. Press View for the full button guide.',
             ),
             GuideInput.touch => t(
               '左右滑動首頁的影片列，點海報開啟詳情。點放大鏡搜尋片名。',

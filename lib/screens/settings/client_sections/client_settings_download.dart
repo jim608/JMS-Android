@@ -6,6 +6,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/sync/background_download_provider.dart';
+import 'package:jms/providers/sync/smart_download_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/screens/settings/settings_list_tile.dart';
@@ -23,6 +24,9 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref, Fu
   final clientSettings = ref.watch(clientSettingsProvider);
   final currentFolder = ref.watch(syncProvider.notifier).savePath;
   final canSync = ref.watch(userProvider.select((value) => value?.canDownload ?? false));
+  final smart = ref.watch(smartDownloadProvider);
+  final options = ref.read(smartDownloadProvider.notifier);
+  final zh = Localizations.localeOf(context).languageCode == 'zh';
 
   return [
     if (canSync && !kIsWeb) ...[
@@ -30,6 +34,26 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref, Fu
         context,
         SettingsLabelDivider(label: context.localized.downloadsTitle),
         [
+          SettingsListTile(
+            label: Text(zh ? '智慧離線下載' : 'Smart downloads'),
+            subLabel: Text(zh
+                ? '看完一集就下載下一集，沿用下載與網路設定。離線時等連線後再下載。無痕模式會暫停。'
+                : 'Download the next episode after watching. Uses your download and network settings, waits for a connection and pauses in private mode.'),
+            onTap: currentFolder == null ? null : () => options.configure(enabled: !smart.enabled),
+            trailing: Switch(
+              value: smart.enabled,
+              onChanged: currentFolder == null ? null : (value) => options.configure(enabled: value),
+            ),
+          ),
+          if (smart.enabled)
+            SettingsListTile(
+              label: Text(zh ? '清除已看完的自動下載影片' : 'Remove watched smart downloads'),
+              subLabel: Text(zh
+                  ? '下一集下載成功後，才移除上一集的影片檔。手動下載的影片會保留。'
+                  : 'Remove the previous video only after the next download succeeds. Keep manual downloads.'),
+              onTap: () => options.configure(cleanup: !smart.cleanup),
+              trailing: Switch(value: smart.cleanup, onChanged: (value) => options.configure(cleanup: value)),
+            ),
           if (AdaptiveLayout.of(context).isDesktop) ...[
             SettingsListTile(
               label: Text(context.localized.downloadsPath),

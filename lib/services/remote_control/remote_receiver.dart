@@ -53,6 +53,19 @@ abstract interface class RemotePlaybackPort {
   Future<void> setSubtitle(int index, RemotePlaybackBinding binding);
 }
 
+abstract interface class RemotePlaybackSettings {
+  Future<RemoteSettings?> readSettings(RemotePlaybackBinding binding);
+  Future<void> applySetting(RemoteAction action, RemotePlaybackBinding binding);
+}
+
+typedef RemoteSettingsReply =
+    Future<void> Function(
+      RemoteSettingsRequest request,
+      RemotePlaybackBinding binding,
+      Future<RemoteSettings?> Function() read,
+      bool Function() current,
+    );
+
 abstract interface class RemotePlaybackForeground {
   bool get isNativeForeground;
 }
@@ -93,6 +106,7 @@ class RemoteReceiverController {
     required this.player,
     required this.isCurrent,
     this.canOpenItem,
+    this.replySettings,
     this.onOpenItem,
     DateTime Function()? now,
     this.progressInterval = const Duration(seconds: 2),
@@ -100,6 +114,11 @@ class RemoteReceiverController {
     this.cleanupTimeout = const Duration(seconds: 2),
   }) : now = now ?? DateTime.now;
 
+  final RemoteSettingsReply? replySettings;
+  // Session IDs survive closing/reopening the controller. Query sequences
+  // restart on a new panel, so deduplicate read-only challenges by nonce.
+  final _queries = <(String, String)>{};
+  bool _replying = false;
   final RemoteReceiverApi api;
   final JellyfinSessionSocketFactory socketFactory;
   final Uri socketUri;
@@ -372,6 +391,25 @@ class RemoteReceiverController {
       }
     }
     if (!_available) return;
+    if (replySettings != null &&
+        !_replying &&
+        player is RemotePlaybackSettings) {
+      final binding = player.snapshot!.binding;
+      final query = RemoteControlProtocol.parseSettingsRequest(
+        message,
+        userId: currentUserId,
+        sessionId: _sessionId!,
+        binding: binding,
+        now: now(),
+      );
+      if (query != null) {
+        if (_queries.add((query.controllerId, query.requestId))) {
+          if (_queries.length > 64) _queries.remove(_queries.first);
+          unawaited(_reply(query, binding, generation));
+        }
+        return;
+      }
+    }
     final command = RemoteControlProtocol.parse(
       message,
       userId: currentUserId,
@@ -382,8 +420,39 @@ class RemoteReceiverController {
     if (command == null || !_guard.accept(command)) return;
     final category = _category(command.action.type);
     _pending.removeWhere((entry) => _category(entry.action.type) == category);
-    _pending.add(command); // At most one transport, seek, and subtitle command.
+    _pending.add(command); // Keep only the latest intent per category.
     if (_drainingGeneration == null) unawaited(_drain(generation));
+  }
+
+  Future<void> _reply(
+    RemoteSettingsRequest query,
+    RemotePlaybackBinding binding,
+    int generation,
+  ) async {
+    _replying = true;
+    bool current() =>
+        _valid(generation) &&
+        !_opening &&
+        _advertisable &&
+        _available &&
+        player.snapshot?.binding == binding &&
+        query.expiresAt.isAfter(now());
+    try {
+      if (current()) {
+        await replySettings!(
+          query,
+          binding,
+          () async => current()
+              ? await (player as RemotePlaybackSettings).readSettings(binding)
+              : null,
+          current,
+        );
+      }
+    } catch (_) {
+      // A missing readback never authorizes fallback or resending a mutation.
+    } finally {
+      _replying = false;
+    }
   }
 
   Future<void> _open(
@@ -428,6 +497,9 @@ class RemoteReceiverController {
     RemoteActionType.play || RemoteActionType.pause => 0,
     RemoteActionType.seek => 1,
     RemoteActionType.subtitle => 2,
+    RemoteActionType.audio => 3,
+    RemoteActionType.subtitleOffset => 4,
+    RemoteActionType.quality => 5,
   };
 
   Future<void> _drain(int generation) async {
@@ -457,6 +529,14 @@ class RemoteReceiverController {
                 continue;
               }
               await player.seek(position, command.binding);
+            case RemoteActionType.audio:
+            case RemoteActionType.subtitleOffset:
+            case RemoteActionType.quality:
+              if (player is! RemotePlaybackSettings) continue;
+              await (player as RemotePlaybackSettings).applySetting(
+                command.action,
+                command.binding,
+              );
             case RemoteActionType.subtitle:
               await player.setSubtitle(
                 command.action.subtitleIndex!,
@@ -579,6 +659,7 @@ class RemoteReceiverController {
     await disable();
     _closed = true;
     _guard.clear();
+    _queries.clear();
     _desiredCapabilities = null;
     _clearCapabilityCache();
     await _states.close();

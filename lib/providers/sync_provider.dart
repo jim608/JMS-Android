@@ -42,7 +42,10 @@ import 'package:jms/models/video_stream_model.dart';
 import 'package:jms/profiles/default_profile.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
 import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/sync/smart_download_provider.dart';
+import 'package:jms/providers/video_player_provider.dart' show playBackModel;
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/sync/background_download_provider.dart';
 import 'package:jms/providers/sync/sync_provider_media.dart';
@@ -53,6 +56,8 @@ import 'package:jms/util/duration_extensions.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/string_extensions.dart';
 import 'package:jms/util/jms_test_profile_policy.dart';
+
+part 'sync/smart_downloads.dart';
 
 final syncProvider = StateNotifierProvider<SyncNotifier, SyncSettingsModel>((ref) => throw UnimplementedError());
 
@@ -227,7 +232,10 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     ref.invalidate(activeDownloadTasksProvider);
     _cancelOfflineTrickPlayForAccountChange();
     scheduleMicrotask(() {
-      if (mounted) unawaited(updateSyncStates());
+      if (mounted) {
+        unawaited(updateSyncStates());
+        unawaited(resumeSmartDownloads());
+      }
     });
   }
 
@@ -239,6 +247,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
           _offlineAccountChanged();
         }
         if (previous?.id != next?.id) _initializeQueryStream();
+        if (previous?.canDownload != true && next?.canDownload == true) {
+          scheduleMicrotask(resumeSmartDownloads);
+        }
       },
     );
     ref.listen(serverUrlProvider, (previous, next) {
@@ -248,8 +259,12 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     ref.listen(connectivityStatusProvider, (_, next) {
       if (next != ConnectionState.offline) {
         updateSyncStates();
+        // The derived offline provider may still hold the old state while
+        // connectivity listeners are being notified.
+        scheduleMicrotask(resumeSmartDownloads);
       }
     });
+    scheduleMicrotask(resumeSmartDownloads);
     _initializeQueryStream();
   }
 
@@ -702,6 +717,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     TranscodeDownloadModel? transcodeModel,
     TranscodeMusicDownloadModel? musicTranscodeModel,
   }) {
+    if (!skipDownload && ref.read(userProvider)?.canDownload == true) {
+      unawaited(ref.read(smartDownloadProvider.notifier).protect(syncItem.id));
+    }
     Future<bool?> prepare() => _prepareMediaDownload(syncItem, skipDownload, transcodeModel, musicTranscodeModel);
     return skipDownload ? prepare() : _downloadOnce(syncItem, prepare);
   }
@@ -738,8 +756,10 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     SyncedItem syncItem,
     bool skipDownload,
     TranscodeDownloadModel? transcodeModel,
-    TranscodeMusicDownloadModel? musicTranscodeModel,
-  ) async {
+    TranscodeMusicDownloadModel? musicTranscodeModel, {
+    bool Function()? smartCurrent,
+    Future<bool> Function(DownloadTask)? beginSmart,
+  }) async {
     final globalTranscodeModel = ref.read(clientSettingsProvider.select((value) => value.transcodeDownloadModel));
     final globalMusicTranscodeModel =
         ref.read(clientSettingsProvider.select((value) => value.transcodeMusicDownloadModel));
@@ -750,7 +770,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     final user = ref.read(userProvider);
     if (user == null || user.id != syncItem.userId) return null;
     final serverUrl = ref.read(serverUrlProvider);
-    bool isCurrentAccount() => _matchesDownloadAccount(user, serverUrl);
+    bool isCurrentAccount() => _matchesDownloadAccount(user, serverUrl) && (smartCurrent?.call() ?? true);
 
     final item = syncItem.createItemModel(ref);
     if (item == null) return null;
@@ -824,7 +844,11 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     }
 
     if (!isCurrentAccount()) return null;
-    await updateItem(syncItem);
+    if (beginSmart != null) {
+      await _db.insertItem(syncItem);
+    } else {
+      await updateItem(syncItem);
+    }
     if (!isCurrentAccount()) return null;
 
     final mediaSource = playbackData.mediaSources?.firstOrNull;
@@ -861,9 +885,10 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
                 : effectiveTranscodeModel.curlHeaders(item.overview.runTime ?? Duration.zero, item: item)),
         };
 
+        final metadata = ref.read(backgroundDownloaderProvider.notifier).newTaskMetadata();
         final downloadTask = DownloadTask(
           taskId: syncItem.id,
-          metaData: ref.read(backgroundDownloaderProvider.notifier).newTaskMetadata(),
+          metaData: beginSmart == null ? metadata : '$metadata.smart',
           url: downloadUrl,
           directory: syncItem.directory.path,
           filename: syncItem.videoFileName,
@@ -877,11 +902,15 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
         final directoryPath = directory.path;
         final previousPreview = _offlineTrickPlay[directoryPath];
-        final preview = isAudioItem ? null : _OfflineTrickPlay(isCurrentAccount);
+        final preview = isAudioItem ? null : _OfflineTrickPlay(() => _matchesDownloadAccount(user, serverUrl));
         if (preview != null) _offlineTrickPlay[directoryPath] = preview;
         try {
           await previousPreview?.waitForCancellation();
-          if (!(preview?.isCurrent ?? isCurrentAccount())) return null;
+          if (preview?.isCurrent == false || !isCurrentAccount()) return null;
+          if (beginSmart != null &&
+              (syncItem.videoFile.existsSync() || !await beginSmart(downloadTask) || !isCurrentAccount())) {
+            return null;
+          }
           final enqueue = ref.read(backgroundDownloaderProvider.notifier).enqueueDownload(downloadTask);
           if (preview != null) preview.enqueue = enqueue;
           final queued = await enqueue;

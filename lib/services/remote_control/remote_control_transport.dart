@@ -5,12 +5,15 @@ import 'package:chopper/chopper.dart' show Response;
 import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' as enums;
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
 
+import 'package:jms/services/jellyfin_session_socket.dart';
+
 import 'remote_control_models.dart';
 import 'remote_control_protocol.dart';
 
 /// Uses an account-captured API with no retrying/account-following interceptor.
 class RemoteControlTransport
     implements
+        RemoteSettingsApi,
         RemoteControlApi,
         RemoteItemApi,
         RemoteControlCancellation,
@@ -26,6 +29,8 @@ class RemoteControlTransport
     this.requestTimeout = const Duration(seconds: 10),
     this.ownsApi = true,
     this.canOpenItems = false,
+    this.supportsSettings = false,
+    this.openStatusSocket,
     this.supportsSubtitles = true,
   }) : _api = api,
        _isCurrent = isCurrent ?? _alwaysCurrent,
@@ -42,6 +47,15 @@ class RemoteControlTransport
   final Duration requestTimeout;
   final bool ownsApi;
   final bool canOpenItems;
+  final bool supportsSettings;
+  final JellyfinSessionSocket Function()? openStatusSocket;
+  JellyfinSessionSocket? _statusSocket;
+  // Cancelled by _releaseStatusSocket on disconnect and disposal.
+  // ignore: cancel_subscriptions
+  StreamSubscription<Object?>? _statusSubscription;
+  void Function(Object?)? _onStatus;
+  Completer<RemoteSettings?>? _reading;
+  String? _replySession;
   final bool supportsSubtitles;
   final String _controllerId;
   int _sequence = 0;
@@ -220,6 +234,13 @@ class RemoteControlTransport
               : null,
           binding: binding.isComplete ? binding : null,
           canOpenItem: opens && (item == null || binding.isComplete),
+          supportsSettings: commands.contains(
+            enums.GeneralCommandType.setmaxstreamingbitrate,
+          ),
+          supportsAudio: commands.contains(
+            enums.GeneralCommandType.setaudiostreamindex,
+          ),
+          audioIndex: play?.audioStreamIndex,
           supportsSubtitles: subtitles,
           positionTicks: play?.positionTicks,
           durationTicks: item?.runTimeTicks,
@@ -258,7 +279,13 @@ class RemoteControlTransport
   }
 
   @override
-  Future<List<RemoteSubtitle>> subtitles(RemoteTarget target) async {
+  Future<List<RemoteSubtitle>> subtitles(RemoteTarget target) async =>
+      (await tracks(target)).subtitles;
+
+  @override
+  Future<({List<RemoteSubtitle> audio, List<RemoteSubtitle> subtitles})> tracks(
+    RemoteTarget target,
+  ) async {
     _validateTarget(target);
     final binding = target.binding!;
     final response = await _request(
@@ -286,14 +313,16 @@ class RemoteControlTransport
     final streams =
         sources.single.mediaStreams ?? const <jellyfin.MediaStream>[];
     final result = <RemoteSubtitle>[];
+    final audio = <RemoteSubtitle>[];
     final indices = <int>{};
     for (final stream in streams) {
-      if (stream.type != enums.MediaStreamType.subtitle) continue;
+      final isAudio = stream.type == enums.MediaStreamType.audio;
+      if (!isAudio && stream.type != enums.MediaStreamType.subtitle) continue;
       final index = stream.index;
       if (index == null || index < 0 || !indices.add(index)) {
         throw const RemoteControlFailure(RemoteFailureCode.protocol);
       }
-      result.add(
+      (isAudio ? audio : result).add(
         RemoteSubtitle(
           sourceId: binding.mediaSourceId,
           index: index,
@@ -303,12 +332,162 @@ class RemoteControlTransport
               ? stream.title!
               : stream.language?.isNotEmpty == true
               ? stream.language!
+              : isAudio
+              ? 'Audio ${index + 1}'
               : 'Subtitle ${index + 1}',
           language: stream.language,
         ),
       );
     }
-    return List.unmodifiable(result);
+    return (
+      audio: List<RemoteSubtitle>.unmodifiable(audio),
+      subtitles: List<RemoteSubtitle>.unmodifiable(result),
+    );
+  }
+
+  Future<void> _releaseStatusSocket() async {
+    final socket = _statusSocket;
+    final subscription = _statusSubscription;
+    _statusSocket = null;
+    _statusSubscription = null;
+    _replySession = null;
+    _onStatus = null;
+    final pending = _reading;
+    if (pending != null && !pending.isCompleted) pending.complete(null);
+    try {
+      await subscription?.cancel();
+    } catch (_) {}
+    try {
+      await socket?.close();
+    } catch (_) {}
+  }
+
+  // This lease shares the normal Jellyfin socket but never opts the sender
+  // into remote playback. It only recognizes a single outstanding challenge.
+  @override
+  Future<RemoteSettings?> readSettings(RemoteTarget target) async {
+    _validateTarget(target);
+    final connect = openStatusSocket;
+    if (connect == null || !target.supportsSettings || _reading != null) {
+      return null;
+    }
+    final generation = _sendGeneration;
+    final result = Completer<RemoteSettings?>();
+    _reading = result;
+    try {
+      if (_statusSocket == null) {
+        final socket = connect();
+        _statusSocket = socket;
+        void disconnected() {
+          if (identical(_statusSocket, socket)) {
+            unawaited(_releaseStatusSocket());
+          }
+        }
+
+        _statusSubscription = socket.messages.listen(
+          (event) => _onStatus?.call(event),
+          onError: (Object _) => disconnected(),
+          onDone: disconnected,
+        );
+        await socket.ready.timeout(requestTimeout);
+        if (!identical(_statusSocket, socket)) return null;
+      }
+      _checkCurrent();
+      final session = _replySession ??= await ownSessionId();
+      if (session == null ||
+          session == target.id ||
+          generation != _sendGeneration ||
+          result.isCompleted) {
+        return null;
+      }
+      final requestId = _nonce();
+      final sequence = ++_sequence;
+      _onStatus = (event) {
+        if (result.isCompleted || generation != _sendGeneration) return;
+        final settings = RemoteControlProtocol.parseSettings(
+          event,
+          userId: userId,
+          sessionId: session,
+          originSessionId: target.id,
+          requestId: requestId,
+          sequence: sequence,
+          binding: target.binding!,
+          now: _now().toUtc(),
+        );
+        if (settings != null) result.complete(settings);
+      };
+      final body = RemoteControlProtocol.settingsMessage(
+        userId: userId,
+        sessionId: target.id,
+        binding: target.binding!,
+        originSessionId: session,
+        requestId: requestId,
+        sequence: sequence,
+        now: _now().toUtc(),
+      );
+      await _request(
+        () =>
+            _api.sessionsSessionIdCommandPost(sessionId: target.id, body: body),
+      );
+      final settings = await result.future.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => null,
+      );
+      if (settings == null) _replySession = null;
+      _checkCurrent();
+      return generation == _sendGeneration ? settings : null;
+    } catch (_) {
+      await _releaseStatusSocket();
+      return null;
+    } finally {
+      _onStatus = null;
+      _reading = null;
+    }
+  }
+
+  /// Validate the return address against the signed-in user's active sessions
+  /// before sending anything. The sender need not be a playback receiver.
+  Future<void> replySettings(
+    RemoteSettingsRequest request,
+    RemotePlaybackBinding binding,
+    Future<RemoteSettings?> Function() read,
+    bool Function() current,
+  ) async {
+    final id = request.controllerId;
+    final response = await _request(
+      () => _api.sessionsGet(activeWithinSeconds: 30),
+    );
+    final sessions = response.body;
+    if (sessions == null || sessions.length > 10000 || !current()) return;
+    final matches = sessions.where((s) => s.id == id);
+    if (matches.length != 1 ||
+        !_freshOwned(matches.single) ||
+        matches.single.$Client != client ||
+        matches.single.deviceId?.isNotEmpty != true ||
+        matches.single.deviceId == deviceId) {
+      return;
+    }
+    final own = sessions.where(
+      (s) => s.deviceId == deviceId && s.$Client == client && _freshOwned(s),
+    );
+    if (own.length != 1 || !request.expiresAt.isAfter(_now())) return;
+    final settings = await read();
+    if (settings == null || !current() || !request.expiresAt.isAfter(_now())) {
+      return;
+    }
+    final body = RemoteControlProtocol.settingsMessage(
+      userId: userId,
+      sessionId: id,
+      binding: binding,
+      originSessionId: own.single.id!,
+      requestId: request.requestId,
+      sequence: request.sequence,
+      now: _now().toUtc(),
+      response: settings,
+    );
+    await _request(
+      () => _api.sessionsSessionIdCommandPost(sessionId: id, body: body),
+    );
   }
 
   void _validateAction(RemoteTarget target, RemoteAction action) {
@@ -322,6 +501,15 @@ class RemoteControlTransport
           ticks > target.durationTicks!) {
         throw const RemoteControlFailure(RemoteFailureCode.invalidAction);
       }
+    }
+    if ((action.type == RemoteActionType.audio &&
+            (!target.supportsAudio || action.audioIndex! < 0)) ||
+        (action.type == RemoteActionType.quality && !target.supportsSettings) ||
+        (action.type == RemoteActionType.subtitleOffset &&
+            (!target.supportsSettings ||
+                !target.supportsSubtitles ||
+                action.subtitleIndex == null))) {
+      throw const RemoteControlFailure(RemoteFailureCode.invalidAction);
     }
     if (action.type == RemoteActionType.subtitle &&
         (!target.supportsSubtitles || action.subtitleIndex! < -1)) {
@@ -382,14 +570,18 @@ class RemoteControlTransport
         _validateAction(fresh, action!);
       }
       if (action != null &&
-          action.type == RemoteActionType.subtitle &&
-          action.subtitleIndex! >= 0) {
-        final options = await subtitles(fresh);
+          (action.type == RemoteActionType.audio ||
+              (action.type == RemoteActionType.subtitle &&
+                  action.subtitleIndex! >= 0))) {
+        final streams = await tracks(fresh);
+        final options = action.type == RemoteActionType.audio
+            ? streams.audio
+            : streams.subtitles;
         checkSend();
         if (!options.any(
           (option) =>
               option.sourceId == fresh.binding!.mediaSourceId &&
-              option.index == action.subtitleIndex,
+              option.index == (action.audioIndex ?? action.subtitleIndex),
         )) {
           throw const RemoteControlFailure(RemoteFailureCode.invalidAction);
         }
@@ -470,6 +662,10 @@ class RemoteControlTransport
           supportedCommands: enabled
               ? [
                   enums.GeneralCommandType.playstate,
+                  if (supportsSettings) ...[
+                    enums.GeneralCommandType.setaudiostreamindex,
+                    enums.GeneralCommandType.setmaxstreamingbitrate,
+                  ],
                   if (supportsSubtitles)
                     enums.GeneralCommandType.setsubtitlestreamindex,
                   if (canOpenItems) enums.GeneralCommandType.play,
@@ -514,6 +710,7 @@ class RemoteControlTransport
     _closed = true;
     _capabilityLane.close();
     _reportLane.close();
+    if (_statusSocket != null) await _releaseStatusSocket();
     if (!ownsApi) return;
     try {
       _api.client.httpClient.close();

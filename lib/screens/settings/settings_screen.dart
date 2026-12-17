@@ -1,3 +1,4 @@
+import 'package:jms/widgets/shared/viewing_hub.dart';
 import 'package:jms/widgets/shared/jms_guide.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
@@ -295,6 +296,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(children: categories),
               ),
+            SettingsListTile(
+              label: Text(hubTitle(context)),
+              icon: Icons.calendar_month_outlined,
+              onTap: () => showViewingHub(context),
+            ),
             SettingsListTile(
               label:Text(guideTitle(context)),
               icon:Icons.help_outline_rounded,

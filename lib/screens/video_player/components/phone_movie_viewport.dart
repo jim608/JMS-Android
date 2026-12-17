@@ -14,6 +14,7 @@ import 'package:jms/widgets/shared/ambient_matte.dart';
 class PhoneMovieViewport extends StatefulWidget {
   const PhoneMovieViewport({
     super.key,
+    this.cinema = false,
     required this.enabled,
     required this.playing,
     required this.source,
@@ -21,6 +22,7 @@ class PhoneMovieViewport extends StatefulWidget {
   });
 
   final bool enabled;
+  final bool cinema;
   final bool playing;
   final Object source;
   final Widget child;
@@ -59,7 +61,7 @@ class _PhoneMovieViewportState extends State<PhoneMovieViewport>
     super.didUpdateWidget(oldWidget);
     final changed =
         !identical(widget.source, oldWidget.source) ||
-        widget.enabled != oldWidget.enabled;
+        widget.enabled != oldWidget.enabled || widget.cinema != oldWidget.cinema;
     if (changed || widget.playing != oldWidget.playing) {
       if (changed) _clear();
       _schedule();
@@ -122,7 +124,7 @@ class _PhoneMovieViewportState extends State<PhoneMovieViewport>
         return;
       }
       if (viewport.width <= viewport.height ||
-          viewport.width - texture.width < 2) {
+          (!widget.cinema && viewport.width - texture.width < 2)) {
         return;
       }
 
@@ -229,7 +231,7 @@ class _PhoneMovieViewportState extends State<PhoneMovieViewport>
           safe != null &&
           !safe.isEmpty) {
         final scale = math.min(
-          size.width / safe.width,
+          widget.cinema ? 1.35 : size.width / safe.width,
           size.height / safe.height,
         );
         if (scale > 1) {

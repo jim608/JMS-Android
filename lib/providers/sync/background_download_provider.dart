@@ -131,6 +131,10 @@ class BackgroundDownloader extends _$BackgroundDownloader {
             status == TaskStatus.complete || status == TaskStatus.canceled
                 ? DownloadStream.empty(id: update.task.taskId)
                 : details.state.copyWith(status: status);
+        final task = update.task;
+        if (status == TaskStatus.complete && task is DownloadTask && task.metaData.endsWith('.smart') && _owns(task)) {
+          unawaited(ref.read(syncProvider.notifier).smartDownloadCompleted(task));
+        }
         if (status.isFinalState) {
           ref.read(activeDownloadTasksProvider.notifier).update((state) => state
               .where((element) => element.taskId != update.task.taskId)

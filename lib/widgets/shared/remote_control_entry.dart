@@ -1,6 +1,11 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jms/widgets/shared/remote_playback_tools.dart';
+import 'package:jms/widgets/shared/remote_lock_screen.dart';
+import 'package:jms/providers/playback_orientation_provider.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/services/playback_handoff.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
@@ -81,8 +86,16 @@ Future<void> showRemoteControlDialog(BuildContext context) => showDialog<void>(
     context: context, builder: (_) => const RemoteControlDialog());
 
 class RemoteControlEntry extends ConsumerWidget {
-  const RemoteControlEntry({this.expanded = false, super.key});
+  const RemoteControlEntry({this.expanded = false, this.inPlayer = false, super.key});
   final bool expanded;
+  final bool inPlayer;
+  Future<void> _show(BuildContext context, WidgetRef ref) {
+    final item = inPlayer ? ref.read(playBackModel)?.item : null;
+    if (item == null || ref.read(remotePlaybackPortProvider).snapshot == null) {
+      return showRemoteControlDialog(context);
+    }
+    return showDialog<void>(context: context, builder: (_) => RemoteControlDialog(item: item, transfer: true));
+  }
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(userProvider) == null) return const SizedBox.shrink();
@@ -100,7 +113,7 @@ class RemoteControlEntry extends ConsumerWidget {
           selectedIcon: icon,
           horizontal: true,
           expanded: expanded,
-          onPressed: () => unawaited(showRemoteControlDialog(context)),
+          onPressed: () => unawaited(_show(context, ref)),
         ),
       );
     }
@@ -108,12 +121,12 @@ class RemoteControlEntry extends ConsumerWidget {
       return ListTile(
           leading: icon,
           title: Text(text.title),
-          onTap: () => unawaited(showRemoteControlDialog(context)));
+          onTap: () => unawaited(_show(context, ref)));
     }
     return IconButton(
         tooltip: text.title,
         icon: icon,
-        onPressed: () => unawaited(showRemoteControlDialog(context)));
+        onPressed: () => unawaited(_show(context, ref)));
   }
 }
 
@@ -144,7 +157,8 @@ class RemotePlayButton extends ConsumerWidget {
 }
 
 class RemoteControlDialog extends ConsumerStatefulWidget {
-  const RemoteControlDialog({this.item, super.key});
+  const RemoteControlDialog({this.item, this.transfer = false, super.key});
+  final bool transfer;
   final ItemBaseModel? item;
   @override
   ConsumerState<RemoteControlDialog> createState() =>
@@ -189,6 +203,40 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
   RemoteTarget? _chosen;
   RemoteTarget? _requested;
   bool _handoff = false;
+  RemotePlaybackSnapshot? _sending;
+  bool _unconfirmed = false;
+  bool _verifying = false;
+
+  Future<void> _finishTransfer(RemotePlaybackSnapshot start, RemoteTarget destination) async {
+    var ok = false;
+    _verifying = true;
+    try {
+      final port = ref.read(remotePlaybackPortProvider);
+      for (var i = 0; i < 16; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        if (!mounted) return;
+        final state = ref.read(remoteControlProvider).controller;
+        final current = state.target;
+        if (!state.canControl || state.failure != null || current == null ||
+            !destination.samePlayback(current) ||
+            port.blockedBySyncPlay || port.snapshot?.binding != start.binding) {
+          break;
+        }
+        if (PlaybackHandoff.advanced(destination, current)) {
+          ok = await PlaybackHandoff.finishPush(port, start, current);
+          break;
+        }
+      }
+    } catch (_) {
+      ok = false;
+    }
+    if (mounted) {
+      setState(() {
+        _verifying = false;
+        _unconfirmed = !ok;
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -239,7 +287,20 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
     }
     final state = ref.read(remoteControlProvider).controller;
     if (state.openingItemId != null || !_available(state, device)) return;
-    setState(() => _requested = device);
+    if (widget.transfer) {
+      final port = ref.read(remotePlaybackPortProvider);
+      final snapshot = port.snapshot;
+      if (snapshot == null || snapshot.binding.itemId != item.id || port.blockedBySyncPlay) {
+        setState(() => _unconfirmed = true);
+        return;
+      }
+      _sending = snapshot;
+      position = PlaybackHandoff.position(snapshot.positionTicks);
+    }
+    setState(() {
+      _unconfirmed = false;
+      _requested = device;
+    });
     await controls.openItem(device, item.id, position);
   }
 
@@ -297,6 +358,13 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                 Text(strings.failure(
                     const RemoteControlFailure(RemoteFailureCode.stale)))
               else ...[
+                if (widget.transfer)
+                  FilledButton.icon(
+                    icon: const Icon(Icons.cast_connected),
+                    onPressed: () => unawaited(_open(chosen, Duration.zero)),
+                    label: Text(strings.text('從目前進度接力播放', 'Transfer current playback')),
+                  )
+                else ...[
                 if (canResume)
                   FilledButton(
                       onPressed: () => unawaited(_open(chosen, position)),
@@ -304,7 +372,11 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                 FilledButton.tonal(
                     onPressed: () => unawaited(_open(chosen, Duration.zero)),
                     child: Text(strings.text('從頭播放', 'Play from start'))),
+                ],
               ],
+            if (widget.transfer && !waiting)
+              TextButton(onPressed: () => setState(() => _handoff = true),
+                child: Text(strings.text('只開啟遙控器', 'Remote controls only'))),
             if (status != null)
               Semantics(liveRegion: true, child: Text(status)),
           ],
@@ -356,7 +428,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
     final targetValue = state.targets.any((device) => device.id == target?.id)
         ? target?.id
         : null;
-    final canControl = state.canControl;
+    final canControl = state.canControl && !_verifying;
     final options = state.subtitles;
     final chosenSubtitle = _desiredSubtitle ?? target?.subtitleIndex;
     final subtitleValue =
@@ -364,7 +436,9 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
             ? chosenSubtitle
             : null;
     final failure = view.failure ?? state.failure;
-    final commandStatus = failure != null
+    final commandStatus = _verifying ? strings.waiting : _unconfirmed
+        ? strings.text('無法確認接力，請檢查兩台裝置的播放狀態。', 'Transfer not confirmed. Check playback on both devices.')
+        : failure != null
         ? strings.failure(failure)
         : switch (state.status) {
             RemoteCommandStatus.pending ||
@@ -390,13 +464,22 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                 remote.sameEndpoint(requested) &&
                 remote.binding?.itemId == item.id &&
                 remote.binding?.playbackId != requested.binding?.playbackId;
+            final start = _sending;
+            _sending = null;
+            if (start != null) {
+              if (_handoff && remote != null) {
+                unawaited(_finishTransfer(start, remote));
+              } else {
+                _unconfirmed = true;
+              }
+            }
             _requested = null;
             _chosen = null;
           });
         }
       });
       return _picker(item, state,
-          state.status == RemoteCommandStatus.confirmed ? null : commandStatus);
+          !_unconfirmed && state.status == RemoteCommandStatus.confirmed ? null : commandStatus);
     }
     final scrollableControls = SingleChildScrollView(
               child: Column(
@@ -501,6 +584,11 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                                 : null)),
                 Text('${_time(reported)} / ${_time(duration)}',
                     textAlign: TextAlign.center),
+                if (target != null && canControl) ...[
+                  RemotePlaybackTools(key: ValueKey(target.binding), state: state),
+                  if (ref.watch(playbackOrientationProvider).isAndroidPhone)
+                    RemoteLockScreen(target: target),
+                ],
                 if (target?.supportsSubtitles != false) ...[
                 const SizedBox(height: 16),
                 DropdownButtonFormField<int>(

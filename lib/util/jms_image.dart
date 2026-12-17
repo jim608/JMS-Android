@@ -8,9 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jms/models/items/images_models.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/util/image_sizing.dart';
+import 'package:jms/util/interface_motion.dart';
 
 class JmsImage extends ConsumerStatefulWidget {
   final ImageData? image;
+  final ImageData? preload;
   final Widget Function(BuildContext context, Widget child, int? frame, bool wasSynchronouslyLoaded)? frameBuilder;
   final Widget Function(BuildContext context, Object object, StackTrace? stack)? imageErrorBuilder;
   final Widget? placeHolder;
@@ -24,6 +26,7 @@ class JmsImage extends ConsumerStatefulWidget {
   final bool cachedImage;
   const JmsImage({
     required this.image,
+    this.preload,
     this.frameBuilder,
     this.imageErrorBuilder,
     this.placeHolder,
@@ -43,11 +46,13 @@ class JmsImage extends ConsumerStatefulWidget {
 }
 
 class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderStateMixin {
-  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  late final AnimationController _fade = AnimationController(vsync: this, duration: InterfaceMotion.transition);
   late final Animation<double> _fadeCurve = CurvedAnimation(parent: _fade, curve: Curves.easeIn);
   ImageRequestSize? _requestSize;
   ImageRequestSize? _pendingSize;
   Timer? _resizeTimer;
+  Timer? _preloadTimer;
+  ImageProvider? _queued;
 
   @override
   void didUpdateWidget(covariant JmsImage oldWidget) {
@@ -55,6 +60,7 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
     if (oldWidget.image?.key != widget.image?.key) {
       _resizeTimer?.cancel();
       _requestSize = null;
+      _pendingSize = null;
       _fade.value = 0;
     }
   }
@@ -62,6 +68,7 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
   @override
   void dispose() {
     _resizeTimer?.cancel();
+    _preloadTimer?.cancel();
     _fade.dispose();
     super.dispose();
   }
@@ -91,12 +98,35 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
     return image.sizedImageProvider(requestSize, widget.fit);
   }
 
+  ImageProvider _visibleImage(ImageData image, BoxConstraints constraints) {
+    final current = _imageProvider(image, constraints);
+    final next = widget.preload;
+    final provider = next == null || !widget.cachedImage || next.key == image.key || next.path.isEmpty
+        ? null
+        : _imageProvider(next, constraints);
+    if (provider != _queued) {
+      _queued = provider;
+      _preloadTimer?.cancel();
+      // Wait for rapid navigation to settle. Reuse the rendering provider's
+      // exact pixel budget and cache key instead of retaining a second bitmap.
+      if (provider != null) {
+        _preloadTimer = Timer(InterfaceMotion.feedback, () {
+          if (!mounted || _queued != provider) return;
+          unawaited(precacheImage(provider, context, onError: (_, _) {}));
+        });
+      }
+    }
+    return current;
+  }
+
   @override
   Widget build(BuildContext context) {
     final useBluredPlaceHolder = ref.watch(clientSettingsProvider.select((value) => value.blurPlaceHolders));
     final newImage = widget.image;
 
     if (newImage == null) {
+      _preloadTimer?.cancel();
+      _queued = null;
       return widget.placeHolder ?? Container();
     }
     return LayoutBuilder(
@@ -117,7 +147,7 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
             ),
           if (!widget.blurOnly)
             Image(
-              image: _imageProvider(newImage, constraints),
+              image: _visibleImage(newImage, constraints),
               fit: widget.fit,
               alignment: widget.alignment ?? Alignment.center,
               gaplessPlayback: true,
@@ -132,7 +162,7 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
 
   Widget _fadeIn(BuildContext context, Widget child, int? frame, bool wasSynchronouslyLoaded) {
     if (frame != null && _fade.isDismissed) {
-      if (wasSynchronouslyLoaded) {
+      if (wasSynchronouslyLoaded || MediaQuery.disableAnimationsOf(context)) {
         _fade.value = 1;
       } else {
         _fade.forward();

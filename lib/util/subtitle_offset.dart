@@ -61,6 +61,11 @@ class SubtitleOffsetController extends ChangeNotifier {
   _TrackTiming? _track(bool secondary) =>
       secondary ? _secondaryTrack : _primaryTrack;
 
+  int? boundTrack({bool secondary = false}) {
+    final track = _track(secondary);
+    return (secondary ? secondaryAvailable : primaryAvailable) && track?.ready == true ? track!.index : null;
+  }
+
   bool canRemember({bool secondary = false}) =>
       (secondary ? secondaryAvailable : primaryAvailable) &&
       _track(secondary)?.preference != null;
@@ -117,7 +122,7 @@ class SubtitleOffsetController extends ChangeNotifier {
     return _enqueue(_generation, (current) async {
       final saved = preference?.read();
       track.remembered = saved != null;
-      final value = saved ?? Duration.zero;
+      final value = saved ?? preference?.seriesOffset ?? Duration.zero;
       if (needsReset || value != Duration.zero) {
         await _applyOffset(value, secondary);
         if (!current()) return;
@@ -175,6 +180,9 @@ class SubtitleOffsetController extends ChangeNotifier {
         _primary = value;
       }
       await _refresh?.call();
+      if (current() && track?.remembered == false) {
+        await track?.preference?.onSeriesEdit?.call(value);
+      }
       if (current() &&
           track?.remembered == true &&
           !await track!.preference!.write(value)) {

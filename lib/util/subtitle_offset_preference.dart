@@ -12,7 +12,13 @@ const subtitleOffsetLimit = Duration(seconds: 60);
 
 /// A device-local opt-in for one account, source, stream and subtitle channel.
 class SubtitleOffsetPreference {
-  const SubtitleOffsetPreference._(this._preferences, this.key);
+  const SubtitleOffsetPreference._(this._preferences, this.key, {this.seriesOffset, this.onSeriesEdit});
+
+  final Duration? seriesOffset;
+  final Future<void> Function(Duration)? onSeriesEdit;
+
+  SubtitleOffsetPreference withSeries(Duration? offset, Future<void> Function(Duration) onEdit) =>
+      SubtitleOffsetPreference._(_preferences, key, seriesOffset: offset, onSeriesEdit: onEdit);
 
   final SharedPreferences _preferences;
   final String key;

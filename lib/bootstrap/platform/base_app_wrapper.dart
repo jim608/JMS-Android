@@ -9,6 +9,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'package:jms/providers/viewing_activity_provider.dart';
 import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/providers/deep_link_provider.dart';
 import 'package:jms/background/update_notifications_worker.dart' as update_worker;
@@ -232,6 +233,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(viewingActivityProvider);
     return widget.builder(
       context,
       autoRouter,

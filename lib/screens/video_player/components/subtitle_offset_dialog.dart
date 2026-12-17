@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/subtitle_sync_buttons.dart';
 import 'package:jms/util/input_handler.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/subtitle_offset.dart';
@@ -203,6 +204,7 @@ class SubtitleOffsetPanel extends StatelessWidget {
                     ),
                   ],
                 ),
+                SubtitleSyncButtons(controller),
                 const SizedBox(height: 8),
                 ListenableBuilder(
                   listenable: controller,

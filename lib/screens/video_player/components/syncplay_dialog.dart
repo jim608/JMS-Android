@@ -9,6 +9,7 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/video_player/components/syncplay_drift_status.dart';
 import 'package:jms/screens/video_player/components/syncplay_host_controls.dart';
+import 'package:jms/screens/video_player/components/syncplay_room_panel.dart';
 import 'package:jms/screens/video_player/components/syncplay_room_list.dart';
 import 'package:jms/services/syncplay/syncplay_models.dart';
 import 'package:jms/services/syncplay/syncplay_prebuffer.dart';
@@ -300,7 +301,10 @@ class _SyncPlayDialogState extends ConsumerState<SyncPlayDialog> {
                 ? SyncPlayRoomList(
                     onJoin: (room) => _join(room.code, groupId: room.groupId))
                 : null,
-            hostControls: const SyncPlayHostControls(),
+            hostControls: const Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [SyncPlayActivityPanel(), SyncPlayHostControls()],
+            ),
             closing: _closing || _sessionChanged,
             transitioning: _startingJoin,
             createRoom: _notifier.createRoom,

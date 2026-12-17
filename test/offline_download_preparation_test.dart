@@ -11,6 +11,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/sync/smart_download_provider.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/account_model.dart';
@@ -47,6 +51,7 @@ class _FixtureConnectivity extends ConnectivityStatus {
   @override
   ConnectionState build() => ConnectionState.wifi;
   void disconnect() => state = ConnectionState.offline;
+  void reconnect() => state = ConnectionState.wifi;
 }
 
 class _FixtureJellyApi extends JellyApi {
@@ -254,8 +259,11 @@ void main() {
     directory = await Directory.systemTemp.createTemp('jms-offline-test-');
     service = _Api();
     downloadFixture = _Downloader([]);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
     container = ProviderContainer(
       overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
         userProvider.overrideWith(_FixtureUser.new),
         connectivityStatusProvider.overrideWith(_FixtureConnectivity.new),
         serverUrlProvider.overrideWith((ref) => null),
@@ -430,6 +438,55 @@ void main() {
     await database.insertMultipleEntries([series, season]);
     final children = await notifier.getNestedChildren(series).timeout(const Duration(seconds: 2));
     expect(children.map((entry) => entry.id), ['season']);
+  });
+
+  test('smart download queues only the next episode and leaves existing copies untouched', () async {
+    final api = _SeasonApi();
+    final downloader = await prepareSync([], api: api);
+    await container.read(clientSettingsProvider.notifier).setSyncPath(directory.path);
+    final account = container.read(userProvider)!;
+    setAccount(account.copyWith(
+      credentials: account.credentials.copyWith(serverId: 'server'),
+      incognitoMode: false,
+      policy: const UserPolicy(authenticationProviderId: 'fixture', passwordResetProviderId: 'fixture',
+          enableContentDownloading: true, enableMediaPlayback: true),
+    ));
+    for (final dto in [
+      const BaseItemDto(id: 'show', name: 'Series', type: BaseItemKind.series, serverId:'server'),
+      const BaseItemDto(id: 'season', name: 'Season', type: BaseItemKind.season, parentId: 'show',
+          seriesId:'show', serverId:'server', indexNumber: 1),
+      for (final n in [2, 1])
+        BaseItemDto(id: 'ep$n', name: 'Episode $n', type: BaseItemKind.episode, seasonId: 'season',
+            seriesId:'show', serverId:'server', parentId: 'season', parentIndexNumber: 1, indexNumber: n, path: '/library/$n.mkv'),
+    ]) {
+      api.details[dto.id!] = dto;
+    }
+    final episode = EpisodeModel.fromBaseDto(api.details['ep1']!, null);
+    await notifier.episodeWatched(episode);
+    expect(downloader.enqueuedIds, isEmpty);
+    final store = container.read(smartDownloadProvider.notifier);
+    await store.configure(enabled: true, cleanup: true);
+    final network = container.read(connectivityStatusProvider.notifier) as _FixtureConnectivity;
+    network.disconnect();
+    await notifier.episodeWatched(episode);
+    expect(downloader.enqueuedIds, isEmpty);
+    expect(store.waiting, {'show': 'ep1'});
+    network.reconnect();
+    for (var i = 0; i < 500 && store.waiting.isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(store.waiting, isEmpty);
+    expect(downloader.enqueuedIds, ['ep2']);
+    final next = (await notifier.getSyncedItem('ep2'))!;
+    final task = downloader.downloadTask!;
+    expect(task.metaData, endsWith('.smart'));
+    expect(store.predecessor('ep2',task.metaData),'ep1');
+    await next.videoFile.writeAsBytes([1,2,3]);
+    await notifier.smartDownloadCompleted(task);
+    expect(store.predecessor('ep2',task.metaData),isNull);
+    await notifier.episodeWatched(episode);
+    expect(downloader.enqueuedIds,['ep2']);
+    expect(await next.videoFile.readAsBytes(),[1,2,3]);
   });
 
   test('a season waits for episode one to enqueue before a faster second episode', () async {

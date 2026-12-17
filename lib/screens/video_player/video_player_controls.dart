@@ -12,6 +12,8 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
 
+import 'package:jms/providers/phone_player_preferences.dart';
+import 'package:jms/screens/video_player/components/phone_player_tools.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/media_segments_model.dart';
 import 'package:jms/models/items/media_streams_model.dart';
@@ -227,6 +229,17 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
     final controllerMode = AdaptiveLayout.of(context).controllerMode;
     final phone = !isDesktop && !controllerMode && ref.watch(playbackOrientationProvider).isAndroidPhone;
+    if (phone && ref.watch(phoneLockedProvider)) {
+      _swipe = null;
+      final captions = player.subtitleWidget(false, controlsKey: _bottomControlsKey);
+      return Stack(children: [
+        if (captions != null) captions,
+        Positioned.fill(child: LockedPhoneScreen(unlock: () {
+          ref.read(phoneLockedProvider.notifier).state = false;
+          toggleOverlay(value: true);
+        })),
+      ]);
+    }
     final nativeDrag = !kIsWeb && !phone;
     final controls = PlayerControllerNavigation(
       enabled: controllerMode,
@@ -529,7 +542,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         else
           const Spacer(),
         const SyncPlayButton(),
-        const RemoteControlEntry(),
+        const RemoteControlEntry(inPlayer: true),
         if (pipPlatformSupported && !portrait && width >= 440)
           IconButton(
             tooltip: context.localized.pictureInPictureTitle,
@@ -633,10 +646,20 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       );
     }
     if (kIsWeb || AdaptiveLayout.of(context).isDesktop) return const SizedBox.shrink();
-    final fill = ref.watch(videoPlayerSettingsProvider.select((settings) => settings.fillScreen));
+    final phone = ref.watch(playbackOrientationProvider).isAndroidPhone;
+    final fill = phone ? ref.watch(phoneZoomProvider) == PhoneZoom.fill
+        : ref.watch(videoPlayerSettingsProvider.select((settings) => settings.fillScreen));
     return IconButton(
       tooltip: context.localized.videoScalingFill,
-      onPressed: () => ref.read(videoPlayerSettingsProvider.notifier).setFillScreen(!fill, context: context),
+      onPressed: () {
+        if (phone) {
+          ref.read(phonePlayerPreferencesProvider.notifier).setZoom(
+            ref.read(playBackModel)?.item.id, fill ? PhoneZoom.original : PhoneZoom.fill,
+          );
+        } else {
+          ref.read(videoPlayerSettingsProvider.notifier).setFillScreen(!fill, context: context);
+        }
+      },
       icon: Icon(fill ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, size: 29),
     );
   }
@@ -662,8 +685,14 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         0.0,
         math.min(gap, (constraints.maxWidth - size - 2 * skip - (episodes ? 96 : 0)) / (episodes ? 4 : 2)),
       );
+      final hand = ref.watch(playbackOrientationProvider).isAndroidPhone
+          ? ref.watch(phonePlayerPreferencesProvider.select((s) => s.hand)) : PhoneHand.center;
       return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: switch (hand) {
+          PhoneHand.left => MainAxisAlignment.start,
+          PhoneHand.right => MainAxisAlignment.end,
+          _ => MainAxisAlignment.center,
+        },
         spacing: spacing,
         children: [
           if (episodes) SizedBox(width: compact ? 40 : 48, child: previous == null ? null : previousButton),
@@ -1250,9 +1279,11 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     final bottom = phone ? math.max(8.0, insets.bottom) : size.height * 0.1;
     if (y < top || y > size.height - bottom) return;
 
+    final preferences = phone ? ref.read(phonePlayerPreferencesProvider) : null;
+    if (preferences != null && !preferences.accepts(details.localPosition.dx, size.width)) return;
     final isLeft = details.localPosition.dx < size.width / 2;
     final isBrightness = settings.reverseEdgeGestures ? !isLeft : isLeft;
-    final swipe = _swipe = _LevelSwipe(isBrightness, size.height * (phone ? 0.55 : 0.7));
+    final swipe = _swipe = _LevelSwipe(isBrightness, size.height * (preferences == null ? 0.7 : 0.55 / preferences.sensitivity));
     try {
       if (isBrightness) {
         swipe.level = settings.screenBrightness ?? (phone ? await ScreenBrightness().application : 1.0);

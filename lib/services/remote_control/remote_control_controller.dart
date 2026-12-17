@@ -21,7 +21,7 @@ class _AwaitingReport {
   final int readSerial;
 }
 
-/// A sender with one mutation in flight and at most three latest intents.
+/// A sender with one mutation in flight and one queued intent per command category.
 /// Its owner closes the shared API separately after receiver disposal.
 class RemoteControlController {
   RemoteControlController({
@@ -72,6 +72,7 @@ class RemoteControlController {
   void _emit({
     List<RemoteTarget>? targets,
     Object? target = _unchanged,
+    List<RemoteSubtitle>? audioTracks,
     List<RemoteSubtitle>? subtitles,
     RemoteCommandStatus? status,
     Object? failure = _unchanged,
@@ -83,6 +84,9 @@ class RemoteControlController {
       target: identical(target, _unchanged)
           ? _state.target
           : target as RemoteTarget?,
+      audioTracks: audioTracks == null
+          ? _state.audioTracks
+          : List.unmodifiable(audioTracks),
       subtitles: subtitles == null
           ? _state.subtitles
           : List.unmodifiable(subtitles),
@@ -136,6 +140,7 @@ class RemoteControlController {
         _emit(
           target: null,
           subtitles: const [],
+          audioTracks: const [],
           status: RemoteCommandStatus.failed,
           failure: const RemoteControlFailure(RemoteFailureCode.stale),
         );
@@ -146,25 +151,85 @@ class RemoteControlController {
     _emit(
       target: candidate,
       subtitles: const [],
+      audioTracks: const [],
       status: RemoteCommandStatus.idle,
       failure: null,
     );
     if (candidate?.canControl == true) {
-      await _loadSubtitles(candidate!, _generation);
+      await _loadTracks(candidate!, _generation);
     }
   }
 
-  Future<void> _loadSubtitles(RemoteTarget target, int generation) async {
-    if (!target.supportsSubtitles) return;
+  Future<void> _loadTracks(RemoteTarget target, int generation) async {
+    if (!target.supportsSubtitles &&
+        !target.supportsAudio &&
+        !target.supportsSettings) {
+      return;
+    }
+    final api = _api;
+    if (target.supportsSettings) {
+      unawaited(_readSettings(target, generation, _readSerial));
+    }
     try {
-      final options = await _api.subtitles(target);
-      if (_sameScope(generation, target)) {
-        _emit(subtitles: options, failure: null);
+      if (api is RemoteSettingsApi) {
+        final options = await (api as RemoteSettingsApi).tracks(target);
+        if (_sameScope(generation, target)) {
+          _emit(
+            subtitles: target.supportsSubtitles ? options.subtitles : const [],
+            audioTracks: target.supportsAudio ? options.audio : const [],
+            failure: null,
+          );
+        }
+      } else {
+        final options = await api.subtitles(target);
+        if (_sameScope(generation, target)) {
+          _emit(subtitles: options, failure: null);
+        }
       }
     } catch (error) {
       if (_sameScope(generation, target)) {
-        _emit(subtitles: const [], failure: _safeFailure(error));
+        _emit(
+          subtitles: const [],
+          audioTracks: const [],
+          failure: _safeFailure(error),
+        );
       }
+    }
+  }
+
+  int? _readingGeneration;
+  Future<void> _readSettings(
+    RemoteTarget target,
+    int generation,
+    int readSerial,
+  ) async {
+    final api = _api;
+    if (api is! RemoteSettingsApi || _readingGeneration == generation) return;
+    void clearSettings() {
+      // A slow challenge can finish after a newer progress poll.
+      if (!_sameScope(generation, target)) return;
+      final latest = _state.targets.where(
+        (entry) => entry.samePlayback(target),
+      );
+      if (latest.length == 1) _emit(target: latest.single);
+    }
+
+    _readingGeneration = generation;
+    try {
+      final settings = await (api as RemoteSettingsApi).readSettings(target);
+      if (!_sameScope(generation, target)) return;
+      if (settings == null) {
+        clearSettings();
+        return;
+      }
+      final verified = _state.target!.withSettings(settings);
+      _emit(target: verified);
+      _confirmFrom(verified, readSerial);
+    } catch (_) {
+      // Loss of a settings reply does not revoke basic playback control.
+      clearSettings();
+    } finally {
+      if (_readingGeneration == generation) _readingGeneration = null;
     }
   }
 
@@ -199,6 +264,7 @@ class RemoteControlController {
     _emit(
       target: matches.single,
       subtitles: const [],
+      audioTracks: const [],
       status: RemoteCommandStatus.pending,
       failure: null,
     );
@@ -269,17 +335,20 @@ class RemoteControlController {
             fresh.paused != false ||
             report == null ||
             (previous != null && !report.isAfter(previous)) ||
-            report.isBefore(_openStarted!.subtract(const Duration(seconds: 5)))) {
+            report.isBefore(
+              _openStarted!.subtract(const Duration(seconds: 5)),
+            )) {
           return;
         }
         _invalidateSelection();
         _emit(
           target: fresh,
           subtitles: const [],
+          audioTracks: const [],
           status: RemoteCommandStatus.confirmed,
           failure: null,
         );
-        unawaited(_loadSubtitles(fresh, _generation));
+        unawaited(_loadTracks(fresh, _generation));
         return;
       }
       if (matches.length != 1) {
@@ -288,6 +357,7 @@ class RemoteControlController {
           targets: targets,
           target: null,
           subtitles: const [],
+          audioTracks: const [],
           status: RemoteCommandStatus.failed,
           failure: const RemoteControlFailure(RemoteFailureCode.stale),
         );
@@ -296,18 +366,38 @@ class RemoteControlController {
       final fresh = matches.single;
       final changed = fresh.binding != selected.binding;
       if (changed) {
+        // A stream renegotiation can issue a new Jellyfin PlaySessionId.
+        // Show the new state but never confirm the old command from it.
+        final unknown =
+            _awaiting != null &&
+            fresh.binding?.itemId == selected.binding?.itemId &&
+            fresh.binding?.mediaSourceId == selected.binding?.mediaSourceId;
         _invalidateSelection();
         _emit(
           targets: targets,
           target: fresh,
           subtitles: const [],
-          status: RemoteCommandStatus.idle,
-          failure: null,
+          audioTracks: const [],
+          status: unknown
+              ? RemoteCommandStatus.unknown
+              : RemoteCommandStatus.idle,
+          failure: unknown
+              ? const RemoteControlFailure(RemoteFailureCode.timeoutUnknown)
+              : null,
         );
-        if (fresh.canControl) unawaited(_loadSubtitles(fresh, _generation));
+        if (fresh.canControl) unawaited(_loadTracks(fresh, _generation));
       } else {
-        _emit(targets: targets, target: fresh);
+        final query = fresh.supportsSettings && fresh.canControl;
+        // Keep the open controls stable during polling. Only a new, bound
+        // response can confirm an input, never this retained UI snapshot.
+        _emit(
+          targets: targets,
+          target: query && selected.supportsSettings
+              ? fresh.withSettings(selected.settings, verified: false)
+              : fresh,
+        );
         _confirmFrom(fresh, readSerial);
+        if (query) unawaited(_readSettings(fresh, generation, readSerial));
       }
     } catch (error) {
       if (!_current || generation != _generation) return;
@@ -323,6 +413,7 @@ class RemoteControlController {
           targets: const [],
           target: null,
           subtitles: const [],
+          audioTracks: const [],
           status: RemoteCommandStatus.failed,
           failure: failure,
         );
@@ -362,7 +453,19 @@ class RemoteControlController {
     final confirmed = switch (action.type) {
       RemoteActionType.play => fresh.paused == false,
       RemoteActionType.pause => fresh.paused == true,
-      RemoteActionType.subtitle => fresh.subtitleIndex == action.subtitleIndex,
+      RemoteActionType.subtitle =>
+        (!fresh.supportsSettings || fresh.settingsVerified) &&
+            fresh.subtitleIndex == action.subtitleIndex,
+      RemoteActionType.audio =>
+        fresh.supportsAudio &&
+            (!fresh.supportsSettings || fresh.settingsVerified) &&
+            fresh.audioIndex == action.audioIndex,
+      RemoteActionType.quality =>
+        fresh.settingsVerified && fresh.quality == action.bitrate,
+      RemoteActionType.subtitleOffset =>
+        fresh.settingsVerified &&
+            fresh.subtitleIndex == action.subtitleIndex &&
+            fresh.subtitleOffset == action.offset,
       RemoteActionType.seek =>
         fresh.positionTicks != null &&
             (fresh.positionTicks! - action.position!.inMicroseconds * 10)
@@ -389,10 +492,24 @@ class RemoteControlController {
     final key = action.type == RemoteActionType.pause
         ? RemoteActionType.play
         : action.type;
+    if (action.type == RemoteActionType.subtitleOffset) {
+      if (!target!.supportsSubtitleOffset ||
+          (action.subtitleIndex != null &&
+              action.subtitleIndex != target.subtitleIndex)) {
+        _emit(
+          status: RemoteCommandStatus.failed,
+          failure: const RemoteControlFailure(RemoteFailureCode.invalidAction),
+        );
+        return Future.value();
+      }
+      action = RemoteAction.subtitleOffset(
+        action.offset!,
+        subtitleIndex: target.subtitleIndex,
+      );
+    }
     final intent = _Intent(target!, action, _generation);
     _pending.remove(key)?.complete();
     _pending[key] = intent;
-    // play/pause, seek and subtitle are the only independently coalesced intents.
     _ensureDrain();
     return intent.done.future;
   }

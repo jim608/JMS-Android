@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:jms/widgets/shared/controller_guide.dart';
 
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 
@@ -27,6 +28,7 @@ class ControllerNavigation extends StatelessWidget {
     return Shortcuts(
       shortcuts: <ShortcutActivator, Intent>{
         const SingleActivator(LogicalKeyboardKey.gameButtonA, includeRepeats: false): const ActivateIntent(),
+        const SingleActivator(LogicalKeyboardKey.gameButtonSelect, includeRepeats: false): const _ControllerGuideIntent(),
         const SingleActivator(LogicalKeyboardKey.select, includeRepeats: false): const ActivateIntent(),
         const SingleActivator(LogicalKeyboardKey.gameButtonB, includeRepeats: false): const _ControllerBackIntent(),
         const SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false): const _ControllerBackIntent(),
@@ -40,6 +42,10 @@ class ControllerNavigation extends StatelessWidget {
       },
       child: Actions(
         actions: <Type, Action<Intent>>{
+          _ControllerGuideIntent: CallbackAction<_ControllerGuideIntent>(onInvoke: (_) {
+            showControllerGuide();
+            return null;
+          }),
           _ControllerBackIntent: CallbackAction<_ControllerBackIntent>(onInvoke: (_) {
             onBack();
             return null;
@@ -57,6 +63,10 @@ class ControllerNavigation extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ControllerGuideIntent extends Intent {
+  const _ControllerGuideIntent();
 }
 
 class _ControllerBackIntent extends Intent {

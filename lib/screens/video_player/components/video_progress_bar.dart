@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:jms/util/interface_motion.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,8 +42,7 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
   bool onHoverStart = false;
   bool onDragStart = false;
   double _chapterPosition = 0.0;
-  double imageBottomOffset = 0.0;
-  double chapterCardWidth = 250;
+  static const double chapterCardWidth = 250;
   Duration currentDuration = Duration.zero;
   int _scrubVersion = 0;
   int? _dragPointer;
@@ -195,7 +195,12 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
                           : null,
                       onChangeStart: canSeek ? _startScrub : null,
                       onChanged: (e) {
-                        currentDuration = Duration(milliseconds: e.toInt());
+                        setState(() {
+                          currentDuration = Duration(milliseconds: e.toInt());
+                          if (widget.duration.inMilliseconds > 0) {
+                            _chapterPosition = constraints.maxWidth * e / widget.duration.inMilliseconds;
+                          }
+                        });
                         widget.timerReset.call();
                       },
                     ),
@@ -279,7 +284,7 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
               ),
             ),
             if (!widget.buffering) ...[
-              chapterCard(context, position, isVisible),
+              if (isVisible && canSeek) chapterCard(context, constraints.maxWidth),
               Positioned(
                 left: (constraints.maxWidth / (widget.duration.inMilliseconds / position.inMilliseconds))
                     .clamp(1, constraints.maxWidth),
@@ -330,22 +335,22 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
     return constraints.maxWidth - endOffset;
   }
 
-  Widget chapterCard(BuildContext context, Duration duration, bool visible) {
+  Widget chapterCard(BuildContext context, double barWidth) {
     const double height = 350;
     final currentStream = ref.watch(playBackModel.select((value) => value));
     final chapter = (currentStream?.chapters ?? []).getChapterFromDuration(currentDuration);
     final trickPlay = currentStream?.trickPlay;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final calculatedPosition = _chapterPosition;
-    final offsetDifference = _chapterPosition - calculatedPosition;
+    final cardWidth = math.min(barWidth, chapterCardWidth);
+    final calculatedPosition = (_chapterPosition - cardWidth / 2).clamp(0.0, barWidth - cardWidth);
+    final offsetDifference = _chapterPosition - calculatedPosition - cardWidth / 2;
+    final fallback = chapter == null
+        ? const SizedBox.shrink()
+        : Image(image: chapter.imageProvider, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink());
     return Positioned(
-      left: calculatedPosition.clamp(-10, screenWidth - (chapterCardWidth + 45)),
+      left: calculatedPosition,
       child: IgnorePointer(
-        child: AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          duration: const Duration(milliseconds: 250),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: height, maxWidth: chapterCardWidth),
+        child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: height, maxWidth: cardWidth),
             child: Transform.translate(
               offset: const Offset(0, -height - 10),
               child: Align(
@@ -353,29 +358,25 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: AnimatedSize(
-                    duration: const Duration(milliseconds: 250),
+                    duration: InterfaceMotion.of(context, quick: true),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
+                          duration: InterfaceMotion.of(context, quick: true),
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxHeight: 250),
                             child: ClipRRect(
                               borderRadius: const BorderRadius.all(Radius.circular(8)),
-                              child: trickPlay == null || trickPlay.images.isEmpty
-                                  ? chapter != null
-                                      ? Image(
-                                          image: chapter.imageProvider,
-                                          fit: BoxFit.contain,
-                                        )
-                                      : const SizedBox.shrink()
+                              child: trickPlay == null || !trickPlay.hasPreview
+                                  ? fallback
                                   : AspectRatio(
                                       aspectRatio: trickPlay.width.toDouble() / trickPlay.height.toDouble(),
                                       child: TrickPlayImage(
                                         trickPlay,
+                                        fallback: fallback,
                                         position: currentDuration,
                                       ),
                                     ),
@@ -438,17 +439,16 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
                 ),
               ),
             ),
-          ),
         ),
       ),
     );
   }
 
   void _updateSliderPosition(double xPosition, double maxWidth) {
-    if (widget.buffering) return;
+    if (widget.buffering || maxWidth <= 0 || !maxWidth.isFinite) return;
     setState(() {
-      _chapterPosition = xPosition - chapterCardWidth / 2;
-      final value = ((maxWidth - xPosition) / maxWidth - 1).abs();
+      _chapterPosition = xPosition.clamp(0.0, maxWidth);
+      final value = _chapterPosition / maxWidth;
       currentDuration = Duration(milliseconds: (widget.duration.inMilliseconds * value).toInt());
     });
   }

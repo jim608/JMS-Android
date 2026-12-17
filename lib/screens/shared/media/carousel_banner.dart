@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:jms/util/interface_motion.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -75,7 +76,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     if (MediaQuery.disableAnimationsOf(context)) {
       position.jumpTo(target);
     } else {
-      position.animateTo(target, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+      position.animateTo(target, duration: InterfaceMotion.transition, curve: Curves.easeOutCubic);
     }
   }
 
@@ -167,7 +168,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     if (MediaQuery.disableAnimationsOf(context)) {
       _pageController.jumpToPage(index);
     } else {
-      _pageController.animateToPage(index, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+      _pageController.animateToPage(index, duration: InterfaceMotion.transition, curve: Curves.easeOutCubic);
     }
   }
 
@@ -414,6 +415,12 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                 MediaQuery.orientationOf(context) == Orientation.portrait;
             final ratio = item.primaryRatio ?? 0;
             final poster = portraitPhone && ratio >= .5 && ratio < 1 ? item.images?.primary : null;
+            final next = !classic && widget.items.elementAtOrNull(_page)?.id == item.id
+                ? widget.items.elementAtOrNull(_page + 1)
+                : null;
+            final nextRatio = next?.primaryRatio ?? 0;
+            final nextPortrait = portraitPhone && nextRatio >= .5 && nextRatio < 1 ? next?.images?.primary : null;
+            final preload = cinematic ? nextPortrait ?? next?.tvPosterLarge : next?.bannerImage;
             // A landscape backdrop filling a tall hero loses most of its frame.
             // Fade a centered square into the caption area instead.
             final wideArt =
@@ -458,6 +465,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                       bottom: constraints.maxHeight * (1 - artFraction),
                       child: JmsImage(
                         image: cinematic ? poster ?? item.tvPosterLarge : item.bannerImage,
+                        preload: preload,
                         alignment: portraitPhone
                             ? Alignment.center
                             : cinematic
@@ -474,7 +482,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                       end: 0,
                       top: 0,
                       bottom: 0,
-                      child: JmsImage(image: item.bannerImage),
+                      child: JmsImage(image: item.bannerImage, preload: preload),
                     ),
                   DecoratedBox(
                     decoration: BoxDecoration(

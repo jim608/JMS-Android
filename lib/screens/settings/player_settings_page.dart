@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:jms/providers/playback_orientation_provider.dart';
+import 'package:jms/screens/video_player/components/phone_player_tools.dart';
 import 'package:jms/widgets/shared/ambient_controls.dart';
+import 'package:jms/providers/settings/performance_priority_provider.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
@@ -11,6 +14,7 @@ import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/arguments_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/providers/series_track_memory_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/settings/settings_list_tile.dart';
@@ -60,6 +64,9 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
 
     final userSettings = ref.watch(userProvider.select((value) => value?.userSettings));
 
+    final memory = ref.watch(seriesTrackMemoryProvider);
+    final tracks = ref.read(seriesTrackMemoryProvider.notifier);
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
     final currentPlayer = videoSettings.wantedPlayer;
     final crossfadeSupported = videoSettings.canUseCrossfade;
 
@@ -287,6 +294,8 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                   onChanged: (value) => provider.setEnableEdgeGestures(value),
                 ),
               ),
+              if (ref.watch(playbackOrientationProvider).isAndroidPhone)
+                const PhonePlayerTools(settingsOnly: true),
               SettingsListTile(
                 label: Text(context.localized.reverseEdgeGesturesTitle),
                 subLabel: Text(context.localized.reverseEdgeGesturesDesc),
@@ -353,6 +362,37 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
           SettingsLabelDivider(label: context.localized.playbackTrackSelection),
           [
             SettingsListTile(
+              label: Text(zh ? '依影集記住音軌與字幕' : 'Remember tracks by series'),
+              subLabel: Text(memory.failed
+                  ? (zh ? '無法儲存影集偏好，請重試。' : 'Could not save series preferences. Please try again.')
+                  : (zh
+                      ? '在此裝置上記住播放時手動選擇的音軌、字幕組和語言。支援時也記住雙字幕與偏移。單檔偏移優先，無痕模式暫停記憶。'
+                      : 'Save manual audio, subtitle group and language choices on this device, including dual subtitles and timing where supported. File timing takes priority. Paused in private mode.')),
+              onTap: () => tracks.setEnabled(!memory.enabled),
+              trailing: Switch(value: memory.enabled, onChanged: tracks.setEnabled),
+            ),
+            if (memory.count > 0)
+              SettingsListTile(
+                label: Text(zh ? '清除影集音軌與字幕記憶' : 'Clear saved series tracks'),
+                subLabel: Text(zh ? '只清除此帳號的影集偏好，保留單檔偏移。' : 'Only for this account. File timing stays saved.'),
+                trailing: const Icon(Icons.delete_outline_rounded),
+                onTap: () async {
+                  final clear = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: Text(zh ? '清除所有影集的音軌與字幕記憶？' : 'Clear track preferences for all series?'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.localized.cancel)),
+                        TextButton(onPressed: () => Navigator.pop(context, true), child: Text(zh ? '清除' : 'Clear')),
+                      ],
+                    ),
+                  );
+                  if (clear == true && context.mounted && identical(ref.read(seriesTrackMemoryProvider.notifier), tracks)) {
+                    await tracks.clear();
+                  }
+                },
+              ),
+            SettingsListTile(
               label: Text(context.localized.rememberAudioSelections),
               subLabel: Text(context.localized.rememberAudioSelectionsDesc),
               onTap: () => ref.read(userProvider.notifier).setRememberAudioSelections(),
@@ -417,6 +457,17 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                   subLabel: Text(context.localized.playerSettingsAmbientBlurDesc),
                   value: videoSettings.ambientBlur,
                   onChanged: (value) => ref.read(videoPlayerSettingsProvider.notifier).setAmbientBlur(value == true),
+                ),
+                SettingsListTileCheckbox(
+                  label: Text(Localizations.localeOf(context).languageCode == 'zh'
+                      ? '效能優先模式'
+                      : 'Performance priority'),
+                  subLabel: Text(Localizations.localeOf(context).languageCode == 'zh'
+                      ? '適合 Chromecast。開啟後暫停環境光，保留影片與 ASS 字幕品質。關閉時若持續掉幀，會自動減少環境光運算，穩定後逐步恢復。'
+                      : 'Recommended for Chromecast. Suspends ambient light while preserving video and ASS quality. '
+                          'When off, sustained frame drops reduce ambient work until playback stabilizes.'),
+                  value: ref.watch(performancePriorityProvider),
+                  onChanged: (value) => ref.read(performancePriorityProvider.notifier).setEnabled(value == true),
                 ),
                 if (videoSettings.ambientBlur) const AmbientControls(),
                 AnimatedFadeSize(

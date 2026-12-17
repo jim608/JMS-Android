@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +23,6 @@ import 'package:jms/widgets/shared/ensure_visible.dart';
 import 'package:jms/widgets/shared/item_actions.dart';
 import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
-const Duration _kAnimationDuration = Duration(milliseconds: 350);
 
 enum _SlideDirection { left, right }
 
@@ -49,6 +49,14 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
   ItemBaseModel get _currentItem => widget.items[_currentIndex];
 
   bool _hasFocus = false;
+
+  @override
+  void didUpdateWidget(TVSliderBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final id = oldWidget.items.elementAtOrNull(_currentIndex)?.id;
+    final next = widget.items.indexWhere((item) => item.id == id);
+    _currentIndex = next < 0 ? 0 : next;
+  }
 
   void _navigateLeft() {
     setState(() {
@@ -109,6 +117,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.items.isEmpty) return const SizedBox.shrink();
     final radius = JmsTheme.largeShape.borderRadius;
 
     final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
@@ -142,7 +151,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
             ),
             clipBehavior: Clip.hardEdge,
             child: AnimatedSwitcher(
-              duration: _kAnimationDuration,
+              duration: InterfaceMotion.of(context),
               transitionBuilder: (child, animation) {
                 final offsetAnimation = Tween<Offset>(
                   begin: Offset(_slideDirection == _SlideDirection.right ? 0.1 : -0.1, 0.0),
@@ -163,6 +172,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
               child: JmsImage(
                 key: ValueKey(_currentItem.id),
                 image: _currentItem.tvPosterLarge,
+                preload: widget.items[(_currentIndex + 1) % widget.items.length].tvPosterLarge,
                 fit: BoxFit.cover,
               ),
             ),
@@ -201,7 +211,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
                         ),
                         AnimatedOpacity(
                           opacity: _hasFocus ? 1.0 : 0.0,
-                          duration: _kAnimationDuration,
+                          duration: InterfaceMotion.of(context),
                           child: ExcludeFocus(
                             child: _NavigationIndicator(
                               items: widget.items,
