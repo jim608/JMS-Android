@@ -1,3 +1,19 @@
+# JMS 0.12.1-jms.79
+
+## Added
+
+- Enable automatic checks in Settings → About to opt in to automatic downloads. Android, Windows, supported Arch packages and Steam Deck TEST can download updates while JMS is idle in the foreground on Wi-Fi or Ethernet. Playback or joining SyncPlay interrupts automatic downloads. Installation still requires confirmation.
+- Steam Deck TEST can update from Settings, keep your preferences and return to the previous version. If a new build fails to start, the launcher tries to restore the previous version and data.
+
+## Fixed
+
+- Corrected video sizing for some widescreen titles and software rendering on Linux. Improved stability when resizing or closing a video.
+
+## Update notes
+
+- Automatic downloads default to off. Android also requires an unmetered connection. Flatpak users can opt in to a host timer for their existing branch.
+- Older Steam Deck TEST builds require a one-time manual upgrade. Start JMS with the included launcher. Updates require Python 3.10 or later and playback still requires compatible system libraries. Compatibility mode is on by default on Deck. Screen flicker on physical devices remains under investigation.
+
 # JMS 0.12.1-jms.78
 
 ## Added

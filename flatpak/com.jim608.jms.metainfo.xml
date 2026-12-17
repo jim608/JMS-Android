@@ -25,6 +25,12 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.79" date="2026-12-17" type="development">
+      <description>
+        <p>Improve Linux video rendering during playback, resizing and closing a video.</p>
+        <p>Use a compatibility mode by default on Steam Deck. Screen flicker on physical devices is still under investigation.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.78" date="2026-12-17" type="development">
       <description>
         <p>Opt in to extended diagnostics for playback, interface performance and SyncPlay in Settings.</p>
