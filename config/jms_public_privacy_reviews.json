@@ -149642,7 +149642,7 @@
   },
   {
     "source": "https://repo.maven.apache.org/maven2/io/github/peerless2012/ass-kt/0.5.1/ass-kt-0.5.1.aar",
-    "archiveSha256": "03925076a4fcf85c36f66339a7e1f4636e101542dc2e2a660a91bf3029149321",
+    "archiveSha256": "a9fbb4c31b010ac76201fe341a953696c7830c3a29223f8bf5bc0a7b0723b720",
     "member": "lib/arm64-v8a/libass.so",
     "sha256": "f13e8a925ddaa73074105f9af89123b2206edbe4b502d748a6217a261dc62df4",
     "rules": [
@@ -149658,7 +149658,7 @@
   },
   {
     "source": "https://github.com/media-kit/libmpv-android-video-build/releases/download/v1.1.8/full-arm64-v8a.jar",
-    "archiveSha256": "03925076a4fcf85c36f66339a7e1f4636e101542dc2e2a660a91bf3029149321",
+    "archiveSha256": "a9fbb4c31b010ac76201fe341a953696c7830c3a29223f8bf5bc0a7b0723b720",
     "member": "lib/arm64-v8a/libmpv.so",
     "sha256": "c0d797517822ac8e3006318cc5b80a5331a086282690043881448a9fbc843678",
     "rules": [
