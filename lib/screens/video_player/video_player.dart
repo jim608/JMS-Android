@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/pip_provider.dart';
 import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
@@ -17,6 +18,7 @@ import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/screens/video_player/components/video_player_guide_wrapper.dart';
 import 'package:jms/screens/video_player/components/playback_diagnostics.dart';
 import 'package:jms/screens/video_player/components/centered_video_viewport.dart';
+import 'package:jms/screens/video_player/components/phone_movie_viewport.dart';
 import 'package:jms/screens/video_player/components/video_player_next_wrapper.dart';
 import 'package:jms/screens/video_player/video_player_controls.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
@@ -34,7 +36,8 @@ class VideoPlayer extends ConsumerStatefulWidget {
 
 class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingObserver {
   late final PlaybackOrientation _orientation;
-  double lastScale = 0.0;
+  double lastScale = 1.0;
+  Object? _manualContainSource;
 
   bool errorPlaying = false;
   final _overlayVisible = ValueNotifier(true);
@@ -122,9 +125,20 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
           );
     final ambientEnabled = ref.watch(videoPlayerSettingsProvider.select((value) => value.ambientBlur));
     final ambientPlaying = ref.watch(mediaPlaybackProvider.select((value) => value.playing && !value.buffering));
+    final source = playerController.ambientFrameSource;
+    final phone = _orientation.isAndroidPhone && playerController.backend == PlayerOptions.libMPV;
+    final fitMovie = phone && !playerDisposed && !pip && !fillScreen &&
+        videoFit == BoxFit.contain && MediaQuery.orientationOf(context) == Orientation.landscape;
     final player = ValueListenableBuilder<AmbientComposition>(
       valueListenable: _ambientComposition,
-      child: video,
+      child: phone
+          ? PhoneMovieViewport(
+              enabled: fitMovie && !identical(source, _manualContainSource),
+              playing: ambientPlaying,
+              source: source,
+              child: video,
+            )
+          : video,
       builder: (context, composition, child) => Consumer(
         child: child,
         builder: (context, ref, child) {
@@ -140,7 +154,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
             spread: appearance.spread,
             duration: ambientIntervalDuration(interval),
             synchronizeToPlayback: sync,
-            frameSource: playerController.ambientFrameSource,
+            frameSource: source,
             captureFrame: kIsWeb ? playerController.captureAmbientFrame : null,
             child: child!,
           );
@@ -156,16 +170,20 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
           child: Container(
             color: Colors.black,
             child: GestureDetector(
+              onScaleStart: (_) => lastScale = 1.0,
               onScaleUpdate: (details) {
-                lastScale = details.scale;
+                if (!phone || details.pointerCount >= 2) lastScale = details.scale;
               },
               onScaleEnd: (details) {
-                if (lastScale < 1.0) {
+                final threshold = phone ? .04 : 0.0;
+                if (lastScale < 1.0 - threshold) {
+                  if (fitMovie) setState(() => _manualContainSource = source);
                   ref.read(videoPlayerSettingsProvider.notifier).setFillScreen(false, context: context);
-                } else if (lastScale > 1.0) {
+                } else if (lastScale > 1.0 + threshold) {
+                  _manualContainSource = null;
                   ref.read(videoPlayerSettingsProvider.notifier).setFillScreen(true, context: context);
                 }
-                lastScale = 0.0;
+                lastScale = 1.0;
               },
               child: Stack(children: [
                 switch (currentPlaybackModel) {

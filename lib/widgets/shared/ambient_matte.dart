@@ -8,13 +8,32 @@ class AmbientMatte {
   final double horizontal;
   final double vertical;
 
-  const AmbientMatte._(this.horizontal, this.vertical);
+  // The picture and the portion safe to crop differ when subtitles are
+  // already composited into the video texture.
+  final double clearTop;
+  final double clearBottom;
+
+  const AmbientMatte._(
+    this.horizontal,
+    this.vertical,
+    this.clearTop,
+    this.clearBottom,
+  );
+
+  // A fitted movie can retain a narrow strip on just the caption side.
+  // Map the confirmed picture bounds to the visible part of the texture.
+  factory AmbientMatte.visible(Rect texture, Rect picture) => AmbientMatte._(
+    0,
+    0,
+    (picture.top - texture.top) / texture.height,
+    (texture.bottom - picture.bottom) / texture.height,
+  );
 
   Rect content(Rect texture) => Rect.fromLTRB(
     texture.left + texture.width * horizontal,
-    texture.top + texture.height * vertical,
+    texture.top + texture.height * (vertical > 0 ? vertical : clearTop),
     texture.right - texture.width * horizontal,
-    texture.bottom - texture.height * vertical,
+    texture.bottom - texture.height * (vertical > 0 ? vertical : clearBottom),
   );
 
   /// Look for matching flat, opaque edges and a clear transition into
@@ -73,21 +92,42 @@ class AmbientMatte {
       return null;
     }
 
-    double paired(bool rows) {
+    AmbientMatte? paired(bool rows) {
       final start = depth(rows: rows, reverse: false);
-      if (start == null) return 0;
+      if (start == null) return null;
       final end = depth(rows: rows, reverse: true);
-      if (end == null || (start.edge - end.edge).abs() > 1) return 0;
+      if (end == null || (start.edge - end.edge).abs() > 1) return null;
       // Never extend *both* edges on the strength of a central highlight.
       // A caption may obscure one edge, bounded by the opposite clean edge.
       final confirmed = math.max(start.clean, end.clean);
       final inset = math.min(confirmed, math.min(start.edge, end.edge));
-      return inset / (rows ? height : width);
+      if (!rows) return AmbientMatte._(inset / width, 0, 0, 0);
+      // A single glyph can fall between the evenly spaced samples. Verify
+      // only the small strip about to be cropped, leaving room for outlines.
+      double clear(int lines, {required bool reverse}) {
+        final limit = math.min(lines, inset);
+        for (var d = 0; d < limit; d++) {
+          final y = top + (reverse ? height - d - 1 : d);
+          for (var x = left + 1; x < left + width - 1; x++) {
+            final offset = (y * stride + x) * 4;
+            if (rgba.getUint8(offset) >= 80 ||
+                rgba.getUint8(offset + 1) >= 80 ||
+                rgba.getUint8(offset + 2) >= 80) {
+              return math.max(0.0, d - 1.5) / height;
+            }
+          }
+        }
+        return lines < inset ? (lines - 1.5) / height : inset / height;
+      }
+
+      return AmbientMatte._(
+        0,
+        inset / height,
+        clear(start.clean, reverse: false),
+        clear(end.clean, reverse: true),
+      );
     }
 
-    final vertical = paired(true);
-    if (vertical > 0) return AmbientMatte._(0, vertical);
-    final horizontal = paired(false);
-    return horizontal > 0 ? AmbientMatte._(horizontal, 0) : null;
+    return paired(true) ?? paired(false);
   }
 }

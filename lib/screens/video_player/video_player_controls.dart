@@ -19,6 +19,7 @@ import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/pip_provider.dart';
+import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
@@ -55,6 +56,47 @@ import 'package:jms/widgets/full_screen_helpers/full_screen_wrapper.dart';
 import 'package:jms/wrappers/pip_manager.dart';
 
 bool usesPortraitPlayer(Size size) => size.height >= 535 && size.height > size.width * 1.42;
+
+const _touchDevices = {
+  PointerDeviceKind.touch,
+  PointerDeviceKind.stylus,
+  PointerDeviceKind.invertedStylus,
+  PointerDeviceKind.unknown,
+};
+
+/// Leave two-finger drags in the arena for the player's pinch recognizer.
+class _PhoneLevelRecognizer extends VerticalDragGestureRecognizer {
+  _PhoneLevelRecognizer(this.singleTouch) : super(supportedDevices: _touchDevices) {
+    dragStartBehavior = DragStartBehavior.down;
+    onlyAcceptDragOnThreshold = true;
+    gestureSettings = const DeviceGestureSettings(touchSlop: 12);
+  }
+
+  final bool Function() singleTouch;
+  late double _downX;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _downX = event.position.dx;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind kind, double? deviceTouchSlop) =>
+      singleTouch() &&
+      globalDistanceMoved.abs() > (lastPosition.global.dx - _downX).abs() &&
+      super.hasSufficientGlobalDistanceToAccept(kind, deviceTouchSlop);
+}
+
+class _LevelSwipe {
+  _LevelSwipe(this.brightness, this.travel);
+
+  final bool brightness;
+  final double travel;
+  double? level;
+  double pending = 0;
+  bool ended = false;
+}
 
 enum _PlayerBand { header, transport, footer }
 
@@ -135,9 +177,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   EdgeInsets _stablePadding = EdgeInsets.zero;
   Orientation? _stablePaddingOrientation;
 
-  String? _vDragSide;
-  double? _vDragStartValue;
-  double? _vDragLastValue;
+  bool _multiTouch = false;
+  _LevelSwipe? _swipe;
 
   int? _lastSelectedSubtitleIndex;
 
@@ -154,6 +195,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     final isCurrent = ModalRoute.isCurrentOf(context) ?? true;
     if (_routeIsCurrent == isCurrent) return;
     _routeIsCurrent = isCurrent;
+    if (!isCurrent) _swipe = null;
     // A menu or another route owns interaction until the player is current.
     // Returning starts a full inactivity window rather than a partial one.
     resetTimer();
@@ -172,6 +214,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     final isInPip = ref.watch(pipStateProvider).asData?.value ?? false;
     final player = ref.watch(videoPlayerProvider);
     if (isInPip) {
+      _swipe = null;
       // Keep only the subtitle widget so it's captured in the PiP frame.
       final pipSubtitleWidget = player.subtitleWidget(false, controlsKey: _bottomControlsKey);
       return Stack(children: [if (pipSubtitleWidget != null) Positioned.fill(child: pipSubtitleWidget)]);
@@ -183,6 +226,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     final subtitleOffsetVisible = ref.watch(subtitleOffsetVisibleProvider);
 
     final controllerMode = AdaptiveLayout.of(context).controllerMode;
+    final phone = !isDesktop && !controllerMode && ref.watch(playbackOrientationProvider).isAndroidPhone;
+    final nativeDrag = !kIsWeb && !phone;
     final controls = PlayerControllerNavigation(
       enabled: controllerMode,
       controlsVisible: controlsVisible,
@@ -203,6 +248,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       },
       child: Listener(
         onPointerDown: (event) {
+          _multiTouch = _activePointers.isNotEmpty;
+          _swipe = null;
           _activePointers.add(event.pointer);
           timer.cancel();
         },
@@ -261,12 +308,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                       child: GestureDetector(
                         // Select recognizers from this event, including the
                         // first touch before Web's adaptive input mode rebuilds.
-                        supportedDevices: const {
-                          PointerDeviceKind.touch,
-                          PointerDeviceKind.stylus,
-                          PointerDeviceKind.invertedStylus,
-                          PointerDeviceKind.unknown,
-                        },
+                        supportedDevices: _touchDevices,
                         behavior: HitTestBehavior.opaque,
                         onTap: () => toggleOverlay(),
                         onDoubleTapDown: _handleDoubleTapDown,
@@ -275,10 +317,10 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                         onLongPressEnd: _handleLongPressEnd,
                         // Native display brightness/system volume plugins
                         // have no browser implementation.
-                        onVerticalDragStart: kIsWeb ? null : _handleVerticalDragStart,
-                        onVerticalDragUpdate: kIsWeb ? null : _handleVerticalDragUpdate,
-                        onVerticalDragEnd: kIsWeb ? null : _handleVerticalDragEnd,
-                        child: const SizedBox.expand(),
+                        onVerticalDragStart: nativeDrag ? _handleVerticalDragStart : null,
+                        onVerticalDragUpdate: nativeDrag ? _handleVerticalDragUpdate : null,
+                        onVerticalDragEnd: nativeDrag ? _handleVerticalDragEnd : null,
+                        child: phone ? _phoneSwipeSurface() : const SizedBox.expand(),
                       ),
                     ),
                   ),
@@ -1043,6 +1085,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   bool _isMouseHover(PointerEvent event) => event.kind == PointerDeviceKind.mouse && inputDevice == InputDevice.pointer;
 
   void _endPointerInteraction(PointerEvent event) {
+    if (event is PointerCancelEvent) _swipe = null;
     _activePointers.remove(event.pointer);
     if (_activePointers.isEmpty && showOverlay) resetTimer();
   }
@@ -1176,47 +1219,79 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     _deactivateSpeedBoost();
   }
 
-  Future<void> _handleVerticalDragStart(DragStartDetails details) async {
+  Widget _phoneSwipeSurface() {
+    if (!ref.watch(videoPlayerSettingsProvider.select((s) => s.enableEdgeGestures))) {
+      return const SizedBox.expand();
+    }
+    return RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      gestures: {
+        _PhoneLevelRecognizer: GestureRecognizerFactoryWithHandlers<_PhoneLevelRecognizer>(
+          () => _PhoneLevelRecognizer(() => !_multiTouch),
+          (drag) => drag
+            ..onUpdate = _handleVerticalDragUpdate
+            ..onEnd = _handleVerticalDragEnd
+            ..onCancel = (() => _swipe = null)
+            ..onStart = (details) => _handleVerticalDragStart(details, phone: true),
+        ),
+      },
+      child: const SizedBox.expand(),
+    );
+  }
+
+  Future<void> _handleVerticalDragStart(DragStartDetails details, {bool phone = false}) async {
     final settings = ref.read(videoPlayerSettingsProvider);
-    if (!settings.enableEdgeGestures) return;
+    if (!settings.enableEdgeGestures || _multiTouch) return;
 
     final size = MediaQuery.sizeOf(context);
     final y = details.localPosition.dy;
-    // Safety margin of 10% top/bottom to avoid accidental system gestures (notification tray, home bar)
-    if (y < size.height * 0.1 || y > size.height * 0.9) {
-      _vDragSide = null;
-      return;
-    }
+    final insets = MediaQuery.systemGestureInsetsOf(context);
+    final top = phone ? math.max(8.0, insets.top) : size.height * 0.1;
+    final bottom = phone ? math.max(8.0, insets.bottom) : size.height * 0.1;
+    if (y < top || y > size.height - bottom) return;
 
     final isLeft = details.localPosition.dx < size.width / 2;
     final isBrightness = settings.reverseEdgeGestures ? !isLeft : isLeft;
-
-    _vDragSide = isBrightness ? 'brightness' : 'volume';
-
-    if (isBrightness) {
-      _vDragStartValue = settings.screenBrightness ?? 1.0;
-    } else {
-      final currentVolume = ({TargetPlatform.android, TargetPlatform.iOS}.contains(defaultTargetPlatform))
-          ? (await VolumeController.instance.getVolume())
-          : settings.volume / 100;
-      _vDragStartValue = currentVolume;
+    final swipe = _swipe = _LevelSwipe(isBrightness, size.height * (phone ? 0.55 : 0.7));
+    try {
+      if (isBrightness) {
+        swipe.level = settings.screenBrightness ?? (phone ? await ScreenBrightness().application : 1.0);
+      } else {
+        swipe.level = {TargetPlatform.android, TargetPlatform.iOS}.contains(defaultTargetPlatform)
+            ? await VolumeController.instance.getVolume()
+            : settings.volume / 100;
+      }
+    } on PlatformException {
+      if (identical(_swipe, swipe)) _swipe = null;
+      return;
+    } on MissingPluginException {
+      if (identical(_swipe, swipe)) _swipe = null;
+      return;
     }
-    _vDragLastValue = _vDragStartValue;
+    if (!mounted || !identical(_swipe, swipe)) return;
+    // A quick flick can end before the native level read completes.
+    if (phone && swipe.pending != 0 && ref.read(videoPlayerSettingsProvider).enableEdgeGestures) {
+      _applySwipe(swipe, swipe.pending);
+    }
+    if (swipe.ended) _swipe = null;
   }
 
   void _handleVerticalDragUpdate(DragUpdateDetails details) {
-    if (_vDragSide == null || _vDragStartValue == null) return;
+    final swipe = _swipe;
+    if (swipe == null) return;
+    final delta = -details.primaryDelta! / swipe.travel;
+    if (swipe.level == null) {
+      swipe.pending += delta;
+    } else {
+      _applySwipe(swipe, delta);
+    }
+  }
 
-    final screenHeight = MediaQuery.sizeOf(context).height;
-    // Slide up to increase, down to decrease.
-    // details.delta.dy is positive when sliding down.
-    final delta = -details.primaryDelta! / (screenHeight * 0.7); // 70% of screen height for full range
-    final newValue = (_vDragLastValue! + delta).clamp(0.0, 1.0);
-
-    if (newValue == _vDragLastValue) return;
-    _vDragLastValue = newValue;
-
-    if (_vDragSide == 'brightness') {
+  void _applySwipe(_LevelSwipe swipe, double delta) {
+    final newValue = (swipe.level! + delta).clamp(0.0, 1.0);
+    if (newValue == swipe.level) return;
+    swipe.level = newValue;
+    if (swipe.brightness) {
       ref.read(videoPlayerSettingsProvider.notifier).setScreenBrightness(newValue);
     } else {
       ref.read(videoPlayerSettingsProvider.notifier).setVolume(newValue * 100);
@@ -1224,9 +1299,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   }
 
   void _handleVerticalDragEnd(DragEndDetails details) {
-    _vDragSide = null;
-    _vDragStartValue = null;
-    _vDragLastValue = null;
+    _swipe?.ended = true;
+    if (_swipe?.level != null) _swipe = null;
   }
 
   void _toggleSubtitles() {

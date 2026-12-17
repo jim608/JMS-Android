@@ -6,6 +6,8 @@ import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/providers/pip_provider.dart';
+import 'package:jms/providers/playback_orientation_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/video_player/components/video_player_options_sheet.dart';
@@ -106,6 +108,7 @@ Future<ProviderContainer> _mount(
   bool initialPointer = false,
   TargetPlatform platform = TargetPlatform.iOS,
   bool desktop = false,
+  GestureScaleUpdateCallback? onScaleUpdate,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = desktop ? const Size(1280, 720) : const Size(844, 390);
@@ -116,6 +119,12 @@ Future<ProviderContainer> _mount(
   final item = MovieModel.fromBaseDto(const BaseItemDto(id: 'touch-fixture', name: 'Synthetic touch fixture'), null);
   await tester.pumpWidget(ProviderScope(
     overrides: [
+      if (platform == TargetPlatform.android)
+        playbackOrientationProvider.overrideWith((ref) {
+          final orientation = PlaybackOrientation(androidHandheld: true)..launch(tester.view);
+          ref.onDispose(orientation.dispose);
+          return orientation;
+        }),
       sharedPreferencesProvider.overrideWithValue(preferences),
       sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
       videoPlayerProvider.overrideWith((ref) => _Notifier(ref)),
@@ -150,7 +159,7 @@ Future<ProviderContainer> _mount(
           child: child!,
         ),
       ),
-      home: const Scaffold(body: DesktopControls()),
+      home: Scaffold(body: GestureDetector(onScaleUpdate: onScaleUpdate, child: const DesktopControls())),
     ),
   ));
   await tester.pump();
@@ -171,7 +180,149 @@ Future<void> _dragProgress(WidgetTester tester, double delta) async {
   await tester.pump();
 }
 
+class _PhoneLevels {
+  final brightness = <double>[];
+  final volume = <double>[];
+  Completer<double>? pendingVolume;
+
+  _PhoneLevels(WidgetTester tester) {
+    tester.view.display.size = const Size(844, 390);
+    addTearDown(tester.view.display.resetSize);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const light = MethodChannel('github.com/aaassseee/screen_brightness');
+    const audio = MethodChannel('com.kurenai7968.volume_controller.method');
+    messenger.setMockMethodCallHandler(light, (call) async {
+      if (call.method == 'getApplicationScreenBrightness') return 0.35;
+      if (call.method == 'setApplicationScreenBrightness') brightness.add(call.arguments['brightness'] as double);
+      return null;
+    });
+    messenger.setMockMethodCallHandler(audio, (call) async {
+      if (call.method == 'getVolume') return pendingVolume?.future ?? 0.5;
+      if (call.method == 'setVolume') volume.add(call.arguments['volume'] as double);
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(light, null);
+      messenger.setMockMethodCallHandler(audio, null);
+    });
+  }
+}
+
 void main() {
+  testWidgets('Android phone keeps short swipes while reading native levels', (tester) async {
+    final levels = _PhoneLevels(tester);
+    final container = await _mount(tester, platform: TargetPlatform.android, onScaleUpdate: (_) {});
+    final player = container.read(videoPlayerProvider) as _Player;
+    final sideways = await tester.startGesture(const Offset(640, 170));
+    await sideways.moveBy(const Offset(42, -16));
+    await sideways.up();
+    await tester.pump(kDoubleTapTimeout);
+    expect(levels.volume, isEmpty);
+    final left = await tester.startGesture(const Offset(125, 180));
+    await left.moveBy(const Offset(5, -16));
+    await left.up();
+    await tester.pump();
+    expect(levels.brightness.single, inExclusiveRange(0.4, 0.45));
+    levels.pendingVolume = Completer<double>();
+    final right = await tester.startGesture(const Offset(740, 170));
+    await right.moveBy(const Offset(0, -25));
+    await right.moveBy(const Offset(0, -15));
+    await right.up();
+    expect(levels.volume, isEmpty);
+    levels.pendingVolume!.complete(0.5);
+    await tester.pump(kDoubleTapTimeout);
+    expect(levels.volume.single, inExclusiveRange(0.65, 0.75));
+    expect(player.seeks, isEmpty);
+    expect(player.toggles, 0);
+    expect(_opacity(tester), 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Android phone honors reversed and disabled swipes near the top', (tester) async {
+    final levels = _PhoneLevels(tester);
+    final container = await _mount(tester, platform: TargetPlatform.android, onScaleUpdate: (_) {});
+    final settings = container.read(videoPlayerSettingsProvider.notifier);
+    settings.setReverseEdgeGestures(true);
+    await tester.pump(const Duration(seconds: 10));
+    final drag = await tester.startGesture(const Offset(145, 25));
+    await drag.moveBy(const Offset(0, 40));
+    await drag.up();
+    await tester.pump();
+    expect(levels.volume.single, lessThan(0.5));
+    expect(levels.brightness, isEmpty);
+    settings.setEnableEdgeGestures(false);
+    await tester.pump();
+    await tester.dragFrom(const Offset(660, 220), const Offset(0, -90));
+    await tester.pump(kDoubleTapTimeout);
+    expect(levels.brightness, isEmpty);
+    expect(levels.volume, hasLength(1));
+    expect(_opacity(tester), 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Android phone leaves vertical pinches, playback buttons and the timeline alone', (tester) async {
+    final levels = _PhoneLevels(tester);
+    final scales = <double>[];
+    final container = await _mount(
+      tester,
+      platform: TargetPlatform.android,
+      onScaleUpdate: (details) => scales.add(details.scale),
+    );
+    final player = container.read(videoPlayerProvider) as _Player;
+    final first = await tester.startGesture(const Offset(140, 130));
+    final second = await tester.startGesture(const Offset(140, 220));
+    await first.moveBy(const Offset(0, -45));
+    await second.moveBy(const Offset(0, 45));
+    await first.up();
+    await second.up();
+    await tester.pump(kDoubleTapTimeout);
+    expect(scales, contains(greaterThan(1)));
+    await tester.tapAt(const Offset(422, 195));
+    await tester.pump();
+    expect(player.toggles, 1);
+    await _dragProgress(tester, 80);
+    expect(player.seeks, isNotEmpty);
+    expect(levels.brightness, isEmpty);
+    expect(levels.volume, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Android phone ignores cancelled and superseded level reads', (tester) async {
+    final levels = _PhoneLevels(tester)..pendingVolume = Completer<double>();
+    await _mount(tester, platform: TargetPlatform.android, onScaleUpdate: (_) {});
+    final right = await tester.startGesture(const Offset(680, 175));
+    await right.moveBy(const Offset(0, -35));
+    await right.cancel();
+    levels.pendingVolume!.complete(0.3);
+    await tester.pump();
+    expect(levels.volume, isEmpty);
+    levels.pendingVolume = Completer<double>();
+    final old = await tester.startGesture(const Offset(680, 175));
+    await old.moveBy(const Offset(0, -30));
+    await old.up();
+    final newer = await tester.startGesture(const Offset(150, 180));
+    await newer.moveBy(const Offset(0, -15));
+    await newer.up();
+    levels.pendingVolume!.complete(0.4);
+    await tester.pump(kDoubleTapTimeout);
+    expect(levels.volume, isEmpty);
+    expect(levels.brightness.single, inExclusiveRange(0.4, 0.45));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Android tablet does not adopt phone swipe thresholds in a short window', (tester) async {
+    final levels = _PhoneLevels(tester);
+    tester.view.display.size = const Size(1280, 800);
+    await _mount(tester, platform: TargetPlatform.android, onScaleUpdate: (_) {});
+    final left = await tester.startGesture(const Offset(150, 180));
+    await left.moveBy(const Offset(0, 15));
+    await left.up();
+    await tester.pump(kDoubleTapTimeout);
+    expect(levels.brightness, isEmpty);
+    expect(levels.volume, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.windows, TargetPlatform.linux]) {
     testWidgets('$platform touch blank area toggles without sending playback commands', (tester) async {
       final container = await _mount(tester, platform: platform);

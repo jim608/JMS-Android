@@ -28,7 +28,7 @@ class PlaybackOrientation with WidgetsBindingObserver {
   Timer? _fallback;
   bool _inPip = false;
 
-  bool get _phone {
+  bool get isAndroidPhone {
     final display = _view?.display;
     if (!androidHandheld || display == null || display.devicePixelRatio <= 0) return false;
     final shortest = display.size.shortestSide / display.devicePixelRatio;
@@ -38,7 +38,7 @@ class PlaybackOrientation with WidgetsBindingObserver {
   void launch(FlutterView view) {
     if (_view != null) return;
     _view = view;
-    if (_phone && _owner == null) _startPortrait();
+    if (isAndroidPhone && _owner == null) _startPortrait();
   }
 
   void setPip(bool active) {
@@ -62,15 +62,15 @@ class PlaybackOrientation with WidgetsBindingObserver {
   void exit(Object owner) {
     if (!identical(_owner, owner)) return;
     _owner = null;
-    if (_phone && !_inPip) {
+    if (isAndroidPhone && !_inPip) {
       _startPortrait();
     } else {
-      SystemChrome.setPreferredOrientations(_phone ? const [] : DeviceOrientation.values);
+      SystemChrome.setPreferredOrientations(isAndroidPhone ? const [] : DeviceOrientation.values);
     }
   }
 
   void nativePlayerClosed() {
-    if (_phone && _owner == null && !_inPip) _startPortrait();
+    if (isAndroidPhone && _owner == null && !_inPip) _startPortrait();
   }
 
   void _startPortrait() {

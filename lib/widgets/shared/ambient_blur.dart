@@ -364,7 +364,8 @@ class _AmbientBlurState extends State<AmbientBlur>
 
       final pixelRatio = MediaQuery.of(context).devicePixelRatio;
       if (boundary.size.isEmpty) return;
-      final visibleVideo = ambientVideoRect(boundary);
+      final geometry = ambientVideoGeometry(boundary);
+      final visibleVideo = geometry?.texture;
       if (externalCapture != null && visibleVideo == null) {
         if (_currentImage != null || _oldImage != null) {
           setState(_releaseFrames);
@@ -416,12 +417,16 @@ class _AmbientBlurState extends State<AmbientBlur>
                   videoRect.bottom * renderScale)
               .intersect(rawBounds);
       final sameGeometry = visibleVideo == _videoRect && viewport == _viewport;
-      var matte = sameGeometry ? _matte : null;
+      final fittedPicture = geometry?.picture;
+      var matte = fittedPicture != null
+          ? AmbientMatte.visible(videoRect, fittedPicture)
+          : sameGeometry ? _matte : null;
       final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
       final lastProbe = _lastMatteProbe;
       // Android may receive a 16:9 texture containing a wider movie. Probe
       // the existing thumbnail, never the full video or another capture.
       final probe = !kIsWeb &&
+          fittedPicture == null &&
           defaultTargetPlatform == TargetPlatform.android &&
           externalCapture == null &&
           visibleVideo != null &&
