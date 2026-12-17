@@ -103,8 +103,11 @@ def validate_event(value):
             _choice(value['errorCode'], ERROR_CODES)
     if not isinstance(value['version'], str) or not re.fullmatch(r'\d+\.\d+\.\d+-jms\.\d+', value['version']):
         raise ValueError('version')
+    suffix = r'(?:-(?:android|windows|linux|web))?-[a-f0-9]{12,64}'
+    if value['platform'] == 'linux':
+        suffix = rf'(?:{suffix}|-flatpak-[a-f0-9]{{12}})'
     if not isinstance(value['buildId'], str) or not re.fullmatch(
-            r'JMS-' + re.escape(value['version']) + r'(?:-(?:android|windows|linux|web))?-[a-f0-9]{12,64}', value['buildId']):
+            r'JMS-' + re.escape(value['version']) + suffix, value['buildId']):
         raise ValueError('build')
     if 'sourceCommit' in value and (not isinstance(value['sourceCommit'], str) or
                                  not re.fullmatch('[a-f0-9]{40}', value['sourceCommit'])):

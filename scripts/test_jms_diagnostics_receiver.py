@@ -109,6 +109,16 @@ class DetailedEventTests(unittest.TestCase):
 
 
 class ReceiverTests(unittest.TestCase):
+    def test_flatpak_identity_is_scoped_to_linux_and_a_short_revision(self):
+        identity = 'JMS-0.11.1-jms.25-flatpak-1234567890ab'
+        for base in (event(), detailed(device='desktop')):
+            linux = dict(base, platform='linux', buildId=identity)
+            self.assertEqual(receiver.validate_event(linux), linux)
+            for invalid in (dict(linux, platform='android'), dict(linux, buildId=identity + '0'),
+                            dict(linux, buildId=identity[:-1] + 'Z'), dict(linux, version='0.11.1-jms.24')):
+                with self.assertRaises(ValueError):
+                    receiver.validate_event(invalid)
+
     def test_only_bounded_known_fields(self):
         self.assertEqual(receiver.validate_event(event()), event())
         for name in ('message', 'stack', 'cookie', 'token', 'url', 'account'):

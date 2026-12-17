@@ -13,11 +13,12 @@ void main() {
   List<http.Request> sent = [];
   AppDiagnostics reporter(
           {String buildId = 'JMS-0.11.1-jms.25-123456abcdef',
+          String platform = 'android',
           Uri? destination,
           int maximumReports = 20}) =>
       AppDiagnostics(
         endpoint: destination ?? endpoint,
-        platform: 'android',
+        platform: platform,
         version: '0.11.1-jms.25',
         buildId: buildId,
         sourceCommit: '1234567890abcdef1234567890abcdef12345678',
@@ -127,6 +128,25 @@ void main() {
     expect(valid.configured, true);
     expect(await valid.runtimeError(DiagnosticCategory.flutterFramework), true);
     valid.dispose();
+  });
+
+  test('Linux reports preserve the exact Flatpak build identity', () async {
+    const id = 'JMS-0.11.1-jms.25-flatpak-1234567890ab';
+    final linux = reporter(buildId: id, platform: 'linux')
+      ..extended = true
+      ..enabled = true;
+    addTearDown(linux.dispose);
+    expect(await linux.runtimeError(DiagnosticCategory.unhandledAsync), true);
+    expect(jsonDecode(sent.single.body)['buildId'], id);
+    for (final invalid in [
+      reporter(buildId: id),
+      reporter(platform: 'linux', buildId: '${id}0'),
+      reporter(platform: 'linux', buildId: id.replaceFirst('25-', '24-')),
+      reporter(platform: 'linux', buildId: id.replaceFirst('ab', 'zz')),
+    ]) {
+      expect(invalid.configured, isFalse);
+      invalid.dispose();
+    }
   });
 
   test('performance validates bounded counts and only sends allowed metrics',

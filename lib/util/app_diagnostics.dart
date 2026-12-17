@@ -128,10 +128,15 @@ class AppDiagnostics {
         'macos',
       }.contains(platform) &&
       RegExp(r'^\d+\.\d+\.\d+-jms\.\d+$').hasMatch(version) &&
-      RegExp(
-        '^JMS-${RegExp.escape(version)}'
-        r'(?:-(?:android|windows|linux|web))?-[a-f0-9]{12,64}$',
-      ).hasMatch(buildId);
+      (RegExp(
+            '^JMS-${RegExp.escape(version)}'
+            r'(?:-(?:android|windows|linux|web))?-[a-f0-9]{12,64}$',
+          ).hasMatch(buildId) ||
+          (platform == 'linux' &&
+              RegExp(
+                '^JMS-${RegExp.escape(version)}'
+                r'-flatpak-[a-f0-9]{12}$',
+              ).hasMatch(buildId)));
 
   set enabled(bool value) {
     _enabled = value && !disabledForTestProfile;
