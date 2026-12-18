@@ -185,6 +185,18 @@ void main() {
     await tester.tap(mode);
     await tester.pumpAndSettle();
     expect(container.read(ambientIntervalProvider), 0.075);
+    final auto = find.byKey(const Key('ambient-auto-cadence'));
+    await tester.ensureVisible(auto);
+    await tester.tap(auto);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ambient-interval')), findsNothing);
+    expect(find.byKey(const Key('ambient-sync-to-playback')), findsNothing);
+    expect(find.textContaining('手動間隔 0.075 秒已暫停'), findsOneWidget);
+    expect(container.read(ambientIntervalProvider), 0.075);
+    await tester.tap(auto);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ambient-interval')), findsOneWidget);
+    expect(container.read(ambientIntervalProvider), 0.075);
     expect(preferences.getString('test-account-sentinel'), 'unchanged');
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -154,9 +154,21 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
     }
   }
 
+  Set<DashboardSorting> _visibleSections() {
+    final sorting = ref.read(userProvider)?.userSettings?.dashboardSorting ?? DashboardSorting.defaultSorting;
+    return {
+      if (ref.read(homeSettingsProvider).homeBanner != HomeBanner.hide) DashboardSorting.nextUp,
+      for (final entry in sorting.entries) if (entry.value) entry.key,
+    };
+  }
+
   Future<void> refreshLoadedSections() async {
     if (!mounted || state.loading) return;
-    final sections = state.loadedSections;
+    final sections = _visibleSections();
+    if (!state.loadedSections.containsAll(sections)) return refreshDashboard();
+    if (state.loadedSections.length != sections.length) {
+      state = state.copyWith(loadedSections: sections);
+    }
     try {
       if (sections.contains(DashboardSorting.filters)) _refreshPinnedFilters();
       await Future.wait([
@@ -180,14 +192,9 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
       await ref.read(viewsProvider.notifier).fetchViews();
       if (!_isCurrentRefresh(generation)) return;
 
-      final dashboardSorting = ref.read(userProvider.select((value) => value?.userSettings?.dashboardSorting)) ??
-          DashboardSorting.defaultSorting;
-      final showBanner = ref.read(homeSettingsProvider.select((value) => value.homeBanner)) != HomeBanner.hide;
-      final sections = {
-        if (showBanner) DashboardSorting.nextUp,
-        ...dashboardSorting.entries.where((e) => e.value).map((e) => e.key),
-        ...DashboardSorting.values,
-      };
+      final sections = _visibleSections();
+      // Trim rows no longer requested; a later re-enable must fetch fresh data.
+      state = state.copyWith(loadedSections: state.loadedSections.intersection(sections));
       for (final section in sections) {
         switch (section) {
           case DashboardSorting.liveTV:
@@ -197,7 +204,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
           case DashboardSorting.recentlyAdded:
             await ref.read(viewsProvider.notifier).fetchRecentlyAdded();
           case DashboardSorting.filters:
-            if (dashboardSorting[section] == true) _refreshPinnedFilters();
+            _refreshPinnedFilters();
         }
         if (!_isCurrentRefresh(generation)) return;
         state = state.copyWith(loadedSections: {...state.loadedSections, section});

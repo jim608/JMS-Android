@@ -27,9 +27,11 @@ void main() {
       probe.sample(frames(count));
     }
     expect(probe.work, AmbientWork.reduced);
-    expect(probe.work.interval(const Duration(milliseconds: 2)), const Duration(milliseconds: 750));
-    expect(probe.work.interval(const Duration(seconds: 40)), const Duration(seconds: 60));
+    expect(probe.work.interval(const Duration(milliseconds: 2)), const Duration(milliseconds: 100));
+    expect(probe.work.interval(const Duration(seconds: 40)), const Duration(seconds: 40));
     expect(probe.work.captureDimension, 96);
+    expect(probe.work.interval(const Duration(seconds: 4), automatic: true), const Duration(milliseconds: 100));
+    expect(AmbientWork.normal.interval(const Duration(seconds: 4), automatic: true), const Duration(milliseconds: 67));
     probe.sample(frames(9));
     probe.sample(frames(12));
     expect(probe.work, AmbientWork.suspended);

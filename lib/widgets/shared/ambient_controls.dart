@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import 'package:jms/providers/settings/ambient_edges_provider.dart';
+import 'package:jms/providers/playback_performance_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/ambient_interval.dart';
@@ -113,6 +115,8 @@ class _AmbientControlsState extends ConsumerState<AmbientControls> {
   Widget build(BuildContext context) {
     final appearance = ref.watch(ambientAppearanceProvider);
     final interval = ref.watch(ambientIntervalProvider);
+    final automatic = ref.watch(smoothAmbientProvider);
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
     final synchronized = ref.watch(videoPlayerSettingsProvider.select((settings) => settings.ambientSyncToPlayback));
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -134,18 +138,36 @@ class _AmbientControlsState extends ConsumerState<AmbientControls> {
           onChangeEnd: (_) => _save(),
         ),
         Text(context.localized.jmsAmbientAppearanceHelp, style: Theme.of(context).textTheme.bodySmall),
+        const AmbientEdgesToggle(),
         SwitchListTile(
-          key: const Key('ambient-sync-to-playback'),
+          key: const Key('ambient-auto-cadence'),
           contentPadding: EdgeInsets.zero,
-          title: Text(context.localized.jmsAmbientSync),
-          subtitle: Text(context.localized.jmsAmbientSyncHelp),
-          value: synchronized,
+          title: Text(zh ? '流暢自動取樣' : 'Adaptive ambient sampling'),
+          subtitle: Text(zh
+              ? '跟隨播放，每秒最多取樣約 15 次。持續掉幀時降低負載，關閉可恢復手動間隔。'
+              : 'Follow playback at up to 15 samples per second. Reduce load on repeated drops. Turn off to restore manual timing.'),
+          value: automatic,
           onChanged: (value) {
             _saveInterval();
-            ref.read(videoPlayerSettingsProvider.notifier).setAmbientSyncToPlayback(value);
+            ref.read(smoothAmbientProvider.notifier).setEnabled(value);
           },
         ),
-        ...[
+        if (automatic)
+          Text(zh
+              ? '手動間隔 ${interval.toStringAsFixed(3)} 秒已暫停，關閉後自動恢復。'
+              : 'Manual interval (${interval.toStringAsFixed(3)} s) is paused until you turn this off.')
+        else ...[
+          SwitchListTile(
+            key: const Key('ambient-sync-to-playback'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.localized.jmsAmbientSync),
+            subtitle: Text(context.localized.jmsAmbientSyncHelp),
+            value: synchronized,
+            onChanged: (value) {
+              _saveInterval();
+              ref.read(videoPlayerSettingsProvider.notifier).setAmbientSyncToPlayback(value);
+            },
+          ),
           Row(children: [
             Expanded(child: Text(context.localized.jmsAmbientInterval)),
             TextButton(
@@ -174,6 +196,23 @@ class _AmbientControlsState extends ConsumerState<AmbientControls> {
             ),
         ],
       ]),
+    );
+  }
+}
+
+class AmbientEdgesToggle extends ConsumerWidget {
+  const AmbientEdgesToggle({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    return SwitchListTile(
+      key: const Key('ambient-top-bottom'),
+      contentPadding: EdgeInsets.zero,
+      title: Text(zh ? '上下環境光' : 'Top and bottom ambient light'),
+      subtitle: Text(zh ? '關閉後只保留左右光暈，不改變影片縮放。' : 'Turn off for side lighting only. Video zoom stays the same.'),
+      value: ref.watch(ambientTopBottomProvider),
+      onChanged: (value) => ref.read(ambientTopBottomProvider.notifier).setEnabled(value),
     );
   }
 }

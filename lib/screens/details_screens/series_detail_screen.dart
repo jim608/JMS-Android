@@ -113,6 +113,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                   alignment: wrapAlignment,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    PinSeriesButton(id: details.id),
                     FollowSeriesButton(id: details.id, name: details.name),
                     RewatchButton(item:details),
                     SelectableIconButton(

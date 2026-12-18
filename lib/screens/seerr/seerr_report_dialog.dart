@@ -20,8 +20,10 @@ Future<void> openSeerrReport(BuildContext context, WidgetRef ref,
     int? tmdbId,
     bool isTv = false,
     Duration? position,
-    String? tracks}) async {
-  final content = await showDialog<bool>(
+    String? tracks,
+    ({int season, int episode, String message})? gap}) async {
+  final source = ref.read(userProvider);
+  final content = gap != null ? true : await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
             title: Text(seerrText(context, 'Report a problem', '回報問題')),
@@ -76,11 +78,13 @@ Future<void> openSeerrReport(BuildContext context, WidgetRef ref,
     await openSeerrAccountLink(context, ref);
     if (!context.mounted) return;
   }
+  if (gap != null && (source == null || ref.read(userProvider)?.sameIdentity(source) != true)) return;
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
       builder: (_) => SeerrReportDialog(
           item: item,
+          gap: gap,
           tmdbId: tmdbId,
           isTv: isTv,
           position: position,
@@ -93,9 +97,11 @@ class SeerrReportDialog extends ConsumerStatefulWidget {
   final bool isTv;
   final Duration? position;
   final String? tracks;
+  final ({int season, int episode, String message})? gap;
   const SeerrReportDialog(
       {super.key,
       this.item,
+      this.gap,
       this.tmdbId,
       this.isTv = false,
       this.position,
@@ -121,14 +127,23 @@ class _SeerrReportDialogState extends ConsumerState<SeerrReportDialog> {
   String? error;
   int? resolvedTmdb;
 
-  String get draftKey => '${widget.item?.id ?? widget.tmdbId}:${widget.isTv}';
+  String get draftKey {
+    final base = '${widget.item?.id ?? widget.tmdbId}:${widget.isTv}';
+    final gap = widget.gap;
+    return gap == null ? base : '$base:gap:${gap.season}:${gap.episode}';
+  }
   bool get sameScope => account != null && ref.read(userProvider)?.sameIdentity(account!) == true &&
     ref.read(userProvider)?.seerrCredentials?.serverUrl == account?.seerrCredentials?.serverUrl;
 
   @override
   void initState() {
     super.initState();
-    message.text = ref.read(seerrIssueDraftProvider)[draftKey] ?? '';
+    final gap = widget.gap;
+    if (gap != null) {
+      season.text = gap.season.toString();
+      episode.text = gap.episode.toString();
+    }
+    message.text = ref.read(seerrIssueDraftProvider)[draftKey] ?? gap?.message ?? '';
     final seconds = widget.position?.inSeconds;
     time.text = seconds == null
         ? ''
@@ -262,6 +277,7 @@ class _SeerrReportDialogState extends ConsumerState<SeerrReportDialog> {
         error = null;
       });
       final result = await service.reportIssue(target!, type, description,
+          missingEpisode: widget.gap != null,
           season: int.tryParse(season.text),
           episode: int.tryParse(episode.text));
       final readBack = await service.issue(result.id);

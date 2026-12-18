@@ -78,42 +78,115 @@ extension SmartEpisodeDownloads on SyncNotifier {
               response.body?.items == null) {
             continue;
           }
-          final next = nextRegularEpisode(
+          final cursor = ref.read(rewatchProvider)[series];
+          bool relevant() {
+            if (!current()) return false;
+            final rewatch = ref.read(rewatchProvider)[series];
+            return cursor?.episodeId == rewatch?.episodeId &&
+                cursor?.season == rewatch?.season;
+          }
+
+          final plan = smartEpisodeWindow(
             response.body!.items!,
             series,
             finished,
+            count: ref.read(smartDownloadProvider).ahead,
+            rewatchNext: cursor?.episodeId,
+            rewatchSeason: cursor?.season,
           );
-          if (next == null) {
-            await store.dequeue(series, finished);
-            continue;
-          }
-          final target = await _prepareSmartMetadata(
-            user,
-            root,
-            series,
-            next,
-            current,
-          );
-          if (!current() || target == null) continue;
-          if (target.videoFile.existsSync()) {
-            await store.dequeue(series, finished);
-            continue;
-          }
-          final accepted = await _downloadOnce(target, () async {
-            if (!current()) return false;
-            return _prepareMediaDownload(
-              target,
-              false,
-              null,
-              null,
-              smartCurrent: current,
-              beginSmart: (task) =>
-                  store.begin(target.id, finished, task.metaData),
+          var queued = true;
+          for (final next in plan) {
+            if (!relevant()) break;
+            final target = await _prepareSmartMetadata(
+              user,
+              root,
+              series,
+              next,
+              relevant,
+              allowPlayed: cursor != null,
             );
-          });
-          if (accepted == true && current()) {
-            await store.dequeue(series, finished);
+            if (!relevant() || target == null) {
+              queued = false;
+              break;
+            }
+            if (target.videoFile.existsSync()) {
+              if (next == plan.first &&
+                  ref.read(smartDownloadProvider).cleanup) {
+                final previous = await getSyncedItem(finished);
+                if (relevant() &&
+                    previous != null &&
+                    previous.userId == user.id &&
+                    !previous.markedForDelete &&
+                    previous.data?.serverId == user.credentials.serverId &&
+                    previous.data?.seriesId == series &&
+                    ref.read(playBackModel)?.item.id != previous.id &&
+                    !ref.read(downloadTasksProvider(finished)).hasDownload &&
+                    await store.retireWatched(
+                      root,
+                      finished,
+                      previous.videoFile,
+                      target.id,
+                      target.videoFile,
+                    ) &&
+                    relevant()) {
+                  ref.invalidate(downloadTasksProvider(finished));
+                  await refresh();
+                }
+              }
+              continue;
+            }
+            final accepted = await store.serialize(
+              () => _downloadOnce(target, () async {
+                if (!relevant()) return false;
+                return _prepareMediaDownload(
+                  target,
+                  false,
+                  null,
+                  null,
+                  smartCurrent: relevant,
+                  beginSmart: (task) async {
+                    final cap = ref.read(smartDownloadProvider).capGiB;
+                    if (cap > 0) {
+                      int? size(DownloadTask item) {
+                        final parts = item.metaData.split('.');
+                        return parts.length > 1
+                            ? int.tryParse(parts[parts.length - 2])
+                            : null;
+                      }
+
+                      final native = await ref
+                          .read(backgroundDownloaderProvider)
+                          .allTasks();
+                      if (!relevant()) return false;
+                      final reserved = {
+                        for (final active in [
+                          ...native,
+                          ...ref.read(activeDownloadTasksProvider),
+                        ].whereType<DownloadTask>())
+                          if (path.isWithin(root.path, active.directory))
+                            active.taskId: size(active),
+                      };
+                      if (!await canStoreSmartVideo(
+                            root,
+                            size(task),
+                            cap << 30,
+                            reserved.values,
+                          ) ||
+                          !relevant()) {
+                        return false;
+                      }
+                    }
+                    return store.begin(target.id, finished, task.metaData);
+                  },
+                );
+              }),
+            );
+            if (accepted != true) {
+              queued = false;
+              break;
+            }
           }
+          if (queued && relevant()) await store.dequeue(series, finished);
         } catch (_) {
           log('Smart download deferred until the next connection.');
         } finally {
@@ -134,8 +207,9 @@ extension SmartEpisodeDownloads on SyncNotifier {
     Directory root,
     String series,
     BaseItemDto next,
-    bool Function() current,
-  ) async {
+    bool Function() current, {
+    required bool allowPlayed,
+  }) async {
     SyncedItem? parent;
     final ids = [series, next.seasonId!, next.id!];
     if (ids.toSet().length != 3) return null;
@@ -147,7 +221,8 @@ extension SmartEpisodeDownloads on SyncNotifier {
           response.statusCode != 200 ||
           data == null ||
           data.id != id ||
-          (data.serverId != null && data.serverId != user.credentials.serverId)) {
+          (data.serverId != null &&
+              data.serverId != user.credentials.serverId)) {
         return null;
       }
       if (id == series && data.type != BaseItemKind.series) return null;
@@ -160,7 +235,7 @@ extension SmartEpisodeDownloads on SyncNotifier {
               data.seasonId != next.seasonId ||
               data.type != BaseItemKind.episode ||
               data.canDownload == false ||
-              data.userData?.played == true)) {
+              (!allowPlayed && data.userData?.played == true))) {
         return null;
       }
       final expected = path.join((parent?.directory ?? root).path, id);
@@ -209,7 +284,7 @@ extension SmartEpisodeDownloads on SyncNotifier {
         name == '.' ||
         name == '..' ||
         name.contains(RegExp(r'[/\\:]')) ||
-        parent?.userData?.played == true) {
+        (!allowPlayed && parent?.userData?.played == true)) {
       return null;
     }
     return parent;

@@ -74,6 +74,13 @@ class _Network implements RoomActivityApi {
       isCurrent: () => true,
       isHost: () => name == 'Host',
       changed: () {},
+      readVitals: () => RoomVitals.encode(
+        const SyncPlayDiagnostics(
+          networkRoundTrip: Duration(milliseconds: 42),
+          playbackDrift: Duration(milliseconds: -80),
+        ),
+        false,
+      ),
       now: () => time,
     );
     participants['session-$name'] = node;
@@ -134,6 +141,57 @@ class _UI extends SyncPlayNotifier {
 }
 
 void main() {
+  test(
+    'metrics are voluntary, independent of readiness and scoped to one video',
+    () async {
+      final network = _Network();
+      final host = network.add('Host'), guest = network.add('Guest');
+      await guest.setReady(true);
+      expect(network.sent, hasLength(1));
+      expect(host.state.vitals, isEmpty);
+      await guest.shareVitals(true);
+      expect(host.state.members['Guest']?.ready, isTrue);
+      final sample = host.state.vitals['Guest']!;
+      expect(sample.rtt, 42);
+      expect(sample.drift, -80);
+      final old = network.sent.last;
+      await guest.shareVitals(false);
+      await host.receive(old);
+      expect(host.state.vitals, isEmpty);
+      await guest.shareVitals(true);
+      guest.update(_room(entry: 'new'));
+      host.update(_room(entry: 'new'));
+      expect(guest.state.shareVitals, isFalse);
+      expect(host.state.vitals, isEmpty);
+    },
+  );
+  test(
+    'never publish drift during stalls, after correction or outside numeric bounds',
+    () {
+      const d = SyncPlayDiagnostics(playbackDrift: Duration(milliseconds: 310));
+      expect(RoomVitals.encode(d, true), ',,1');
+      expect(
+        RoomVitals.encode(
+          const SyncPlayDiagnostics(
+            playbackDrift: Duration(seconds: 1),
+            driftBeforeCorrection: true,
+          ),
+          false,
+        ),
+        ',,0',
+      );
+      for (final raw in [
+        '123,456,1',
+        '-1,,1',
+        '99999,,0',
+        '4,9,2',
+        'bad',
+        '1,60001,0',
+      ]) {
+        expect(RoomVitals.parse(raw, _now), isNull);
+      }
+    },
+  );
   test(
     'guest decisions and room-scoped reactions are authenticated and reported',
     () async {

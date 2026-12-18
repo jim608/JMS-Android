@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:jms/models/items/series_model.dart';
+import 'package:jms/screens/seerr/seerr_report_dialog.dart';
+import 'package:jms/services/notification_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/providers/api_provider.dart';
@@ -11,6 +15,33 @@ import 'package:jms/services/viewing_activity.dart';
 String _t(BuildContext c, String zh, String en) => Localizations.localeOf(c).languageCode == 'zh' ? zh : en;
 String hubTitle(BuildContext c) => _t(c, '追番與觀看統計', 'Following & viewing stats');
 Future<void> showViewingHub(BuildContext c) => showDialog<void>(context: c, builder: (_) => const ViewingHub());
+
+class PinSeriesButton extends ConsumerWidget {
+  const PinSeriesButton({super.key, required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pins = ref.watch(homePinsProvider.notifier);
+    if (!pins.available || id.isEmpty) return const SizedBox.shrink();
+    final pinned = ref.watch(homePinsProvider.select((ids) => ids.contains(id)));
+    return IconButton(
+      icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined),
+      tooltip: pinned ? _t(context, '從首頁取消置頂', 'Unpin from Home') : _t(context, '在首頁置頂', 'Pin to Home'),
+      onPressed: () async {
+        final full = !pinned && ref.read(homePinsProvider).length >= HomePins.limit;
+        final saved = await pins.toggle(id);
+        if (!context.mounted || pins != ref.read(homePinsProvider.notifier)) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+          content: Text(saved
+              ? (pinned ? _t(context, '已取消置頂', 'Unpinned') : _t(context, '已在首頁置頂', 'Pinned to Home'))
+              : (full ? _t(context, '最多置頂 12 部影集', 'Pin up to 12 series')
+                  : _t(context, '無法儲存', 'Could not save'))),
+        ));
+      },
+    );
+  }
+}
 
 class FollowSeriesButton extends ConsumerStatefulWidget {
   const FollowSeriesButton({super.key, required this.id, required this.name});
@@ -69,6 +100,8 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
   bool stats = false, loading = false;
   int year = DateTime.now().year;
   late DateTime first;
+  late final Timer _ticker;
+  bool _choosing = false;
   String t(String zh, String en) => _t(context, zh, en);
   String day(DateTime d) => MaterialLocalizations.of(context).formatShortDate(d);
   String duration(int n) {
@@ -82,6 +115,79 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     final now = DateTime.now();
     first = DateTime(now.year, now.month, now.day - now.weekday + 1);
     unawaited(_reload());
+    _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted && !stats) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.cancel();
+    super.dispose();
+  }
+
+  Future<void> _toggleAlerts(SeriesTracker tracker, bool enabled) async {
+    try {
+      final granted = !enabled || await NotificationService.requestPermission();
+      if (!mounted || tracker != ref.read(seriesTrackerProvider)) return;
+      if (granted && await tracker.store.setAlerts(enabled)) {
+        if (mounted) setState(() {});
+        return;
+      }
+    } catch (_) {
+      // Continue showing in-app notifications when the OS integration is unavailable.
+    }
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text(t('請檢查裝置的通知權限', 'Check your device notification permissions')),
+      ));
+    }
+  }
+
+  Future<void> _reportGap(SeriesTracker tracker, String id, List<EpisodeGap> gaps) async {
+    if (_choosing) return;
+    _choosing = true;
+    bool current() => mounted && tracker == ref.read(seriesTrackerProvider) && tracker.store.ids.contains(id);
+    try {
+      final gap = await showDialog<EpisodeGap>(
+        context: context,
+        builder: (c) => SimpleDialog(
+          title: Text(t('選擇可能缺少的集數', 'Select a possible gap')),
+          children: [
+            for (final gap in gaps)
+              SimpleDialogOption(onPressed: () => Navigator.pop(c, gap), child: Text(gap.code)),
+          ],
+        ),
+      );
+      if (gap == null || !current()) return;
+      await tracker.refreshSeries(id);
+      if (!mounted || !current()) return;
+      if (tracker.failures.contains(id) || tracker.calendars[id]?.gaps(DateTime.now()).contains(gap) != true) {
+        setState(() {});
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+          content: Text(t('無法再確認缺集，請重新檢查。', 'Could not confirm this gap. Check the list again.')),
+        ));
+        return;
+      }
+      final response = await ref.read(jellyApiProvider).usersUserIdItemsItemIdGet(itemId: id);
+      if (!mounted || !current()) return;
+      final item = response.body;
+      if (item is SeriesModel && item.id == id && response.statusCode == 200) {
+        await openSeerrReport(context, ref, item: item, isTv: true, gap: (
+          season: gap.season,
+          episode: gap.first,
+          message: t('可能缺少 ${gap.code}，請協助確認。', 'Could you check whether ${gap.code} is missing?'),
+        ));
+        return;
+      }
+    } catch (_) {
+      // Keep the hub open so a failed lookup can be retried.
+    } finally {
+      _choosing = false;
+    }
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(t('無法開啟回報', 'Report unavailable'))));
+    }
   }
 
   Future<void> _reload() async {
@@ -154,6 +260,14 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
           ),
         ),
       ] else ...[
+        if (!kIsWeb)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t('新集系統通知', 'System notifications for new episodes')),
+            subtitle: Text(t('在首頁檢查追番更新時提醒，不顯示片名。', 'Notify when Home checks for arrivals. Titles stay private.')),
+            value: store.alerts,
+            onChanged: (enabled) => _toggleAlerts(tracker, enabled),
+          ),
         _stepper('${day(first)} – ${day(last)}', () => move(-7), () => move(7)),
         if (loading) const LinearProgressIndicator(),
         if (!loading && week.isEmpty) Center(child: Text(t('本週沒有已知排程', 'No known air dates this week'))),
@@ -164,9 +278,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             subtitle: Text(
               '${e.code}  ·  ${e.available
                   ? t("已上架", "Available")
-                  : e.date!.isAfter(now)
-                  ? t("待播", "Upcoming")
-                  : t("尚未上架", "Unavailable")}',
+                  : airCountdown(e.date!, now, chinese: Localizations.localeOf(context).languageCode == 'zh')}',
             ),
             onTap: () => _open(e.available ? e.id : e.series),
           ),
@@ -195,7 +307,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
 
   Widget _series(SeriesTracker tracker, String id, DateTime now) {
     final list = tracker.calendars[id];
-    final gaps = list?.missing(now) ?? [];
+    final gaps = list?.gaps(now) ?? <EpisodeGap>[];
     final arrivals = tracker.store.arrivals(id);
     final newItems = list?.entries.where((e) => arrivals.contains(e.id)).map((e) => e.code).toList() ?? [];
     return Column(
@@ -208,7 +320,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             [
               if (tracker.failures.contains(id)) t('暫時無法更新', 'Could not refresh'),
               if (newItems.isNotEmpty) t('新上架 ', 'New ') + newItems.take(6).join(', '),
-              if (gaps.isNotEmpty) t('可能缺集 ', 'Possible gaps ') + gaps.take(8).join(', '),
+              if (gaps.isNotEmpty) t('可能缺集 ', 'Possible gaps ') + gaps.take(8).map((gap) => gap.code).join(', '),
               if (gaps.isEmpty && newItems.isEmpty && list != null) t('沒有新集', 'No new episodes'),
             ].join('\n'),
           ),
@@ -223,6 +335,12 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             },
           ),
         ),
+        if (gaps.isNotEmpty && !tracker.failures.contains(id))
+          TextButton.icon(
+            onPressed: loading ? null : () => _reportGap(tracker, id, gaps),
+            icon: const Icon(Icons.report_outlined),
+            label: Text(t('預覽 Seerr 缺集回報', 'Preview a gap report in Seerr')),
+          ),
         if (arrivals.isNotEmpty)
           TextButton(
             onPressed: () async {

@@ -206,6 +206,22 @@ void main() {
     expect(jsonDecode(sent.body).containsKey('userId'), isFalse);
   });
 
+  test('an open gap for the same episode is reused even after a locale change', () async {
+    issues = [{
+      ...issueJson(),
+      'media': {'id': 7, 'tmdbId': 42, 'mediaType': 'tv'},
+      'issueType': 4,
+      'problemSeason': 2,
+      'problemEpisode': 3,
+      'comments': [{'message': '可能缺少 S2 · E3，請協助確認。'}],
+    }];
+    final target = await service.issueTarget(42, true);
+    final prior = await service.reportIssue(target, SeerrIssueType.other, 'Could you check whether S2 · E3 is missing?',
+        season: 2, episode: 3, missingEpisode: true);
+    expect(prior.id, 91);
+    expect(calls.where((request) => request.method == 'POST'), isEmpty);
+  });
+
   test('wrong or missing internal media mapping never sends POST', () async {
     expect(
         () => SeerrIssueTarget.verified(

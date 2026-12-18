@@ -45,7 +45,28 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref, Fu
               onChanged: currentFolder == null ? null : (value) => options.configure(enabled: value),
             ),
           ),
-          if (smart.enabled)
+          if (smart.enabled) ...[
+            SettingsListTile(
+              label: Text(zh ? '預先下載集數' : 'Episodes ahead'),
+              subLabel: Text(zh ? '重看時依本輪進度預載，單季重看會停在季末。'
+                  : 'Follow your rewatch progress and stop at the end of a selected season.'),
+              trailing: DropdownButton<int>(
+                value: smart.ahead,
+                items: [for (final count in [1, 2, 3]) DropdownMenuItem(value: count, child: Text('$count'))],
+                onChanged: (value) => options.configure(ahead: value),
+              ),
+            ),
+            SettingsListTile(
+              label: Text(zh ? '離線空間上限' : 'Offline storage limit'),
+              subLabel: Text(zh ? '若總量會超限或影片大小未知，暫停智慧下載。手動下載不受限制。'
+                  : 'Pause smart downloads if the total would exceed this limit or size is unknown. Manual downloads are unrestricted.'),
+              trailing: DropdownButton<int>(
+                value: smart.capGiB,
+                items: [for (final cap in smartStorageCaps)
+                  DropdownMenuItem(value: cap, child: Text(cap == 0 ? (zh ? '不限' : 'Unlimited') : '$cap GiB'))],
+                onChanged: (value) => options.configure(capGiB: value),
+              ),
+            ),
             SettingsListTile(
               label: Text(zh ? '清除已看完的自動下載影片' : 'Remove watched smart downloads'),
               subLabel: Text(zh
@@ -54,6 +75,7 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref, Fu
               onTap: () => options.configure(cleanup: !smart.cleanup),
               trailing: Switch(value: smart.cleanup, onChanged: (value) => options.configure(cleanup: value)),
             ),
+          ],
           if (AdaptiveLayout.of(context).isDesktop) ...[
             SettingsListTile(
               label: Text(context.localized.downloadsPath),

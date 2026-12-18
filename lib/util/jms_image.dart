@@ -53,10 +53,37 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
   Timer? _resizeTimer;
   Timer? _preloadTimer;
   ImageProvider? _queued;
+  // Avoid an unbounded set of off-screen decodes while scrolling between rows.
+  static final _prefetching = <ImageProvider>{};
+
+  Future<void> _precache(ImageProvider provider) async {
+    if (!mounted || _queued != provider || !TickerMode.valuesOf(context).enabled) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    final cache = PaintingBinding.instance.imageCache;
+    if (_prefetching.length >= 2 ||
+        cache.pendingImageCount >= 8 ||
+        cache.currentSizeBytes >= cache.maximumSizeBytes * .9 ||
+        !_prefetching.add(provider)) {
+      return;
+    }
+    try {
+      await precacheImage(provider, context, onError: (_, _) {});
+    } finally {
+      _prefetching.remove(provider);
+    }
+  }
 
   @override
   void didUpdateWidget(covariant JmsImage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.image?.key != widget.image?.key ||
+        oldWidget.preload?.key != widget.preload?.key ||
+        oldWidget.cachedImage != widget.cachedImage ||
+        oldWidget.blurOnly != widget.blurOnly) {
+      _preloadTimer?.cancel();
+      _queued = null;
+    }
     if (oldWidget.image?.key != widget.image?.key) {
       _resizeTimer?.cancel();
       _requestSize = null;
@@ -111,8 +138,7 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
       // exact pixel budget and cache key instead of retaining a second bitmap.
       if (provider != null) {
         _preloadTimer = Timer(InterfaceMotion.feedback, () {
-          if (!mounted || _queued != provider) return;
-          unawaited(precacheImage(provider, context, onError: (_, _) {}));
+          unawaited(_precache(provider));
         });
       }
     }

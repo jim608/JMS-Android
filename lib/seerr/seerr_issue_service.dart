@@ -78,7 +78,7 @@ extension SeerrIssues on SeerrService {
   }
 
   Future<SeerrIssue> reportIssue(SeerrIssueTarget target, SeerrIssueType type, String message,
-      {int? season, int? episode}) async {
+      {int? season, int? episode, bool missingEpisode = false}) async {
     final body = target.issueBody(type, message, season: season, episode: episode);
     final user = await issueUser();
     if (!user.canCreateIssues) throw const SeerrFailure('permission_denied');
@@ -86,16 +86,25 @@ extension SeerrIssues on SeerrService {
     if (checked.mediaInfoId != target.mediaInfoId) {
       throw const SeerrFailure('media_not_scanned');
     }
-    final key = 'issue:$body';
-    final existing = await issues();
-    for (final entry in existing.results) {
-      if (entry.media?.id == target.mediaInfoId &&
-          entry.issueType == type.value &&
-          entry.problemSeason == season &&
-          entry.problemEpisode == episode &&
-          entry.comments.any((comment) => comment.message == message.trim())) {
-        return entry;
+    final gap = missingEpisode && target.isTv && type == SeerrIssueType.other && season != null && episode != null;
+    final key = gap ? 'gap:${user.id}:${target.mediaInfoId}:$season:$episode' : 'issue:$body';
+    // A changed locale should not submit the same open gap report twice.
+    // Restrict lookups to this user's own reports, including older pages.
+    var skip = 0;
+    while (true) {
+      final existing = await issues(skip: skip);
+      for (final entry in existing.results) {
+        if (entry.media?.id == target.mediaInfoId &&
+            entry.issueType == type.value &&
+            entry.problemSeason == season &&
+            entry.problemEpisode == episode &&
+            (gap ? entry.status == 1 : entry.comments.any((comment) => comment.message == message.trim()))) {
+          return entry;
+        }
       }
+      if (!gap || existing.results.isEmpty || skip + 20 >= (existing.pageInfo?.pages ?? 1) * 20) break;
+      skip += 20;
+      if (skip >= 1000) throw const SeerrFailure('invalid_response');
     }
     return _mutate(key, () async => _body(await _api.createIssue(body)), remember: true);
   }

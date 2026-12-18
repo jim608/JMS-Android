@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jms/models/items/series_model.dart';
 
 import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/models/media_playback_model.dart';
@@ -25,6 +28,50 @@ final _scope = Provider<String?>((ref) {
   );
   if (account == null || account.$1.isEmpty || account.$2.isEmpty) return null;
   return jsonEncode([account.$1, account.$2]);
+});
+
+final homePinsProvider = StateNotifierProvider<HomePins, List<String>>((ref) {
+  final scope = ref.watch(_scope);
+  if (scope == null) return HomePins(null, '');
+  return HomePins(ref.read(sharedPreferencesProvider), 'jms.pins.$scope');
+});
+
+class HomePins extends StateNotifier<List<String>> {
+  static const limit = 12;
+  final SharedPreferences? _prefs;
+  final String _key;
+  bool get available => _prefs != null;
+  HomePins(this._prefs, this._key)
+      : super(List.unmodifiable((_prefs?.getStringList(_key) ?? const <String>[])
+            .where((id) => id.isNotEmpty).toSet().take(limit)));
+
+  Future<bool> toggle(String id) async {
+    if (!mounted || !available || id.isEmpty) return false;
+    final ids = [...state];
+    if (!ids.remove(id)) {
+      if (ids.length >= limit) return false;
+      ids.insert(0, id);
+    }
+    final before = state;
+    final next = List<String>.unmodifiable(ids);
+    state = next;
+    try {
+      if (await _prefs!.setStringList(_key, next)) return true;
+    } catch (_) {
+      // Roll back only this write; the user might already have changed another pin.
+    }
+    if (mounted && identical(state, next)) state = before;
+    return false;
+  }
+}
+
+final pinnedSeriesProvider = FutureProvider.autoDispose<List<SeriesModel>>((ref) async {
+  final ids = ref.watch(homePinsProvider);
+  if (ids.isEmpty || ref.watch(offlineStateProvider)) return const [];
+  final response = await ref.read(jellyApiProvider).itemsGet(ids: ids, recursive: true, enableUserData: true);
+  if (!ref.mounted || response.statusCode != 200) return const [];
+  final byId = {for (final series in (response.body?.items ?? []).whereType<SeriesModel>()) series.id: series};
+  return [for (final id in ids) if (byId[id] case final series?) series];
 });
 
 final viewingActivityProvider = Provider<ViewingActivity?>((ref) {
@@ -115,6 +162,16 @@ class SeriesTracker {
       names[id] = name;
       await _fetch(id);
     }
+  }
+
+  Future<void> refreshSeries(String id) async {
+    final running = _running;
+    if (running != null) await running;
+    if (!_current) {
+      failures.add(id);
+      return;
+    }
+    await _fetch(id);
   }
 
   Future<int> _fetch(String series) async {

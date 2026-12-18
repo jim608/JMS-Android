@@ -212,9 +212,14 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
     _verifying = true;
     try {
       final port = ref.read(remotePlaybackPortProvider);
-      for (var i = 0; i < 16; i++) {
+      final elapsed = Stopwatch()..start();
+      for (var i = 0; elapsed.elapsed < const Duration(seconds: 12); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
         if (!mounted) return;
+        if (i % 3 == 2) {
+          await controls.refresh().timeout(const Duration(seconds: 3));
+          if (!mounted) return;
+        }
         final state = ref.read(remoteControlProvider).controller;
         final current = state.target;
         if (!state.canControl || state.failure != null || current == null ||

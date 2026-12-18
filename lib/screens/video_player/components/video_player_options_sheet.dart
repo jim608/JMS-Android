@@ -6,6 +6,8 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:jms/screens/video_player/components/scene_bookmarks.dart';
+import 'package:jms/widgets/shared/ambient_controls.dart';
 import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/screens/video_player/components/phone_player_tools.dart';
 import 'package:jms/models/item_base_model.dart';
@@ -198,6 +200,7 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
           const SizedBox(height: 12),
           const Divider(height: 1),
           const SizedBox(height: 12),
+          const SceneBookmarks(),
           ListTile(
             leading: const Icon(Icons.monitor_heart_outlined),
             title: Text(context.localized.jmsPlaybackDiagnostics),
@@ -298,6 +301,10 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
             onChanged: (value) {
               ref.read(videoPlayerSettingsProvider.notifier).setAmbientBlur(value == true);
             },
+          ),
+          if (videoSettings.ambientBlur) const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: AmbientEdgesToggle(),
           ),
           if (ref.watch(playbackOrientationProvider).isAndroidPhone)
             const PhonePlayerTools()

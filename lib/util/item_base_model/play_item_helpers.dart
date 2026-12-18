@@ -11,6 +11,10 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
 
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/services/scene_store.dart';
+import 'package:jms/providers/scene_provider.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/book_model.dart';
 import 'package:jms/models/item_base_model.dart';
@@ -685,6 +689,15 @@ extension ItemBaseModelExtensions on ItemBaseModel? {
       if (cursor != null && cursor.episodeId == itemModel.id) {
         startPosition = cursor.position;
       }
+    }
+    if (startPosition == null && (itemModel is MovieModel || itemModel is EpisodeModel) &&
+        !ref.read(incognitoProvider)) {
+      startPosition = smartRewind(
+        position: itemModel.userData.playBackPosition,
+        seconds: ref.read(rewindSettingProvider),
+        lastPlayed: itemModel.userData.lastPlayed,
+        now: DateTime.now(),
+      );
     }
     final attempt = PlaybackDiagnostics.instance.startAttempt();
     final op = CancelableOperation.fromFuture(

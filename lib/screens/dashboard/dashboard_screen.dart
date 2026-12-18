@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/providers/viewing_activity_provider.dart';
+import 'package:jms/services/notification_service.dart';
 import 'package:jms/widgets/shared/viewing_hub.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
@@ -96,16 +97,24 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final count = await tracker.refresh();
     if (!mounted || !_canRefresh || count < 1 || !identical(tracker, ref.read(seriesTrackerProvider))) return;
     final chinese = Localizations.localeOf(context).languageCode == 'zh';
+    final summary = chinese ? '追番有 $count 集新上架' : 'New episodes in Following ($count)';
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-      content: Text(chinese ? '追番有 $count 集新上架' : 'New episodes in Following ($count)'),
+      content: Text(summary),
       action: SnackBarAction(label: chinese ? '查看' : 'View', onPressed: () {
         if (mounted) showViewingHub(context);
       }),
     ));
+    if (tracker.store.alerts) {
+      try {
+        await NotificationService.showNewItemsNotification('JMS', summary);
+      } catch (_) {
+        // Arrival badges remain available even if the OS has disabled notifications.
+      }
+    }
   }
 
   void _refreshOnReturn() {
-    if (_canRefresh) {
+    if (mounted && _canRefresh) {
       unawaited(_checkArrivals());
       _refresh();
     }
@@ -130,13 +139,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void dispose() {
     _refreshTimer.cancel();
     _lifecycleListener.dispose();
+    textController.dispose();
+    selectedPoster.dispose();
     super.dispose();
   }
 
   Future<void> _refreshHome() async {
     if (!mounted) return;
     await ref.read(userProvider.notifier).updateInformation();
-    if (mounted) await ref.read(dashboardProvider.notifier).refreshDashboard();
+    if (!mounted) return;
+    ref.invalidate(pinnedSeriesProvider);
+    await ref.read(dashboardProvider.notifier).refreshDashboard();
   }
 
   @override
@@ -157,7 +170,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       context,
       horizontalPadding: cinematic ? JmsCinematicStyle.contentInset(contentWidth) : 12,
     );
-    final dashboardData = ref.watch(dashboardProvider);
+    // Background loading and progress outside these rows need no full rebuild.
+    final dashboardData = ref.watch(dashboardProvider.select((state) => (
+      resumeVideo: state.resumeVideo,
+      resumeAudio: state.resumeAudio,
+      resumeBooks: state.resumeBooks,
+      activePrograms: state.activePrograms,
+      nextUp: state.nextUp,
+      loadedSections: state.loadedSections,
+    )));
     final views = ref.watch(viewsProvider);
     final savedFilters = ref.watch(libraryFiltersByKeyProvider(FilterSortKey.dashboard));
     final homeSettings = ref.watch(homeSettingsProvider);
@@ -268,6 +289,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ],
                   ),
                 ),
+              SliverToBoxAdapter(
+                child: Consumer(builder: (context, ref, _) {
+                  final pins = ref.watch(pinnedSeriesProvider).asData?.value;
+                  if (pins == null || pins.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: PosterRow(
+                      contentPadding: padding,
+                      tvMode: useTVExpandedLayout,
+                      adaptiveCinematic: cinematic,
+                      label: Localizations.localeOf(context).languageCode == 'zh' ? '置頂影集' : 'Pinned series',
+                      posters: pins,
+                    ),
+                  );
+                }),
+              ),
               ...[
                 for (final section in visibleSections)
                   ...switch (section) {
@@ -410,6 +447,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     child: const Align(alignment: AlignmentDirectional.centerEnd, child: PosterSizeWidget()),
                   ),
                 ),
+              SliverToBoxAdapter(
+                child: Center(child: TextButton.icon(
+                  icon: const Icon(Icons.tune_rounded),
+                  label: Text(Localizations.localeOf(context).languageCode == 'zh' ? '自訂首頁' : 'Customize Home'),
+                  onPressed: () async {
+                    await showDialog<void>(context: context, builder: (_) => const _HomeEditor());
+                    if (mounted) await ref.read(dashboardProvider.notifier).refreshLoadedSections();
+                  },
+                )),
+              ),
               const DefaultSliverBottomPadding(),
             ],
           ),
@@ -479,6 +526,73 @@ class HomeSavedFilterRow extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HomeEditor extends ConsumerWidget {
+  const _HomeEditor();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final sorting = ref.watch(userProvider.select((user) => user?.userSettings?.dashboardSorting));
+    final keys = (sorting ?? DashboardSorting.defaultSorting).keys.toList();
+    final ids = ref.watch(homePinsProvider);
+    final series = ref.watch(pinnedSeriesProvider).asData?.value;
+    void move(int index, int delta) {
+      final updated = [...keys];
+      final moved = updated.removeAt(index);
+      updated.insert(index + delta, moved);
+      ref.read(userProvider.notifier).setDashboardSorting(updated);
+    }
+
+    return AlertDialog(
+      title: Text(zh ? '自訂首頁' : 'Customize Home'),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+      content: SizedBox(width: 430, child: SingleChildScrollView(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < keys.length; i++)
+            Row(key: ValueKey(keys[i]), children: [
+              Checkbox(
+                value: sorting?[keys[i]] ?? true,
+                semanticLabel: keys[i].label(context),
+                onChanged: sorting == null ? null : (enabled) =>
+                  ref.read(userProvider.notifier).setDashboardEnabled([
+                    for (final key in keys) if (key == keys[i] ? enabled == true : sorting[key] == true) key,
+                  ]),
+              ),
+              Expanded(child: Text(keys[i].label(context))),
+              IconButton(
+                tooltip: zh ? '上移' : 'Move up',
+                onPressed: i == 0 || sorting == null ? null : () => move(i, -1),
+                icon: const Icon(Icons.arrow_upward_rounded),
+              ),
+              IconButton(
+                tooltip: zh ? '下移' : 'Move down',
+                onPressed: i == keys.length - 1 || sorting == null ? null : () => move(i, 1),
+                icon: const Icon(Icons.arrow_downward_rounded),
+              ),
+            ]),
+          const Divider(),
+          Text(zh ? '在影集詳情點圖釘，可將最多 12 部影集置頂。' : 'Tap the pin on a series to keep up to 12 shows at the top.'),
+          for (final id in ids)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(series?.firstWhereOrNull((s) => s.id == id)?.name ?? (zh ? '置頂影集' : 'Pinned series')),
+              trailing: IconButton(
+                tooltip: zh ? '取消置頂' : 'Unpin',
+                icon: const Icon(Icons.push_pin),
+                onPressed: () => ref.read(homePinsProvider.notifier).toggle(id),
+              ),
+            ),
+        ],
+      ))),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(zh ? '完成' : 'Done')),
+      ],
     );
   }
 }

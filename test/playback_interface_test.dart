@@ -133,6 +133,16 @@ void main() {
     expect(focus.hasFocus, isTrue);
   });
 
+  testWidgets('offstage images do not start speculative loads', (tester) async {
+    final first = _Image('visible');
+    final adjacent = _Image('hidden');
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(home: TickerMode(enabled: false, child: JmsImage(image: first, preload: adjacent))),
+    ));
+    await tester.pump(InterfaceMotion.feedback);
+    expect(PaintingBinding.instance.imageCache.containsKey(adjacent.imageProvider), isFalse);
+  });
+
   testWidgets('only the settled adjacent image is queued, using the same memory cache', (tester) async {
     final first = _Image('first');
     final skipped = _Image('skip');

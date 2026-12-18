@@ -168,4 +168,57 @@ void main() {
       expect(old.existsSync(), isTrue);
     });
   }
+
+  test(
+    'buffers only 1–3 episodes and honors the rewatch season and cursor',
+    () {
+      final episodes = [
+        for (int i = 1; i <= 5; i++)
+          BaseItemDto(
+            id: 'e$i',
+            seriesId: 'show',
+            seasonId: i <= 3 ? 'one' : 'two',
+            parentIndexNumber: i <= 3 ? 1 : 2,
+            indexNumber: i <= 3 ? i : i - 3,
+            userData: const UserItemDataDto(played: true),
+          ),
+      ];
+      List<String?> planned(int count, [String? cursor, int? season]) =>
+          smartEpisodeWindow(
+            episodes,
+            'show',
+            'e1',
+            count: count,
+            rewatchNext: cursor,
+            rewatchSeason: season,
+          ).map((e) => e.id).toList();
+      expect(planned(3), isEmpty);
+      expect(planned(3, 'e3'), isEmpty);
+      expect(planned(0, 'e2'), ['e2']);
+      expect(planned(3, 'e2', 1), ['e2', 'e3']);
+      expect(planned(8, 'e2'), ['e2', 'e3', 'e4']);
+    },
+  );
+
+  test(
+    'storage ceiling includes manual files, outstanding bytes and unknown sizes',
+    () async {
+      expect(await canStoreSmartVideo(root, 3, 8, [2]), isTrue);
+      expect(await canStoreSmartVideo(root, 3, 7, [2]), isFalse);
+      expect(await canStoreSmartVideo(root, null, 8, []), isFalse);
+      expect(await canStoreSmartVideo(root, 1, 8, [null]), isFalse);
+      expect(await canStoreSmartVideo(root, null, 0, []), isTrue);
+      expect(old.readAsBytesSync(), [1, 2, 3]);
+      await store.configure(enabled: true, ahead: 5, capGiB: 5);
+      await store.configure(enabled: false);
+      final restored = SmartDownloads(prefs, 'server', 'user');
+      addTearDown(restored.dispose);
+      expect(restored.state.ahead, 3);
+      expect(restored.state.capGiB, 5);
+      final other = SmartDownloads(prefs, 'server', 'user2');
+      addTearDown(other.dispose);
+      expect(other.state.capGiB, 0);
+      expect(other.state.ahead, 1);
+    },
+  );
 }

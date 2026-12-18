@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:jms/screens/settings/widgets/continuity_controls.dart';
 import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/screens/video_player/components/phone_player_tools.dart';
 import 'package:jms/widgets/shared/ambient_controls.dart';
@@ -450,6 +451,7 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                   )
                 ],
               ),
+            const ContinuityControls(),
             if (currentPlayer != PlayerOptions.nativePlayer)
               Column(children: [
                 SettingsListTileCheckbox(

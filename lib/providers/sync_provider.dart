@@ -44,6 +44,7 @@ import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/incognito_mode_provider.dart';
 import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/rewatch_provider.dart';
 import 'package:jms/providers/sync/smart_download_provider.dart';
 import 'package:jms/providers/video_player_provider.dart' show playBackModel;
 import 'package:jms/providers/settings/client_settings_provider.dart';
@@ -854,7 +855,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     final mediaSource = playbackData.mediaSources?.firstOrNull;
 
     final String downloadUrl;
+    int? directBytes;
     if ((mediaSource?.supportsDirectStream ?? false) || (mediaSource?.supportsDirectPlay ?? false)) {
+      directBytes = mediaSource?.size;
       final directOptions = {
         'Static': 'true',
         'mediaSourceId': mediaSource!.id,
@@ -888,7 +891,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
         final metadata = ref.read(backgroundDownloaderProvider.notifier).newTaskMetadata();
         final downloadTask = DownloadTask(
           taskId: syncItem.id,
-          metaData: beginSmart == null ? metadata : '$metadata.smart',
+          metaData: beginSmart == null ? metadata : '$metadata.${directBytes ?? 0}.smart',
           url: downloadUrl,
           directory: syncItem.directory.path,
           filename: syncItem.videoFileName,

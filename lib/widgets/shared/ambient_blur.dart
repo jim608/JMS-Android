@@ -144,6 +144,7 @@ class AmbientBlur extends StatefulWidget {
   final bool enabled;
   final bool playing;
   final bool synchronizeToPlayback;
+  final bool topBottom;
   final Object? frameSource;
   final Future<ui.Image?> Function(double maxDimension)? captureFrame;
   final AmbientComposition composition;
@@ -170,6 +171,7 @@ class AmbientBlur extends StatefulWidget {
     this.enabled = true,
     this.playing = true,
     this.synchronizeToPlayback = false,
+    this.topBottom = true,
     this.frameSource,
     this.captureFrame,
     this.composition = AmbientComposition.direct,
@@ -573,6 +575,7 @@ class _AmbientBlurState extends State<AmbientBlur>
                       ? 0.5
                       : widget.opacity,
                   spread: widget.spread,
+                  topBottom: widget.topBottom,
                   videoRect: widget.composition == AmbientComposition.direct
                       ? _videoRect
                       : null,
@@ -648,6 +651,7 @@ class AmbientFramePainter extends CustomPainter {
   final Rect? videoRect;
   final Size? viewport;
   final AmbientMatte? matte;
+  final bool topBottom;
   final (Rect, Size)? Function()? currentGeometry;
 
   AmbientFramePainter({
@@ -660,6 +664,7 @@ class AmbientFramePainter extends CustomPainter {
     this.videoRect,
     this.viewport,
     this.matte,
+    this.topBottom = true,
     this.currentGeometry,
   }) : super(repaint: blend);
 
@@ -711,6 +716,14 @@ class AmbientFramePainter extends CustomPainter {
     }
 
     if (video != null && texture != null) {
+      // Clip the centre only. Side fades still span the full height,
+      // including corners of movies with encoded letterbox bars.
+      if (!topBottom) {
+        if (video.left <= 0 && video.right >= size.width) return;
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(video.left, 0, video.right, size.height),
+            clipOp: ui.ClipOp.difference, doAntiAlias: false);
+      }
       canvas.save();
       canvas.clipRect(texture, clipOp: ui.ClipOp.difference, doAntiAlias: false);
       drawFrames();
@@ -765,6 +778,7 @@ class AmbientFramePainter extends CustomPainter {
               destination.bottom),
           Alignment.centerRight,
           Alignment.centerLeft);
+      if (!topBottom) canvas.restore();
       return;
     }
     drawFrames();
@@ -789,6 +803,7 @@ class AmbientFramePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant AmbientFramePainter oldDelegate) =>
+      oldDelegate.topBottom != topBottom ||
       oldDelegate.currentGeometry != currentGeometry ||
       oldDelegate.oldImage != oldImage ||
       oldDelegate.image != image ||

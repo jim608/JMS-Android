@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:jms/providers/settings/ambient_edges_provider.dart';
 import 'package:jms/providers/phone_player_preferences.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
@@ -154,8 +155,10 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
           final appearance = ref.watch(ambientAppearanceProvider);
           final interval = ref.watch(ambientIntervalProvider);
           final work = ref.watch(ambientWorkProvider);
+          final automatic = ref.watch(smoothAmbientProvider);
           final sync = ref.watch(videoPlayerSettingsProvider.select((settings) => settings.ambientSyncToPlayback));
           return AmbientBlur(
+            topBottom: ref.watch(ambientTopBottomProvider),
             enabled: ambientEnabled && work != AmbientWork.suspended,
             maxCaptureDimension: work.captureDimension,
             playing: ambientPlaying,
@@ -163,8 +166,8 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
             diagnostics: _ambientDiagnostics,
             opacity: appearance.intensity,
             spread: appearance.spread,
-            duration: work.interval(ambientIntervalDuration(interval)),
-            synchronizeToPlayback: sync,
+            duration: work.interval(ambientIntervalDuration(interval), automatic: automatic),
+            synchronizeToPlayback: automatic || sync,
             frameSource: source,
             captureFrame: kIsWeb ? playerController.captureAmbientFrame : null,
             child: child!,

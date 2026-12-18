@@ -8,6 +8,10 @@ class _TrackTiming {
   final SubtitleOffsetPreference? preference;
   bool remembered = false;
   bool ready = false;
+  Duration? firstPosition;
+  Duration? firstOffset;
+  double? slope;
+  Duration? lastAdjustment;
 }
 
 /// Signed playback-local offsets: positive values show subtitles later.
@@ -17,10 +21,10 @@ class SubtitleOffsetController extends ChangeNotifier {
     Future<String> Function(String property)? read,
     Future<void> Function()? refresh,
     bool supportsSecondary = true,
-  })  : _write = write,
-        _read = read,
-        _refresh = refresh,
-        _supportsSecondary = supportsSecondary;
+  }) : _write = write,
+       _read = read,
+       _refresh = refresh,
+       _supportsSecondary = supportsSecondary;
 
   static const step = Duration(milliseconds: 10);
   static const limit = subtitleOffsetLimit;
@@ -63,7 +67,10 @@ class SubtitleOffsetController extends ChangeNotifier {
 
   int? boundTrack({bool secondary = false}) {
     final track = _track(secondary);
-    return (secondary ? secondaryAvailable : primaryAvailable) && track?.ready == true ? track!.index : null;
+    return (secondary ? secondaryAvailable : primaryAvailable) &&
+            track?.ready == true
+        ? track!.index
+        : null;
   }
 
   bool canRemember({bool secondary = false}) =>
@@ -163,6 +170,103 @@ class SubtitleOffsetController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool hasAnchor({bool secondary = false}) =>
+      _track(secondary)?.firstPosition != null;
+  bool correcting({bool secondary = false}) => _track(secondary)?.slope != null;
+
+  /// Both points use absolute media time. Correct only this playback of the
+  /// bound track. A file or series preference stores a constant, never a slope.
+  Future<bool> markLine(
+    Duration position,
+    Duration delay, {
+    bool secondary = false,
+  }) {
+    final track = _track(secondary);
+    if (track == null ||
+        boundTrack(secondary: secondary) == null ||
+        busy ||
+        position.isNegative ||
+        delay.abs() > limit) {
+      return Future.value(false);
+    }
+    final start = track.firstPosition;
+    final base = track.firstOffset;
+    double? slope;
+    if (start != null && base != null) {
+      final span = position - start;
+      if (span.abs() < const Duration(seconds: 30)) return Future.value(false);
+      slope = (delay - base).inMilliseconds / span.inMilliseconds;
+      // Reject different cuts or an accidentally selected distant line.
+      if (slope.abs() > 0.06) return Future.value(false);
+    }
+    return _enqueue(_generation, (current) async {
+      await _applyOffset(delay, secondary);
+      if (!current()) return;
+      track.firstPosition ??= position;
+      track.firstOffset ??= delay;
+      track.slope = slope;
+      track.lastAdjustment = position;
+      if (secondary) {
+        _secondary = delay;
+      } else {
+        _primary = delay;
+      }
+      await _refresh?.call();
+    }, stillSelected: () => identical(_track(secondary), track));
+  }
+
+  void followPosition(Duration position) {
+    if (_closed ||
+        busy ||
+        (_primaryTrack?.slope == null && _secondaryTrack?.slope == null)) {
+      return;
+    }
+    for (final secondary in const [false, true]) {
+      final track = _track(secondary);
+      final slope = track?.slope;
+      if (track == null ||
+          slope == null ||
+          boundTrack(secondary: secondary) == null) {
+        continue;
+      }
+      if (track.lastAdjustment != null &&
+          (position - track.lastAdjustment!).abs() <
+              const Duration(milliseconds: 400)) {
+        continue;
+      }
+      track.lastAdjustment = position;
+      final next = Duration(
+        milliseconds:
+            (track.firstOffset!.inMilliseconds +
+                    ((position - track.firstPosition!).inMilliseconds * slope)
+                        .round())
+                .clamp(-limit.inMilliseconds, limit.inMilliseconds),
+      );
+      final previous = secondary ? _secondary : _primary;
+      if ((next - previous).abs() < step) continue;
+      // A manual edit or track replacement always wins over queued corrections.
+      _enqueue(
+        _generation,
+        (current) async {
+          try {
+            await _applyOffset(next, secondary);
+            if (!current()) return;
+            if (secondary) {
+              _secondary = next;
+            } else {
+              _primary = next;
+            }
+          } catch (_) {
+            track.slope = null;
+            rethrow;
+          }
+        },
+        stillSelected: () =>
+            identical(_track(secondary), track) && track.slope == slope,
+      );
+    }
+  }
+
   Future<bool> setOffset(Duration offset, {bool secondary = false}) {
     if (secondary && !supportsSecondary) return Future.value(false);
     final milliseconds = offset.inMilliseconds.clamp(
@@ -174,6 +278,9 @@ class SubtitleOffsetController extends ChangeNotifier {
     return _enqueue(_generation, (current) async {
       await _applyOffset(value, secondary);
       if (!current()) return;
+      track?.firstPosition = null;
+      track?.firstOffset = null;
+      track?.slope = null;
       if (secondary) {
         _secondary = value;
       } else {
@@ -275,8 +382,9 @@ class SubtitleOffsetController extends ChangeNotifier {
   }
 }
 
-final _subtitleOffsetSecondsPattern =
-    RegExp(r'^([+-]?)(?:(\d+)(?:[.,](\d{1,2}))?|[.,](\d{1,2}))$');
+final _subtitleOffsetSecondsPattern = RegExp(
+  r'^([+-]?)(?:(\d+)(?:[.,](\d{1,2}))?|[.,](\d{1,2}))$',
+);
 
 /// Parses seconds without rounding or accepting incomplete input. Commas are
 /// accepted as decimal separators for keyboards that use the local separator.
@@ -293,19 +401,22 @@ Duration? parseSubtitleOffsetSeconds(String input) {
     return null;
   }
   return Duration(
-      milliseconds: hundredths * 10 * (match.group(1) == '-' ? -1 : 1));
+    milliseconds: hundredths * 10 * (match.group(1) == '-' ? -1 : 1),
+  );
 }
 
 /// Formats a seconds value for the numeric field or signed playback readout.
-String formatSubtitleOffsetSeconds(Duration value,
-    {bool showPositiveSign = true}) {
+String formatSubtitleOffsetSeconds(
+  Duration value, {
+  bool showPositiveSign = true,
+}) {
   final hundredths = (value.inMicroseconds / 10000).round();
   final absolute = hundredths.abs();
   final sign = hundredths < 0
       ? '-'
       : hundredths > 0 && showPositiveSign
-          ? '+'
-          : '';
+      ? '+'
+      : '';
   return '$sign${absolute ~/ 100}.${(absolute % 100).toString().padLeft(2, '0')}';
 }
 

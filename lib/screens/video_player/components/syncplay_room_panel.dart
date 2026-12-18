@@ -104,6 +104,17 @@ class SyncPlayActivityPanel extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Divider(height: 24),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(zh ? '分享本片的同步狀態' : 'Share sync status for this video'),
+          subtitle: Text(
+            zh
+                ? '每 15 秒分享來回延遲、時間差和緩衝狀態。換片後自動關閉。'
+                : 'Share round-trip time, drift and buffering every 15 seconds. Resets on video change.',
+          ),
+          value: state.shareVitals,
+          onChanged: enabled ? notifier.shareVitals : null,
+        ),
         Text(
           zh ? '成員準備狀態  $count / $total' : 'Ready  $count / $total',
           style: Theme.of(context).textTheme.titleSmall,
@@ -212,6 +223,20 @@ class SyncPlayActivityPanel extends ConsumerWidget {
                         ),
                       ],
                     ),
+                    if (state.vitals[name] case final sample?)
+                      Text(
+                        [
+                          if (sample.rtt != null) 'RTT ${sample.rtt} ms',
+                          if (sample.buffering) zh ? '緩衝中' : 'Buffering',
+                          if (sample.drift case final d?)
+                            zh
+                                ? '${d < 0 ? "超前" : "落後"} ${d.abs()} ms'
+                                : '${d.abs()} ms ${d < 0 ? "ahead" : "behind"}',
+                          if (!sample.buffering && sample.drift == null)
+                            zh ? '等待取樣' : 'Measuring',
+                        ].join(' · '),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     if (host) ...[
                       Wrap(
                         spacing: 6,

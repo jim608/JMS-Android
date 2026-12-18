@@ -1,3 +1,23 @@
+# JMS 0.12.1-jms.82
+
+## Added
+
+- Turn off the top and bottom ambient glow while keeping the side lights. This preference stays on the device.
+- Compatible players can compare the same segment with different lighting or subtitle settings, align ASS and SSA dialogue, adjust drift with two points and save local scene bookmarks.
+- Preview the likely playback method from a movie or episode. Optionally rewind a few seconds when resuming after at least six hours.
+- Sync follows, rewatch progress and enabled series audio and subtitle preferences through Jellyfin on participating devices.
+- Watch Together members can share round-trip time, drift and buffering for the current video. Sharing resets on video change.
+- Customize home sections and pin series. Followed shows gain a countdown, optional notifications and a confirmation step for missing episode reports. Compatible devices can preload one to three episodes with a storage limit.
+
+## Changed
+
+- Limited home image prefetching and improved ambient sampling and remote handoff checks. JMS rechecks the target when the playback session changes.
+
+## Update notes
+
+- Device sync is off by default. Bookmarks and performance settings stay local. Actual playback depends on the file, device, server and network.
+- Episode alerts are checked on the home screen. Playback comparisons and subtitle timing depend on the player, available subtitle sources and video type.
+
 # JMS 0.12.1-jms.81
 
 ## Added

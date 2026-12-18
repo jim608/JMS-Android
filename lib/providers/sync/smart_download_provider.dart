@@ -12,7 +12,46 @@ import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 
-typedef SmartDownloadSettings = ({bool enabled, bool cleanup});
+typedef SmartDownloadSettings = ({
+  bool enabled,
+  bool cleanup,
+  int ahead,
+  int capGiB,
+});
+
+const smartStorageCaps = [0, 2, 5, 10, 20, 50];
+
+int _ahead(Object? value) => value is int ? value.clamp(1, 3) : 1;
+int _cap(Object? value) =>
+    value is int && smartStorageCaps.contains(value) ? value : 0;
+
+/// Count this account's entire offline directory, including manual files. A
+/// missing size (for example a transcode) cannot safely fit a finite budget.
+Future<bool> canStoreSmartVideo(
+  Directory root,
+  int? bytes,
+  int limit,
+  Iterable<int?> reserved,
+) async {
+  if (limit == 0) return true;
+  if (bytes == null || bytes <= 0) return false;
+  var remaining = limit - bytes;
+  for (final size in reserved) {
+    if (size == null || size <= 0) return false;
+    remaining -= size;
+  }
+  if (remaining < 0) return false;
+  try {
+    await for (final file in root.list(recursive: true, followLinks: false)) {
+      if (file is! File) continue;
+      remaining -= await file.length();
+      if (remaining < 0) return false;
+    }
+    return true;
+  } on FileSystemException {
+    return false;
+  }
+}
 
 final smartDownloadProvider =
     StateNotifierProvider<SmartDownloads, SmartDownloadSettings>((ref) {
@@ -49,8 +88,9 @@ bool validOfflineId(String? id) =>
 BaseItemDto? nextRegularEpisode(
   List<BaseItemDto> episodes,
   String series,
-  String finished,
-) {
+  String finished, {
+  bool allowPlayed = false,
+}) {
   final ordered =
       episodes
           .where(
@@ -79,7 +119,7 @@ BaseItemDto? nextRegularEpisode(
   if (next == null ||
       !validOfflineId(next.seasonId) ||
       next.canDownload == false ||
-      next.userData?.played == true ||
+      (!allowPlayed && next.userData?.played == true) ||
       next.id == finished ||
       ordered
               .where(
@@ -94,6 +134,35 @@ BaseItemDto? nextRegularEpisode(
   return next;
 }
 
+/// Only the current rewatch cursor may opt into fetching played episodes.
+List<BaseItemDto> smartEpisodeWindow(
+  List<BaseItemDto> episodes,
+  String series,
+  String finished, {
+  required int count,
+  String? rewatchNext,
+  int? rewatchSeason,
+}) {
+  final result = <BaseItemDto>[];
+  var cursor = finished;
+  while (result.length < _ahead(count)) {
+    final next = nextRegularEpisode(
+      episodes,
+      series,
+      cursor,
+      allowPlayed: rewatchNext != null,
+    );
+    if (next == null ||
+        (rewatchSeason != null && next.parentIndexNumber != rewatchSeason) ||
+        (rewatchNext != null && result.isEmpty && next.id != rewatchNext)) {
+      break;
+    }
+    result.add(next);
+    cursor = next.id!;
+  }
+  return result;
+}
+
 /// The active account owns its deferred requests and only exact, confirmed
 /// smart-download attempts may grant permission to remove a local media file.
 class SmartDownloads extends StateNotifier<SmartDownloadSettings> {
@@ -104,6 +173,8 @@ class SmartDownloads extends StateNotifier<SmartDownloadSettings> {
     : super((
         enabled: _prefs?.get(_key) == true,
         cleanup: _prefs?.get('$_key.cleanup') == true,
+        ahead: _ahead(_prefs?.get('$_key.ahead')),
+        capGiB: _cap(_prefs?.get('$_key.cap')),
       ));
 
   final SharedPreferences? _prefs;
@@ -113,19 +184,43 @@ class SmartDownloads extends StateNotifier<SmartDownloadSettings> {
   bool get enabled => mounted && state.enabled;
   final Set<String> preparing = {};
 
-  Future<void> configure({bool? enabled, bool? cleanup}) async {
+  Future<void> _tail = Future.value();
+
+  /// Keep concurrent series from both spending the same remaining space.
+  Future<T> serialize<T>(Future<T> Function() operation) {
+    final job = _tail.then((_) => operation());
+    _tail = job.then<void>((_) {}, onError: (Object _) {});
+    return job;
+  }
+
+  Future<void> configure({
+    bool? enabled,
+    bool? cleanup,
+    int? ahead,
+    int? capGiB,
+  }) async {
     final prefs = _prefs;
     if (!mounted || prefs == null) return;
     _revision++;
     final active = enabled ?? state.enabled;
     final remove = active && (cleanup ?? state.cleanup);
-    state = (enabled: active, cleanup: remove);
+    state = (
+      enabled: active,
+      cleanup: remove,
+      ahead: _ahead(ahead ?? state.ahead),
+      capGiB: _cap(capGiB ?? state.capGiB),
+    );
     final writes = [
       prefs.setBool(_key, active),
       prefs.setBool('$_key.cleanup', remove),
+      prefs.setInt('$_key.ahead', state.ahead),
+      prefs.setInt('$_key.cap', state.capGiB),
       if (!active)
         for (final key in prefs.getKeys().where(
-          (key) => key.startsWith('$_key.'),
+          (key) =>
+              key.startsWith('$_key.') &&
+              key != '$_key.ahead' &&
+              key != '$_key.cap',
         ))
           prefs.remove(key),
     ];
@@ -252,6 +347,21 @@ class SmartDownloads extends StateNotifier<SmartDownloadSettings> {
         !mayRemove()) {
       return false;
     }
+    return retireWatched(root, after, previous, id, video);
+  }
+
+  /// Also covers the case where the next episode was prefetched earlier.
+  Future<bool> retireWatched(
+    Directory root,
+    String after,
+    File previous,
+    String id,
+    File video,
+  ) async {
+    if (!enabled || !state.cleanup || after == id) return false;
+    final prefs = _prefs!;
+    final next = prefs.get(_fileKey(id));
+    if (next is! String) return false;
     final proof = prefs.get(_fileKey(after));
     if (proof is! String ||
         proof != _fingerprint(root, previous, after) ||

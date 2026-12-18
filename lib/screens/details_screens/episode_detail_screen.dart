@@ -31,6 +31,7 @@ import 'package:jms/util/widget_extensions.dart';
 import 'package:jms/widgets/shared/item_actions.dart';
 import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 import 'package:jms/widgets/shared/remote_control_entry.dart';
+import 'package:jms/widgets/shared/playback_plan_button.dart';
 import 'package:jms/widgets/shared/selectable_icon_button.dart';
 import 'package:jms/widgets/shared/syncplay_item_button.dart';
 
@@ -117,6 +118,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                   children: [
                     SyncPlayItemButton(item: episodeDetails),
                     RemotePlayButton(item: episodeDetails),
+                    PlaybackPlanButton(item: episodeDetails),
                     Tooltip(
                       message: episodeDetails.userData.isFavourite ? strings.removeAsFavorite : strings.addAsFavorite,
                       child: SelectableIconButton(

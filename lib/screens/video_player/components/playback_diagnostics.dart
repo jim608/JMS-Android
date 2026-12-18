@@ -11,6 +11,7 @@ import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/playback_performance_provider.dart';
 import 'package:jms/providers/settings/performance_priority_provider.dart';
 import 'package:jms/services/playback_performance.dart';
+import 'package:jms/screens/video_player/components/playback_comparison_panel.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/util/build_info.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -200,6 +201,7 @@ class _PlaybackDiagnosticsState extends ConsumerState<PlaybackDiagnostics>
                           children: [
                             const Text(JmsBuildInfo.id),
                             _PerformanceSummary(ambientEnabled: enabled, ambientRunning: ambient.running),
+                            const PlaybackComparisonPanel(),
                             if (enabled) ...[
                               const AmbientControls(),
                               Text(context.localized.jmsAmbientPreview),

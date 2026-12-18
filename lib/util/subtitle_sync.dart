@@ -15,8 +15,85 @@ final _timestamp = RegExp(
 );
 final _markup = RegExp(r'<[^>\n]{1,100}>|\{\\[^}\n]{1,100}\}');
 
-/// The Jellyfin subtitle endpoint converts text tracks to UTF-8 SubRip.
+final _assTime = RegExp(r'^(\d{1,3}):([0-5]\d):([0-5]\d)\.(\d{1,3})$');
+final _assTags = RegExp(r'\{[^{}\r\n]*\}');
+final _drawing = RegExp(r'\\p[1-9]\d*', caseSensitive: false);
+
+Duration? _assStamp(String text) {
+  final m = _assTime.firstMatch(text.trim());
+  if (m == null) return null;
+  return Duration(
+    hours: int.parse(m[1]!),
+    minutes: int.parse(m[2]!),
+    seconds: int.parse(m[3]!),
+    milliseconds: int.parse(m[4]!.padRight(3, '0')),
+  );
+}
+
+/// Read dialogue only. Tags, vector drawing commands and stacked karaoke
+/// duplicates are not selectable. The actual subtitle file is never rewritten.
+List<SubtitleLine> _assLines(String input) {
+  var events = false;
+  var startCol = 1, endCol = 2, textCol = 9;
+  final rows = <SubtitleLine>{};
+  for (final raw in const LineSplitter().convert(input)) {
+    final line = raw.trim();
+    if (line.startsWith('[')) {
+      events = line.toLowerCase() == '[events]';
+      continue;
+    }
+    if (!events || line.isEmpty || line.length > 16384) continue;
+    final colon = line.indexOf(':');
+    if (colon < 0) continue;
+    final key = line.substring(0, colon).trim().toLowerCase();
+    if (key == 'format') {
+      final fields = line
+          .substring(colon + 1)
+          .toLowerCase()
+          .split(',')
+          .map((x) => x.trim())
+          .toList();
+      startCol = fields.indexOf('start');
+      endCol = fields.indexOf('end');
+      textCol = fields.last == 'text' ? fields.length - 1 : -1;
+      continue;
+    }
+    if (key != 'dialogue' ||
+        startCol < 0 ||
+        endCol < 0 ||
+        textCol <= startCol ||
+        textCol <= endCol) {
+      continue;
+    }
+    final cells = line.substring(colon + 1).split(',');
+    if (cells.length <= textCol) continue;
+    final start = _assStamp(cells[startCol]), end = _assStamp(cells[endCol]);
+    if (start == null || end == null || end <= start) continue;
+    final body = cells.skip(textCol).join(',');
+    if (_drawing.hasMatch(body)) continue;
+    final text = body
+        .replaceAll(_assTags, '')
+        .replaceAll(RegExp(r'\\[nNh]'), ' ')
+        .trim();
+    if (text.isEmpty) continue;
+    rows.add((start: start, text: text));
+    if (rows.length > _maxCues) {
+      throw const FormatException('Subtitle cue limit exceeded');
+    }
+  }
+  if (rows.isEmpty) throw const FormatException('No ASS dialogue');
+  return rows.toList()..sort((a, b) => a.start.compareTo(b.start));
+}
+
+/// Both native dialogue and Jellyfin's converted SubRip are supported.
 List<SubtitleLine> parseSubtitleLines(String input) {
+  if (RegExp(
+    r'^\s*\[events\]\s*$',
+    multiLine: true,
+    caseSensitive: false,
+  ).hasMatch(input)) {
+    return _assLines(input);
+  }
   final result = <SubtitleLine>[];
   final lines = const LineSplitter().convert(input);
   for (var i = 0; i < lines.length; i++) {
@@ -81,6 +158,7 @@ Future<List<SubtitleLine>> loadSubtitleLines(
   required String itemId,
   required String sourceId,
   required int index,
+  String? externalCodec,
 }) async {
   if (!const {'https', 'http'}.contains(server.scheme) ||
       server.host.isEmpty ||
@@ -92,34 +170,48 @@ Future<List<SubtitleLine>> loadSubtitleLines(
       ].any((id) => !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id))) {
     throw const FormatException('Missing subtitle source');
   }
-  final url = Uri(
-    scheme: server.scheme,
-    host: server.host,
-    port: server.hasPort ? server.port : null,
-    pathSegments: [
-      ...server.pathSegments.where((part) => part.isNotEmpty),
-      'Videos',
-      itemId,
-      sourceId,
-      'Subtitles',
-      '$index',
-      '0',
-      'Stream.srt',
-    ],
-  );
-  final request = http.Request('GET', url)
-    ..followRedirects = false
-    ..headers.addAll(headers);
-  final response = await client.send(request);
-  if (response.statusCode != 200 || (response.contentLength ?? 0) > _maxBytes) {
-    throw const FormatException('Subtitle unavailable');
-  }
-  final bytes = BytesBuilder(copy: false);
-  await for (final part in response.stream) {
-    if (part.length > _maxBytes - bytes.length) {
-      throw const FormatException('Subtitle too large');
+  final codec = externalCodec?.toLowerCase();
+  Future<List<SubtitleLine>> fetch(String ext) async {
+    final url = Uri(
+      scheme: server.scheme,
+      host: server.host,
+      port: server.hasPort ? server.port : null,
+      pathSegments: [
+        ...server.pathSegments.where((part) => part.isNotEmpty),
+        'Videos',
+        itemId,
+        sourceId,
+        'Subtitles',
+        '$index',
+        '0',
+        'Stream.$ext',
+      ],
+    );
+    final request = http.Request('GET', url)
+      ..followRedirects = false
+      ..headers.addAll(headers);
+    final response = await client.send(request);
+    if (response.statusCode != 200 ||
+        (response.contentLength ?? 0) > _maxBytes) {
+      await response.stream.listen(null).cancel();
+      throw const FormatException('Subtitle unavailable');
     }
-    bytes.add(part);
+    final bytes = BytesBuilder(copy: false);
+    await for (final part in response.stream) {
+      if (part.length > _maxBytes - bytes.length) {
+        throw const FormatException('Subtitle too large');
+      }
+      bytes.add(part);
+    }
+    return parseSubtitleLines(utf8.decode(bytes.takeBytes()));
   }
-  return parseSubtitleLines(utf8.decode(bytes.takeBytes()));
+
+  if (codec == 'ass' || codec == 'ssa') {
+    try {
+      return await fetch(codec!);
+    } on FormatException {
+      // Some servers expose only the converted text track.
+    }
+  }
+  return fetch('srt');
 }

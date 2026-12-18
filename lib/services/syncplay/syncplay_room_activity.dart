@@ -32,6 +32,34 @@ class RoomRules {
       RoomRules(value ^ (1 << permission.index));
 }
 
+/// A voluntary, bounded report relative to the room timeline. No playback
+/// positions, absolute clocks or media identifiers are included in this sample.
+class RoomVitals {
+  const RoomVitals(this.rtt, this.drift, this.buffering, this.received);
+  final int? rtt, drift;
+  final bool buffering;
+  final DateTime received;
+  static String encode(SyncPlayDiagnostics d, bool buffering) {
+    final rtt = d.networkRoundTrip?.inMilliseconds;
+    final drift = buffering || d.driftBeforeCorrection
+        ? null
+        : d.playbackDrift?.inMilliseconds;
+    return '${rtt == null || rtt < 0 || rtt > 60000 ? '' : rtt},${drift == null || drift.abs() > 60000 ? '' : drift},${buffering ? 1 : 0}';
+  }
+
+  static RoomVitals? parse(String raw, DateTime now) {
+    final m = RegExp(r'^(\d{0,5}),(-?\d{1,5}|),([01])$').firstMatch(raw);
+    if (m == null) return null;
+    final r = int.tryParse(m[1]!);
+    final d = int.tryParse(m[2]!);
+    final stalled = m[3] == '1';
+    if ((r ?? 0) > 60000 || (d ?? 0).abs() > 60000 || (stalled && d != null)) {
+      return null;
+    }
+    return RoomVitals(r, d, stalled, now);
+  }
+}
+
 class RoomMember {
   const RoomMember(
     this.userId,
@@ -59,6 +87,8 @@ class RoomActivityState {
     this.members = const {},
     this.policies = const {},
     this.following,
+    this.shareVitals = false,
+    this.vitals = const {},
     this.delivery = RoomDelivery.idle,
   });
   final String self;
@@ -67,6 +97,8 @@ class RoomActivityState {
   final Map<String, RoomMember> members;
   final Map<String, RoomRules> policies;
   final String? following;
+  final bool shareVitals;
+  final Map<String, RoomVitals> vitals;
   final RoomDelivery delivery;
   RoomRules get limits => members[following]?.policy ?? const RoomRules();
 }
@@ -94,6 +126,7 @@ class SyncPlayRoomActivity {
     required this.isCurrent,
     required this.isHost,
     required this.changed,
+    this.readVitals,
     this.openPlaybackSocket,
     DateTime Function()? now,
   }) : now = now ?? DateTime.now;
@@ -107,6 +140,17 @@ class SyncPlayRoomActivity {
   final bool Function() isHost;
   final void Function() changed;
   final DateTime Function() now;
+  final String Function()? readVitals;
+  bool _shareVitals = false;
+  final _vitals = <String, RoomVitals>{};
+  final _seenVitals = <String, int>{};
+  Future<void> shareVitals(bool value) async {
+    if (!_valid(_epoch) || _sending || readVitals == null) return;
+    _shareVitals = value;
+    changed();
+    await _publish(sendVitals: true);
+  }
+
   final JellyfinSessionSocket Function()? openPlaybackSocket;
   JellyfinSessionSocket? _socket;
   // Released whenever the group, item or account changes.
@@ -135,6 +179,8 @@ class SyncPlayRoomActivity {
       : RoomActivityState(
           self: name,
           ready: _ready,
+          shareVitals: _shareVitals,
+          vitals: Map.unmodifiable(_vitals),
           reaction: _reaction,
           members: Map.unmodifiable(_members),
           policies: Map.unmodifiable(_policies),
@@ -173,6 +219,7 @@ class SyncPlayRoomActivity {
     }
     _names = names;
     _members.removeWhere((user, _) => !names.contains(user));
+    _vitals.removeWhere((user, _) => !names.contains(user));
     _policies.removeWhere((user, _) => !names.contains(user));
     if (!names.contains(_following)) _following = null;
     if (names.length > 1 && _socket == null && openPlaybackSocket != null) {
@@ -233,6 +280,9 @@ class SyncPlayRoomActivity {
     _members.clear();
     _policies.clear();
     _seen.clear();
+    _shareVitals = false;
+    _vitals.clear();
+    _seenVitals.clear();
     _lastReaction = null;
     _reaction = null;
     _following = null;
@@ -249,16 +299,23 @@ class SyncPlayRoomActivity {
 
   void _tick() {
     if (!_valid(_epoch)) return;
-    final length = _members.length;
+    final length = _members.length + _vitals.length;
+    _vitals.removeWhere(
+      (_, sample) =>
+          now().difference(sample.received) >= const Duration(seconds: 30),
+    );
     _members.removeWhere(
       (_, m) => now().difference(m.receivedAt) > const Duration(seconds: 40),
     );
     if (!_members.containsKey(_following)) _following = null;
-    if (length != _members.length) changed();
+    if (length != _members.length + _vitals.length) changed();
     if (!_sending &&
         _names.length > 1 &&
-        (_ready != null || _policies.isNotEmpty || _following != null)) {
-      unawaited(_publish());
+        (_ready != null ||
+            _policies.isNotEmpty ||
+            _following != null ||
+            _shareVitals)) {
+      unawaited(_publish(sendVitals: _shareVitals));
     }
   }
 
@@ -363,7 +420,10 @@ class SyncPlayRoomActivity {
     return byName;
   }
 
-  Future<void> _publish({RoomReaction? reaction}) async {
+  Future<void> _publish({
+    RoomReaction? reaction,
+    bool sendVitals = false,
+  }) async {
     final epoch = _epoch;
     if (!_valid(epoch) || _sending) return;
     if (_names.length < 2) {
@@ -388,6 +448,7 @@ class SyncPlayRoomActivity {
       }
       final timestamp = now().toUtc().microsecondsSinceEpoch;
       _lastSent = timestamp > _lastSent ? timestamp : _lastSent + 1;
+      final sample = sendVitals && _shareVitals ? readVitals?.call() : '';
       final results = await Future.wait(
         peers.map((entry) async {
           if (!_valid(epoch) || !_names.contains(entry.key)) return false;
@@ -413,6 +474,25 @@ class SyncPlayRoomActivity {
           );
           try {
             await api.sendRoomMessage(entry.value.id!, command);
+            // Send separately so older clients still understand the V1 packet.
+            if (sendVitals && _valid(epoch) && _names.contains(entry.key)) {
+              await api.sendRoomMessage(
+                entry.value.id!,
+                jellyfin.GeneralCommand(
+                  name: jellyfin.GeneralCommandType.playstate,
+                  controllingUserId: userId,
+                  arguments: {
+                    'Command': 'JmsVitalsV1',
+                    'Group': scope.groupId,
+                    'Entry': scope.occurrence,
+                    'From': local.id!,
+                    'To': entry.value.id!,
+                    'Sent': _lastSent.toString(),
+                    'Sample': sample ?? '',
+                  },
+                ),
+              );
+            }
             return true;
           } catch (_) {
             return false;
@@ -441,18 +521,24 @@ class SyncPlayRoomActivity {
     if (!_valid(epoch) || data is! Map || data['Name'] != 'PlayState') return;
     final args = data['Arguments'];
     final sender = data['ControllingUserId'];
+    final health = args is Map && args['Command'] == 'JmsVitalsV1';
     if (sender is! String ||
         sender == userId ||
         args is! Map ||
-        args.length != 10 ||
+        args.length != (health ? 7 : 10) ||
         args.values.any((v) => v is! String || v.length > 128) ||
-        args['Command'] != 'JmsRoomV1' ||
+        (!health && args['Command'] != 'JmsRoomV1') ||
         args['Group'] != _scope!.groupId ||
         args['Entry'] != _scope!.occurrence ||
-        !const {'', 'true', 'false'}.contains(args['Ready']) ||
+        (!health && !const {'', 'true', 'false'}.contains(args['Ready'])) ||
         args['From'] == args['To']) {
       return;
     }
+    final sample = health
+        ? RoomVitals.parse(args['Sample'] ?? '', now())
+        : null;
+    if (health && args['Sample'] != '' && sample == null) return;
+    final seen = health ? _seenVitals : _seen;
     final sent = int.tryParse(args['Sent'] ?? '');
     final reaction = RoomReaction.values
         .where((e) => e.name == args['Reaction'])
@@ -461,16 +547,17 @@ class SyncPlayRoomActivity {
         mask is String && (mask.isEmpty || RegExp(r'^[0-7]$').hasMatch(mask));
     if (sent == null ||
         sent.toString() != args['Sent'] ||
-        (reaction == null && args['Reaction'] != '') ||
-        !validMask(args['Policy']) ||
-        !validMask(args['Following']) ||
-        (args['Policy'] != '' && args['Following'] != '')) {
+        (!health &&
+            ((reaction == null && args['Reaction'] != '') ||
+                !validMask(args['Policy']) ||
+                !validMask(args['Following']) ||
+                (args['Policy'] != '' && args['Following'] != '')))) {
       return;
     }
     bool timely() =>
         sent <= now().microsecondsSinceEpoch + 5000000 &&
         sent >= now().microsecondsSinceEpoch - 10000000 &&
-        sent > (_seen[sender] ?? 0);
+        sent > (seen[sender] ?? 0);
     if (!timely()) return;
     try {
       final sessions = await _sessions(epoch);
@@ -483,6 +570,16 @@ class SyncPlayRoomActivity {
       if (candidates.length != 1) return;
       final from = candidates.single.userName!;
       if (!_names.contains(from) || from == name) return;
+      if (health) {
+        seen[sender] = sent;
+        if (sample == null) {
+          _vitals.remove(from);
+        } else {
+          _vitals[from] = sample;
+        }
+        changed();
+        return;
+      }
       final value = int.tryParse(args['Policy']);
       if (value != null && isHost()) return;
       _seen[sender] = sent;

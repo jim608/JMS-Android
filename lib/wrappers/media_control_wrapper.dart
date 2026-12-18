@@ -212,6 +212,11 @@ class MediaControlsWrapper extends BaseAudioHandler
       _player?.subtitles(showOverlay, controlsKey: controlsKey);
   Widget? videoWidget(Key key, BoxFit fit) => _player?.videoWidget(key, fit);
   Object get ambientFrameSource => _player?.ambientFrameSource ?? this;
+  LibMPV? get comparisonPlayer {
+    final player = _player;
+    return player is LibMPV ? player : null;
+  }
+
   Future<FrameCounters?> readLocalFrameCounters() async {
     final player = _player;
     return player is LibMPV ? player.readFrameCounters() : null;
@@ -672,6 +677,10 @@ class MediaControlsWrapper extends BaseAudioHandler
       return;
     }
     if (!ref.read(smartDownloadProvider).enabled) return;
+    // The rewatch cursor is removed at its final episode. Do not interpret
+    // that as a regular completion and queue the following season.
+    final rewatch = model.playbackQueue.rewatchSeriesId;
+    if (rewatch != null && !ref.read(rewatchProvider).containsKey(rewatch)) return;
     _smartEpisode = model.item.id;
     unawaited(ref.read(syncProvider.notifier).episodeWatched(model.item as EpisodeModel));
   }

@@ -135,6 +135,24 @@ class FollowEpisode {
   String get code => 'S$season · E$number';
 }
 
+typedef EpisodeGap = ({int season, int first, int last});
+
+extension EpisodeGapLabel on EpisodeGap {
+  String get code => 'S$season · E$first${last > first ? '–$last' : ''}';
+}
+
+String airCountdown(DateTime date, DateTime now, {required bool chinese}) {
+  final duration = date.difference(now);
+  if (duration <= Duration.zero) return chinese ? '尚未上架' : 'Unavailable';
+  final d = duration.inDays;
+  final h = duration.inHours % 24;
+  final m = duration.inMinutes % 60;
+  if (d > 0) return chinese ? '$d 天 $h 小時後' : 'In ${d}d ${h}h';
+  if (h > 0) return chinese ? '$h 小時 $m 分後' : 'In ${h}h ${m}m';
+  if (m == 0) return chinese ? '不到 1 分鐘' : 'In < 1 min';
+  return chinese ? '$m 分鐘後' : 'In $m min';
+}
+
 class FollowCalendar {
   final List<FollowEpisode> entries;
   const FollowCalendar(this.entries);
@@ -147,8 +165,10 @@ class FollowCalendar {
 
   /// Show explicit past missing episodes and interior numbering gaps. Never
   /// guess a missing first episode for absolute-numbered anime or a finale.
-  List<String> missing(DateTime now) {
-    final gaps = <String>[];
+  List<String> missing(DateTime now) => [for (final gap in gaps(now)) gap.code];
+
+  List<EpisodeGap> gaps(DateTime now) {
+    final gaps = <EpisodeGap>[];
     final bySeason = <int, List<FollowEpisode>>{};
     for (final e in entries) {
       if (e.season <= 0 || e.number <= 0 || (e.date?.isAfter(now) ?? false)) continue;
@@ -160,9 +180,11 @@ class FollowCalendar {
       for (final e in episodes) {
         if (last != null && e.number > last + 1) {
           final from = last + 1, to = e.number - 1;
-          gaps.add('S${e.season} · E$from${from == to ? '' : '–$to'}');
+          gaps.add((season: e.season, first: from, last: to));
         }
-        if (!e.available && e.date != null && (last == null || e.number > last)) gaps.add(e.code);
+        if (!e.available && e.date != null && (last == null || e.number > last)) {
+          gaps.add((season: e.season, first: e.number, last: math.max(e.number, e.end)));
+        }
         last = math.max(last ?? 0, math.max(e.number, e.end));
       }
     }
@@ -174,6 +196,8 @@ class FollowStore {
   FollowStore(this.store, this.key);
   final SharedPreferences store;
   final String key;
+  bool get alerts => store.getBool('$key.alerts') ?? false;
+  Future<bool> setAlerts(bool enabled) => store.setBool('$key.alerts', enabled);
   Set<String> get ids => (store.getStringList(key) ?? []).toSet();
   Future<void> toggle(String id) async {
     if (id.isEmpty) return;

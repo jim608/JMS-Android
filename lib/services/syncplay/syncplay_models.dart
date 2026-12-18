@@ -300,7 +300,8 @@ abstract interface class SyncPlayPlayerPort {
 }
 
 /// Local estimates only. Positive drift means this player is behind its target,
-/// not a measured difference from a friend's device. The snapshot stays local.
+/// relative to the room timeline. Members can opt into sharing bounded RTT,
+/// buffering and post-correction drift for the current queue entry.
 /// Extended reporting can send the bounded offset of a completed correction.
 class SyncPlayDiagnostics {
   const SyncPlayDiagnostics({

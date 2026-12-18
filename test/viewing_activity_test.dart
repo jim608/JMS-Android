@@ -29,6 +29,25 @@ void main() {
     await following.toggle('s');
     expect(await following.update('s', [ep(3)]), 0);
   });
+  test('countdown and gaps respect future releases and range boundaries', () {
+    final now = DateTime(2026, 12, 6);
+    final gaps = FollowCalendar([ep(1), ep(5), ep(6, available: false, end: 7), ep(9, available: false)]).gaps(now);
+    expect(gaps, [(season: 1, first: 2, last: 4), (season: 1, first: 6, last: 7)]);
+    expect(gaps.first.code, 'S1 · E2–4');
+    expect(airCountdown(now.add(const Duration(hours: 25)), now, chinese: true), '1 天 1 小時後');
+    expect(airCountdown(now.add(const Duration(minutes: 72)), now, chinese: false), 'In 1h 12m');
+    expect(airCountdown(now, now, chinese: false), 'Unavailable');
+    expect(airCountdown(now.add(const Duration(seconds: 5)), now, chinese: false), 'In < 1 min');
+  });
+  test('system alerts are opt-in per account', () async {
+    final store = FollowStore(prefs, 'one');
+    expect(store.alerts, isFalse);
+    await store.setAlerts(true);
+    expect(FollowStore(prefs, 'one').alerts, isTrue);
+    expect(FollowStore(prefs, 'two').alerts, isFalse);
+    await store.setAlerts(false);
+    expect(store.alerts, isFalse);
+  });
   test('elapsed time ignores seeks, stalls, resets, pauses and duplicate genre labels', () async {
     final activity = ViewingActivity(prefs, 'scope');
     void feed(int tick, int pos) => activity.observe(

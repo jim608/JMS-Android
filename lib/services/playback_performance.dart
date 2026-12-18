@@ -6,9 +6,15 @@ enum AmbientWork {
   reduced,
   suspended;
 
-  Duration interval(Duration configured) {
+  Duration interval(Duration configured, {bool automatic = false}) {
+    if (automatic) {
+      // Target up to 15 samples/s, blended at the display frame rate.
+      return Duration(milliseconds: this == reduced ? 100 : 67);
+    }
     if (this != reduced) return configured;
-    return Duration(milliseconds: (configured.inMilliseconds * 2).clamp(750, 60000));
+    // Reduce pixels (96² vs 192²) before slowing capture. Preserve a
+    // smooth transition on synchronised players and respect slower presets.
+    return Duration(milliseconds: configured.inMilliseconds.clamp(100, 60000));
   }
 
   double get captureDimension => this == reduced ? 96 : 192;

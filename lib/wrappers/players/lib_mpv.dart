@@ -24,6 +24,7 @@ import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/settings/subtitle_settings_provider.dart';
 import 'package:jms/services/playback_diagnostics.dart';
 import 'package:jms/services/playback_health.dart';
+import 'package:jms/services/playback_comparison.dart';
 import 'package:jms/util/diagnostic_event.dart';
 import 'package:jms/screens/video_player/video_player.dart' as video_screen;
 import 'package:jms/util/subtitle_position_calculator.dart';
@@ -711,6 +712,10 @@ class LibMPV extends BasePlayer {
       }),
       player.stream.position.listen((value) {
         if (player != _player) return;
+        if (_subtitleOffsetSupported) _subtitleOffsets.followPosition(value);
+        // Test seeks are local. Keep progress reports and skip logic at the
+        // viewer's original position while comparing this media generation.
+        if (_comparingMedia == _mediaLoadGeneration) return;
         _remoteProgress.observe(value,
             playing: player.state.playing && !player.state.completed,
             buffering: player.state.buffering || _hdrPreparing);
@@ -1859,6 +1864,73 @@ class LibMPV extends BasePlayer {
     }
   }
 
+  final _hideReplayOverlay = ValueNotifier(false);
+  int? _comparingMedia;
+
+  Future<List<ReplayMeasurement>> compareSegment({
+    required bool ambient,
+    required bool subtitles,
+    required bool Function() allowed,
+    required bool Function() cancelled,
+    required void Function(ReplayPass) onPass,
+  }) async {
+    final player = _player;
+    if (kIsWeb || _comparingMedia != null || player == null || player.platform is! mpv.NativePlayer) return [];
+    final native = player.platform as mpv.NativePlayer;
+    final media = _mediaLoadGeneration;
+    final track = _subtitleGeneration;
+    var epoch = _syncPlaySeekEpoch;
+    bool sameTrack() => player == _player && media == _mediaLoadGeneration && track == _subtitleGeneration;
+    bool current() => sameTrack() && epoch == _syncPlaySeekEpoch && allowed();
+    var restoreNative = false;
+    _comparingMedia = media;
+    try {
+      return await comparePlayback(
+        ambient: ambient,
+        subtitles: subtitles,
+        status: () => (position: player.state.position, playing: player.state.playing, buffering: player.state.buffering),
+        counters: () => readFrameCounters().timeout(const Duration(seconds: 3)),
+        current: current,
+        cancelled: cancelled,
+        seek: (position) async {
+          // A second seek increments this epoch too and invalidates the run.
+          epoch += 2;
+          await seek(position);
+        },
+        prepare: (pass) async {
+          onPass(pass);
+          if (pass != ReplayPass.withoutSubtitles) return;
+          if (_subtitleRoute.value.plainOverlay) {
+            _hideReplayOverlay.value = true;
+          } else {
+            final old = await _readProperty(player, 'sub-visibility');
+            if (old != 'yes' || !current()) throw StateError('Subtitle visibility unavailable');
+            restoreNative = true;
+            await native.setProperty('sub-visibility', 'no');
+            if (await _readProperty(player, 'sub-visibility') != 'no') {
+              throw StateError('Subtitle visibility unavailable');
+            }
+          }
+        },
+      );
+    } finally {
+      _hideReplayOverlay.value = false;
+      try {
+        if (restoreNative && sameTrack()) {
+          try {
+            await native.setProperty('sub-visibility', 'yes');
+          } finally {
+            if (sameTrack() && await _readProperty(player, 'sub-visibility') != 'yes') {
+              await _restoreSubtitleRoute(player, track);
+            }
+          }
+        }
+      } finally {
+        _comparingMedia = null;
+      }
+    }
+  }
+
   DiagnosticSubtitle get diagnosticSubtitle {
     final route = _subtitleRoute.value;
     if (route.sid == 'no') return DiagnosticSubtitle.off;
@@ -2085,16 +2157,20 @@ class LibMPV extends BasePlayer {
     GlobalKey? controlsKey,
   }) =>
       _controller != null
-          ? ValueListenableBuilder<MpvSubtitleRoute>(
-              valueListenable: _subtitleRoute,
-              builder: (context, route, child) => route.plainOverlay
-                  ? _VideoSubtitles(
-                      texts: _subtitleTexts,
-                      dualText: route.dualText,
-                      showOverlay: showOverlay,
-                      controlsKey: controlsKey,
-                    )
-                  : const SizedBox.shrink(),
+          ? ValueListenableBuilder<bool>(
+              valueListenable: _hideReplayOverlay,
+              builder: (context, hidden, child) => hidden ? const SizedBox.shrink() : child!,
+              child: ValueListenableBuilder<MpvSubtitleRoute>(
+                valueListenable: _subtitleRoute,
+                builder: (context, route, child) => route.plainOverlay
+                    ? _VideoSubtitles(
+                        texts: _subtitleTexts,
+                        dualText: route.dualText,
+                        showOverlay: showOverlay,
+                        controlsKey: controlsKey,
+                      )
+                    : const SizedBox.shrink(),
+              ),
             )
           : null;
 

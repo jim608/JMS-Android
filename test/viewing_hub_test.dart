@@ -7,6 +7,71 @@ import 'package:jms/services/viewing_activity.dart';
 import 'package:jms/widgets/shared/viewing_hub.dart';
 
 void main() {
+  testWidgets('pinning is scoped, bounded, reversible and restored in order', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [homePinsProvider.overrideWith((ref) => HomePins(prefs, 'one'))],
+      child: const MaterialApp(home: Scaffold(body: PinSeriesButton(id: 'demo'))),
+    ));
+    await tester.tap(find.byTooltip('Pin to Home'));
+    await tester.pumpAndSettle();
+    expect(prefs.getStringList('one'), ['demo']);
+    await tester.tap(find.byTooltip('Unpin from Home'));
+    await tester.pumpAndSettle();
+    expect(prefs.getStringList('one'), isEmpty);
+    final pins = HomePins(prefs, 'two');
+    addTearDown(pins.dispose);
+    for (var i = 0; i < HomePins.limit; i++) {
+      expect(await pins.toggle('show$i'), isTrue);
+    }
+    expect(await pins.toggle('extra'), isFalse);
+    expect(prefs.getStringList('two')!.first, 'show11');
+    final restored = HomePins(prefs, 'two');
+    addTearDown(restored.dispose);
+    expect(await restored.toggle('show5'), isTrue);
+    expect(prefs.getStringList('two')!.length, HomePins.limit - 1);
+    expect(prefs.getStringList('one'), isEmpty);
+    expect(await HomePins(null, '').toggle('private'), isFalse);
+  });
+  testWidgets('a possible gap opens a picker without sending anything', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final activity = ViewingActivity(prefs, 'scope');
+    final store = FollowStore(prefs, 'follow');
+    await store.toggle('show');
+    await store.setAlerts(true);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        viewingActivityProvider.overrideWithValue(activity),
+        seriesTrackerProvider.overrideWith((ref) => _Demo(ref, store)
+          ..calendars['show'] = const FollowCalendar([
+            FollowEpisode('show', 'e1', 1, 1, 1, null, true, 'Start'),
+            FollowEpisode('show', 'e3', 1, 3, 3, null, true, 'Finale'),
+          ])),
+      ],
+      child: const MaterialApp(home: Scaffold(body: ViewingHub())),
+    ));
+    await tester.pumpAndSettle();
+    final alerts = find.byType(Switch);
+    await tester.ensureVisible(alerts);
+    await tester.tap(alerts.hitTestable());
+    await tester.pumpAndSettle();
+    expect(store.alerts, isFalse);
+    final report = find.text('Preview a gap report in Seerr');
+    await tester.ensureVisible(report);
+    await tester.tap(report);
+    await tester.pumpAndSettle();
+    expect(find.text('S1 · E2'), findsOneWidget);
+    expect(find.text('Send'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('S1 · E2'), findsNothing);
+  });
   for (final size in [const Size(320, 568), const Size(844, 390), const Size(1280, 720)]) {
     testWidgets('following and statistics remain reachable at $size', (tester) async {
       tester.view.physicalSize = size;

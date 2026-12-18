@@ -121,6 +121,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
   _CreatorPlaybackIntent? _creatorPlaybackIntent;
   SyncPlayRoomActivity? _activity;
 
+  Future<void> shareVitals(bool value) async => _activity?.shareVitals(value);
   Future<void> markReady(bool value) async => _activity?.setReady(value);
   Future<void> react(RoomReaction reaction) async => _activity?.react(reaction);
   Future<void> followRules(String? member) async => _activity?.follow(member);
@@ -499,6 +500,7 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
         isCurrent: () => current() && !_localLeaveIntent && controller.state.isJoined &&
             controller.state.connected && !controller.leaveRequested,
         isHost: () => isRoomHost,
+        readVitals: () => RoomVitals.encode(controller.state.diagnostics, player.isBuffering),
         openPlaybackSocket: !isolateControlSession ? null : () => transport.playbackSocket(
           jellyfinSessionSocketFactoryForAccount(ref, account, isCurrent: current, headers: playbackHeaders),
           account.credentials.deviceId,
