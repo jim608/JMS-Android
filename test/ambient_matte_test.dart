@@ -105,6 +105,42 @@ void main() {
     );
   });
 
+  testWidgets('full Android texture skips blur but still discovers new encoded bars', (tester) async {
+    final diagnostics = AmbientBlurDiagnostics();
+    Widget scene(EdgeInsets bars) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: AmbientBlur(
+        diagnostics: diagnostics,
+        synchronizeToPlayback: true,
+        duration: const Duration(milliseconds: 67),
+        child: _Movie(bars: bars, caption: false),
+      ),
+    );
+    await tester.pumpWidget(scene(EdgeInsets.zero));
+    await tester.pump(const Duration(milliseconds: 70));
+    for (var i = 0; i < 20 && diagnostics.inFlight; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+    }
+    expect(diagnostics.inFlight, isFalse);
+    expect(diagnostics.backgroundFraction, 0);
+    expect(diagnostics.allocated, 1);
+    expect(diagnostics.released, 1);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 70));
+    }
+    expect(diagnostics.captures, 0);
+    expect(diagnostics.allocated, 1);
+    await tester.pumpWidget(scene(const EdgeInsets.symmetric(vertical: 48)));
+    await tester.pump(const Duration(milliseconds: 180));
+    await waitForCapture(tester, diagnostics, 1);
+    expect(diagnostics.videoRect!.top, closeTo(48, 3));
+    expect(diagnostics.allocated, 3);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(diagnostics.allocated, diagnostics.released);
+  });
+
   testWidgets(
     'wide phone lights all four margins and leaves the picture and native caption intact',
     (tester) async {

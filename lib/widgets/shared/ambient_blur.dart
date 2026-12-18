@@ -13,6 +13,10 @@ import 'package:jms/widgets/shared/ambient_matte.dart';
 
 enum AmbientComposition { direct, previous, legacy }
 
+bool _hasAmbientSpace(Rect video, Size viewport, bool topBottom) =>
+    video.left > 0 || video.right < viewport.width ||
+    (topBottom && (video.top > 0 || video.bottom < viewport.height));
+
 class AmbientBlurDiagnostics {
   @visibleForTesting
   Future<void> Function()? beforeCapture;
@@ -198,6 +202,7 @@ class _AmbientBlurState extends State<AmbientBlur>
   bool _isCapturing = false;
   Duration? _lastSynchronizedCapture;
   bool _captureQueued = false;
+  bool _waitingForSpace = false;
 
   bool _active = true;
   int _generation = 0;
@@ -241,6 +246,10 @@ class _AmbientBlurState extends State<AmbientBlur>
   void _releaseFrames() {
     _matte = null;
     _lastMatteProbe = null;
+    _releaseImages();
+  }
+
+  void _releaseImages() {
     final images = {_oldImage, _currentImage}.nonNulls.toList();
     _oldImage = null;
     _currentImage = null;
@@ -256,6 +265,7 @@ class _AmbientBlurState extends State<AmbientBlur>
   void _updateActivity({bool release = false}) {
     _generation++;
     _captureQueued = false;
+    _waitingForSpace = false;
     _lastSynchronizedCapture = null;
     _lastMatteProbe = null;
     widget.diagnostics?.running = _running;
@@ -376,6 +386,47 @@ class _AmbientBlurState extends State<AmbientBlur>
       }
       final videoRect = visibleVideo ?? Offset.zero & boundary.size;
       final viewport = boundary.size;
+      final sameGeometry = visibleVideo == _videoRect && viewport == _viewport;
+      final fittedPicture = geometry?.picture;
+      var matte = fittedPicture != null
+          ? AmbientMatte.visible(videoRect, fittedPicture)
+          : sameGeometry ? _matte : null;
+      final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+      final lastProbe = _lastMatteProbe;
+      // Android may receive a 16:9 texture containing a wider movie. Even a
+      // full texture needs a periodic thumbnail check for new encoded bars.
+      final probe = !kIsWeb &&
+          fittedPicture == null &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          externalCapture == null &&
+          visibleVideo != null &&
+          widget.composition == AmbientComposition.direct &&
+          (lastProbe == null ||
+              now - lastProbe >= const Duration(milliseconds: 500));
+      final canSkip = widget.composition == AmbientComposition.direct &&
+          diagnostics?.enabled != true && visibleVideo != null;
+      bool skipHiddenFrame() {
+        final picture = matte?.content(videoRect) ?? videoRect;
+        if (diagnostics != null) {
+          diagnostics.videoRect = picture;
+          diagnostics.viewport = viewport;
+          diagnostics.backgroundFraction = visibleVideo == null
+              ? -1
+              : 1 - picture.width * picture.height / (viewport.width * viewport.height);
+        }
+        if (!canSkip || (widget.opacity != 0 && widget.spread != 0 &&
+            _hasAmbientSpace(picture, viewport, widget.topBottom))) {
+          return false;
+        }
+        // Retain the probed geometry for a quick edge toggle, never old light.
+        _waitingForSpace = true;
+        _videoRect = visibleVideo;
+        _viewport = viewport;
+        _matte = matte;
+        if (_currentImage != null || _oldImage != null) setState(_releaseImages);
+        return true;
+      }
+
       if (diagnostics != null) {
         diagnostics.source = externalCapture != null
             ? 'web video frame'
@@ -383,6 +434,7 @@ class _AmbientBlurState extends State<AmbientBlur>
                 ? 'boundary (texture not identified)'
                 : 'visible video texture';
       }
+      if ((!probe || widget.opacity == 0 || widget.spread == 0) && skipHiddenFrame()) return;
       var renderScale = math.min(
         pixelRatio / widget.downscaleFactor,
         widget.maxCaptureDimension / boundary.size.longestSide,
@@ -418,23 +470,6 @@ class _AmbientBlurState extends State<AmbientBlur>
                   videoRect.right * renderScale,
                   videoRect.bottom * renderScale)
               .intersect(rawBounds);
-      final sameGeometry = visibleVideo == _videoRect && viewport == _viewport;
-      final fittedPicture = geometry?.picture;
-      var matte = fittedPicture != null
-          ? AmbientMatte.visible(videoRect, fittedPicture)
-          : sameGeometry ? _matte : null;
-      final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
-      final lastProbe = _lastMatteProbe;
-      // Android may receive a 16:9 texture containing a wider movie. Probe
-      // the existing thumbnail, never the full video or another capture.
-      final probe = !kIsWeb &&
-          fittedPicture == null &&
-          defaultTargetPlatform == TargetPlatform.android &&
-          externalCapture == null &&
-          visibleVideo != null &&
-          widget.composition == AmbientComposition.direct &&
-          (lastProbe == null ||
-              now - lastProbe >= const Duration(milliseconds: 500));
       if (probe) {
         try {
           final pixels = await unblurredImage.toByteData(
@@ -447,17 +482,10 @@ class _AmbientBlurState extends State<AmbientBlur>
           matte = null;
         }
         if (!_running || generation != _generation) return;
+        _lastMatteProbe = now;
+        if (skipHiddenFrame()) return;
       }
       final contentCrop = matte?.content(textureCrop) ?? textureCrop;
-      if (diagnostics != null) {
-        final pictureArea = matte?.content(videoRect) ?? videoRect;
-        diagnostics.videoRect = pictureArea;
-        diagnostics.viewport = viewport;
-        diagnostics.backgroundFraction = visibleVideo == null
-            ? -1
-            : 1 - pictureArea.width * pictureArea.height /
-                (viewport.width * viewport.height);
-      }
       final crop = widget.composition == AmbientComposition.direct
           ? contentCrop
           : rawBounds;
@@ -508,7 +536,7 @@ class _AmbientBlurState extends State<AmbientBlur>
         _videoRect = visibleVideo;
         _viewport = viewport;
         _matte = matte;
-        if (probe) _lastMatteProbe = now;
+        _waitingForSpace = false;
 
         if (oldToDispose != null &&
             oldToDispose != _oldImage &&
@@ -555,6 +583,12 @@ class _AmbientBlurState extends State<AmbientBlur>
 
   @override
   Widget build(BuildContext context) {
+    // A resize or an edge control can make light visible again even when
+    // the manual capture interval is several seconds long.
+    if (_waitingForSpace && _running) {
+      _lastSynchronizedCapture = null;
+      if (!widget.synchronizeToPlayback) _queueCapture();
+    }
     final isReady = widget.enabled && _currentImage != null;
 
     return Stack(
@@ -687,10 +721,8 @@ class AmbientFramePainter extends CustomPainter {
     final video = sameGeometry && texture != null
         ? matte?.content(texture) ?? texture
         : texture;
-    if (video != null && (spread == 0 || opacity == 0)) return;
     if (video != null &&
-        (video.contains(Offset.zero) &&
-            video.bottomRight == size.bottomRight(Offset.zero))) {
+        (spread == 0 || opacity == 0 || !_hasAmbientSpace(video, size, topBottom))) {
       return;
     }
     final destination =
@@ -719,7 +751,6 @@ class AmbientFramePainter extends CustomPainter {
       // Clip the centre only. Side fades still span the full height,
       // including corners of movies with encoded letterbox bars.
       if (!topBottom) {
-        if (video.left <= 0 && video.right >= size.width) return;
         canvas.save();
         canvas.clipRect(Rect.fromLTRB(video.left, 0, video.right, size.height),
             clipOp: ui.ClipOp.difference, doAntiAlias: false);

@@ -60,6 +60,9 @@ Widget _scene(
   bool playing = true,
   bool ticking = true,
   bool synchronized = false,
+  bool topBottom = true,
+  double spread = .9,
+  double opacity = .8,
   Duration duration = const Duration(seconds: 4),
   double maxCaptureDimension = 192,
 }) =>
@@ -78,6 +81,9 @@ Widget _scene(
                 captureFrame: captureFrame,
                 frameSource: frameSource,
                 playing: playing,
+                topBottom: topBottom,
+                spread: spread,
+                opacity: opacity,
                 synchronizeToPlayback: synchronized,
                 duration: duration,
                 maxCaptureDimension: maxCaptureDimension,
@@ -146,6 +152,41 @@ Future<void> _disposeScene(
 }
 
 void main() {
+  testWidgets('hidden ambient avoids web readback and recovers on resize or edge changes',
+      (tester) async {
+    _portraitSurface(tester);
+    final key = GlobalKey();
+    final diagnostics = AmbientBlurDiagnostics();
+    final image = await _frame(tester, Colors.orange);
+    addTearDown(image.dispose);
+    var requests = 0;
+    Future<ui.Image?> capture(double _) async {
+      requests++;
+      return image.clone();
+    }
+
+    tester.view.physicalSize = const Size(400, 225);
+    await tester.pumpWidget(_scene(key, diagnostics, capture));
+    await tester.pump(const Duration(seconds: 5));
+    expect(diagnostics.backgroundFraction, 0);
+    expect(requests, 0);
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpWidget(_scene(key, diagnostics, capture));
+    await _waitFor(tester, () => diagnostics.captures == 1, 'visible after resize');
+
+    await tester.pumpWidget(_scene(key, diagnostics, capture, topBottom: false));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(diagnostics.retainedBytes, 0);
+    await tester.pumpWidget(_scene(key, diagnostics, capture, spread: 0));
+    await tester.pumpWidget(_scene(key, diagnostics, capture, opacity: 0));
+    expect(requests, 1);
+    await tester.pumpWidget(_scene(key, diagnostics, capture));
+    await _waitFor(tester, () => diagnostics.captures == 2, 'edges enabled');
+    expect(requests, 2);
+    await _disposeScene(tester, diagnostics);
+  });
+
   testWidgets(
       'external video frame colors the letterbox while platform video remains protected',
       (tester) async {

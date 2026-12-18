@@ -326,11 +326,11 @@ void main() {
   });
 
   testWidgets(
-      'full-frame video has no halo space and is never resized or tinted',
+      'full-frame diagnostics can still sample without resizing or tinting the video',
       (tester) async {
     portraitSurface(tester);
     final key = GlobalKey();
-    final diagnostics = AmbientBlurDiagnostics();
+    final diagnostics = AmbientBlurDiagnostics()..enabled = true;
     await tester
         .pumpWidget(scene(key, diagnostics, fullScreen: true, intensity: 1));
     await waitForCapture(tester, diagnostics, 1);
