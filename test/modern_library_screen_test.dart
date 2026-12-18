@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:jms/localization_delegates.dart';
@@ -20,6 +22,8 @@ final _first = ViewModel.createEmpty('films', CollectionType.movies).copyWith(na
 final _second = ViewModel.createEmpty('nature', CollectionType.tvshows).copyWith(name: '自然紀實與長篇海洋探險系列');
 
 class _Library extends data.LibraryScreen {
+  Completer<void>? pendingSelection;
+
   @override
   data.LibraryScreenModel build() => data.LibraryScreenModel(views: [_first, _second], selectedViewModel: _first);
 
@@ -27,7 +31,10 @@ class _Library extends data.LibraryScreen {
   Future<void> fetchAllLibraries({bool refreshViews = false}) async {}
 
   @override
-  Future<void> selectLibrary(ViewModel viewModel) async => state = state.copyWith(selectedViewModel: viewModel);
+  Future<void> selectLibrary(ViewModel viewModel) async {
+    state = state.copyWith(selectedViewModel: viewModel);
+    await pendingSelection?.future;
+  }
 }
 
 Future<ProviderContainer> _openLibrary(WidgetTester tester, {required bool classic}) async {
@@ -97,6 +104,30 @@ Future<ProviderContainer> _openLibrary(WidgetTester tester, {required bool class
 }
 
 void main() {
+  testWidgets('a second library tap takes effect before the previous load finishes', (tester) async {
+    final container = await _openLibrary(tester, classic: false);
+    final library = container.read(data.libraryScreenProvider.notifier) as _Library;
+    final pending = Completer<void>();
+    library.pendingSelection = pending;
+    final second = find.byKey(Key(_second.id));
+    await tester.ensureVisible(second);
+    await tester.pumpAndSettle();
+    await tester.tap(second);
+    await tester.pumpAndSettle();
+    expect(container.read(data.libraryScreenProvider).selectedViewModel, same(_second));
+
+    library.pendingSelection = null;
+    final first = find.byKey(Key(_first.id));
+    await tester.ensureVisible(first);
+    await tester.pumpAndSettle();
+    await tester.tap(first);
+    await tester.pumpAndSettle();
+    expect(container.read(data.libraryScreenProvider).selectedViewModel, same(_first));
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(container.read(data.libraryScreenProvider).selectedViewModel, same(_first));
+  });
+
   testWidgets('classic library keeps long names within the card at double text size', (tester) async {
     final container = await _openLibrary(tester, classic: true);
     final card = find.byKey(Key(_second.id));

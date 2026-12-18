@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
@@ -10,6 +12,7 @@ import 'package:jms/providers/jellyfin_websocket_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/request_limiter.dart';
 
 //Known supported collection types
 const enableCollectionTypes = {
@@ -39,6 +42,8 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
   int _generation = 0;
 
   final _requests = LatestRequests();
+  // Pull-to-refresh and WebSocket updates share the same request budget.
+  final _recentRequests = RequestLimiter(4);
 
   Future<List<ViewModel>?> fetchLibraryList() async => (await fetchViews())?.views;
 
@@ -75,14 +80,34 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
     final views = state.dashboardViews.where((view) => libraryIds.isEmpty || libraryIds.contains(view.id));
     if (views.isEmpty) return;
     final revision = _requests.startAll(views.map((view) => view.id));
-    try {
-      final recentlyAdded = Map.fromEntries(await Future.wait(views.map((e) async {
+    final recentlyAdded = <String, List<ItemBaseModel>>{};
+    Timer? batch;
+
+    bool current(String id) => mounted && generation == _generation && _requests.isLatest(id, revision);
+
+    void publish() {
+      batch = null;
+      recentlyAdded.removeWhere((id, _) => !current(id));
+      if (recentlyAdded.isEmpty) return;
+      ViewModel withRecents(ViewModel view) =>
+          recentlyAdded.containsKey(view.id) ? view.copyWith(recentlyAdded: recentlyAdded[view.id]) : view;
+
+      state = state.copyWith(
+        views: state.views.map(withRecents).toList(),
+        dashboardViews: state.dashboardViews.map(withRecents).toList(),
+      );
+      recentlyAdded.clear();
+    }
+
+    Future<void> load(ViewModel view) async {
+      if (!current(view.id)) return;
+      try {
         final recents = await api.usersUserIdItemsLatestGet(
-          parentId: e.id,
+          parentId: view.id,
           imageTypeLimit: 1,
           limit: 16,
           includeItemTypes:
-              (e.collectionType == CollectionType.books && !showAllCollections) ? [BaseItemKind.book] : null,
+              (view.collectionType == CollectionType.books && !showAllCollections) ? [BaseItemKind.book] : null,
           enableImageTypes: [
             ImageType.primary,
             ImageType.backdrop,
@@ -98,21 +123,18 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
             ItemFields.overview,
           ],
         );
-        if (!mounted || generation != _generation) return MapEntry(e.id, <ItemBaseModel>[]);
-        return MapEntry(
-            e.id, recents.body?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? <ItemBaseModel>[]);
-      })))
-        ..removeWhere((id, _) => !_requests.isLatest(id, revision));
-      if (!mounted || generation != _generation || recentlyAdded.isEmpty) return;
+        final items = recents.body;
+        if (!current(view.id) || !recents.isSuccessful || items == null) return;
+        recentlyAdded[view.id] = items.map((item) => ItemBaseModel.fromBaseDto(item, ref)).toList();
+        batch ??= Timer(const Duration(milliseconds: 16), publish);
+      } catch (_) {
+        // Keep this library's previous row if the request or conversion failed.
+      }
+    }
 
-      ViewModel withRecents(ViewModel view) =>
-          recentlyAdded.containsKey(view.id) ? view.copyWith(recentlyAdded: recentlyAdded[view.id]) : view;
-
-      state = state.copyWith(
-        views: state.views.map(withRecents).toList(),
-        dashboardViews: state.dashboardViews.map(withRecents).toList(),
-      );
-    } catch (_) {}
+    await Future.wait(views.map((view) => _recentRequests.run(() => load(view))));
+    batch?.cancel();
+    publish();
   }
 
   void updateRecentlyAddedItems(ItemBaseModel Function(ItemBaseModel) update) {

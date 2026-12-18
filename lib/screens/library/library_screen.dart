@@ -47,23 +47,28 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
 
   bool refreshing = false;
   bool _initialRefresh = true;
+  int _refreshGeneration = 0;
 
-  Future<void> _refresh(Future<void> Function() load) async {
-    if (refreshing) return;
+  Future<void> _refresh(Future<void> Function() load, {bool replacePending = false}) async {
+    if (refreshing && !replacePending) return;
+    final generation = ++_refreshGeneration;
     setState(() => refreshing = true);
     try {
       await load();
     } finally {
-      if (mounted) setState(() => refreshing = false);
+      if (mounted && generation == _refreshGeneration) setState(() => refreshing = false);
     }
   }
+
+  Future<void> _selectLibrary(ViewModel view) =>
+      _refresh(() => ref.read(libraryScreenProvider.notifier).selectLibrary(view), replacePending: true);
 
   @override
   Widget build(BuildContext context) {
     ref.listen(libraryScreenProvider, (previous, next) {
       final selected = next.selectedViewModel;
       if (selected != null && (previous?.viewType.length ?? 0) < next.viewType.length) {
-        _refresh(() => ref.read(libraryScreenProvider.notifier).selectLibrary(selected));
+        _selectLibrary(selected);
       }
     });
     final libraryScreenState = ref.watch(libraryScreenProvider);
@@ -118,8 +123,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                       views: views,
                       modern: !classic,
                       selectedView: libraryScreenState.selectedViewModel,
-                      onSelected: (view) =>
-                          _refresh(() => ref.read(libraryScreenProvider.notifier).selectLibrary(view)),
+                      onSelected: _selectLibrary,
                     ),
                   ),
                 if (selectedView != null)

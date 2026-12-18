@@ -59,7 +59,9 @@ class _Service implements JellyService {
   int viewRequests = 0;
   int latestRequests = 0;
   Completer<Response<BaseItemDtoQueryResult>>? heldViews;
+  Completer<Response<BaseItemDtoQueryResult>>? heldResume;
   Completer<Response<List<BaseItemDto>>>? heldLatest;
+  Future<Response<List<BaseItemDto>>> Function(String)? latest;
 
   @override
   dynamic noSuchMethod(Invocation call) {
@@ -76,11 +78,13 @@ class _Service implements JellyService {
       case #usersUserIdItemsLatestGet:
         latestRequests++;
         if (heldLatest != null) return heldLatest!.future;
+        if (latest != null) return latest!(args[#parentId] as String);
         return Future.value(_ok(<BaseItemDto>[]));
       case #usersUserIdItemsResumeGet:
       case #showsNextUpGet:
       case #usersUserIdItemsGet:
         libraryContent.add((operation: request, view: args[#parentId] as String?));
+        if (request == #usersUserIdItemsResumeGet && heldResume != null) return heldResume!.future;
         return Future.value(_ok(const BaseItemDtoQueryResult()));
       case #moviesRecommendationsGet:
         libraryContent.add((operation: request, view: args[#parentId] as String?));
@@ -122,6 +126,19 @@ class _Downloads extends StateNotifier<SyncSettingsModel> implements SyncNotifie
 
 const _search = ValueKey('synthetic-library-search');
 Future<void> _nextTurn() => Future<void>.delayed(Duration.zero);
+
+ProviderContainer _libraryContainer(_Service api) {
+  final container = ProviderContainer(overrides: [
+    jellyApiProvider.overrideWith(() => _Api((_) => api)),
+    jellyfinWebSocketProvider.overrideWith((_) => const Stream.empty()),
+    userProvider.overrideWith(_SignedIn.new),
+  ]);
+  addTearDown(container.dispose);
+  return container;
+}
+
+Response<List<BaseItemDto>> _row(String id) =>
+    _ok([BaseItemDto(id: id, name: id, type: BaseItemKind.movie)]);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -246,14 +263,84 @@ void main() {
     expect(container.read(libraryScreenProvider).selectedViewModel?.id, 'shows');
   });
 
+  test('switching libraries invalidates an unfinished load before it can request more rows', () async {
+    final resume = Completer<Response<BaseItemDtoQueryResult>>();
+    final api = _Service()..heldResume = resume;
+    final container = _libraryContainer(api);
+    await container.read(viewsProvider.notifier).fetchViews();
+    final library = container.read(libraryScreenProvider.notifier);
+    final original = library.fetchAllLibraries();
+    await _nextTurn();
+    expect(api.libraryContent.single.view, 'movies');
+    api.heldResume = null;
+    await library.selectLibrary(container.read(libraryScreenProvider).views.last);
+    resume.complete(_ok(const BaseItemDtoQueryResult()));
+    await original;
+    expect(container.read(libraryScreenProvider).selectedViewModel?.id, 'shows');
+    expect(api.libraryContent.skip(1).map((entry) => entry.view), List.filled(4, 'shows'));
+  });
+
+  testWidgets('recent rows arrive in batches while slow and failed libraries keep their previous rows', (tester) async {
+    const ids = ['slow', 'first', 'second', 'http', 'exception', 'empty'];
+    final api = _Service()
+      ..heldViews = (Completer<Response<BaseItemDtoQueryResult>>()
+        ..complete(_ok(BaseItemDtoQueryResult(items: [
+          for (final id in ids) BaseItemDto(id: id, name: id, collectionType: CollectionType.movies),
+        ]))))
+      ..latest = (id) async => _row('old-$id');
+    final container = _libraryContainer(api);
+    final views = container.read(viewsProvider.notifier);
+    await views.fetchViews();
+    await views.fetchRecentlyAdded();
+
+    final pending = <String, Completer<Response<List<BaseItemDto>>>>{};
+    api.latest = (id) => (pending[id] = Completer<Response<List<BaseItemDto>>>()).future;
+    var batches = 0;
+    container.listen(viewsProvider, (_, _) => batches++);
+    final refresh = views.fetchRecentlyAdded();
+    expect(pending.keys, ids.take(4));
+    pending['first']!.complete(_row('new-first'));
+    pending['second']!.complete(_row('new-second'));
+    await tester.pump();
+    expect(pending.keys, ids);
+    pending['http']!.complete(Response(http.Response('', 503), null));
+    pending['exception']!.completeError(TimeoutException('synthetic timeout'));
+    pending['empty']!.complete(_ok([]));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(batches, 1);
+    final current = container.read(viewsProvider);
+    for (final rows in [current.views, current.dashboardViews]) {
+      expect(rows.map((row) => row.id), ids);
+      expect(rows.expand((row) => row.recentlyAdded).map((item) => item.id),
+          ['old-slow', 'new-first', 'new-second', 'old-http', 'old-exception']);
+    }
+    pending['slow']!.complete(_row('new-slow'));
+    await refresh;
+    expect(batches, 2);
+    expect(container.read(viewsProvider).dashboardViews.first.recentlyAdded.single.id, 'new-slow');
+  });
+
+  test('targeted refresh supersedes both buffered and in-flight recent rows', () async {
+    final slow = Completer<Response<List<BaseItemDto>>>();
+    final api = _Service()..latest = (id) async => id == 'movies' ? _row('old-movie') : await slow.future;
+    final container = _libraryContainer(api);
+    final views = container.read(viewsProvider.notifier);
+    await views.fetchViews();
+    final original = views.fetchRecentlyAdded();
+    await _nextTurn();
+    api.latest = (id) async => _row('new-$id');
+    await views.fetchRecentlyAdded(libraryIds: {'movies'});
+    await views.fetchRecentlyAdded(libraryIds: {'shows'});
+    slow.complete(_row('old-show'));
+    await original;
+    final rows = container.read(viewsProvider).dashboardViews;
+    expect(rows.map((row) => row.recentlyAdded.single.id), ['new-movies', 'new-shows']);
+  });
+
   test('pending dashboard and library metadata cannot publish after signing out', () async {
     final api = _Service()..heldLatest = Completer();
-    final container = ProviderContainer(overrides: [
-      jellyApiProvider.overrideWith(() => _Api((_) => api)),
-      jellyfinWebSocketProvider.overrideWith((_) => const Stream.empty()),
-      userProvider.overrideWith(_SignedIn.new),
-    ]);
-    addTearDown(container.dispose);
+    final container = _libraryContainer(api);
     final views = container.read(viewsProvider.notifier);
     final library = container.read(libraryScreenProvider.notifier);
     await views.fetchViews();
