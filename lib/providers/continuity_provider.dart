@@ -27,6 +27,7 @@ final continuityProvider = NotifierProvider<ContinuitySync, SyncStatus>(
 class ContinuitySync extends Notifier<SyncStatus> {
   static const _client = 'jms-continuity-v1';
   static const _key = 'JmsContinuity';
+  static const _revisions = 'JmsContinuityRevisionsV1';
   int _generation = 0;
   ContinuityStore? _store;
   @override
@@ -102,7 +103,7 @@ class ContinuitySync extends Notifier<SyncStatus> {
       final api = ref.read(jellyApiProvider).api;
       final local = store.read();
       final tracks = store.syncTracks;
-      final base = ContinuityStore.decode(store.prefs.getString(store.base));
+      final base = store.checkpoint;
       void check() {
         if (!available() ||
             tracks != store.syncTracks ||
@@ -127,10 +128,26 @@ class ContinuitySync extends Notifier<SyncStatus> {
         return response.body!;
       }
 
-      final prefs = await fetch();
-      final remote = ContinuityStore.decode(prefs.customPrefs?[_key]);
-      final next = ContinuityStore.merge(base, local, remote, tracks: tracks);
-      if (!mapEquals(next, remote)) {
+      ContinuitySnapshot read(DisplayPreferencesDto dto) =>
+          ContinuitySnapshot.parse(
+            dto.customPrefs?[_key],
+            dto.customPrefs?[_revisions],
+          );
+      var prefs = await fetch();
+      var remote = read(prefs);
+      if (mapEquals(base.data, local) &&
+          mapEquals(base.data, remote.data) &&
+          mapEquals(base.revisions, remote.revisions)) {
+        state = SyncStatus.confirmed;
+        return;
+      }
+      var merged = base.reconcile(local, remote, tracks: tracks);
+      var writes = 0;
+      bool matches() =>
+          mapEquals(merged.data, remote.data) &&
+          mapEquals(merged.revisions, remote.revisions);
+      while (!matches()) {
+        if (++writes > 2) throw StateError('Not confirmed');
         check();
         final saved = await api
             .displayPreferencesDisplayPreferencesIdPost(
@@ -139,24 +156,36 @@ class ContinuitySync extends Notifier<SyncStatus> {
               $client: _client,
               body: prefs.copyWith(
                 $Client: _client,
-                customPrefs: {...?prefs.customPrefs, _key: jsonEncode(next)},
+                customPrefs: {
+                  ...?prefs.customPrefs,
+                  _key: jsonEncode(merged.data),
+                  _revisions: merged.encodedRevisions,
+                },
               ),
             )
             .timeout(const Duration(seconds: 12));
-        if (!saved.isSuccessful ||
-            !mapEquals(
-              ContinuityStore.decode((await fetch()).customPrefs?[_key]),
-              next,
-            )) {
-          throw StateError('Not confirmed');
+        if (!saved.isSuccessful) throw StateError('Not confirmed');
+        prefs = await fetch();
+        remote = read(prefs);
+        if (matches()) break;
+        // A peer may have posted between our write and verification.
+        // Retry only against the fresh preferences, never the stale body.
+        if (remote.revisions.isEmpty) {
+          if (mapEquals(remote.data, merged.data)) {
+            throw StateError('Missing sync revisions');
+          }
+          merged = base.reconcile(local, remote, tracks: tracks);
+        } else {
+          merged = merged.reconcile(merged.data, remote, tracks: tracks);
         }
       }
       check();
+      final next = merged.data;
       final changed = {
         ...local.keys,
         ...next.keys,
       }.where((k) => local[k] != next[k]);
-      await store.apply(local, next);
+      await store.apply(local, next, revisions: merged.revisions);
       if (!current()) return;
       if (changed.any((k) => k.startsWith('r:'))) {
         ref.invalidate(rewatchProvider);

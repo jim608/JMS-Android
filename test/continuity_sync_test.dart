@@ -24,6 +24,7 @@ class _PreferencesApi extends Fake implements JellyfinOpenApi {
   final values = <String, DisplayPreferencesDto>{};
   final status = <String, int>{};
   void Function(String)? onRead;
+  void Function()? afterWrite;
   bool rejectWrite = false;
 
   @override
@@ -58,6 +59,7 @@ class _PreferencesApi extends Fake implements JellyfinOpenApi {
     calls.add('post:${$client}');
     if (rejectWrite) throw http.ClientException('offline');
     values[$client!] = body!;
+    afterWrite?.call();
     return Response<dynamic>(http.Response('', 204), null);
   }
 }
@@ -162,6 +164,84 @@ void main() {
     api.rejectWrite = false;
     await container.read(continuityProvider.notifier).sync();
     expect(store.read(), {'f:local': '1', 'f:remote': '1'});
+  });
+  test(
+    'two confirmed writes from the same snapshot converge on both devices',
+    () async {
+      final original = api.values[client]!;
+      await prefs.setBool(store.enabled, true);
+      await prefs.setStringList(store.follows, ['first']);
+      setup();
+      await settle();
+      final first = container;
+      final firstStore = store;
+      expect(first.read(continuityProvider), SyncStatus.confirmed);
+
+      // The second device had already read the original snapshot when the
+      // first device posted and verified its change.
+      api.values[client] = original;
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      store = ContinuityStore(prefs, firstStore.scope);
+      await prefs.setBool(store.enabled, true);
+      await prefs.setStringList(store.follows, ['second']);
+      setup();
+      await settle();
+      expect(container.read(continuityProvider), SyncStatus.confirmed);
+      await first.read(continuityProvider.notifier).sync();
+      await container.read(continuityProvider.notifier).sync();
+      const both = {'f:first': '1', 'f:second': '1', 'f:remote': '1'};
+      expect(firstStore.read(), both);
+      expect(store.read(), both);
+      expect(api.values[client]!.customPrefs!['other'], 'keep');
+
+      // A deliberate unfollow must still propagate after convergence.
+      await prefs.setStringList(store.follows, ['second', 'remote']);
+      await container.read(continuityProvider.notifier).sync();
+      await first.read(continuityProvider.notifier).sync();
+      expect(firstStore.read(), {'f:second': '1', 'f:remote': '1'});
+    },
+  );
+  test('a concurrent post during read-back retains both peer edits', () async {
+    const empty = ContinuitySnapshot({}, {});
+    DisplayPreferencesDto peer(String id) {
+      final snapshot = empty.reconcile({'f:$id': '1'}, empty, tracks: false);
+      return DisplayPreferencesDto(
+        id: 'usersettings',
+        customPrefs: {
+          'other': id,
+          'JmsContinuity': jsonEncode(snapshot.data),
+          'JmsContinuityRevisionsV1': snapshot.encodedRevisions,
+        },
+      );
+    }
+
+    await prefs.setBool(store.enabled, true);
+    await prefs.setStringList(store.follows, ['local']);
+    api.values[client] = peer('first');
+    api.afterWrite = () {
+      api.afterWrite = null;
+      api.values[client] = peer('second');
+    };
+    setup();
+    await settle();
+    expect(container.read(continuityProvider), SyncStatus.confirmed);
+    expect(api.calls.where((c) => c.startsWith('post:')), hasLength(2));
+    expect(store.read(), {'f:local': '1', 'f:first': '1', 'f:second': '1'});
+    expect(api.values[client]!.customPrefs!['other'], 'second');
+  });
+
+  test('repeated conflicting read-backs stop after one retry', () async {
+    final before = api.values[client]!;
+    api.afterWrite = () => api.values[client] = before;
+    await prefs.setBool(store.enabled, true);
+    await prefs.setStringList(store.follows, ['local']);
+    setup();
+    await settle();
+    expect(container.read(continuityProvider), SyncStatus.error);
+    expect(api.calls.where((c) => c.startsWith('post:')), hasLength(2));
+    expect(store.read(), {'f:local': '1'});
+    expect(prefs.containsKey(store.base), isFalse);
   });
   test(
     'sign out while reading prevents any upload or late account mutation',

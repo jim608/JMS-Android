@@ -104,6 +104,90 @@ void main() {
       expect(prefs.getString('${store.tracks}.$id'), track);
     },
   );
+  test('a deletion by a legacy client survives a subsequent new edit', () {
+    const empty = ContinuitySnapshot({}, {});
+    final first = empty.reconcile({'f:old': '1'}, empty, tracks: false);
+    final legacy = ContinuitySnapshot.parse('{}', first.encodedRevisions);
+    final other = empty.reconcile({'f:new': '1'}, legacy, tracks: false);
+    final next = first.reconcile(first.data, other, tracks: false);
+    expect(next.data, {'f:new': '1'});
+    expect(next.encodedRevisions, isNot(contains('f:old')));
+  });
+
+  test('a delayed peer cannot undo a removal with an unrelated edit', () {
+    const empty = ContinuitySnapshot({}, {});
+    final first = empty.reconcile({'f:a': '1'}, empty, tracks: false);
+    final deleted = first.reconcile({}, first, tracks: false);
+    final second = first.reconcile(
+      {...first.data, 'f:b': '1'},
+      first,
+      tracks: false,
+    );
+    expect(deleted.reconcile({}, second, tracks: false).data, {'f:b': '1'});
+    expect(second.reconcile(second.data, deleted, tracks: false).data, {
+      'f:b': '1',
+    });
+  });
+
+  test(
+    'disabled track sync does not repair or upload local track revisions',
+    () {
+      const empty = ContinuitySnapshot({}, {});
+      final id = 'a' * 64;
+      final first = empty.reconcile(
+        {'t:$id': '{"audio":{"ms":50}}'},
+        empty,
+        tracks: true,
+      );
+      final second = empty.reconcile({'f:show': '1'}, empty, tracks: false);
+      final merged = first.reconcile({}, second, tracks: false);
+      expect(merged.data, second.data);
+      expect(merged.revisions, second.revisions);
+    },
+  );
+
+  test('a full revision counter cannot publish an unreadable successor', () {
+    const empty = ContinuitySnapshot({}, {});
+    final maxed = ContinuitySnapshot({}, {'f:${'a' * 32}': 0x1fffffffffffff});
+    expect(
+      () => empty.reconcile({'f:new': '1'}, maxed, tracks: false),
+      throwsFormatException,
+    );
+  });
+
+  test('old removals stay deleted when the revision history is compacted', () {
+    const empty = ContinuitySnapshot({}, {});
+    final old = empty.reconcile({'f:old': '1'}, empty, tracks: false);
+    final removed = old.reconcile({}, old, tracks: false);
+    final many = removed.reconcile(
+      {for (var i = 0; i < 1500; i++) 'f:show$i': '1'},
+      removed,
+      tracks: false,
+    );
+    final pruned = many.reconcile({}, many, tracks: false);
+    expect(pruned.revisions, hasLength(1501));
+    expect(pruned.revisions['f:'], 2);
+    final remote = ContinuitySnapshot.parse('{}', pruned.encodedRevisions);
+    expect(old.reconcile(old.data, remote, tracks: false).data, isEmpty);
+  });
+
+  test('oversized local checkpoint fails before changing follows', () async {
+    final store = ContinuityStore(prefs, jsonEncode(['server', 'user']));
+    final id = 'a' * 64;
+    await prefs.setString(
+      store.base,
+      jsonEncode({'t:$id': '{"audio":{"ms":50}}'}),
+    );
+    await prefs.setStringList(store.follows, ['keep']);
+    await expectLater(
+      store.apply(store.read(), {
+        for (var i = 0; i < 1500; i++) 'f:show$i': '1',
+      }),
+      throwsFormatException,
+    );
+    expect(store.read(), {'f:keep': '1'});
+  });
+
   test('invalid preferences fail closed', () {
     for (final raw in [
       'bad',
