@@ -1876,7 +1876,8 @@ class LibMPV extends BasePlayer {
   }) async {
     final player = _player;
     if (kIsWeb || _comparingMedia != null || player == null || player.platform is! mpv.NativePlayer) return [];
-    final native = player.platform as mpv.NativePlayer;
+    // The web stub has no setProperty method, even in this native-only path.
+    final native = player.platform as dynamic;
     final media = _mediaLoadGeneration;
     final track = _subtitleGeneration;
     var epoch = _syncPlaySeekEpoch;
