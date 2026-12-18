@@ -924,6 +924,7 @@ class JellyService {
 
   Future<Response<BaseItemDtoQueryResult>> showsSeriesIdEpisodesGet({
     required String? seriesId,
+    bool allowOfflineFallback = true,
     List<ItemFields>? fields,
     int? season,
     String? seasonId,
@@ -977,6 +978,7 @@ class JellyService {
     final isOffline = ref.read(offlineStateProvider);
 
     if (isOffline) {
+      if (!allowOfflineFallback) throw StateError('Episode lookup requires a server connection');
       return fetchOfflineEpisodes();
     }
 
@@ -1002,6 +1004,8 @@ class JellyService {
       );
       return response;
     } catch (e) {
+      // An offline subset cannot confirm a missing episode or a download plan.
+      if (!allowOfflineFallback) rethrow;
       return fetchOfflineEpisodes();
     }
   }

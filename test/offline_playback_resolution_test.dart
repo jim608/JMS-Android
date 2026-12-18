@@ -348,6 +348,10 @@ void main() {
         'downloaded-2',
       ]);
       expect(response.body?.totalRecordCount, 2);
+      await expectLater(
+        service.showsSeriesIdEpisodesGet(seriesId: series.id, allowOfflineFallback: false),
+        throwsStateError,
+      );
       final season = await service.showsSeriesIdEpisodesGet(
         seriesId: series.id,
         season: 2,

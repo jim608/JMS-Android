@@ -155,6 +155,7 @@ class _DownloadRecords extends Fake implements Database {
 class _SeasonApi extends _Api {
   final firstRequest = Completer<void>();
   final allowFirst = Completer<void>();
+  List<BaseItemDto>? catalog;
 
   @override
   Future<Response<PlaybackInfoResponse>> itemsItemIdPlaybackInfoPost({
@@ -172,7 +173,7 @@ class _SeasonApi extends _Api {
   dynamic noSuchMethod(Invocation invocation) {
     final children = switch (invocation.memberName) {
       #showsSeriesIdSeasonsGet => [details['season']!],
-      #showsSeriesIdEpisodesGet => [details['ep2']!, details['ep1']!],
+      #showsSeriesIdEpisodesGet => catalog ?? [details['ep2']!, details['ep1']!],
       _ => null,
     };
     if (children == null) return super.noSuchMethod(invocation);
@@ -440,8 +441,7 @@ void main() {
     expect(children.map((entry) => entry.id), ['season']);
   });
 
-  test('smart download queues only the next episode and leaves existing copies untouched', () async {
-    final api = _SeasonApi();
+  Future<_Downloader> prepareSmart(_SeasonApi api, {bool crossSeason = false}) async {
     final downloader = await prepareSync([], api: api);
     await container.read(clientSettingsProvider.notifier).setSyncPath(directory.path);
     final account = container.read(userProvider)!;
@@ -455,12 +455,46 @@ void main() {
       const BaseItemDto(id: 'show', name: 'Series', type: BaseItemKind.series, serverId:'server'),
       const BaseItemDto(id: 'season', name: 'Season', type: BaseItemKind.season, parentId: 'show',
           seriesId:'show', serverId:'server', indexNumber: 1),
-      for (final n in [2, 1])
+      if (crossSeason)
+        const BaseItemDto(id: 's2', name: 'Season 2', type: BaseItemKind.season, parentId: 'show',
+            seriesId: 'show', serverId: 'server', indexNumber: 2),
+      for (final n in [1, 2, 3, if (!crossSeason) 4])
         BaseItemDto(id: 'ep$n', name: 'Episode $n', type: BaseItemKind.episode, seasonId: 'season',
             seriesId:'show', serverId:'server', parentId: 'season', parentIndexNumber: 1, indexNumber: n, path: '/library/$n.mkv'),
+      if (crossSeason)
+        const BaseItemDto(id: 'ep4', name: 'Episode 4', type: BaseItemKind.episode, seasonId: 's2',
+            seriesId: 'show', serverId: 'server', parentId: 's2', parentIndexNumber: 2, indexNumber: 1, path: '/library/4.mkv'),
     ]) {
       api.details[dto.id!] = dto;
     }
+    api.catalog = api.details.values.where((dto) => dto.type == BaseItemKind.episode).toList();
+    return downloader;
+  }
+
+  for (final crossSeason in [false, true]) {
+    test('smart plans request each parent once and every episode separately (cross-season: $crossSeason)', () async {
+      final api = _SeasonApi();
+      final downloader = await prepareSmart(api, crossSeason: crossSeason);
+      await container.read(smartDownloadProvider.notifier).configure(enabled: true, ahead: 3);
+      await notifier.episodeWatched(EpisodeModel.fromBaseDto(api.details['ep1']!, null));
+      expect(api.requestedDetails, ['show', 'season', 'ep2', 'ep3', if (crossSeason) 's2', 'ep4']);
+      expect(downloader.enqueuedIds, ['ep2', 'ep3', 'ep4']);
+    });
+  }
+
+  test('a fresh episode denial stops the plan even with cached parents', () async {
+    final api = _SeasonApi();
+    final downloader = await prepareSmart(api);
+    api.details['ep3'] = api.details['ep3']!.copyWith(canDownload: false);
+    await container.read(smartDownloadProvider.notifier).configure(enabled: true, ahead: 3);
+    await notifier.episodeWatched(EpisodeModel.fromBaseDto(api.details['ep1']!, null));
+    expect(api.requestedDetails, ['show', 'season', 'ep2', 'ep3']);
+    expect(downloader.enqueuedIds, ['ep2']);
+  });
+
+  test('smart download queues only the next episode and leaves existing copies untouched', () async {
+    final api = _SeasonApi();
+    final downloader = await prepareSmart(api);
     final episode = EpisodeModel.fromBaseDto(api.details['ep1']!, null);
     await notifier.episodeWatched(episode);
     expect(downloader.enqueuedIds, isEmpty);
@@ -484,7 +518,9 @@ void main() {
     await next.videoFile.writeAsBytes([1,2,3]);
     await notifier.smartDownloadCompleted(task);
     expect(store.predecessor('ep2',task.metaData),isNull);
+    api.requestedDetails.clear();
     await notifier.episodeWatched(episode);
+    expect(api.requestedDetails, ['show', 'season', 'ep2']);
     expect(downloader.enqueuedIds,['ep2']);
     expect(await next.videoFile.readAsBytes(),[1,2,3]);
   });

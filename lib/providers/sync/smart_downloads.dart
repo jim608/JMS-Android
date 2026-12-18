@@ -69,6 +69,7 @@ extension SmartEpisodeDownloads on SyncNotifier {
           if (!current()) return;
           final response = await api.showsSeriesIdEpisodesGet(
             seriesId: series,
+            allowOfflineFallback: false,
             isMissing: false,
             enableUserData: true,
             enableImages: false,
@@ -94,6 +95,9 @@ extension SmartEpisodeDownloads on SyncNotifier {
             rewatchNext: cursor?.episodeId,
             rewatchSeason: cursor?.season,
           );
+          // Reuse only the server's parent DTOs for this account and plan.
+          // Episode permissions and the local directory chain are checked on every pass.
+          final parents = <String, BaseItemDto>{};
           var queued = true;
           for (final next in plan) {
             if (!relevant()) break;
@@ -103,6 +107,7 @@ extension SmartEpisodeDownloads on SyncNotifier {
               series,
               next,
               relevant,
+              parents: parents,
               allowPlayed: cursor != null,
             );
             if (!relevant() || target == null) {
@@ -208,6 +213,7 @@ extension SmartEpisodeDownloads on SyncNotifier {
     String series,
     BaseItemDto next,
     bool Function() current, {
+    required Map<String, BaseItemDto> parents,
     required bool allowPlayed,
   }) async {
     SyncedItem? parent;
@@ -215,12 +221,13 @@ extension SmartEpisodeDownloads on SyncNotifier {
     if (ids.toSet().length != 3) return null;
     for (final id in ids) {
       if (!current()) return null;
-      final response = await api.usersUserIdItemsItemIdGetBaseItem(itemId: id);
-      final data = response.body;
-      if (!current() ||
-          response.statusCode != 200 ||
-          data == null ||
-          data.id != id ||
+      var data = id == next.id ? null : parents[id];
+      if (data == null) {
+        final response = await api.usersUserIdItemsItemIdGetBaseItem(itemId: id);
+        data = response.body;
+        if (!current() || response.statusCode != 200 || data == null) return null;
+      }
+      if (data.id != id ||
           (data.serverId != null &&
               data.serverId != user.credentials.serverId)) {
         return null;
@@ -238,6 +245,7 @@ extension SmartEpisodeDownloads on SyncNotifier {
               (!allowPlayed && data.userData?.played == true))) {
         return null;
       }
+      if (id != next.id) parents[id] = data;
       final expected = path.join((parent?.directory ?? root).path, id);
       final kind = FileSystemEntity.typeSync(expected, followLinks: false);
       if (kind != FileSystemEntityType.notFound &&
