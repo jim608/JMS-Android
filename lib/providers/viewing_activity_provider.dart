@@ -16,6 +16,7 @@ import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/services/viewing_activity.dart';
+import 'package:jms/util/request_limiter.dart';
 
 final _scope = Provider<String?>((ref) {
   if (ref.watch(incognitoProvider)) return null;
@@ -141,13 +142,17 @@ final seriesTrackerProvider = Provider<SeriesTracker?>((ref) {
 });
 
 class SeriesTracker {
-  SeriesTracker(this.ref, this.store);
+  SeriesTracker(this.ref, this.store, {DateTime Function() now = DateTime.now}) : _now = now;
   final Ref ref;
   final FollowStore store;
+  final DateTime Function() _now;
   final Map<String, FollowCalendar> calendars = {};
   final Map<String, String> names = {};
   final Set<String> failures = {};
-  Future<int>? _running;
+  static const _interval = Duration(minutes: 10);
+  final _updatedAt = <String, DateTime>{};
+  final _pending = <String, Future<int>>{};
+  final _requests = RequestLimiter(3);
   DateTime? _last;
   int _cursor = 0;
   bool get _current => ref.mounted && !ref.read(offlineStateProvider);
@@ -156,39 +161,69 @@ class SeriesTracker {
     final added = !store.ids.contains(id);
     await store.toggle(id);
     calendars.remove(id);
+    _updatedAt.remove(id);
     failures.remove(id);
     names.remove(id);
     if (added && ref.mounted) {
       names[id] = name;
-      await _fetch(id);
+      await _request(id, force: true);
     }
   }
 
   Future<void> refreshSeries(String id) async {
-    final running = _running;
-    if (running != null) await running;
     if (!_current) {
       failures.add(id);
       return;
     }
-    await _fetch(id);
+    // Confirm a selected gap with a new server response, even during a hub refresh.
+    await _request(id, force: true);
+    if (!_current) failures.add(id);
+  }
+
+  Future<int> _request(String series, {required bool force}) async {
+    // The dashboard and the hub can request the same series concurrently.
+    // Only the original caller counts newly arrived episodes.
+    while (_pending.containsKey(series)) {
+      await _pending[series]!;
+      if (!force) return 0;
+    }
+    if (!_current) return 0;
+    final request = _requests.run(() => _fetch(series));
+    _pending[series] = request;
+    try {
+      return await request;
+    } finally {
+      _pending.remove(series);
+    }
   }
 
   Future<int> _fetch(String series) async {
-    if (!_current || !store.ids.contains(series)) return 0;
+    bool current() => _current && store.ids.contains(series);
     try {
-      final response = await ref.read(jellyApiProvider).showsSeriesIdEpisodesGet(seriesId: series, enableImages: false);
-      if (!_current || !store.ids.contains(series)) return 0;
+      if (!current()) return 0;
+      final response = await ref.read(jellyApiProvider).showsSeriesIdEpisodesGet(
+        seriesId: series,
+        enableImages: false,
+        allowOfflineFallback: false,
+      );
+      if (!current()) return 0;
       final data = response.body?.items;
-      if (response.statusCode != 200 || data == null || (response.body?.totalRecordCount ?? 0) > data.length) {
+      if (response.statusCode != 200 ||
+          data == null ||
+          (response.body?.startIndex ?? 0) != 0 ||
+          (response.body?.totalRecordCount ?? 0) > data.length) {
         failures.add(series);
         return 0;
       }
       final entries = <FollowEpisode>[];
+      String? name;
       for (final dto in data) {
-        if (dto.seriesId != series || dto.id == null) continue;
+        if (dto.seriesId != series || dto.id?.isNotEmpty != true) {
+          failures.add(series);
+          return 0;
+        }
         final item = EpisodeModel.fromBaseDto(dto, null);
-        if (item.seriesName?.isNotEmpty == true) names[series] = item.seriesName!;
+        if (item.seriesName?.isNotEmpty == true) name = item.seriesName;
         entries.add(
           FollowEpisode(
             series,
@@ -202,41 +237,38 @@ class SeriesTracker {
           ),
         );
       }
-      failures.remove(series);
+      final count = await store.update(series, entries);
+      if (!current()) return 0;
+      if (name != null) names[series] = name;
       calendars[series] = FollowCalendar(entries);
-      return await store.update(series, entries);
+      failures.remove(series);
+      _updatedAt[series] = _now();
+      return count;
     } catch (_) {
-      if (ref.mounted) failures.add(series);
+      if (ref.mounted && store.ids.contains(series)) failures.add(series);
       return 0;
     }
   }
 
-  Future<int> refresh({bool all = false}) async {
-    final running = _running;
-    if (running != null) {
-      if (!all) return 0;
-      await running;
-    }
-    if (!_current || store.ids.isEmpty) return 0;
-    final now = DateTime.now();
-    if (!all && _last != null && now.difference(_last!) < const Duration(minutes: 10)) return 0;
-    _last = now;
+  Future<int> refresh({bool all = false, bool force = false, void Function()? onProgress}) async {
+    if (!_current) return 0;
     final ids = store.ids.toList();
-    Future<int> run() async {
-      var count = 0;
-      // Keep background refresh bounded even on long watchlists.
-      final total = all ? ids.length : ids.length.clamp(0, 4);
-      for (int i = 0; i < total && _current; i++) {
-        final index = all ? i : (_cursor++ % ids.length);
-        count += await _fetch(ids[index]);
-      }
+    if (ids.isEmpty) return 0;
+    final now = _now();
+    if (!all && _last != null && now.difference(_last!) < _interval) return 0;
+    _last = now;
+    final total = all ? ids.length : ids.length.clamp(0, 4);
+    Future<int> check(String id) async {
+      final updated = _updatedAt[id];
+      if (!force && updated != null && !failures.contains(id) && now.difference(updated) < _interval) return 0;
+      final count = await _request(id, force: force);
+      if (ref.mounted) onProgress?.call();
       return count;
     }
 
-    try {
-      return await (_running = run());
-    } finally {
-      _running = null;
-    }
+    final counts = await Future.wait([
+      for (var i = 0; i < total; i++) check(ids[all ? i : _cursor++ % ids.length]),
+    ]);
+    return counts.fold<int>(0, (sum, value) => sum + value);
   }
 }

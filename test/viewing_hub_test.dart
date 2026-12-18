@@ -116,5 +116,5 @@ void main() {
 class _Demo extends SeriesTracker {
   _Demo(super.ref, super.store);
   @override
-  Future<int> refresh({bool all = false}) async => 0;
+  Future<int> refresh({bool all = false, bool force = false, void Function()? onProgress}) async => 0;
 }

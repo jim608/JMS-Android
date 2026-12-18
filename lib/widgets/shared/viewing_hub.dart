@@ -97,7 +97,10 @@ class ViewingHub extends ConsumerStatefulWidget {
 }
 
 class _ViewingHubState extends ConsumerState<ViewingHub> {
-  bool stats = false, loading = false;
+  bool stats = false;
+  SeriesTracker? _loading;
+  bool get loading => _loading != null;
+  Timer? _progress;
   int year = DateTime.now().year;
   late DateTime first;
   late final Timer _ticker;
@@ -122,6 +125,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
 
   @override
   void dispose() {
+    _progress?.cancel();
     _ticker.cancel();
     super.dispose();
   }
@@ -190,13 +194,28 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     }
   }
 
-  Future<void> _reload() async {
-    if (loading) return;
-    setState(() => loading = true);
+  Future<void> _reload({bool force = false}) async {
+    final tracker = ref.read(seriesTrackerProvider);
+    if (tracker == null || identical(tracker, _loading)) return;
+    setState(() => _loading = tracker);
+    bool current() => mounted && identical(tracker, ref.read(seriesTrackerProvider));
     try {
-      await ref.read(seriesTrackerProvider)?.refresh(all: true);
+      await tracker.refresh(
+        all: true,
+        force: force,
+        onProgress: () {
+          if (!current() || stats || _progress?.isActive == true) return;
+          // Paint available rows while slow series are pending, grouping bursts of responses.
+          _progress = Timer(const Duration(milliseconds: 100), () {
+            if (current() && !stats) setState(() {});
+          });
+        },
+      );
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && identical(_loading, tracker)) {
+        _progress?.cancel();
+        setState(() => _loading = null);
+      }
     }
   }
 
@@ -288,7 +307,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             Expanded(child: Text(t('我的追番', 'Following'), style: Theme.of(context).textTheme.titleMedium)),
             IconButton(
               tooltip: t('重新整理', 'Refresh'),
-              onPressed: loading ? null : _reload,
+              onPressed: loading ? null : () => _reload(force: true),
               icon: const Icon(Icons.refresh),
             ),
           ],
@@ -321,7 +340,8 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
               if (tracker.failures.contains(id)) t('暫時無法更新', 'Could not refresh'),
               if (newItems.isNotEmpty) t('新上架 ', 'New ') + newItems.take(6).join(', '),
               if (gaps.isNotEmpty) t('可能缺集 ', 'Possible gaps ') + gaps.take(8).map((gap) => gap.code).join(', '),
-              if (gaps.isEmpty && newItems.isEmpty && list != null) t('沒有新集', 'No new episodes'),
+              if (gaps.isEmpty && newItems.isEmpty && list != null && !tracker.failures.contains(id))
+                t('沒有新集', 'No new episodes'),
             ].join('\n'),
           ),
           onTap: () => _open(id),
@@ -442,6 +462,11 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
   Widget build(BuildContext context) {
     final activity = ref.watch(viewingActivityProvider);
     final tracker = ref.watch(seriesTrackerProvider);
+    ref.listen(seriesTrackerProvider, (previous, next) {
+      _progress?.cancel();
+      _loading = null;
+      if (next != null) unawaited(_reload());
+    });
     return AlertDialog(
       insetPadding: const EdgeInsets.all(16),
       title: Wrap(
