@@ -276,7 +276,7 @@ class FlatpakPackageTests(unittest.TestCase):
 
     def test_application_source_review_selects_each_approved_version_only(self):
         review = json.loads(sources.APP_SOURCE_REVIEW.read_bytes())
-        for version in ('0.12.0-jms.60', '0.12.0-jms.61', '0.12.0-jms.62', '0.12.1-jms.63', '0.12.1-jms.64', '0.12.1-jms.65', '0.12.1-jms.66', '0.12.1-jms.69', '0.12.1-jms.70', '0.12.1-jms.71', '0.12.1-jms.72', '0.12.1-jms.73', '0.12.1-jms.74', '0.12.1-jms.76', '0.12.1-jms.78', '0.12.1-jms.79', '0.12.1-jms.81'):
+        for version in ('0.12.0-jms.60', '0.12.0-jms.61', '0.12.0-jms.62', '0.12.1-jms.63', '0.12.1-jms.64', '0.12.1-jms.65', '0.12.1-jms.66', '0.12.1-jms.69', '0.12.1-jms.70', '0.12.1-jms.71', '0.12.1-jms.72', '0.12.1-jms.73', '0.12.1-jms.74', '0.12.1-jms.76', '0.12.1-jms.78', '0.12.1-jms.79', '0.12.1-jms.81', '0.12.1-jms.82'):
             with self.subTest(version=version):
                 self.assertIn(version, review['versionNames'])
         for version in ('0.12.0-jms.6', '0.12.0-jms.9999'):
