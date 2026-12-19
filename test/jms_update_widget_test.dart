@@ -353,7 +353,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('尚未設定更新來源'), findsNWidgets(2));
     expect(find.text('檢查更新'), findsOneWidget);
-    expect(find.text('接收測試版'), findsOneWidget);
+    expect(find.text('更新頻道'), findsOneWidget);
+    expect(find.text('正式版'), findsOneWidget);
+    expect(find.text('早期測試版'), findsOneWidget);
     expect(find.text('下載更新／手動重試'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.runAsync(() async {

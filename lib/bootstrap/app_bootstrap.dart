@@ -1,5 +1,7 @@
 import 'package:jms/util/low_resource_detection.dart';
 import 'package:jms/util/brand.dart';
+import 'package:jms/util/jms_edition.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -47,7 +49,10 @@ class AppBootstrapResult {
 }
 
 Future<AppBootstrapResult> bootstrapApplication(List<String> args) async {
-  await initializeWindowsTestProfile(args);
+  await initializeWindowsTestProfile(
+    args,
+    testBuild: JmsTestProfilePolicy.buildEnabled || (jmsEarlyEdition && !kIsWeb && Platform.isWindows),
+  );
 
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/jms_edition.dart';
 import 'package:jms/util/jms_test_profile_policy.dart';
 import 'package:jms/util/flatpak_update_capability.dart';
 
@@ -166,7 +167,15 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     _refreshAutoDownload();
   }
 
+  // Only the original installation reads or changes this preference.
+  // Early access has a different application ID and never shares a transfer.
+  final bool earlyEdition;
   bool prerelease = false;
+  JmsEdition get edition => earlyEdition
+      ? JmsEdition.early
+      : prerelease
+          ? JmsEdition.beta
+          : JmsEdition.stable;
   int? skipped;
   bool deferred = false;
   bool ready = false;
@@ -189,6 +198,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
       _verifiedChannel == prerelease;
 
   bool _validRelease(ReleaseInfo release) =>
+      !earlyEdition &&
       _device != null &&
       release.repository == checker.source.identity &&
       checker.source.ownsAsset(release.apkUrl) &&
@@ -239,6 +249,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
       _validRelease(latestRelease!) &&
       _assetIdentity(latestRelease!) == identity;
   bool get hasNewUpdate =>
+      !earlyEdition &&
       !disabledForTestProfile &&
       !blocked &&
       !deferred &&
@@ -250,11 +261,13 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
       required this.bridge,
       this.preferences = SharedPreferences.getInstance,
       this.now = DateTime.now,
+      this.earlyEdition = false,
       bool disabledForTestProfile = false,
       bool supported = true})
       : disabledForTestProfile =
             JmsTestProfilePolicy.enabled || disabledForTestProfile,
-        supported = !(JmsTestProfilePolicy.enabled || disabledForTestProfile) &&
+        supported = !earlyEdition &&
+            !(JmsTestProfilePolicy.enabled || disabledForTestProfile) &&
             supported &&
             !bridge.flatpakManaged {
     status = !this.supported
@@ -262,7 +275,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
         : checker.source.configured
             ? UpdateStatus.idle
             : UpdateStatus.unconfigured;
-    if (this.disabledForTestProfile) return;
+    if (this.disabledForTestProfile || earlyEdition) return;
     bridge.onProgress = (value) {
       if (_disposed || !_downloading || !value.isFinite) return;
       progress = value.clamp(0, 1);
@@ -399,7 +412,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> setAutomatic(bool value) async {
-    if (disabledForTestProfile) return;
+    if (disabledForTestProfile || earlyEdition) return;
     automatic = value;
     await _prefs?.setBool('jms.update.auto', value);
     if (value && ready) unawaited(check(manual: false));
@@ -408,11 +421,14 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> setPrerelease(bool value) async {
     if (disabledForTestProfile) return;
-    if (_disposed || busy || value == prerelease) return;
+    if (_disposed || !supported || busy || value == prerelease) return;
     ++_generation;
     _invalidateDownload();
     prerelease = value;
     latestRelease = null;
+    deferred = false;
+    progress = 0;
+    failure = null;
     status = checker.source.configured
         ? UpdateStatus.idle
         : UpdateStatus.unconfigured;
@@ -819,7 +835,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _disposed = true;
     ++_generation;
-    if (!disabledForTestProfile) {
+    if (!disabledForTestProfile && !earlyEdition) {
       bridge.onProgress = null;
       WidgetsBinding.instance.removeObserver(this);
       if (_automaticTransfer) {

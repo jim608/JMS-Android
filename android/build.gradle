@@ -40,6 +40,33 @@ subprojects {
     project.layout.buildDirectory.value(newBuildDir.dir(project.name))
 }
 
+// Only distribution tasks require an edition marker. Local development and
+// unit tests can still compile either variant without producing an installer.
+def application = project(':app')
+def editionSource = rootProject.file('../lib/util/jms_edition.dart')
+[Production: false, Early: true].each { flavor, early ->
+    def variant = "${flavor}Release"
+    def expected = "const bool jmsEarlyEdition = ${early};".toString()
+    def checkEdition = application.tasks.register("verify${variant}Edition") {
+        inputs.file(editionSource)
+        doLast {
+            def declarations = editionSource.readLines('UTF-8').findAll {
+                it ==~ /\s*const\s+bool\s+jmsEarlyEdition\b.*/
+            }
+            if (declarations != [expected]) {
+                throw new GradleException("Cannot package ${variant}. Expected ${expected} in lib/util/jms_edition.dart")
+            }
+        }
+    }
+    def installers = [
+        "assemble${variant}", "bundle${variant}", "package${variant}",
+        "package${variant}Bundle", "sign${variant}Bundle", "package${variant}UniversalApk",
+    ].collect { it.toString() }
+    application.tasks.configureEach { task ->
+        if (task.name in installers) task.dependsOn(checkEdition)
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(":app")
 }

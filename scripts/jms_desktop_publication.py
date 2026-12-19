@@ -10,11 +10,13 @@ import subprocess
 import tarfile
 import tempfile
 import zipfile
+from functools import partial
 from pathlib import Path, PurePosixPath
 
 from jms_publication import (ROOT, Github, ReleaseError, sha256, save_json,
                              upload_complete_release, anonymous_download)
 from check_jms_git_privacy import load_policy, scan_packages_cached, tree_entries
+from jms_edition_publication import require_standard_source, require_standard_worktree
 from jms_release_notes import release_body_for_candidate, release_notes_from_archive
 
 REPOSITORIES = {'windows': 'jim608/JMS-Desktop', 'linux': 'jim608/JMS-Linux', 'web': 'jim608/JMS-Web'}
@@ -92,8 +94,9 @@ def validate_web_inventory(directory):
     return record, files
 
 
-def git(*args, cwd=ROOT):
-    return subprocess.check_output(['git', *args], cwd=cwd, stderr=subprocess.PIPE).decode().strip()
+def git(*args, cwd=ROOT, strip=True):
+    text = subprocess.check_output(['git', *args], cwd=cwd, stderr=subprocess.PIPE).decode()
+    return text.strip() if strip else text
 
 
 def verify_source_archive(path, commit):
@@ -676,6 +679,8 @@ def publish_desktop(args):
         if record.get('releaseTag') != f'v{record["versionName"]}+{record["versionCode"]}':
             raise ReleaseError('Stable Windows tag must include the exact build version and code')
     tag = release_tag(record)
+    require_standard_worktree(ROOT)
+    require_standard_source(record['sourceCommit'], partial(git, strip=False))
     # The source SHA is a shared-source commit; the release tag belongs to the release repository.
     remote_source = git('ls-remote', 'https://github.com/jim608/JMS-Android.git', 'refs/heads/jms').split()[0]
     git('merge-base', '--is-ancestor', record['sourceCommit'], remote_source)

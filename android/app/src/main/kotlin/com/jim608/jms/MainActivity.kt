@@ -135,6 +135,7 @@ class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
         super.configureFlutterEngine(flutterEngine)
         AndroidDiagnosticsChannel.attach(flutterEngine)
         SeerrSessionBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        EditionBridge.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         com.jim608.jms.updates.AndroidUpdateBridge(this, flutterEngine.dartExecutor.binaryMessenger)
 
         val videoPlayerHost = VideoPlayerObject

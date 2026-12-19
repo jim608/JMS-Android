@@ -113,6 +113,10 @@ android {
             dimension "default"
             applicationIdSuffix ".dev"
         }
+        early {
+            dimension "default"
+            applicationIdSuffix ".early"
+        }
         production {
             dimension "default"
             applicationIdSuffix ""

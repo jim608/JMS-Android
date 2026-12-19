@@ -14,6 +14,7 @@ from jms_publication import (
     save_json, sha256, source_files, source_fingerprint, upload_complete_release,
 )
 from jms_release_notes import require_current_notes, release_body_for_candidate
+from jms_edition_publication import require_standard_source, require_standard_worktree
 from jms_release_history import verify_published_version_codes
 from jms_git_release import committed_source, check_jms_lineage, push_release, verify_build_record, GitReleaseError
 from prepare_jms_release import apk_info, require_bound_sources
@@ -215,10 +216,26 @@ def bind_release_body(state, record):
     state['notes'] = body
 
 
+def _source_git(*args):
+    return execute(['git', *args]).decode('utf-8')
+
+
 def publish(args):
+    require_standard_worktree(ROOT)
     PUBLICATION.mkdir(parents=True, exist_ok=True)
     with release_lock(PUBLICATION / 'publisher.lock'):
         publication_commit = committed_source()
+        version, code = version_info()
+        candidate = ROOT / f'artifacts/JMS-Android-{version}-release-arm64-test-signed.apk'
+        prepared = candidate.exists()
+        commit = publication_commit
+        if prepared:
+            candidate_record = read_json(ROOT / f'artifacts/checks/build-{version}-inputs.json')
+            candidate_commit = candidate_record.get('sourceCommit', '')
+            if not re.fullmatch('[a-f0-9]{40}', candidate_commit):
+                raise ReleaseError('Candidate lacks its original full source commit')
+            commit = committed_source(candidate_commit, allow_ancestor=True)
+            require_standard_source(commit, _source_git)
         check_jms_lineage(REPOSITORY, online=True, expected=publication_commit)
         execute([sys.executable, 'scripts/check_jms_git_privacy.py', '--tree', publication_commit])
         policy = read_json(ROOT / 'config/jms_publication.json')
@@ -232,15 +249,7 @@ def publish(args):
         github = Github()
         repository = github.authenticate()
         files = source_files()
-        version, code = version_info()
-        candidate = ROOT / f'artifacts/JMS-Android-{version}-release-arm64-test-signed.apk'
-        commit = publication_commit
-        if candidate.exists():
-            candidate_record = read_json(ROOT / f'artifacts/checks/build-{version}-inputs.json')
-            candidate_commit = candidate_record.get('sourceCommit', '')
-            if not re.fullmatch('[a-f0-9]{40}', candidate_commit):
-                raise ReleaseError('Candidate lacks its original full source commit')
-            commit = committed_source(candidate_commit, allow_ancestor=True)
+        if prepared:
             bind_candidate_record(candidate_record, commit, candidate, None)
         fingerprint = source_fingerprint({'sourceCommit': commit})
         push_release('https://github.com/' + REPOSITORY + '.git', commit, 'v' + version,
@@ -261,6 +270,10 @@ def publish(args):
                     raise ReleaseError('Stable channel requires version-specific device acceptance')
             except (ValueError, OSError, KeyError) as error:
                 failures.append('STABLE: ' + str(error))
+        # A fresh build has no inventory. Bind its clean HEAD before allowing
+        # either a successful dry run or creation of any release state.
+        if not failures and not prepared:
+            require_standard_source(commit, _source_git)
         preflight = {'repository': REPOSITORY, 'account': 'jim608', 'writePermission': True, 'version': version,
                      'versionCode': code, 'channel': args.channel, 'dryRun': args.dry_run,
                      'quality': quality, 'sourceFingerprint': fingerprint, 'sourceFiles': files,
@@ -276,7 +289,8 @@ def publish(args):
         state_directory.mkdir(exist_ok=True)
         state_path = state_directory / 'state.json'
         state = read_json(state_path) if state_path.exists() else {}
-        if state and (state['sourceFingerprint'] != fingerprint or state['prerelease'] != (args.channel == 'prerelease')):
+        if state and (state.get('sourceCommit') != commit or state['sourceFingerprint'] != fingerprint
+                      or state['prerelease'] != (args.channel == 'prerelease')):
             raise ReleaseError('Version source/channel changed after preparation; use a new actual version')
         releases = github.releases()
         matching = [release for release in releases if release['tag_name'] == tag]
@@ -405,6 +419,7 @@ def main():
         if args.platform == 'android':
             publish(args)
         else:
+            require_standard_worktree(ROOT)
             check_jms_lineage(REPOSITORY, online=True)
             from jms_desktop_publication import publish_desktop
             publish_desktop(args)

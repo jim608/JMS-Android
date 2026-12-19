@@ -3,6 +3,19 @@ project(runner LANGUAGES CXX)
 
 option(JMS_TEST_PROFILE_BUILD "Require an isolated local test profile" OFF)
 
+# A rewrite binary must never start with the regular installation's profile.
+set(JMS_EDITION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/util/jms_edition.dart")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${JMS_EDITION_FILE}")
+file(STRINGS "${JMS_EDITION_FILE}" JMS_EDITION REGEX "^const bool jmsEarlyEdition = (true|false);$")
+list(LENGTH JMS_EDITION JMS_EDITION_COUNT)
+if(NOT JMS_EDITION_COUNT EQUAL 1)
+  message(FATAL_ERROR "Missing or ambiguous JMS edition")
+endif()
+list(GET JMS_EDITION 0 JMS_DECLARATION)
+if(JMS_DECLARATION STREQUAL "const bool jmsEarlyEdition = true;")
+  set(JMS_TEST_PROFILE_BUILD ON)
+endif()
+
 # Define the application target. To change its name, change BINARY_NAME in the
 # top-level CMakeLists.txt, not the value here, or `flutter run` will no longer
 # work.

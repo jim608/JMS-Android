@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:jms/providers/update_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/screens/settings/widgets/auto_download_updates_tile.dart';
+import 'package:jms/screens/settings/widgets/jms_edition_settings.dart';
 import 'package:jms/screens/settings/widgets/flatpak_branch_settings.dart';
 import 'package:jms/screens/settings/widgets/steam_deck_update_information.dart';
 import 'package:jms/util/steam_deck_bridge.dart';
@@ -217,6 +218,9 @@ class SettingsUpdateInformation extends ConsumerWidget {
         ],
       );
     }
+    final editions = JmsEditionSettings(updates: updates, openExternalLink: openExternalLink);
+    if (updates.earlyEdition) return editions;
+
     final release = updates.latestRelease;
     final configured = updates.checker.source.configured;
     final canAct = updates.ready && !updates.busy && !updates.blocked;
@@ -276,13 +280,7 @@ class SettingsUpdateInformation extends ConsumerWidget {
         ),
         if (updates.ready)
           AutoDownloadUpdatesTile(automatic: updates.automatic),
-        SwitchListTile(
-          title: Text(labels.jmsUpdatePrerelease),
-          value: updates.prerelease,
-          onChanged: updates.settingsReady && !updates.busy
-              ? updates.setPrerelease
-              : null,
-        ),
+        editions,
         Padding(
           padding: const EdgeInsets.all(12),
           child: Column(

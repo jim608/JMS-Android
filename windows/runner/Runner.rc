@@ -78,6 +78,8 @@ VS_VERSION_INFO VERSIONINFO
  FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
 #ifdef _DEBUG
  FILEFLAGS VS_FF_DEBUG
+#elif defined(JMS_TEST_PROFILE_BUILD) && JMS_TEST_PROFILE_BUILD
+  FILEFLAGS VS_FF_SPECIALBUILD
 #else
  FILEFLAGS 0x0L
 #endif
@@ -97,6 +99,9 @@ BEGIN
             VALUE "OriginalFilename", "jms.exe" "\0"
             VALUE "ProductName", "JMS" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
+#if defined(JMS_TEST_PROFILE_BUILD) && JMS_TEST_PROFILE_BUILD
+            VALUE "SpecialBuild", "JMS_TEST_PROFILE_BUILD=ON" "\0"
+#endif
         END
     END
     BLOCK "VarFileInfo"

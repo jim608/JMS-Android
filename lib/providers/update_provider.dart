@@ -25,6 +25,7 @@ import 'package:jms/util/update_source.dart';
 import 'package:jms/util/windows_update_bridge.dart';
 import 'package:jms/util/linux_update_bridge.dart';
 import 'package:jms/util/jms_test_profile_policy.dart';
+import 'package:jms/util/jms_edition.dart';
 
 final updateBridgeProvider = Provider<UpdateBridge>((ref) {
   final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -42,17 +43,25 @@ final updateProvider = ChangeNotifierProvider<UpdateController>((ref) {
   final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
   final linux = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
   final portable = linux && portableDeckLaunch;
+  final bridge = ref.watch(updateBridgeProvider);
   final controller = UpdateController(
     checker: UpdateChecker(
       source: UpdateSource.forPlatform(defaultTargetPlatform.name),
     ),
-    bridge: ref.watch(updateBridgeProvider),
+    bridge: bridge,
+    earlyEdition: jmsEarlyEdition && !portable && !bridge.flatpakManaged,
     supported:
         !kIsWeb &&
         !portable &&
         (windows || linux || defaultTargetPlatform == TargetPlatform.android),
   );
   if (JmsTestProfilePolicy.enabled) return controller;
+  if (controller.earlyEdition) {
+    ref.listen(mediaPlaybackProvider.select((value) => value.state), (_, next) {
+      controller.setPlayback(next != VideoPlayerState.disposed);
+    }, fireImmediately: true);
+    return controller;
+  }
   if (portable) {
     ref.watch(deckUpdateProvider.select((value) => value != null));
     return controller;

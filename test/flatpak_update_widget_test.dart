@@ -87,7 +87,7 @@ void main() {
       const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
       '開啟正式版安裝程式？',
     ),
-    (null, FlatpakBranch.beta, const Locale('zh'), '打开预发布版安装程序？'),
+    (null, FlatpakBranch.beta, const Locale('zh'), '打开测试版安装程序？'),
   ]) {
     testWidgets('explicit host setup from $running to $target in $locale', (
       tester,
@@ -110,7 +110,7 @@ void main() {
           find.text(switch (running) {
             FlatpakBranch.stable => 'Switch to Beta…',
             FlatpakBranch.beta => '切換至正式版…',
-            null => '切换至预发布版…',
+            null => '切换至测试版…',
           }),
           findsOneWidget);
       final status = find.byKey(const ValueKey('flatpak-running-branch'));
@@ -126,7 +126,7 @@ void main() {
             before,
             running == FlatpakBranch.stable
                 ? 'Running branch · Stable'
-                : '執行中分支 · 預發行版');
+                : '執行中分支 · 測試版');
         if (running == FlatpakBranch.stable) {
           expect(find.textContaining('Older test bundles'), findsOneWidget);
         }
@@ -240,13 +240,13 @@ void main() {
     (
       const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
       '目前設定的 Flatpak 來源沒有更新。',
-      '到 GitHub 查看預發行版',
+      '到 GitHub 查看測試版',
       '手動安裝時，請下載符合裝置架構且檔名以 -signed.flatpak 結尾的檔案。',
     ),
     (
       const Locale('zh'),
       '当前设置的 Flatpak 源没有更新。',
-      '到 GitHub 查看预发布版',
+      '到 GitHub 查看测试版',
       '手动安装时，请下载符合设备架构且文件名以 -signed.flatpak 结尾的文件。',
     ),
   ]) {
