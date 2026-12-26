@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:pip/pip.dart';
 
+import 'package:jms/services/playback/native_settings_sync.dart';
+
 bool get pipPlatformSupported {
   if (kIsWeb) return false;
   return Platform.isAndroid || Platform.isIOS;
@@ -135,7 +137,14 @@ class PipManager {
 
   Future<bool> _ensureSupported() async {
     if (_supportChecked) return _supportCached;
-    _supportCached = await _client.isSupported();
+    try {
+      _supportCached = await _client.isSupported();
+    } catch (error) {
+      // The audio service may run before the activity installs the PiP
+      // channel. A missing plugin says nothing about device capabilities.
+      if (nativeChannelUnavailable(error)) return false;
+      rethrow;
+    }
     _supportChecked = true;
     return _supportCached;
   }

@@ -1,9 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:jms/wrappers/pip_manager.dart';
 
 class _FakePipClient implements PipClient {
   bool supported = true;
+  Object? probeError;
+  int probes = 0;
   bool autoEnterSupported = true;
   bool startResult = true;
 
@@ -17,7 +20,11 @@ class _FakePipClient implements PipClient {
   void emitState(bool isInPip) => _observer?.call(isInPip);
 
   @override
-  Future<bool> isSupported() async => supported;
+  Future<bool> isSupported() async {
+    probes++;
+    if (probeError != null) throw probeError!;
+    return supported;
+  }
 
   @override
   Future<bool> isAutoEnterSupported() async => autoEnterSupported;
@@ -67,6 +74,29 @@ class PipOptionsSnapshot {
 
 void main() {
   group('PipManager', () {
+    test('a missing activity during startup does not disable later PiP', () async {
+      for (final error in [MissingPluginException(), PlatformException(code: 'channel-error')]) {
+        final fake = _FakePipClient()..probeError = error;
+        final manager = PipManager(client: fake);
+        await manager.disable();
+        expect(fake.stopCount, 0);
+        fake.probeError = null;
+        expect(await manager.enter(), isTrue);
+        expect(await manager.enter(), isTrue);
+        expect(fake.probes, 2);
+        expect(fake.startCount, 2);
+        await manager.dispose();
+      }
+    });
+
+    test('a platform error from an attached PiP plugin is still visible', () async {
+      final error = PlatformException(code: 'setup-error');
+      final fake = _FakePipClient()..probeError = error;
+      final manager = PipManager(client: fake);
+      await expectLater(manager.enter(), throwsA(same(error)));
+      await manager.dispose();
+    });
+
     test('enable calls setup with aspect ratio and propagates autoEnter=true', () async {
       final fake = _FakePipClient();
       final manager = PipManager(client: fake);
