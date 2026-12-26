@@ -373,6 +373,7 @@ class MediaSegment {
     required this.name,
     required this.start,
     required this.end,
+    this.chapterPrompt,
   });
 
   MediaSegmentType type;
@@ -383,12 +384,15 @@ class MediaSegment {
 
   int end;
 
+  bool? chapterPrompt;
+
   List<Object?> _toList() {
     return <Object?>[
       type,
       name,
       start,
       end,
+      chapterPrompt,
     ];
   }
 
@@ -402,6 +406,7 @@ class MediaSegment {
       name: result[1]! as String,
       start: result[2]! as int,
       end: result[3]! as int,
+      chapterPrompt: result[4] as bool?,
     );
   }
 
@@ -414,7 +419,7 @@ class MediaSegment {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(type, other.type) && _deepEquals(name, other.name) && _deepEquals(start, other.start) && _deepEquals(end, other.end);
+    return _deepEquals(type, other.type) && _deepEquals(name, other.name) && _deepEquals(start, other.start) && _deepEquals(end, other.end) && _deepEquals(chapterPrompt, other.chapterPrompt);
   }
 
   @override
@@ -423,7 +428,7 @@ class MediaSegment {
 
   @override
   String toString() {
-    return 'MediaSegment(type: $type, name: $name, start: $start, end: $end)';
+    return 'MediaSegment(type: $type, name: $name, start: $start, end: $end, chapterPrompt: $chapterPrompt)';
   }
 }
 

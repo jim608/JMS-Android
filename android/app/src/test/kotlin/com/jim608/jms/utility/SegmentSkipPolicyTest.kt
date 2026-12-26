@@ -6,6 +6,7 @@ import org.junit.Test
 class SegmentSkipPolicyTest {
     private val intro = SegmentSkipRange("intro-10-20", 10, 20)
     private val outro = SegmentSkipRange("outro-80-100", 80, 100)
+    private val chapter = SegmentSkipRange("opening", 5, 23, intro = true, chapterPrompt = true)
 
     private fun SegmentSkipPolicy.tick(
         position: Long = 10, value: Long = 1, ranges: List<SegmentSkipRange> = listOf(intro, outro),
@@ -19,6 +20,40 @@ class SegmentSkipPolicyTest {
         assertNull(policy.tick(position = 20))
         assertTrue(policy.tick(position = 80)!!.automatic)
         assertNull(policy.tick(position = 100))
+    }
+
+    @Test fun chapterOnlyPromptsAreManualEvenInAutoMode() {
+        val policy = SegmentSkipPolicy()
+        val ranges = listOf(chapter, outro)
+        assertNull(policy.tick(ranges = ranges, position = 4))
+        val offer = policy.tick(ranges = ranges, position = 5)!!
+        assertFalse(offer.automatic)
+        assertEquals(23L, offer.range.end)
+        assertNull(policy.tick(ranges = ranges, position = 23))
+        assertNull(policy.tick(ranges = ranges, mode = SegmentSkipMode.OFF))
+        policy.cancel(offer.range)
+        assertNull(policy.tick(ranges = ranges))
+        assertTrue(policy.tick(ranges = ranges, position = 81)!!.automatic)
+        assertFalse(policy.tick(value = 2, ranges = ranges)!!.automatic)
+    }
+
+    @Test fun serverMarkersTakePriorityAndConflictsNeverAuthorizeAChapterSeek() {
+        val server = intro.copy(intro = true)
+        assertEquals(listOf(server), SegmentSkipTimeline(listOf(chapter, server), 100).targets)
+        assertEquals(listOf(server), SegmentSkipTimeline(listOf(server, chapter.copy(start = 22, end = 60)), 100).targets)
+        val recap = SegmentSkipRange("recap", 2, 7)
+        assertEquals(listOf(recap), SegmentSkipTimeline(listOf(chapter, recap), 100).targets)
+        assertTrue(SegmentSkipTimeline(listOf(chapter, server, server.copy(key = "conflict", end = 30)), 100).targets.isEmpty())
+        assertEquals(listOf(chapter, outro), SegmentSkipTimeline(listOf(outro, chapter), 100).targets)
+    }
+
+    @Test fun unknownDurationOrEndOfVideoIsNotAChapterDestination() {
+        for (duration in listOf(-1L, 0L, 20L, 23L)) {
+            assertTrue(SegmentSkipTimeline(listOf(chapter), duration).targets.isEmpty())
+        }
+        assertTrue(SegmentSkipTimeline(listOf(chapter.copy(intro = false)), 100).targets.isEmpty())
+        assertTrue(SegmentSkipTimeline(listOf(chapter, chapter.copy(start = 0)), 100).targets.isEmpty())
+        assertEquals(chapter, SegmentSkipTimeline(listOf(chapter), 24).at(22))
     }
 
     @Test fun rejectsMissingInvalidAndOutOfDurationBounds() {

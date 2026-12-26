@@ -429,7 +429,8 @@ data class MediaSegment (
   val type: MediaSegmentType,
   val name: String,
   val start: Long,
-  val end: Long
+  val end: Long,
+  val chapterPrompt: Boolean? = null
 )
  {
   companion object {
@@ -438,7 +439,8 @@ data class MediaSegment (
       val name = pigeonVar_list[1] as String
       val start = pigeonVar_list[2] as Long
       val end = pigeonVar_list[3] as Long
-      return MediaSegment(type, name, start, end)
+      val chapterPrompt = pigeonVar_list[4] as Boolean?
+      return MediaSegment(type, name, start, end, chapterPrompt)
     }
   }
   fun toList(): List<Any?> {
@@ -447,6 +449,7 @@ data class MediaSegment (
       name,
       start,
       end,
+      chapterPrompt,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -457,7 +460,7 @@ data class MediaSegment (
       return true
     }
     val other = other as MediaSegment
-    return VideoPlayerHelperPigeonUtils.deepEquals(this.type, other.type) && VideoPlayerHelperPigeonUtils.deepEquals(this.name, other.name) && VideoPlayerHelperPigeonUtils.deepEquals(this.start, other.start) && VideoPlayerHelperPigeonUtils.deepEquals(this.end, other.end)
+    return VideoPlayerHelperPigeonUtils.deepEquals(this.type, other.type) && VideoPlayerHelperPigeonUtils.deepEquals(this.name, other.name) && VideoPlayerHelperPigeonUtils.deepEquals(this.start, other.start) && VideoPlayerHelperPigeonUtils.deepEquals(this.end, other.end) && VideoPlayerHelperPigeonUtils.deepEquals(this.chapterPrompt, other.chapterPrompt)
   }
 
   override fun hashCode(): Int {
@@ -466,10 +469,11 @@ data class MediaSegment (
     result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.name)
     result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.start)
     result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.end)
+    result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.chapterPrompt)
     return result
   }
   override fun toString(): String {
-    return "MediaSegment(type=$type, name=$name, start=$start, end=$end)"
+    return "MediaSegment(type=$type, name=$name, start=$start, end=$end, chapterPrompt=$chapterPrompt)"
   }
 }
 

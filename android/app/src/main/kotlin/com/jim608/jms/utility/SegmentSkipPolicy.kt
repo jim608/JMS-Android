@@ -1,8 +1,30 @@
 package com.jim608.jms.utility
 
-internal data class SegmentSkipRange(val key: String, val start: Long, val end: Long) {
+internal data class SegmentSkipRange(
+    val key: String, val start: Long, val end: Long,
+    val intro: Boolean = false, val chapterPrompt: Boolean = false,
+) {
     fun contains(position: Long) = position >= start && position < end
-    fun valid(duration: Long) = duration > 0 && start >= 0 && end > start && end <= duration
+    fun valid(duration: Long) = duration > 0 && start >= 0 && end > start && end <= duration &&
+        (!chapterPrompt || (intro && end < duration))
+    fun overlaps(other: SegmentSkipRange) = start < other.end && other.start < end
+}
+
+/** Normalize when the media or its duration changes, not on each position tick. */
+internal class SegmentSkipTimeline(ranges: List<SegmentSkipRange>, duration: Long) {
+    val targets: List<SegmentSkipRange>
+
+    init {
+        val server = ranges.filter { !it.chapterPrompt && it.valid(duration) }.distinctBy { it.key }
+        val opening = ranges.singleOrNull { it.chapterPrompt && it.valid(duration) }
+        val accepted = server.filterTo(mutableListOf()) { range ->
+            server.none { other -> other != range && range.overlaps(other) }
+        }
+        if (opening != null && server.none { it.intro || it.overlaps(opening) }) accepted.add(opening)
+        targets = accepted.sortedBy { it.start }
+    }
+
+    fun at(position: Long) = targets.firstOrNull { it.contains(position) }
 }
 
 internal enum class SegmentSkipMode { OFF, PROMPT, AUTO }
@@ -44,15 +66,19 @@ internal class SegmentSkipPolicy {
         playing: Boolean,
         canAutoSkip: Boolean = true,
         mode: (SegmentSkipRange) -> SegmentSkipMode,
+    ): SegmentSkipDecision? = evaluate(value, SegmentSkipTimeline(ranges, duration), position, playing, canAutoSkip, mode)
+
+    fun evaluate(
+        value: Long,
+        timeline: SegmentSkipTimeline,
+        position: Long,
+        playing: Boolean,
+        canAutoSkip: Boolean = true,
+        mode: (SegmentSkipRange) -> SegmentSkipMode,
     ): SegmentSkipDecision? {
         beginPlayback(value)
-        val normalized = ranges.filter { it.valid(duration) }.distinctBy { it.key }.sortedBy { it.start }
-        // Conflicting overlapping metadata cannot identify one safe skip target.
-        val valid = normalized.filter { range ->
-            normalized.none { other -> other != range && range.start < other.end && other.start < range.end }
-        }
-        val active = valid.firstOrNull { it.contains(position) }
-        for (range in valid) {
+        val active = timeline.at(position)
+        for (range in timeline.targets) {
             val current = mode(range)
             val previous = priorModes.put(range.key, current)
             // Enabling automatic mode mid-segment should not surprise a viewer.
@@ -62,7 +88,7 @@ internal class SegmentSkipPolicy {
         }
         active ?: return null
         if (active.key in cancelled || mode(active) == SegmentSkipMode.OFF) return null
-        val automatic = mode(active) == SegmentSkipMode.AUTO && playing && canAutoSkip &&
+        val automatic = !active.chapterPrompt && mode(active) == SegmentSkipMode.AUTO && playing && canAutoSkip &&
             active.key !in attempted && active.key !in manualReplay
         if (automatic) attempted.add(active.key)
         return SegmentSkipDecision(active, automatic)

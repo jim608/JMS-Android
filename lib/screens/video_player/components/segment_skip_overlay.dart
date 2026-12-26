@@ -4,12 +4,41 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/providers/segment_skip_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/services/playback/segment_skip_policy.dart';
 import 'package:jms/util/localization_helper.dart';
+
+/// Resolve only when the skip key is pressed. Navigation and volume keys
+/// should not look up segments, and both control layouts use the same bounds.
+void skipCurrentSegment(WidgetRef ref, VoidCallback onInteraction) {
+  final playback = ref.read(mediaPlaybackProvider);
+  if (playback.completed || playback.state == VideoPlayerState.disposed) return;
+  final player = ref.read(videoPlayerProvider);
+  final sync = ref.read(syncPlayProvider);
+  if (!segmentSkipCanSeek(sync.room,
+      wrapperActive: player.syncPlayActive,
+      busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive)) {
+    return;
+  }
+  final model = ref.read(playBackModel);
+  final targets = SegmentSkipPolicy.validSegments(model?.mediaSegments?.segments ?? const [],
+      duration: playback.duration, chapters: model?.chapters);
+  for (final segment in targets) {
+    if (!segment.inRange(playback.position)) continue;
+    if (!segment.explicitBounds &&
+        ref.read(videoPlayerSettingsProvider).segmentSkipSettings[segment.type] == SegmentSkip.none) {
+      return;
+    }
+    onInteraction();
+    ref.read(segmentSkipSessionProvider).policy.markSkipped(segment);
+    unawaited(player.seek(segment.end));
+    return;
+  }
+}
 
 /// The prompt has its own lifetime, independent of the touch controls timer.
 /// It never requests focus and only its visible card intercepts pointer input.
@@ -47,11 +76,12 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
     final sync = ref.read(syncPlayProvider);
     final session = ref.read(segmentSkipSessionProvider);
     final currentRoute = ModalRoute.of(context)?.isCurrent ?? true;
-    final decision = model == null
+    final decision = model == null || playback.completed || playback.state == VideoPlayerState.disposed
         ? null
         : session.policy.evaluate(
             playbackId: session.playbackId,
             segments: model.mediaSegments?.segments ?? const [],
+            chapters: model.chapters,
             position: playback.position,
             duration: playback.duration,
             modes: ref.read(videoPlayerSettingsProvider).segmentSkipSettings,
@@ -64,9 +94,11 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
       setState(() => _decision = null);
       unawaited(
           _skip(decision!.segment, expectedPlaybackId: session.playbackId, expectedModel: model!, automatic: true));
-    } else if (_decision?.segment != decision?.segment ||
-        _decisionPlaybackId != session.playbackId ||
-        !identical(_decisionModel, model)) {
+      return;
+    }
+    final previous = _decision?.segment;
+    final changed = previous == null ? decision != null : !previous.sameTarget(decision?.segment);
+    if (changed || _decisionPlaybackId != session.playbackId || !identical(_decisionModel, model)) {
       setState(() {
         _decision = decision;
         _decisionPlaybackId = session.playbackId;
@@ -77,27 +109,28 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
 
   Future<void> _skip(MediaSegment segment,
       {required Object expectedPlaybackId, required Object expectedModel, bool automatic = false}) async {
-    if (_seeking || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (!mounted || _seeking || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final player = ref.read(videoPlayerProvider);
     final playback = ref.read(mediaPlaybackProvider);
     final sync = ref.read(syncPlayProvider);
     final session = ref.read(segmentSkipSessionProvider);
     final mode = ref.read(videoPlayerSettingsProvider).segmentSkipSettings[segment.type] ?? SegmentSkip.askToSkip;
-    final currentSegments = SegmentSkipPolicy.validSegments(
-        ref.read(playBackModel)?.mediaSegments?.segments ?? const [],
-        duration: playback.duration);
-    final stillPresent = currentSegments
-        .any((value) => value.type == segment.type && value.start == segment.start && value.end == segment.end);
+    final model = ref.read(playBackModel);
+    final currentSegments = SegmentSkipPolicy.validSegments(model?.mediaSegments?.segments ?? const [],
+        duration: playback.duration, chapters: model?.chapters);
     if (session.playbackId != expectedPlaybackId ||
-        !identical(ref.read(playBackModel), expectedModel) ||
+        playback.completed ||
+        playback.state == VideoPlayerState.disposed ||
+        !identical(model, expectedModel) ||
         mode == SegmentSkip.none ||
-        (automatic && mode != SegmentSkip.skip && mode != SegmentSkip.skipOnce) ||
+        (automatic && (!segment.explicitBounds || (mode != SegmentSkip.skip && mode != SegmentSkip.skipOnce))) ||
         !segment.inRange(playback.position) ||
-        !stillPresent ||
+        !currentSegments.any(segment.sameTarget) ||
         !segmentSkipCanSeek(sync.room,
             wrapperActive: player.syncPlayActive,
             busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive) ||
         (automatic && !segmentSkipCanAuto(sync.room, wrapperActive: player.syncPlayActive, busy: sync.busy))) {
+      _schedule();
       return;
     }
     _seeking = true;
@@ -120,7 +153,20 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(mediaPlaybackProvider, (_, _) => _schedule());
+    ref.listen(mediaPlaybackProvider, (previous, next) {
+      if (_scheduled || _seeking) return;
+      final session = ref.read(segmentSkipSessionProvider);
+      if (previous == null ||
+          _decisionPlaybackId != session.playbackId ||
+          previous.duration != next.duration ||
+          previous.playing != next.playing ||
+          previous.buffering != next.buffering ||
+          previous.completed != next.completed ||
+          previous.state != next.state ||
+          session.policy.changesSegment(previous.position, next.position)) {
+        _schedule();
+      }
+    });
     ref.listen(playBackModel, (_, _) => _schedule());
     ref.listen(videoPlayerSettingsProvider.select((value) => value.segmentSkipSettings), (_, _) => _schedule());
     ref.listen(syncPlayProvider, (_, _) => _schedule());

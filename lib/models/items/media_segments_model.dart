@@ -39,6 +39,9 @@ abstract class MediaSegment with _$MediaSegment {
 
   factory MediaSegment.fromJson(Map<String, dynamic> json) => _$MediaSegmentFromJson(json);
 
+  bool sameTarget(MediaSegment? other) =>
+      other != null && type == other.type && start == other.start && end == other.end && explicitBounds == other.explicitBounds;
+
   bool inRange(Duration position) =>
       start >= Duration.zero && end > start && position.compareTo(start) >= 0 && position.compareTo(end) < 0;
 

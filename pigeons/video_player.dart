@@ -97,12 +97,15 @@ class MediaSegment {
   final String name;
   final int start;
   final int end;
+  // A named chapter is a manual suggestion, never an automatic seek.
+  final bool? chapterPrompt;
 
   const MediaSegment({
     required this.type,
     required this.name,
     required this.start,
     required this.end,
+    this.chapterPrompt,
   });
 }
 

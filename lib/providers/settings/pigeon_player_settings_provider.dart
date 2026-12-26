@@ -14,6 +14,18 @@ import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/src/player_settings_helper.g.dart' as pigeon;
 
+/// Decode only known native choices. An unknown entry in an older backup must
+/// never override the user's opening preference.
+Map<pigeon.SegmentType, pigeon.SegmentSkip> nativeSegmentSkipSettings(Map<MediaSegmentType, SegmentSkip> saved) => {
+      for (final type in pigeon.SegmentType.values)
+        type: switch (saved[MediaSegmentType.values.byName(type.name)] ?? SegmentSkip.askToSkip) {
+          SegmentSkip.none => pigeon.SegmentSkip.none,
+          SegmentSkip.askToSkip => pigeon.SegmentSkip.ask,
+          SegmentSkip.skipOnce => pigeon.SegmentSkip.skipOnce,
+          SegmentSkip.skip => pigeon.SegmentSkip.skip,
+        },
+    };
+
 final pigeonPlayerSettingsSyncProvider = Provider<void>((ref) {
   void sendSettings() {
     final userData = ref.read(userProvider);
@@ -37,24 +49,7 @@ final pigeonPlayerSettingsSyncProvider = Provider<void>((ref) {
             Screensaver.time => pigeon.Screensaver.time,
             Screensaver.black => pigeon.Screensaver.black,
           },
-          skipTypes: value.segmentSkipSettings.map(
-            (key, value) => MapEntry(
-              switch (key) {
-                MediaSegmentType.unknown => pigeon.SegmentType.intro,
-                MediaSegmentType.commercial => pigeon.SegmentType.commercial,
-                MediaSegmentType.preview => pigeon.SegmentType.preview,
-                MediaSegmentType.recap => pigeon.SegmentType.recap,
-                MediaSegmentType.outro => pigeon.SegmentType.outro,
-                MediaSegmentType.intro => pigeon.SegmentType.intro,
-              },
-              switch (value) {
-                SegmentSkip.none => pigeon.SegmentSkip.none,
-                SegmentSkip.askToSkip => pigeon.SegmentSkip.ask,
-                SegmentSkip.skipOnce => pigeon.SegmentSkip.skipOnce,
-                SegmentSkip.skip => pigeon.SegmentSkip.skip,
-              },
-            ),
-          ),
+          skipTypes: nativeSegmentSkipSettings(value.segmentSkipSettings),
           themeColor: color,
           autoNextType: switch (value.nextVideoType) {
             AutoNextType.off => pigeon.AutoNextType.off,

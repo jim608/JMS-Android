@@ -120,20 +120,17 @@ internal fun TVProgressBar(
     val playbackData by VideoPlayerObject.implementation.playbackData.collectAsState(null)
     val currentProgram = tvGuide.currentProgram
 
-    var displayDuration by remember { mutableLongStateOf(0L) }
-    var displayPosition by remember { mutableLongStateOf(0L) }
+    val displayDuration = currentProgram?.let { (it.endMs - it.startMs).coerceAtLeast(0L) } ?: 0L
+    var displayPosition by remember(currentProgram) { mutableLongStateOf(0L) }
 
-    LaunchedEffect(currentProgram) {
-        while (true) {
-            if (currentProgram != null && player.isPlaying) {
-                val now = System.currentTimeMillis()
-                val start = currentProgram.startMs
-                val end = currentProgram.endMs
-
-                displayPosition = if (now < start) 0L else now - start
-                displayDuration = end - start
+    // The player already emits an immediate state change and a progress
+    // pulse while playing. Do not run a second clock while TV is paused.
+    LaunchedEffect(currentProgram, player) {
+        if (currentProgram == null) return@LaunchedEffect
+        VideoPlayerObject.videoPlayerState.collect { state ->
+            if (state?.playing == true && player.isPlaying) {
+                displayPosition = (System.currentTimeMillis() - currentProgram.startMs).coerceIn(0L, displayDuration)
             }
-            delay(1000)
         }
     }
 
@@ -516,6 +513,8 @@ internal fun RowScope.SimpleProgressBar(
             val mediaSegments = playbackData?.segments
             if (width > 0 && effectiveDuration.toDuration(DurationUnit.MILLISECONDS) > Duration.ZERO) {
                 mediaSegments?.forEach { segment ->
+                    // Chapter suggestions use the existing chapter marker.
+                    if (segment.chapterPrompt == true) return@forEach
                     val segStartMs = max(
                         0.0,
                         segment.start.toDuration(DurationUnit.MILLISECONDS)

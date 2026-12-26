@@ -5,7 +5,7 @@
   "chapterControllerHint": "Steam Deck：用十字键选中章节按钮，再按 A 确认。",
   "segmentGroupManualHint": "SyncPlay 请按跳过以请求群组跳转；自动跳过暂停。",
   "segmentDismiss": "继续观看",
-  "segmentMetadataHint": "跳过片头、片尾需要服务器提供明确的起止标记；没有标记时可使用章节跳转。",
+  "segmentMetadataHint": "优先使用服务器标记。没有片头标记时，若章节名称是“片头”、OP、Opening 或 Intro，会提示跳到下一章。只有服务器标记可自动跳过。",
   "jmsExtendedDiagnostics": "進階診斷",
   "jmsExtendedDiagnosticsHint": "加入頁面、播放及同步觀影效能資訊，須另行同意。",
   "jmsExtendedDiagnosticsOn": "已對此接收端啟用，選取即可改回基本回報。",

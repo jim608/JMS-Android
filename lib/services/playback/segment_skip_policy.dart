@@ -1,6 +1,8 @@
+import 'package:jms/models/items/chapters_model.dart';
 import 'package:jms/models/items/media_segments_model.dart';
+import 'package:jms/services/playback/opening_chapter.dart';
 
-/// One decision for a server supplied segment. Callers route its seek through
+/// One decision for a server segment or a chapter prompt. Callers route its seek through
 /// the normal player/SyncPlay seek path; this policy never seeks a player.
 class SegmentSkipDecision {
   const SegmentSkipDecision({required this.segment, required this.autoSkip});
@@ -36,6 +38,7 @@ class SegmentSkipPolicy {
   SegmentSkipDecision? evaluate({
     required Object playbackId,
     required Iterable<MediaSegment> segments,
+    List<Chapter>? chapters,
     required Duration position,
     required Duration duration,
     required Map<MediaSegmentType, SegmentSkip> modes,
@@ -47,7 +50,7 @@ class SegmentSkipPolicy {
     } else if (playbackId != _playbackId) {
       reset(playbackId);
     }
-    _segments = validSegments(segments, duration: duration);
+    _segments = validSegments(segments, duration: duration, chapters: chapters);
     final currentModes = {
       for (final type in MediaSegmentType.values) type: modes[type] ?? SegmentSkip.askToSkip,
     };
@@ -67,7 +70,7 @@ class SegmentSkipPolicy {
       final mode = modes[segment.type] ?? SegmentSkip.askToSkip;
       if (mode == SegmentSkip.none || _dismissed.contains(key) || _attempted.contains(key)) continue;
 
-      final automatic = mode == SegmentSkip.skip || mode == SegmentSkip.skipOnce;
+      final automatic = segment.explicitBounds && (mode == SegmentSkip.skip || mode == SegmentSkip.skipOnce);
       if (automatic && !canAutoSkip) _manualReplay.add(key);
       if (automatic && playing && canAutoSkip && !_manualReplay.contains(key)) {
         // Reserve before returning, so duplicate position notifications and
@@ -78,6 +81,17 @@ class SegmentSkipPolicy {
       return SegmentSkipDecision(segment: segment, autoSkip: false);
     }
     return null;
+  }
+
+  /// A position-only update inside the same range cannot change the prompt.
+  /// Playback status, duration, item and settings changes are handled separately.
+  bool changesSegment(Duration before, Duration after) {
+    if (before == after) return false;
+    for (final segment in _segments) {
+      if (segment.start > before && segment.start > after) break;
+      if (segment.inRange(before) != segment.inRange(after)) return true;
+    }
+    return false;
   }
 
   /// Inform the policy before an intentional user seek, including chapter taps.
@@ -126,9 +140,10 @@ class SegmentSkipPolicy {
   static String _key(MediaSegment segment) =>
       '${segment.type.name}:${segment.start.inMicroseconds}:${segment.end.inMicroseconds}';
 
-  /// No runtime guesses, chapter-name inference, or clamping invalid endpoints.
-  /// Require a known duration and keep only explicit, positive-length bounds.
-  static List<MediaSegment> validSegments(Iterable<MediaSegment> segments, {required Duration duration}) {
+  /// Never trust cached segments without explicit bounds. Only a fresh pair
+  /// of chapter timestamps can supply a separate, prompt-only fallback.
+  static List<MediaSegment> validSegments(Iterable<MediaSegment> segments,
+      {required Duration duration, List<Chapter>? chapters}) {
     if (duration <= Duration.zero) return const [];
     final unique = <String, MediaSegment>{};
     for (final segment in segments) {
@@ -141,6 +156,15 @@ class SegmentSkipPolicy {
       }
       unique.putIfAbsent(_key(segment), () => segment);
     }
+    if (!unique.values.any((segment) => segment.type == MediaSegmentType.intro)) {
+      final opening = OpeningChapter.find(chapters);
+      if (opening != null &&
+          opening.end < duration &&
+          !unique.values.any((other) => opening.start < other.end && other.start < opening.end)) {
+        unique[_key(opening)] = opening;
+      }
+    }
+    if (unique.isEmpty) return const [];
     final sorted = unique.values.toList()
       ..sort((a, b) {
         final startOrder = a.start.compareTo(b.start);

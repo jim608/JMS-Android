@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -42,24 +44,41 @@ import com.jim608.jms.objects.VideoPlayerObject
 import com.jim608.jms.utility.SegmentSkipDecision
 import com.jim608.jms.utility.SegmentSkipMode
 import com.jim608.jms.utility.SegmentSkipRange
+import com.jim608.jms.utility.SegmentSkipTimeline
 
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BoxScope.SegmentSkipOverlay(modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit = {}) {
     val implementation = VideoPlayerObject.implementation
     val state by implementation.playbackData.collectAsState()
-    val occurrence by implementation.playbackOccurrence.collectAsState()
+    // Snapshot the identity for callbacks. A delegated read inside onClick
+    // would see the next occurrence even when the old card produced the click.
+    val occurrence = implementation.playbackOccurrence.collectAsState().value
     val position by VideoPlayerObject.position.collectAsState(0L)
-    val duration by VideoPlayerObject.duration.collectAsState(0L)
+    val duration = VideoPlayerObject.duration.collectAsState(0L).value
     val playing by VideoPlayerObject.playing.collectAsState(false)
     val buffering by VideoPlayerObject.buffering.collectAsState(true)
-    val skipMap by PlayerSettingsObject.skipMap.collectAsState(mapOf())
+    val skipMap = PlayerSettingsObject.skipMap.collectAsState(mapOf()).value
     val player = implementation.player
     val policy = implementation.segmentSkipPolicy
     val segments = state?.segments.orEmpty()
-    val ranges = segments.map { it.skipRange }
+    val byRange = remember(segments) { segments.associateBy { it.skipRange } }
+    val ranges = remember(byRange) { byRange.keys.toList() }
+    val timeline = remember(ranges, duration) { SegmentSkipTimeline(ranges, duration) }
+    val active by remember(timeline) { derivedStateOf { timeline.at(position) } }
     val currentRanges by rememberUpdatedState(ranges)
-    var decision by remember(occurrence) { mutableStateOf<SegmentSkipDecision?>(null) }
+    var decision by remember(occurrence, timeline) { mutableStateOf<SegmentSkipDecision?>(null) }
+    val clearDecision by rememberUpdatedState({ decision = null })
+    var seekEpoch by remember(player) { mutableIntStateOf(0) }
+    val itemId = state?.currentItem?.id
+
+    // Reject a callback from the previous item, even if the next episode has
+    // identical chapter times or the player instance was retained.
+    fun isCurrent(): Boolean = player != null && player === implementation.player &&
+        implementation.playbackOccurrence.value == occurrence &&
+        itemId != null && player.currentMediaItem?.mediaId == itemId &&
+        implementation.playbackData.value?.let { it.currentItem.id == itemId && it.segments == segments } == true &&
+        player.duration == duration && PlayerSettingsObject.settings.value?.skipTypes.orEmpty() == skipMap
 
     // Explicit seek discontinuities include jumps normal position ticks miss.
     DisposableEffect(player) {
@@ -71,7 +90,8 @@ internal fun BoxScope.SegmentSkipOverlay(modifier: Modifier = Modifier, onFocuse
                     policy.manualSeek(
                         implementation.playbackOccurrence.value, newPosition.positionMs, currentRanges, oldPosition.positionMs,
                     )
-                    decision = null
+                    clearDecision()
+                    seekEpoch++
                 }
             }
 
@@ -83,13 +103,13 @@ internal fun BoxScope.SegmentSkipOverlay(modifier: Modifier = Modifier, onFocuse
         onDispose { player?.removeListener(listener) }
     }
 
-    LaunchedEffect(occurrence, segments, position, duration, playing, buffering, skipMap, player) {
-        if (player == null) {
+    LaunchedEffect(occurrence, itemId, timeline, active, playing, buffering, skipMap, player, seekEpoch) {
+        if (player == null || !isCurrent()) {
             decision = null
             return@LaunchedEffect
         }
-        val next = policy.evaluate(occurrence, ranges, position, duration, playing && !buffering) { range ->
-            val segment = segments.first { it.skipRange.key == range.key }
+        val next = policy.evaluate(occurrence, timeline, player.currentPosition, playing && !buffering && player.isPlaying) { range ->
+            val segment = byRange.getValue(range)
             when (skipMap[segment.type.toSegment] ?: SegmentSkip.ASK) {
                 SegmentSkip.NONE -> SegmentSkipMode.OFF
                 SegmentSkip.ASK -> SegmentSkipMode.PROMPT
@@ -101,8 +121,8 @@ internal fun BoxScope.SegmentSkipOverlay(modifier: Modifier = Modifier, onFocuse
     }
 
     val current = decision ?: return
-    val segment = segments.firstOrNull { it.skipRange.key == current.range.key } ?: return
-    if (current.automatic) return
+    val segment = byRange[current.range] ?: return
+    if (current.automatic || current.range != active) return
     DisposableEffect(current.range.key) {
         onDispose { onFocused(false) }
     }
@@ -128,10 +148,11 @@ internal fun BoxScope.SegmentSkipOverlay(modifier: Modifier = Modifier, onFocuse
                 shape = RoundedCornerShape(8.dp),
                 enableScaledFocus = true,
                 onClick = {
-                    if (current.range.valid(player?.duration ?: 0) && current.range.contains(player?.currentPosition ?: -1)) {
+                    if (player != null && decision == current && isCurrent() && skipMap[segment.type.toSegment] != SegmentSkip.NONE &&
+                        current.range.contains(player.currentPosition)) {
                         policy.markSkipped(current.range)
                         decision = null
-                        player?.seekTo(current.range.end)
+                        player.seekTo(current.range.end)
                     }
                 },
             ) {
@@ -143,15 +164,18 @@ internal fun BoxScope.SegmentSkipOverlay(modifier: Modifier = Modifier, onFocuse
             backgroundColor = Color.Black.copy(alpha = 0.65f),
             enableScaledFocus = true,
             onClick = {
-                policy.cancel(current.range)
-                decision = null
+                if (decision == current && isCurrent()) {
+                    policy.cancel(current.range)
+                    decision = null
+                }
             },
         ) { Text("×", style = MaterialTheme.typography.titleLarge) }
     }
 }
 
 private val MediaSegment.skipRange: SegmentSkipRange
-    get() = SegmentSkipRange("$type-$start-$end", start, end)
+    get() = SegmentSkipRange("$type-$start-$end", start, end,
+        intro = type == MediaSegmentType.INTRO, chapterPrompt = chapterPrompt == true)
 
 private val MediaSegmentType.toSegment: SegmentType
     get() = when (this) {

@@ -1,10 +1,11 @@
 import 'dart:ui' show Tristate;
 
 import 'package:auto_route/auto_route.dart';
-import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' hide MediaSegmentType;
 import 'package:jms/localization_delegates.dart';
 import 'package:jms/models/account_model.dart';
 import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/items/media_segments_model.dart';
 import 'package:jms/models/syncing/sync_settings_model.dart';
 import 'package:jms/providers/connectivity_provider.dart' as network;
 import 'package:jms/providers/cultures_provider.dart';
@@ -268,6 +269,38 @@ void main() {
     }
   });
 
+  testWidgets('phone OP controls persist all three modes independently of ED', (tester) async {
+    await _mount(tester, phone: true, allCategories: true);
+    final context = tester.element(find.byType(SettingsScaffold));
+    final strings = context.localized;
+    final storage = ProviderScope.containerOf(context).read(sharedUtilityProvider);
+    final entry = find.widgetWithText(SettingsListTile, strings.settingsPlayerTitle);
+    await tester.tap(find.descendant(of: entry, matching: find.byType(InkWell)));
+    await tester.pumpAndSettle();
+    final scrollable = find.descendant(of: find.byType(PlayerSettingsPage), matching: find.byType(Scrollable)).first;
+    final opening = find.widgetWithText(SettingsListTileEnum, strings.mediaSegmentIntro);
+    await tester.scrollUntilVisible(opening, 240, scrollable: scrollable);
+    await Scrollable.ensureVisible(tester.element(opening), alignment: 0.5);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.segmentMetadataHint), findsOneWidget);
+    final ending = storage.videoPlayerSettings.segmentSkipSettings[MediaSegmentType.outro];
+    for (final (label, mode) in [
+      (strings.segmentActionOff, SegmentSkip.none),
+      (strings.segmentActionAutoSkip, SegmentSkip.skipOnce),
+      (strings.segmentActionPromptOnly, SegmentSkip.askToSkip),
+    ]) {
+      final arrow = find.descendant(of: opening, matching: find.byIcon(Icons.keyboard_arrow_down));
+      await tester.tapAt(tester.getCenter(arrow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).hitTestable().last);
+      await tester.pumpAndSettle();
+      expect(storage.videoPlayerSettings.segmentSkipSettings[MediaSegmentType.intro], mode);
+      expect(storage.videoPlayerSettings.segmentSkipSettings[MediaSegmentType.outro], ending);
+      expect(find.descendant(of: opening, matching: find.text(label)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('phone double-tap seeking switch saves its value', (
     tester,
   ) async {
@@ -298,6 +331,9 @@ void main() {
     final toggle = find.descendant(of: seekTile, matching: find.byType(Switch));
     final action = find.descendant(of: seekTile, matching: find.byType(InkWell));
     await Scrollable.ensureVisible(tester.element(action), alignment: 0.5);
+    // A jump marks the scrollable dirty. Hit-test the new layout, including
+    // when the preceding hints wrap onto additional lines on narrow phones.
+    await tester.pumpAndSettle();
     final previous = storage.videoPlayerSettings.enableDoubleTapSeek;
     await tester.tap(action.hitTestable());
     await tester.pumpAndSettle();

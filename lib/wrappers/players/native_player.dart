@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:jms/models/items/chapters_model.dart' as item;
+import 'package:jms/models/items/media_segments_model.dart' as item;
 import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/playback/direct_playback_model.dart';
 import 'package:jms/models/playback/offline_playback_model.dart';
@@ -12,11 +14,34 @@ import 'package:jms/models/playback/transcode_playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/playback_orientation_provider.dart';
+import 'package:jms/services/playback/opening_chapter.dart';
 import 'package:jms/src/video_player_helper.g.dart';
 import 'package:jms/wrappers/players/base_player.dart';
 import 'package:jms/wrappers/players/player_states.dart';
 
 bool nativeActivityStarted = false;
+
+/// Keep chapter recognition identical across renderers. Media3 checks these
+/// candidates against the actual duration and server ranges before use.
+List<MediaSegment> nativeSkipSegments(
+  BuildContext? context,
+  item.MediaSegmentsModel? metadata,
+  List<item.Chapter>? chapters,
+) {
+  MediaSegment encode(item.MediaSegment segment, {bool chapter = false}) => MediaSegment(
+        type: MediaSegmentType.values.byName(segment.type.name),
+        name: context == null ? segment.type.name : segment.type.label(context),
+        start: segment.start.inMilliseconds,
+        end: segment.end.inMilliseconds,
+        chapterPrompt: chapter,
+      );
+
+  return [
+    for (final segment in metadata?.segments ?? const <item.MediaSegment>[])
+      if (segment.explicitBounds && segment.type != item.MediaSegmentType.unknown) encode(segment),
+    if (OpeningChapter.find(chapters) case final opening?) encode(opening, chapter: true),
+  ];
+}
 
 typedef NativeRemoteState = ({bool paused, Duration position, Duration duration});
 
@@ -208,6 +233,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
       _ => model.item.toSimpleItem(context),
     };
 
+    final chapters = model.chapters;
     final playableData = PlayableData(
       currentItem: nativeCurrentItem,
       startPosition: startPosition.inMilliseconds,
@@ -241,18 +267,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
               )
               .toList() ??
           [],
-      segments: model.mediaSegments?.segments
-              .where((segment) => segment.explicitBounds)
-              .map(
-                (e) => MediaSegment(
-                  type: MediaSegmentType.values.firstWhere((element) => element.name == e.type.name),
-                  name: context != null ? e.type.label(context) : e.type.name,
-                  start: e.start.inMilliseconds,
-                  end: e.end.inMilliseconds,
-                ),
-              )
-              .toList() ??
-          [],
+      segments: nativeSkipSegments(context, model.mediaSegments, chapters),
       trickPlayModel: model.trickPlay != null
           ? TrickPlayModel(
               width: model.trickPlay!.width,
@@ -263,7 +278,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
               interval: model.trickPlay!.interval.inMilliseconds,
               images: model.trickPlay?.images ?? [])
           : null,
-      chapters: model.chapters
+      chapters: chapters
               ?.map((e) => Chapter(name: e.name, url: e.imageUrl, time: e.startPosition.inMilliseconds))
               .toList() ??
           [],

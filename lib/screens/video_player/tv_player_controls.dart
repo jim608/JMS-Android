@@ -11,11 +11,8 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
 import 'package:jms/models/item_base_model.dart';
-import 'package:jms/models/items/media_segments_model.dart';
-import 'package:jms/providers/segment_skip_provider.dart';
-import 'package:jms/providers/syncplay_provider.dart';
-import 'package:jms/services/playback/segment_skip_policy.dart';
 import 'package:jms/screens/video_player/components/chapter_navigation_controls.dart';
+import 'package:jms/screens/video_player/components/player_controls_fade.dart';
 import 'package:jms/screens/video_player/components/segment_skip_overlay.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
@@ -176,18 +173,15 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                     final buffering = ref.watch(mediaPlaybackProvider.select((value) => value.buffering));
                     return playButton(playing, buffering);
                   }),
-                IgnorePointer(
-                  ignoring: !showOverlay,
-                  child: AnimatedOpacity(
-                    duration: fadeDuration,
-                    opacity: showOverlay ? 1 : 0,
-                    child: Column(
-                      children: [
-                        topButtons(context),
-                        const Spacer(),
-                        bottomButtons(context),
-                      ],
-                    ),
+                PlayerControlsFade(
+                  visible: showOverlay,
+                  duration: fadeDuration,
+                  child: Column(
+                    children: [
+                      topButtons(context),
+                      const Spacer(),
+                      bottomButtons(context),
+                    ],
                   ),
                 ),
                 const VideoPlayerSeekIndicator(),
@@ -630,23 +624,6 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
     );
   }
 
-  void skipToSegmentEnd(MediaSegment? mediaSegment, String? segmentId) {
-    final playback = ref.read(mediaPlaybackProvider);
-    final player = ref.read(videoPlayerProvider);
-    final sync = ref.read(syncPlayProvider);
-    if (mediaSegment != null &&
-        mediaSegment.inRange(playback.position) &&
-        SegmentSkipPolicy.validSegments(ref.read(playBackModel)?.mediaSegments?.segments ?? const [],
-            duration: playback.duration).contains(mediaSegment) &&
-        segmentSkipCanSeek(sync.room,
-            wrapperActive: player.syncPlayActive,
-            busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive)) {
-      resetTimer();
-      ref.read(segmentSkipSessionProvider).policy.markSkipped(mediaSegment);
-      player.seek(mediaSegment.end);
-    }
-  }
-
   void seekBack(WidgetRef ref, {int seconds = 15}) {
     final mediaPlayback = ref.read(mediaPlaybackProvider);
     resetTimer();
@@ -756,11 +733,6 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
 
   bool _onKey(VideoHotKeys value) {
     resetTimer();
-    final mediaSegments = ref.read(playBackModel.select((value) => value?.mediaSegments));
-    final position = ref.read(mediaPlaybackProvider).position;
-
-    MediaSegment? segment = mediaSegments?.atPosition(position);
-
     final volume = ref.read(videoPlayerSettingsProvider.select((value) => value.volume));
 
     switch (value) {
@@ -787,9 +759,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
         fullScreenHelper.toggleFullScreen(ref);
         return true;
       case VideoHotKeys.skipMediaSegment:
-        if (segment != null) {
-          skipToSegmentEnd(segment, null);
-        }
+        skipCurrentSegment(ref, resetTimer);
         return true;
       case VideoHotKeys.exit:
         if (ref.read(subtitleOffsetVisibleProvider)) {

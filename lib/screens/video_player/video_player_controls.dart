@@ -15,7 +15,6 @@ import 'package:volume_controller/volume_controller.dart';
 import 'package:jms/providers/phone_player_preferences.dart';
 import 'package:jms/screens/video_player/components/phone_player_tools.dart';
 import 'package:jms/models/item_base_model.dart';
-import 'package:jms/models/items/media_segments_model.dart';
 import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
@@ -32,11 +31,9 @@ import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/screens/video_player/components/video_playback_information.dart';
 import 'package:jms/screens/video_player/components/player_controller_navigation.dart';
 import 'package:jms/screens/video_player/components/chapter_navigation_controls.dart';
+import 'package:jms/screens/video_player/components/player_controls_fade.dart';
 import 'package:jms/screens/video_player/components/segment_skip_overlay.dart';
-import 'package:jms/providers/segment_skip_provider.dart';
 import 'package:jms/widgets/shared/remote_control_entry.dart';
-import 'package:jms/providers/syncplay_provider.dart';
-import 'package:jms/services/playback/segment_skip_policy.dart';
 import 'package:jms/screens/video_player/components/video_player_brightness_indicator.dart';
 import 'package:jms/screens/video_player/components/video_player_options_sheet.dart';
 import 'package:jms/screens/video_player/components/subtitle_offset_dialog.dart';
@@ -359,13 +356,10 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   if (subtitleWidget != null) subtitleWidget,
                   ExcludeFocus(
                     excluding: !controlsVisible,
-                    child: IgnorePointer(
-                      ignoring: !controlsVisible,
-                      child: AnimatedOpacity(
-                        duration: fadeDuration,
-                        opacity: controlsVisible ? 1 : 0,
-                        child: LayoutBuilder(builder: _cinemaControls),
-                      ),
+                    child: PlayerControlsFade(
+                      visible: controlsVisible,
+                      duration: fadeDuration,
+                      child: LayoutBuilder(builder: _cinemaControls),
                     ),
                   ),
                   VideoPlayerSeekIndicator(controller: _seekController),
@@ -1010,23 +1004,6 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     );
   }
 
-  void skipToSegmentEnd(MediaSegment? mediaSegment, String? segmentId) {
-    final playback = ref.read(mediaPlaybackProvider);
-    final player = ref.read(videoPlayerProvider);
-    final sync = ref.read(syncPlayProvider);
-    if (mediaSegment != null &&
-        mediaSegment.inRange(playback.position) &&
-        SegmentSkipPolicy.validSegments(ref.read(playBackModel)?.mediaSegments?.segments ?? const [],
-            duration: playback.duration).contains(mediaSegment) &&
-        segmentSkipCanSeek(sync.room,
-            wrapperActive: player.syncPlayActive,
-            busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive)) {
-      resetTimer();
-      ref.read(segmentSkipSessionProvider).policy.markSkipped(mediaSegment);
-      player.seek(mediaSegment.end);
-    }
-  }
-
   void seekBack(WidgetRef ref, {int seconds = 15}) {
     _seek(ref, -seconds);
   }
@@ -1387,13 +1364,9 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   bool _onKey(VideoHotKeys value) {
     resetTimer();
-    final mediaSegments = ref.read(playBackModel.select((value) => value?.mediaSegments));
-    final position = ref.read(mediaPlaybackProvider).position;
     final playing = ref.read(mediaPlaybackProvider.select((value) => value.playing));
     final subtitlesEnabled = ref.read(playBackModel)?.mediaStreams?.defaultSubStreamIndex != null &&
         ref.read(playBackModel)!.mediaStreams!.defaultSubStreamIndex != -1;
-
-    MediaSegment? segment = mediaSegments?.atPosition(position);
 
     final volume = ref.read(videoPlayerSettingsProvider.select((value) => value.volume));
 
@@ -1424,9 +1397,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         fullScreenHelper.toggleFullScreen(ref);
         return true;
       case VideoHotKeys.skipMediaSegment:
-        if (segment != null) {
-          skipToSegmentEnd(segment, null);
-        }
+        skipCurrentSegment(ref, resetTimer);
         return true;
       case VideoHotKeys.exit:
         if (ref.read(subtitleOffsetVisibleProvider)) {
