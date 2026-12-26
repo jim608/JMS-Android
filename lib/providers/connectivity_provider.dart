@@ -46,13 +46,14 @@ class ConnectivityStatus extends _$ConnectivityStatus {
   int _probeId = 0;
   Completer<void>? _probeCompleter;
   String? _probeTargetUrl;
+  ConnectionState? _transport;
   DateTime? _lastProbe;
   bool _active = true;
   final _pendingConnectivityChecks = <void Function()>{};
 
   @override
   ConnectionState build() {
-    ref.listen(userProvider.select((value) => value?.credentials.url), (
+    ref.listen(userProvider.select((value) => (value?.id, value?.credentials)), (
       previous,
       next,
     ) {
@@ -60,6 +61,7 @@ class ConnectivityStatus extends _$ConnectivityStatus {
         _debounceTimer?.cancel();
         _probeId++;
         _lastProbe = null;
+        _transport = null;
         _resolveProbe();
         checkConnectivity(immediate: true);
       }
@@ -159,6 +161,21 @@ class ConnectivityStatus extends _$ConnectivityStatus {
 
   Future<void> waitForProbe() async => _probeCompleter?.future;
 
+  // A request must not confirm a different account, server or network.
+  int get requestGeneration => _probeId;
+
+  void confirmLibraryResponse(int generation, String serverUrl) {
+    final transport = _transport;
+    if (!_active || generation != _probeId || transport == null || _probeCompleter != null) return;
+    final credentials = ref.read(userProvider)?.credentials;
+    if (credentials == null || credentials.token.trim().isEmpty || normalizeUrl(credentials.url) != serverUrl) return;
+
+    // A signed library query can succeed even when System/Info/Public
+    // times out. Reuse that evidence and keep the actual metering policy.
+    _lastProbe = DateTime.now();
+    if (state != transport) _updateState(transport);
+  }
+
   void _handleBackendUnavailable() {
     final targetUrl = ref.read(userProvider)?.credentials.url;
     if (targetUrl == null || targetUrl.isEmpty) {
@@ -187,6 +204,7 @@ class ConnectivityStatus extends _$ConnectivityStatus {
       }
       _debounceTimer?.cancel();
       _probeId++;
+      _transport = null;
       _resolveProbe();
       _updateState(ConnectionState.offline);
       return;
@@ -196,10 +214,32 @@ class ConnectivityStatus extends _$ConnectivityStatus {
   }
 
   void _queueProbe(ConnectionState candidateState, {bool immediate = false}) {
+    final target = ref.read(userProvider)?.credentials.url;
+    // The platform often announces the initial transport just after the
+    // startup probe finishes. Never suppress a retry or a real reconnect.
+    final lastProbe = _lastProbe;
+    if (!immediate &&
+        _probeCompleter == null &&
+        _transport == candidateState &&
+        state == candidateState &&
+        lastProbe != null &&
+        DateTime.now().difference(lastProbe) < const Duration(seconds: 2)) {
+      return;
+    }
+    if (_probeCompleter != null && _probeTargetUrl == target && _transport == candidateState) {
+      // Allow an explicit retry to start a queued check now, but never
+      // duplicate the HTTP request once it is in flight.
+      if (immediate && (_debounceTimer?.isActive ?? false)) {
+        _debounceTimer?.cancel();
+        unawaited(_probeReachability(_probeId, candidateState));
+      }
+      return;
+    }
     _debounceTimer?.cancel();
     final id = ++_probeId;
     _probeCompleter ??= Completer<void>();
-    _probeTargetUrl = ref.read(userProvider)?.credentials.url;
+    _probeTargetUrl = target;
+    _transport = candidateState;
 
     if (immediate) {
       unawaited(_probeReachability(id, candidateState));

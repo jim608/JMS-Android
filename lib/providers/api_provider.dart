@@ -110,6 +110,7 @@ class JellyRequest implements Interceptor {
     }
 
     final headers = loginModel.header(ref);
+    final generation = connectivityNotifier.requestGeneration;
 
     for (var attempt = 0; attempt <= _maxRetries; attempt++) {
       try {
@@ -119,6 +120,14 @@ class JellyRequest implements Interceptor {
             headers,
           ),
         );
+        final body = response.body;
+        if (body is BaseItemDtoQueryResult &&
+            body.totalRecordCount != null &&
+            response.isSuccessful &&
+            chain.request.method == 'GET' &&
+            response.headers['content-type']?.split(';').first.trim().toLowerCase() == 'application/json') {
+          connectivityNotifier.confirmLibraryResponse(generation, serverUrl);
+        }
         unawaited(connectivityNotifier.checkConnectivityThrottled());
         return response;
       } catch (e) {
