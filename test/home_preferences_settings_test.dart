@@ -14,6 +14,7 @@ import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/update_notifications_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/views_provider.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
 import 'package:jms/screens/settings/profile_settings_page.dart';
 import 'package:jms/screens/settings/widgets/home_preferences_editors.dart';
 import 'package:jms/screens/settings/widgets/jms_entry_config_tile.dart';
@@ -109,6 +110,11 @@ class _Discord extends ChangeNotifier implements DiscordPresenceSettings {
       throw UnsupportedError('Unexpected Discord operation ${invocation.memberName}');
 }
 
+Finder _watchedAction() {
+  final toggle = find.descendant(of: find.byType(HomePreferencesEditor), matching: find.byType(SettingsListTileCheckbox));
+  return find.descendant(of: toggle, matching: find.byType(InkWell)).hitTestable();
+}
+
 void main() {
   const serviceCredentials = SeerrCredentialsModel(
     serverUrl: 'https://requests.example.invalid',
@@ -201,7 +207,7 @@ void main() {
 
   testWidgets('watched-content toggle saves without rewriting library configuration', (tester) async {
     final strings = await showEditor(tester);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(_watchedAction());
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     expect(service.writes, 0);
@@ -216,7 +222,7 @@ void main() {
 
   testWidgets('cancelling restores watched-content preference without writing settings', (tester) async {
     final strings = await showEditor(tester);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(_watchedAction());
     await tester.pumpAndSettle();
     await tester.tap(find.text(strings.cancel));
     await tester.pumpAndSettle();
@@ -228,7 +234,7 @@ void main() {
 
   testWidgets('save retains library changes received after opening the editor', (tester) async {
     final strings = await showEditor(tester);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(_watchedAction());
     await tester.pumpAndSettle();
     final latest = original.copyWith(
       orderedViews: ['new-library', 'unavailable-library', 'library-a'],
@@ -271,7 +277,7 @@ void main() {
     expect(find.text(strings.groupedFoldersTitle), findsNothing);
     expect(find.text(strings.hidePlayedInLatestTitle), findsOneWidget);
     final watchedToggle = find.descendant(of: find.byType(HomePreferencesEditor), matching: find.byType(Switch));
-    await tester.tap(watchedToggle);
+    await tester.tap(_watchedAction());
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(watchedToggle).value, isTrue);
     await tester.tap(find.text(strings.save));

@@ -1,5 +1,6 @@
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/localization_delegates.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
 import 'package:jms/screens/settings/about_settings_page.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
@@ -54,6 +55,10 @@ Future<void> _mount(
   await tester.pumpAndSettle();
 }
 
+Finder _projectAction(String label) => find
+    .descendant(of: find.widgetWithText(SettingsListTile, label), matching: find.byType(InkWell))
+    .hitTestable();
+
 void main() {
   test('all locales show JMS login links and keep original authorship in the license entry', () async {
     for (final locale in AppLocalizations.supportedLocales) {
@@ -73,8 +78,8 @@ void main() {
     expect(Brand.applicationId, 'com.jim608.jms');
     expect(opened, isEmpty);
     expect(find.textContaining('Fladder'), findsNothing);
-    await tester.tap(find.text('Report a JMS issue'));
-    await tester.tap(find.text('JMS source code'));
+    await tester.tap(_projectAction('Report a JMS issue'));
+    await tester.tap(_projectAction('JMS source code'));
     await tester.pumpAndSettle();
     expect(opened, [Uri.parse('$_source/issues'), Uri.parse(_source)]);
     final labels = tester.element(find.byType(JmsProjectLinks)).localized;
@@ -101,7 +106,7 @@ void main() {
       tv: true,
       chinese: true,
     );
-    await tester.tap(find.text('回報 JMS 問題'));
+    await tester.tap(_projectAction('回報 JMS 問題'));
     await tester.pumpAndSettle();
     expect(launches, 0);
     expect(find.byType(PrettyQrView), findsOneWidget);
@@ -114,7 +119,7 @@ void main() {
 
   testWidgets('a missing browser leaves a scannable, selectable project URL on a small screen', (tester) async {
     await _mount(tester, (_) async => false);
-    await tester.tap(find.text('JMS source code'));
+    await tester.tap(_projectAction('JMS source code'));
     await tester.pumpAndSettle();
     expect(find.byType(PrettyQrView), findsOneWidget);
     expect(find.text(_source), findsOneWidget);
