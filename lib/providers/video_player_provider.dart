@@ -24,6 +24,7 @@ import 'package:jms/services/playback_health.dart';
 import 'package:jms/util/diagnostic_event.dart';
 import 'package:jms/util/subtitle_selection_failure.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/wrappers/players/player_states.dart';
 
 final mediaPlaybackProvider =
     StateProvider<MediaPlaybackModel>((ref) => MediaPlaybackModel());
@@ -240,78 +241,45 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       (_, next) => applySettingsChanged(next),
     );
 
-    final subscription = state.stateStream.listen((value) {
-      updateBuffering(value.buffering);
-      updateBuffer(value.buffer);
-      updatePlaying(value.playing);
-      updatePosition(value.position);
-      updateDuration(value.duration);
-    });
-
-    subscriptions.add(subscription);
+    subscriptions.add(state.stateStream.listen(_applySnapshot));
   }
 
-  Future<void> updateBuffering(bool event) async => mediaState.update((state) =>
-      state.buffering == event ? state : state.copyWith(buffering: event));
-
-  Future<void> updateBuffer(Duration buffer) async {
-    mediaState.update(
-      (state) => (state.buffer - buffer).inSeconds.abs() < 1
-          ? state
-          : state.copyWith(
-              buffer: buffer,
-            ),
+  // A renderer snapshot may change the buffer, position and playing flag at
+  // once. Keep the raw stream intact and notify the UI once with coherent
+  // values, preserving both reporting edges and the existing time thresholds.
+  void _applySnapshot(PlayerState snapshot) {
+    final current = playbackState;
+    final active = state.hasPlayer && current.state != VideoPlayerState.disposed;
+    final playingChanged = active && current.playing != snapshot.playing;
+    final positionChanged = active &&
+        snapshot.playing &&
+        (snapshot.position - current.position).inSeconds.abs() >= 1;
+    final bufferChanged = (snapshot.buffer - current.buffer).inSeconds.abs() >= 1;
+    final durationChanged = (snapshot.duration - current.duration).inSeconds.abs() >= 1;
+    if (!playingChanged &&
+        !positionChanged &&
+        !bufferChanged &&
+        !durationChanged &&
+        current.buffering == snapshot.buffering) {
+      return;
+    }
+    final reportPosition = positionChanged &&
+        (snapshot.position.inMilliseconds - current.lastPosition.inMilliseconds).abs() >
+            const Duration(seconds: 10).inMilliseconds;
+    final next = current.copyWith(
+      buffering: snapshot.buffering,
+      buffer: bufferChanged ? snapshot.buffer : null,
+      duration: durationChanged ? snapshot.duration : null,
+      playing: playingChanged ? snapshot.playing : null,
+      position: positionChanged ? snapshot.position : null,
+      lastPosition: reportPosition ? snapshot.position : null,
     );
-  }
-
-  Future<void> updateDuration(Duration duration) async {
-    mediaState.update((state) {
-      return (state.duration - duration).inSeconds.abs() < 1
-          ? state
-          : state.copyWith(
-              duration: duration,
-            );
-    });
-  }
-
-  Future<void> updatePlaying(bool event) async {
-    final currentState = playbackState;
-    if (!state.hasPlayer || currentState.playing == event) return;
-    if (currentState.state == VideoPlayerState.disposed) return;
-    mediaState.update(
-      (state) => state.copyWith(playing: event),
-    );
-    ref
-        .read(playBackModel)
-        ?.updatePlaybackPosition(currentState.position, event, ref);
-  }
-
-  Future<void> updatePosition(Duration event) async {
-    if (!state.hasPlayer) return;
-    if (playbackState.playing == false) return;
-    final currentState = playbackState;
-    if (currentState.state == VideoPlayerState.disposed) return;
-    final currentPosition = currentState.position;
-
-    if ((currentPosition - event).inSeconds.abs() < 1) return;
-
-    final position = event;
-
-    final lastPosition = currentState.lastPosition;
-    final diff = (position.inMilliseconds - lastPosition.inMilliseconds).abs();
-
-    if (diff > const Duration(seconds: 10).inMilliseconds) {
-      mediaState.update((value) => value.copyWith(
-            position: event,
-            lastPosition: position,
-          ));
-      ref
-          .read(playBackModel)
-          ?.updatePlaybackPosition(position, playbackState.playing, ref);
-    } else {
-      mediaState.update((value) => value.copyWith(
-            position: event,
-          ));
+    mediaState.state = next;
+    if (playingChanged) {
+      ref.read(playBackModel)?.updatePlaybackPosition(current.position, next.playing, ref);
+    }
+    if (reportPosition) {
+      ref.read(playBackModel)?.updatePlaybackPosition(next.position, next.playing, ref);
     }
   }
 

@@ -203,6 +203,7 @@ class _AmbientBlurState extends State<AmbientBlur>
   Duration? _lastSynchronizedCapture;
   bool _captureQueued = false;
   bool _waitingForSpace = false;
+  Timer? _spaceCheck;
 
   bool _active = true;
   int _generation = 0;
@@ -262,6 +263,31 @@ class _AmbientBlurState extends State<AmbientBlur>
     });
   }
 
+  void _startSampling() {
+    _spaceCheck?.cancel();
+    _spaceCheck = null;
+    if (!_running) return;
+    if (widget.synchronizeToPlayback) {
+      _lastSynchronizedCapture = null;
+      if (!_presentationTicker.isActive) _presentationTicker.start();
+    } else {
+      _queueCapture();
+    }
+  }
+
+  /// No pixels are visible, so there is nothing to animate. The picture can
+  /// still change its encoded bars mid-stream without a layout notification.
+  void _waitForSpace() {
+    _blendController.stop();
+    _presentationTicker.stop();
+    _spaceCheck?.cancel();
+    _spaceCheck = null;
+    if (widget.opacity == 0 || widget.spread == 0) return;
+    const minimum = Duration(milliseconds: 500);
+    final interval = widget.effectiveDuration;
+    _spaceCheck = Timer(interval < minimum ? minimum : interval, _startSampling);
+  }
+
   void _updateActivity({bool release = false}) {
     _generation++;
     _captureQueued = false;
@@ -272,13 +298,7 @@ class _AmbientBlurState extends State<AmbientBlur>
     _blendController.stop();
     _presentationTicker.stop();
     if (release) _releaseFrames();
-    if (_running) {
-      if (widget.synchronizeToPlayback) {
-        _presentationTicker.start();
-      } else {
-        _queueCapture();
-      }
-    }
+    _startSampling();
   }
 
   @override
@@ -337,6 +357,7 @@ class _AmbientBlurState extends State<AmbientBlur>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _generation++;
+    _spaceCheck?.cancel();
     _presentationTicker.dispose();
     _blendController.dispose();
     for (final image in {_oldImage, _currentImage}.nonNulls) {
@@ -574,7 +595,11 @@ class _AmbientBlurState extends State<AmbientBlur>
       _isCapturing = false;
       diagnostics?.inFlight = false;
       if (_running && generation == _generation) {
-        _blendController.forward(from: 0.0);
+        if (_waitingForSpace) {
+          _waitForSpace();
+        } else {
+          _blendController.forward(from: 0.0);
+        }
       } else if (_running && !widget.synchronizeToPlayback) {
         _queueCapture();
       }
@@ -586,8 +611,7 @@ class _AmbientBlurState extends State<AmbientBlur>
     // A resize or an edge control can make light visible again even when
     // the manual capture interval is several seconds long.
     if (_waitingForSpace && _running) {
-      _lastSynchronizedCapture = null;
-      if (!widget.synchronizeToPlayback) _queueCapture();
+      _startSampling();
     }
     final isReady = widget.enabled && _currentImage != null;
 

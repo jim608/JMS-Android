@@ -7,6 +7,7 @@ import 'package:smtc_windows/src/rust/frb_generated.dart';
 
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/video_player_provider.dart';
@@ -34,6 +35,16 @@ class _Playback extends Fake implements PlaybackModel {
       requestedStartPosition ?? Duration.zero;
   @override
   void dispose() {}
+}
+
+class _Progress extends _Playback {
+  final reports = <(Duration, bool)>[];
+
+  @override
+  Future<PlaybackModel?> updatePlaybackPosition(Duration position, bool isPlaying, Ref ref) async {
+    reports.add((position, isPlaying));
+    return this;
+  }
 }
 
 class _Wrapper extends MediaControlsWrapper {
@@ -136,6 +147,46 @@ void main() {
     notifier.dispose();
     await wrapper.snapshots.close();
     container.dispose();
+  });
+
+  test('one renderer snapshot publishes at most one coherent UI update without dropping progress reports', () {
+    final model = _Progress();
+    container.read(playBackModel.notifier).state = model;
+    container.read(mediaPlaybackProvider.notifier).state = MediaPlaybackModel(
+      state: VideoPlayerState.fullScreen,
+      playing: true,
+      duration: const Duration(minutes: 24),
+      buffer: const Duration(seconds: 10),
+    );
+    final updates = <MediaPlaybackModel>[];
+    container.listen(mediaPlaybackProvider, (_, next) => updates.add(next));
+    for (var i = 1; i <= 600; i++) {
+      final position = Duration(milliseconds: i * 100);
+      wrapper.snapshots.add(PlayerState(
+        playing: true,
+        buffering: false,
+        duration: const Duration(minutes: 24),
+        position: position,
+        buffer: position + const Duration(seconds: 10),
+      ));
+    }
+    expect(updates.length, 60);
+    for (final event in updates) {
+      expect(event.buffer, event.position + const Duration(seconds: 10));
+    }
+    expect(updates.last.position, const Duration(minutes: 1));
+    expect(model.reports, [for (var i = 11; i < 60; i += 11) (Duration(seconds: i), true)]);
+    wrapper.snapshots.add(PlayerState(position: const Duration(seconds: 64), duration: const Duration(minutes: 30)));
+    expect(updates.length, 61);
+    expect(updates.last.playing, isFalse);
+    expect(updates.last.buffering, isTrue);
+    expect(updates.last.duration, const Duration(minutes: 30));
+    expect(updates.last.position, const Duration(seconds: 60));
+    expect(model.reports.last, (const Duration(seconds: 60), false));
+    wrapper.snapshots.add(PlayerState(playing: true, position: const Duration(seconds: 120), buffering: false));
+    expect(updates.length, 62);
+    expect(updates.last.position, const Duration(seconds: 120));
+    expect(model.reports.sublist(6), [(const Duration(seconds: 60), true), (const Duration(seconds: 120), true)]);
   });
 
   test('backend ready during open is retained after load completion', () async {

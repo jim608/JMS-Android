@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -45,7 +44,6 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import io.github.peerless2012.ass.media.kt.buildWithAssSupport
 import io.github.peerless2012.ass.media.type.AssRenderType
-import kotlinx.coroutines.delay
 
 import com.jim608.jms.composables.overlays.guide.GuideOverlay
 import com.jim608.jms.composables.overlays.NextUpOverlay
@@ -136,9 +134,15 @@ internal fun ExoPlayer(
 
     val diagnostics = rememberPlaybackDiagnostics(exoPlayer)
 
-    fun updatePlaybackState() {
-        videoHost.setPlaybackState(
-            PlaybackState(
+    val activity = LocalActivity.current
+
+    DisposableEffect(exoPlayer) {
+        val handler = Handler(Looper.getMainLooper())
+        val pulse = PlaybackPulse(
+            schedule = { handler.postDelayed(it, 1.seconds.inWholeMilliseconds) },
+            cancel = { handler.removeCallbacks(it) },
+        ) {
+            val state = PlaybackState(
                 position = exoPlayer.currentPosition,
                 buffered = exoPlayer.bufferedPosition,
                 duration = exoPlayer.duration,
@@ -148,20 +152,10 @@ internal fun ExoPlayer(
                 completed = exoPlayer.playbackState == Player.STATE_ENDED,
                 failed = exoPlayer.playbackState == Player.STATE_IDLE
             )
-        )
-        diagnostics?.tick(exoPlayer)
-    }
-
-    LaunchedEffect(exoPlayer) {
-        while (true) {
-            updatePlaybackState()
-            delay(1.seconds)
+            videoHost.setPlaybackState(state)
+            diagnostics?.tick(exoPlayer)
+            PlaybackPulse.needsTicks(state.playing, state.buffering, state.playWhenReady == true)
         }
-    }
-
-    val activity = LocalActivity.current
-
-    DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 activity?.window?.let {
@@ -181,10 +175,11 @@ internal fun ExoPlayer(
                         Player.EVENT_PLAY_WHEN_READY_CHANGED,
                         Player.EVENT_POSITION_DISCONTINUITY,
                         Player.EVENT_IS_PLAYING_CHANGED,
+                        Player.EVENT_IS_LOADING_CHANGED,
                         Player.EVENT_TIMELINE_CHANGED,
                     )
                 ) {
-                    updatePlaybackState()
+                    pulse.stateChanged()
                 }
             }
 
@@ -212,7 +207,9 @@ internal fun ExoPlayer(
             }
         }
         exoPlayer.addListener(listener)
+        pulse.stateChanged()
         onDispose {
+            pulse.dispose()
             exoPlayer.removeListener(listener)
         }
     }

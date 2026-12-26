@@ -39,6 +39,7 @@ import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/providers/window_title_provider.dart';
+import 'package:jms/services/playback/android_media_session.dart';
 import 'package:jms/services/playback_diagnostics.dart';
 import 'package:jms/services/playback_health.dart';
 import 'package:jms/util/diagnostic_event.dart';
@@ -255,6 +256,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   bool _isAudioQueueMode = false;
   bool _wakelockEnabled = false;
   bool _lastCompleted = false;
+  final _androidSession = AndroidMediaSessionClock();
   int _skipSteps = 0;
   bool _skipQueued = false;
   bool _skipHardCut = false;
@@ -435,6 +437,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   }
 
   void _subscribePlayerState() {
+    _androidSession.resync();
     _playerStateSubscription?.cancel();
     final player = _player;
     if (player == null) return;
@@ -710,14 +713,21 @@ class MediaControlsWrapper extends BaseAudioHandler
     }
     final keepForegroundAlive = value.playing || value.buffering || _pendingQueueOps > 0;
 
-    playbackState.add(playbackState.value.copyWith(
-      bufferedPosition: value.buffer,
-      processingState: value.buffering
-          ? AudioProcessingState.buffering
-          : AudioProcessingState.ready,
-      updatePosition: value.position,
-      playing: keepForegroundAlive,
-    ));
+    final previous = playbackState.value;
+    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    if (!android ||
+        _androidSession.shouldPublish(previous, value,
+            foreground: keepForegroundAlive, completedEdge: completedEdge, now: DateTime.now())) {
+      playbackState.add(previous.copyWith(
+        bufferedPosition: value.buffer,
+        processingState: value.buffering
+            ? AudioProcessingState.buffering
+            : AudioProcessingState.ready,
+        updatePosition: value.position,
+        speed: android ? AndroidMediaSessionClock.speed(value.rate) : previous.speed,
+        playing: keepForegroundAlive,
+      ));
+    }
 
     smtc?.setPosition(value.position);
     smtc?.setPlaybackStatus(
@@ -737,6 +747,7 @@ class MediaControlsWrapper extends BaseAudioHandler
     if (syncPlayActive) return;
     if (_isAudioQueueMode) {
       if (!_skipQueued && (_player?.lastState.position ?? Duration.zero) >= const Duration(seconds: 3)) {
+        _androidSession.resync();
         await _player?.seek(Duration.zero);
         await Future.delayed(const Duration(milliseconds: 125));
         await _player?.play();
@@ -907,6 +918,7 @@ class MediaControlsWrapper extends BaseAudioHandler
     ref
         .read(segmentSkipSessionProvider)
         .manualSeek(ref.read(mediaPlaybackProvider).position, position);
+    _androidSession.resync();
     await player.seek(position);
     _requireRemoteCurrent(current);
     if (!player.lastState.playing) {
@@ -1379,6 +1391,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   Future<void> seekFromSyncPlay(Duration position) async {
     final current = _localPlaybackCurrent(ref.read(playBackModel), _player);
     if (!current()) return;
+    _androidSession.resync();
     await _player?.seek(position);
     if (!current()) return;
     if (_player?.lastState.playing == false) {

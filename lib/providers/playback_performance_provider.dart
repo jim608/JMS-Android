@@ -55,15 +55,20 @@ final comparisonWorkProvider = StateProvider.autoDispose<AmbientWork?>(
 );
 
 final ambientWorkProvider = Provider.autoDispose<AmbientWork>((ref) {
+  final enabled = ref.watch(
+    videoPlayerSettingsProvider.select((value) => value.ambientBlur),
+  );
+  final suspended = enabled && ref.watch(performancePriorityProvider);
+  if (!enabled || suspended) {
+    // Learning is opt-in. The diagnostics sheet owns its own subscription.
+    if (ref.watch(playbackTuningProvider.select((value) => value.learning))) {
+      ref.watch(playbackPerformanceProvider.select((value) => value.work));
+    }
+    return suspended ? AmbientWork.suspended : AmbientWork.normal;
+  }
   final work = ref.watch(
     playbackPerformanceProvider.select((value) => value.work),
   );
-  if (!ref.watch(
-    videoPlayerSettingsProvider.select((value) => value.ambientBlur),
-  )) {
-    return AmbientWork.normal;
-  }
-  if (ref.watch(performancePriorityProvider)) return AmbientWork.suspended;
   return ref.watch(comparisonWorkProvider) ?? work;
 });
 
@@ -84,21 +89,61 @@ class PlaybackPerformance extends Notifier<PerformanceSample> {
   @override
   PerformanceSample build() {
     _clock.start();
-    final timer = Timer.periodic(const Duration(seconds: 3), (_) => _sample());
-    ref.onDispose(timer.cancel);
-    ref.listen(comparisonWorkProvider, (_, _) => _interrupt());
+    Timer? timer;
+    var listening = true;
+    void stop() {
+      timer?.cancel();
+      timer = null;
+      _interrupt();
+    }
+
+    void refresh() {
+      final playback = ref.read(mediaPlaybackProvider);
+      if (!listening ||
+          playback.state == VideoPlayerState.disposed ||
+          playback.completed ||
+          (playback.buffering ? !_started : !playback.playing) ||
+          ref.read(playBackModel) == null ||
+          ref.read(comparisonWorkProvider) != null) {
+        stop();
+        return;
+      }
+      timer ??= Timer.periodic(const Duration(seconds: 3), (_) => _sample());
+    }
+
+    ref.onDispose(stop);
+    ref.onCancel(() {
+      listening = false;
+      // Riverpod can replace a selector in the same turn. Preserve the
+      // pressure window in that case and avoid reads inside lifecycle hooks.
+      scheduleMicrotask(() {
+        if (ref.mounted && !listening) stop();
+      });
+    });
+    ref.onResume(() {
+      listening = true;
+      scheduleMicrotask(() {
+        if (ref.mounted && listening) refresh();
+      });
+    });
+    ref.listen(comparisonWorkProvider, (_, _) => refresh());
     ref.listen(
       mediaPlaybackProvider.select(
-        (s) => (s.playing, s.buffering, s.completed),
+        (s) => (s.playing, s.buffering, s.completed, s.state),
       ),
       (_, next) {
-        if (!next.$1 || next.$2 || next.$3) _interrupt();
+        if (next.$2) _interrupt();
+        refresh();
       },
     );
     ref.listen(
-      playBackModel.select((m) => m?.currentPlaylistItemId),
-      (_, _) => _reset(),
+      playBackModel.select((m) => (m != null, m?.currentPlaylistItemId)),
+      (_, _) {
+        _reset();
+        refresh();
+      },
     );
+    refresh();
     return _initial;
   }
 

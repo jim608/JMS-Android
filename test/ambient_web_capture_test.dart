@@ -152,6 +152,53 @@ Future<void> _disposeScene(
 }
 
 void main() {
+
+  for (final sync in [false, true]) {
+    testWidgets('no visible ambient edges do not drive display ticks (sync=$sync)', (tester) async {
+      _portraitSurface(tester);
+      tester.view.physicalSize = const Size(400, 225);
+      final key = GlobalKey();
+      final diagnostics = AmbientBlurDiagnostics();
+      var requests = 0;
+      Future<ui.Image?> capture(double _) async {
+        requests++;
+        return null;
+      }
+
+      Widget full({bool playing = true}) => _scene(key, diagnostics, capture,
+          synchronized: sync, playing: playing, duration: const Duration(milliseconds: 100));
+      await tester.pumpWidget(full());
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(diagnostics.backgroundFraction, 0);
+      var frames = 0;
+      var counting = true;
+      void countFrame(Duration _) {
+        if (!counting) return;
+        frames++;
+        tester.binding.addPostFrameCallback(countFrame);
+      }
+      // A passive callback also counts frames requested by timers during pump.
+      tester.binding.addPostFrameCallback(countFrame);
+      for (var i = 0; i < 600; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      counting = false;
+      expect(frames, lessThan(50), reason: 'Only occasional geometry checks are needed.');
+      expect(requests, 0);
+      await tester.pumpWidget(full(playing: false));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pumpWidget(full());
+      await tester.pump(const Duration(milliseconds: 16));
+      tester.view.physicalSize = const Size(400, 800);
+      await tester.pumpWidget(full());
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(requests, greaterThan(0));
+      await _disposeScene(tester, diagnostics);
+    });
+  }
   testWidgets('hidden ambient avoids web readback and recovers on resize or edge changes',
       (tester) async {
     _portraitSurface(tester);

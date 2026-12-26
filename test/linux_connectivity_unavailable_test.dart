@@ -1,7 +1,5 @@
 import 'dart:async';
 
-// Supplied by the locked flutter_test dependency.
-// ignore: depend_on_referenced_packages
 import 'package:fake_async/fake_async.dart';
 
 // The package is supplied by the locked connectivity_plus dependency.
