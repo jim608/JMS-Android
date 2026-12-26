@@ -58,7 +58,8 @@ class LibMPV extends BasePlayer {
 
   mpv.Player? _player;
   final _remoteProgress = RemotePlaybackProgress();
-  final _needsPlayGesture = ValueNotifier(false);
+  ValueNotifier<bool>? _gesturePrompt;
+  ValueNotifier<bool> get _needsPlayGesture => _gesturePrompt ??= ValueNotifier(false);
   bool get remotePaused => _remoteProgress.paused;
   ValueListenable<bool> get needsPlayGesture => _needsPlayGesture;
 
@@ -425,7 +426,9 @@ class LibMPV extends BasePlayer {
   Future<void> _initializePlayer(VideoPlayerSettingsModel settings) async {
     _settings = settings;
     _initializationPhase = 'previous_cleanup';
-    await dispose();
+    // A renderer reset can run while the player's gesture prompt is mounted.
+    // Keep its listeners until the owner actually disposes this player.
+    await _releaseRenderer();
     _ambientFrameSource = Object();
     _softwareDecodeFallback = false;
     _nativeDiagnosticFailures.clear();
@@ -571,6 +574,15 @@ class LibMPV extends BasePlayer {
 
   @override
   Future<void> dispose() async {
+    try {
+      await _releaseRenderer();
+    } finally {
+      _gesturePrompt?.dispose();
+      _gesturePrompt = null;
+    }
+  }
+
+  Future<void> _releaseRenderer() async {
     _recordDiagnostic(
       _activeDiagnosticAttempt,
       PlaybackStage.lifecycle,
@@ -585,7 +597,7 @@ class LibMPV extends BasePlayer {
     final generation = ++_mediaLoadGeneration;
     _desiredPlaying = false;
     _remoteProgress.reset();
-    _needsPlayGesture.value = false;
+    _gesturePrompt?.value = false;
     _loadReadiness?.cancel();
     _loadReadiness = null;
     final player = _player;
@@ -628,7 +640,6 @@ class LibMPV extends BasePlayer {
     _fadeTimer = null;
     _crossfadeGeneration++;
     _cancelPlayerStreams();
-    _needsPlayGesture.dispose();
     _player = null;
     _controller = null;
     _retryTimer?.cancel();
@@ -1368,6 +1379,12 @@ class LibMPV extends BasePlayer {
   @override
   Future<int> setAudioTrack(
       AudioStreamModel? model, PlaybackModel playbackModel) async {
+    // The browser already chose the embedded track. Its media_kit backend
+    // only accepts external audio URIs. Selecting "no audio" throws on silent
+    // videos and waiting for a native track list stalls ordinary Web opens.
+    if (kIsWeb && model == null) {
+      return playbackModel.mediaStreams?.defaultAudioStreamIndex ?? -1;
+    }
     final wantedAudioStream = model ?? playbackModel.defaultAudioStream;
     if (wantedAudioStream == null) return -1;
     if (wantedAudioStream.index == AudioStreamModel.no().index) {
