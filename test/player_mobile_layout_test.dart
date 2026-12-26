@@ -186,6 +186,44 @@ void main() {
     }, variant: const TargetPlatformVariant({TargetPlatform.android}));
   }
 
+  testWidgets('landscape shades the toolbar but leaves embedded captions below it readable', (tester) async {
+    const viewport = Size(891, 411);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = viewport;
+    tester.view.padding = tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetPadding);
+    await _pumpTouchControls(tester);
+    _expectControlsInViewport(tester, viewport);
+
+    final scrim = find.byElementPredicate((element) {
+      final widget = element.widget;
+      if (widget is! DecoratedBox || widget.decoration is! BoxDecoration) return false;
+      if (element.size != viewport) return false;
+      final gradient = (widget.decoration as BoxDecoration).gradient;
+      return gradient is LinearGradient &&
+          gradient.begin == Alignment.topCenter &&
+          gradient.end == Alignment.bottomCenter;
+    });
+    final decoration = tester.widget<DecoratedBox>(scrim).decoration as BoxDecoration;
+    final gradient = decoration.gradient! as LinearGradient;
+    final stops = gradient.stops!;
+    double darknessAt(double y) {
+      final offset = y / viewport.height;
+      final i = stops.indexWhere((s) => s >= offset);
+      final ratio = (offset - stops[i - 1]) / (stops[i] - stops[i - 1]);
+      return Color.lerp(gradient.colors[i - 1], gradient.colors[i], ratio)!.a;
+    }
+
+    final toolbar = tester.getCenter(find.byIcon(IconsaxPlusLinear.subtitle));
+    expect(darknessAt(toolbar.dy), greaterThanOrEqualTo(.55));
+    expect(darknessAt(viewport.height * .94), lessThan(.15));
+    expect(darknessAt(viewport.height * .50), lessThan(.15));
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
   testWidgets('small portrait keeps enlarged text and track controls within the safe area', (tester) async {
     const viewport = Size(320, 568);
     tester.view.devicePixelRatio = 1;

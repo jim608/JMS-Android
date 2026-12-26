@@ -15,6 +15,7 @@
 
 - A slow server status check could leave the app showing an offline message after the library had loaded.
 - The intro prompt could cover controls on narrow screens. Playback could also start without sound in some browsers.
+- In landscape, the shading behind the controls now fades below the toolbar when there is room, keeping captions near the bottom of the video legible.
 
 ## Update notes
 

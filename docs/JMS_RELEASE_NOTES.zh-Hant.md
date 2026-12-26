@@ -17,6 +17,7 @@
 
 - 修正在片庫已經載入後，因伺服器狀態查詢逾時而持續顯示離線的情況。
 - 修正窄螢幕上的片頭提示遮住控制項，以及部分瀏覽器播放時可能沒有聲音的問題。
+- 橫向播放時，若控制列下方有足夠空間，背景遮罩會在按鈕下方淡出，讓影片底部的字幕更清楚。
 
 ### 更新注意事項
 
@@ -40,6 +41,7 @@
 
 - A slow server status check could leave the app showing an offline message after the library had loaded.
 - The intro prompt could cover controls on narrow screens. Playback could also start without sound in some browsers.
+- In landscape, the shading behind the controls now fades below the toolbar when there is room, keeping captions near the bottom of the video legible.
 
 ### Update notes
 

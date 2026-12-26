@@ -243,6 +243,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       ]);
     }
     final nativeDrag = !kIsWeb && !phone;
+    final stableMedia = _stableMediaQuery(context);
     final controls = PlayerControllerNavigation(
       enabled: controllerMode,
       controlsVisible: controlsVisible,
@@ -345,16 +346,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                         child: AnimatedOpacity(
                           duration: fadeDuration,
                           opacity: controlsVisible ? 1 : 0,
-                          child: const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0xBA000000), Color(0x15000000), Color(0x19000000), Color(0xDA000000)],
-                                stops: [0, .34, .57, 1],
-                              ),
-                            ),
-                          ),
+                          child: DecoratedBox(decoration: _landscapeShade(stableMedia)),
                         ),
                       ),
                     ),
@@ -385,7 +377,44 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         ),
       ),
     );
-    return MediaQuery(data: _stableMediaQuery(context), child: controls);
+    return MediaQuery(data: stableMedia, child: controls);
+  }
+
+  static double _footerGap(double height, double inset) =>
+      inset + (height < 435 ? 8 : (height * .035).clamp(12.0, 40.0));
+
+  // Embedded captions are part of the video surface, below this gradient.
+  // Fade out below the controls when there is room for a caption line.
+  static BoxDecoration _landscapeShade(MediaQueryData media) {
+    final height = media.size.height;
+    final gap = _footerGap(height, media.padding.bottom);
+    if (gap < 16 || height < 300 || gap > height * .18) {
+      return const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xBA000000), Color(0x15000000), Color(0x19000000), Color(0xDA000000)],
+          stops: [0, .34, .57, 1],
+        ),
+      );
+    }
+    final edge = 1 - gap / height;
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [
+          Color(0xBA000000),
+          Color(0x15000000),
+          Color(0x19000000),
+          Color(0x9E000000),
+          Color(0xAD000000),
+          Color(0x0C000000),
+          Color(0x00000000),
+        ],
+        stops: [0, .34, .57, .76, edge - 12 / height, edge, 1],
+      ),
+    );
   }
 
   MediaQueryData _stableMediaQuery(BuildContext context) {
@@ -418,7 +447,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     final horizontal = size.width - 2 * gutter < 280
         ? EdgeInsets.only(left: safe.left + 8, right: safe.right + 8)
         : EdgeInsets.symmetric(horizontal: gutter);
-    final bottom = safe.bottom + (compact ? 8 : (size.height * .035).clamp(12.0, 40.0));
+    final bottom = _footerGap(size.height, safe.bottom);
     final portraitHeight = size.height * _portraitControlsFraction - bottom;
     final compactPortrait = portraitHeight < 310 || MediaQuery.textScalerOf(context).scale(16) > 23;
     final header = Column(
