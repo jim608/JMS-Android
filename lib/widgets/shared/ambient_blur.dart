@@ -204,6 +204,7 @@ class _AmbientBlurState extends State<AmbientBlur>
   Size? _viewport;
   AmbientMatte? _matte;
   Duration? _lastMatteProbe;
+  bool _blankSample = false;
   bool get _running => mounted && _active && widget.enabled && widget.playing;
 
   void _onPresentationFrame(Duration elapsed) {
@@ -232,6 +233,7 @@ class _AmbientBlurState extends State<AmbientBlur>
   }
 
   void _releaseImages() {
+    _blankSample = false;
     final images = {_oldImage, _currentImage}.nonNulls.toList();
     _oldImage = null;
     _currentImage = null;
@@ -314,7 +316,7 @@ class _AmbientBlurState extends State<AmbientBlur>
     if (oldWidget.work != widget.work) {
       _blendController.duration = widget.work.sampleInterval;
       if (_blendController.isAnimating) {
-        _blendController.forward(from: 0.0);
+        _blendController.forward();
       }
     }
   }
@@ -382,12 +384,13 @@ class _AmbientBlurState extends State<AmbientBlur>
       final lastProbe = _lastMatteProbe;
       // Android may receive a 16:9 texture containing a wider movie. Even a
       // full texture needs a periodic thumbnail check for new encoded bars.
-      final probe = !kIsWeb &&
-          fittedPicture == null &&
+      final androidTexture = !kIsWeb &&
           defaultTargetPlatform == TargetPlatform.android &&
           externalCapture == null &&
           visibleVideo != null &&
-          widget.composition == AmbientComposition.direct &&
+          widget.composition == AmbientComposition.direct;
+      final probe = androidTexture &&
+          fittedPicture == null &&
           (lastProbe == null ||
               now - lastProbe >= const Duration(milliseconds: 500));
       final canSkip = widget.composition == AmbientComposition.direct &&
@@ -457,20 +460,30 @@ class _AmbientBlurState extends State<AmbientBlur>
                   videoRect.right * renderScale,
                   videoRect.bottom * renderScale)
               .intersect(rawBounds);
-      if (probe) {
+      final previous = sameGeometry && androidTexture ? _currentImage : null;
+      if (probe || previous != null) {
+        ByteData? pixels;
         try {
-          final pixels = await unblurredImage.toByteData(
+          pixels = await unblurredImage.toByteData(
               format: ui.ImageByteFormat.rawRgba);
-          matte = pixels == null
-              ? null
-              : AmbientMatte.detect(pixels, unblurredImage.width, textureCrop);
         } catch (_) {
           // A surface that disallows readback still supports the outer glow.
-          matte = null;
         }
         if (!_running || generation != _generation) return;
-        _lastMatteProbe = now;
-        if (skipHiddenFrame()) return;
+        // A single empty decoder snapshot must not extinguish the halo or
+        // discard the detected bars. A real fade to black still follows.
+        final blank = previous != null && pixels != null &&
+            _isBlankTexture(pixels, unblurredImage.width, textureCrop);
+        final hold = blank && !_blankSample;
+        _blankSample = blank;
+        if (hold) return;
+        if (probe) {
+          if (pixels != null && !blank) {
+            matte = AmbientMatte.detect(pixels, unblurredImage.width, textureCrop);
+          }
+          _lastMatteProbe = now;
+          if (skipHiddenFrame()) return;
+        }
       }
       final contentCrop = matte?.content(textureCrop) ?? textureCrop;
       final crop = widget.composition == AmbientComposition.direct
@@ -495,6 +508,16 @@ class _AmbientBlurState extends State<AmbientBlur>
       canvas.clipRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
       canvas.drawImageRect(unblurredImage, crop,
           Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()), paint);
+      // Smooth rapid luminance changes in the small halo texture only.
+      // The video itself and the first sample of a new source stay untouched.
+      if (previous != null) {
+        canvas.drawImageRect(
+          previous,
+          Rect.fromLTWH(0, 0, previous.width.toDouble(), previous.height.toDouble()),
+          Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+          Paint()..color = Colors.white.withValues(alpha: widget.work == AmbientWork.reduced ? .5 : .6),
+        );
+      }
       canvas.restore();
       picture = recorder.endRecording();
 
@@ -540,6 +563,7 @@ class _AmbientBlurState extends State<AmbientBlur>
           .fold<int>(
               0, (total, image) => total + image.width * image.height * 4);
       blurredImage = null;
+      _blendController.forward(from: 0.0);
       if (diagnostics?.enabled == true) {
         unawaited(diagnostics!.inspect(unblurredImage, contentCrop,
             () => _running && generation == _generation));
@@ -560,14 +584,26 @@ class _AmbientBlurState extends State<AmbientBlur>
       _disposeImage(unblurredImage);
       _isCapturing = false;
       diagnostics?.inFlight = false;
-      if (_running && generation == _generation) {
-        if (_waitingForSpace) {
-          _waitForSpace();
-        } else {
-          _blendController.forward(from: 0.0);
+      if (_running && generation == _generation && _waitingForSpace) _waitForSpace();
+    }
+  }
+
+  static bool _isBlankTexture(ByteData pixels, int stride, Rect crop) {
+    // Ignore the outermost border. Test the bounded thumbnail, never the
+    // full-resolution video, and stop at the first visible color.
+    for (var row = 0; row < 9; row++) {
+      final y = (crop.top + crop.height * (row + .5) / 9).floor();
+      for (var column = 0; column < 16; column++) {
+        final x = (crop.left + crop.width * (column + .5) / 16).floor();
+        final offset = (y * stride + x) * 4;
+        if (pixels.getUint8(offset) > 4 ||
+            pixels.getUint8(offset + 1) > 4 ||
+            pixels.getUint8(offset + 2) > 4) {
+          return false;
         }
       }
     }
+    return true;
   }
 
   @override

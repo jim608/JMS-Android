@@ -1,3 +1,19 @@
+# JMS 0.12.1-jms.84
+
+## Changed
+
+- When upgrading from .82, turn on ambient light to follow playback automatically. Intensity, spread and the top and bottom glow controls remain available. The interval and sync switches are gone.
+- The player offers Skip Intro and Keep watching when an opening chapter has a clear end. The prompt stays available when the controls hide. Startup waits and unnecessary redraws during playback have been reduced.
+
+## Fixed
+
+- Reduced Android ambient light flicker. A single blank sample holds the glow steady, while sustained black fades out. A failed capture no longer replays the last color transition.
+- Updates from .82 also include fixes for an incorrect offline status after the library loads, overlapping intro controls on narrow screens and silent playback in some browsers.
+
+## Update notes
+
+- The Android ARM64 beta uses version code 2095 and updates .82 or .83 in place with existing settings. Early access remains a separate installation.
+
 # JMS 0.12.1-jms.83
 
 ## Added
