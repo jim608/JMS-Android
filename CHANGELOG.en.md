@@ -1,3 +1,13 @@
+# JMS 0.12.1-jms.85
+
+## Fixed
+
+- Fixed pulsing ambient light on both sides of a still scene during landscape playback on Android. Ambient light continues to follow the video automatically without an interval setting.
+
+## Update notes
+
+- The Android ARM64 prerelease uses version code 2096 and updates .83 or .84 in place with existing settings.
+
 # JMS 0.12.1-jms.84
 
 ## Changed

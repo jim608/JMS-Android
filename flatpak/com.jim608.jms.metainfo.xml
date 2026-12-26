@@ -25,6 +25,11 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.85" date="2026-12-26" type="development">
+      <description>
+        <p>This maintenance update addresses ambient lighting on Android during landscape playback.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.84" date="2026-12-26" type="development">
       <description>
         <p>Ambient lighting follows playback automatically and holds its color when a sample fails.</p>

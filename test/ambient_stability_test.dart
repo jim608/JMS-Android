@@ -4,9 +4,89 @@ import 'package:jms/widgets/shared/ambient_blur.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ambient_visibility_test.dart'
-    show portraitSurface, readPixel, scene, waitForCapture;
+    show
+        SyntheticVideoTexture,
+        portraitSurface,
+        readPixel,
+        scene,
+        waitForCapture;
 
 void main() {
+  testWidgets(
+    'a static landscape video keeps both halos steady between captures',
+    (tester) async {
+      tester.view.physicalSize = const Size(2340, 1080);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final key = GlobalKey();
+      final meter = AmbientBlurDiagnostics();
+      const video = SizedBox(
+        width: 640,
+        height: 360,
+        child: SyntheticVideoTexture(color: Color(0xff9c7048)),
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: RepaintBoundary(
+            key: key,
+            child: ColoredBox(
+              color: Colors.black,
+              child: AmbientBlur(
+                diagnostics: meter,
+                opacity: 1,
+                child: const Center(child: video),
+              ),
+            ),
+          ),
+        ),
+      );
+      await waitForCapture(tester, meter, 1);
+      // Frames at the sampling interval alone would miss the rising light
+      // between two captures and the drop when the next transition starts.
+      Future<void> advance(Duration delta) async {
+        await tester.pump(delta);
+        for (var j = 0; j < 30 && meter.inFlight; j++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+        expect(meter.inFlight, isFalse);
+        await tester.pump();
+      }
+
+      for (var i = 0; i < 6; i++) {
+        await advance(const Duration(milliseconds: 75));
+      }
+      final samples = meter.captures;
+      final left = <int>[];
+      final right = <int>[];
+      for (var i = 0; i < 12; i++) {
+        await advance(const Duration(microseconds: 8333));
+        left.add((await readPixel(tester, key, 'left', 48, 180)).first);
+        right.add((await readPixel(tester, key, 'right', 731, 180)).first);
+      }
+      expect(meter.captures, greaterThan(samples));
+      expect(await readPixel(tester, key, 'picture', 390, 180), [
+        156,
+        112,
+        72,
+        255,
+      ]);
+      for (final side in [left, right]) {
+        expect(side.first, greaterThan(30));
+        expect(side, everyElement(closeTo(side.first, 1)));
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(meter.failures, 0);
+      expect(meter.allocated, meter.released);
+    },
+    skip: kIsWeb,
+  );
+
   for (final missing in [Colors.black, Colors.transparent]) {
     testWidgets(
       'Android rejects one blank texture ($missing) but follows sustained black',

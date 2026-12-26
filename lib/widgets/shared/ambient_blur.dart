@@ -506,6 +506,12 @@ class _AmbientBlurState extends State<AmbientBlur>
 
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+      // The crossfade weights assume opaque thumbnails. Blur can leave the
+      // side pixels translucent, so identical frames would brighten as they
+      // overlap. Flatten only the Android halo, before both blending steps.
+      if (androidTexture) {
+        canvas.drawColor(Colors.black, BlendMode.src);
+      }
       canvas.drawImageRect(unblurredImage, crop,
           Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()), paint);
       // Smooth rapid luminance changes in the small halo texture only.
