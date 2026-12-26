@@ -66,9 +66,13 @@ class SettingsBackup {
       'ambientBlur': BackupRule.boolean(),
       'ambientIntensity': BackupRule.number(0, 1),
       'ambientSpread': BackupRule.number(0, 1),
-      'ambientIntervalSeconds': BackupRule.number(0.001, 60),
-      'ambientSyncToPlayback': BackupRule.boolean(),
     },
+  };
+
+  // Older schema-1 backups included manual timing. Validate it on import only.
+  static const _legacyPlayerRules = {
+    'ambientIntervalSeconds': BackupRule.number(0.001, 60),
+    'ambientSyncToPlayback': BackupRule.boolean(),
   };
 
   final Map<String, Map<String, dynamic>> settings;
@@ -112,12 +116,16 @@ class SettingsBackup {
             fields.isEmpty) {
           throw const SettingsBackupFailure('invalid');
         }
+        final accepted = <String, dynamic>{};
         for (final field in fields.entries) {
-          if (_deviceLocalKey(field.key) || rules[group.key]![field.key]?.accepts(field.value) != true) {
+          final legacy = group.key == 'player' ? _legacyPlayerRules[field.key] : null;
+          final rule = legacy ?? rules[group.key]![field.key];
+          if (_deviceLocalKey(field.key) || rule?.accepts(field.value) != true) {
             throw const SettingsBackupFailure('invalid');
           }
+          if (legacy == null) accepted[field.key] = field.value;
         }
-        result[group.key] = Map.unmodifiable(fields);
+        if (accepted.isNotEmpty) result[group.key] = Map.unmodifiable(accepted);
       }
       return SettingsBackup._(Map.unmodifiable(result));
     } on SettingsBackupFailure {

@@ -16,7 +16,6 @@ import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/segment_skip_provider.dart';
 import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
-import 'package:jms/util/ambient_interval.dart';
 
 final videoPlayerSettingsProvider =
     StateNotifierProvider<VideoPlayerSettingsProviderNotifier, VideoPlayerSettingsModel>((ref) {
@@ -33,12 +32,6 @@ final ambientAppearanceProvider = Provider.autoDispose<AmbientAppearance>((ref) 
   final saved = ref.watch(videoPlayerSettingsProvider
       .select((settings) => (intensity: settings.effectiveAmbientIntensity, spread: settings.effectiveAmbientSpread)));
   return ref.watch(ambientPreviewProvider) ?? saved;
-});
-
-final ambientIntervalPreviewProvider = StateProvider.autoDispose<double?>((ref) => null);
-final ambientIntervalProvider = Provider.autoDispose<double>((ref) {
-  final saved = ref.watch(videoPlayerSettingsProvider.select((settings) => settings.effectiveAmbientIntervalSeconds));
-  return boundedAmbientIntervalSeconds(ref.watch(ambientIntervalPreviewProvider) ?? saved);
 });
 
 class VideoPlayerSettingsProviderNotifier extends StateNotifier<VideoPlayerSettingsModel> {
@@ -199,11 +192,6 @@ class VideoPlayerSettingsProviderNotifier extends StateNotifier<VideoPlayerSetti
   }
 
   void setAmbientBlur(bool value) => state = state.copyWith(ambientBlur: value);
-
-  void setAmbientIntervalSeconds(double value) =>
-      state = state.copyWith(ambientIntervalSeconds: boundedAmbientIntervalSeconds(value));
-
-  void setAmbientSyncToPlayback(bool value) => state = state.copyWith(ambientSyncToPlayback: value);
 
   void setAmbientAppearance(AmbientAppearance appearance) => state = state.copyWith(
         ambientIntensity: appearance.intensity.clamp(0.0, 1.0),

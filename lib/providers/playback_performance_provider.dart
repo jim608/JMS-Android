@@ -8,7 +8,6 @@ import 'package:jms/models/playback/offline_playback_model.dart';
 import 'package:jms/providers/settings/performance_priority_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
-import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/playback_tuning_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/playback_tuning.dart';
@@ -35,20 +34,6 @@ final playbackPerformanceProvider =
     NotifierProvider.autoDispose<PlaybackPerformance, PerformanceSample>(
       PlaybackPerformance.new,
     );
-
-final smoothAmbientProvider = NotifierProvider<SmoothAmbient, bool>(SmoothAmbient.new);
-
-class SmoothAmbient extends Notifier<bool> {
-  static const _key = 'jms.ambient.autoCadence';
-
-  @override
-  bool build() => ref.watch(sharedUtilityProvider).sharedPreferences.get(_key) == true;
-
-  Future<void> setEnabled(bool enabled) async {
-    final prefs = ref.read(sharedUtilityProvider).sharedPreferences;
-    if (await prefs.setBool(_key, enabled) && ref.mounted) state = enabled;
-  }
-}
 
 final comparisonWorkProvider = StateProvider.autoDispose<AmbientWork?>(
   (ref) => null,

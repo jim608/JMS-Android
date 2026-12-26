@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:jms/services/playback_performance.dart';
 import 'package:jms/widgets/shared/ambient_blur.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,38 +15,26 @@ void main() {
     await tester.pump();
   }
 
-  test('ambient cadence remains bounded even for invalid widget intervals', () {
-    const child = SizedBox();
-    expect(const AmbientBlur(child: child).effectiveDuration, const Duration(seconds: 4));
-    expect(const AmbientBlur(duration: Duration.zero, child: child).effectiveDuration, const Duration(seconds: 4));
-    expect(const AmbientBlur(duration: Duration(seconds: 90), child: child).effectiveDuration,
-        const Duration(seconds: 60));
-    expect(
-        const AmbientBlur(duration: Duration(seconds: 10), synchronizeToPlayback: true, child: child).effectiveDuration,
-        const Duration(seconds: 10));
-    expect(const AmbientBlur(duration: Duration(milliseconds: 1), child: child).effectiveDuration,
-        const Duration(milliseconds: 1));
-  });
-
-  testWidgets('changing a fixed interval restarts cadence without rebuilding video content', (tester) async {
+  testWidgets('adaptive sampling backs off and resumes without rebuilding video content', (tester) async {
     final diagnostics = AmbientBlurDiagnostics();
     var videoBuilds = 0;
     final child = Builder(builder: (context) {
       videoBuilds++;
       return const SizedBox.expand(child: ColoredBox(color: Colors.blue));
     });
-    Widget scene(Duration duration) =>
-        MaterialApp(home: AmbientBlur(diagnostics: diagnostics, duration: duration, child: child));
-    await tester.pumpWidget(scene(const Duration(seconds: 4)));
+    Widget scene(AmbientWork work) =>
+        MaterialApp(home: AmbientBlur(diagnostics: diagnostics, work: work, child: child));
+    await tester.pumpWidget(scene(AmbientWork.normal));
     await waitForCapture(tester, diagnostics, 1);
     final builds = videoBuilds;
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(scene(AmbientWork.reduced));
+    await tester.pump(const Duration(milliseconds: 99));
     expect(diagnostics.captures, 1);
-    await tester.pumpWidget(scene(const Duration(milliseconds: 750)));
-    await tester.pump(const Duration(milliseconds: 749));
-    expect(diagnostics.captures, 1);
-    await tester.pump(const Duration(milliseconds: 2));
+    await tester.pump(const Duration(milliseconds: 1));
     await waitForCapture(tester, diagnostics, 2);
+    await tester.pumpWidget(scene(AmbientWork.normal));
+    await tester.pump(const Duration(milliseconds: 67));
+    await waitForCapture(tester, diagnostics, 3);
     expect(videoBuilds, builds);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -53,20 +42,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('presentation synchronization exceeds 2Hz and invalidates old mode and source callbacks', (tester) async {
+  testWidgets('presentation sampling cancels stale frames on source changes, suspension and pause', (tester) async {
     final diagnostics = AmbientBlurDiagnostics();
     final first = Object();
     final second = Object();
-    Widget scene(Object source, {bool playing = true, bool synchronized = true, bool enabled = true}) => MaterialApp(
-            home: AmbientBlur(
-          diagnostics: diagnostics,
-          synchronizeToPlayback: synchronized,
-          frameSource: source,
-          duration: const Duration(milliseconds: 100),
-          playing: playing,
-          enabled: enabled,
-          child: const SizedBox.expand(child: ColoredBox(color: Colors.green)),
-        ));
+    Widget scene(Object source, {bool playing = true, AmbientWork work = AmbientWork.reduced, bool enabled = true}) =>
+        MaterialApp(
+          home: AmbientBlur(
+            diagnostics: diagnostics,
+            work: work,
+            frameSource: source,
+            playing: playing,
+            enabled: enabled,
+            child: const SizedBox.expand(child: ColoredBox(color: Colors.green)),
+          ),
+        );
     await tester.pumpWidget(scene(first));
     await waitForCapture(tester, diagnostics, 1);
     await tester.pump(const Duration(milliseconds: 99));
@@ -83,8 +73,13 @@ void main() {
     expect(diagnostics.captures, 4);
     await tester.pump(const Duration(milliseconds: 16));
     await waitForCapture(tester, diagnostics, 5);
-    await tester.pumpWidget(scene(second, synchronized: false), duration: const Duration(milliseconds: 100));
-    await waitForCapture(tester, diagnostics, 6); // Only the new fixed-mode callback is valid.
+    await tester.pumpWidget(scene(second, work: AmbientWork.suspended), duration: const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 1));
+    expect(diagnostics.captures, 5);
+    expect(diagnostics.running, isFalse);
+    expect(diagnostics.retainedBytes, 0);
+    await tester.pumpWidget(scene(second));
+    await waitForCapture(tester, diagnostics, 6);
     await tester.pumpWidget(scene(second, playing: false));
     await tester.pump(const Duration(seconds: 30));
     expect(diagnostics.captures, 6);
@@ -109,7 +104,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('millisecond synchronization never overlaps an in-flight image capture', (tester) async {
+  testWidgets('presentation sampling never overlaps an in-flight image capture', (tester) async {
     final diagnostics = AmbientBlurDiagnostics();
     final gate = Completer<void>();
     var attempts = 0;
@@ -121,8 +116,6 @@ void main() {
         home: TickerMode(
             enabled: ticking,
             child: AmbientBlur(
-              duration: const Duration(milliseconds: 1),
-              synchronizeToPlayback: true,
               playing: playing,
               diagnostics: diagnostics,
               child: const SizedBox.expand(child: ColoredBox(color: Colors.blue)),
@@ -208,11 +201,12 @@ void main() {
     expect(find.byType(Opacity), findsNothing);
     expect(find.descendant(of: find.byType(AmbientBlur), matching: find.byType(FadeTransition)), findsNothing);
     final buildsAfterCapture = videoBuilds;
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 67));
+    await waitForCapture(tester, diagnostics, 2);
     expect(videoBuilds, buildsAfterCapture);
     await tester.pumpWidget(scene(playing: false));
     await tester.pump(const Duration(seconds: 20));
-    expect(diagnostics.captures, 1);
+    expect(diagnostics.captures, 2);
     expect(diagnostics.running, isFalse);
     await tester.pumpWidget(scene(enabled: false));
     await tester.pump();

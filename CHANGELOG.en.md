@@ -7,6 +7,7 @@
 
 ## Changed
 
+- Ambient light now follows the video automatically when enabled. The interval and sync controls are gone. You can still adjust intensity, spread, and the glow above and below the video.
 - Android sends fewer media notification updates during steady playback. Pausing, seeking, changing videos and stopping still update the controls immediately. The display can follow the system sleep timer after playback pauses or ends.
 - The player redraws the chapter menu less often while hidden and reduces ambient light sampling when no glow is visible. Startup no longer includes a fixed delay.
 - JMS combines duplicate connection checks, builds music queue rows on demand and loads followed shows and recent videos in smaller batches.

@@ -111,8 +111,6 @@ void main() {
       textDirection: TextDirection.ltr,
       child: AmbientBlur(
         diagnostics: diagnostics,
-        synchronizeToPlayback: true,
-        duration: const Duration(milliseconds: 67),
         child: _Movie(bars: bars, caption: false),
       ),
     );

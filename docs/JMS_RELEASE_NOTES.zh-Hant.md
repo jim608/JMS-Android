@@ -9,6 +9,7 @@
 
 ### 調整
 
+- 開啟環境光後，光暈會自動跟著影片畫面變化。移除更新秒數和同步開關，保留強度、擴散範圍與上下光暈設定。
 - 減少 Android 在穩定播放時更新媒體通知的次數，暫停、跳轉、切換影片和停止時仍即時更新。暫停或播放結束後，螢幕可依系統設定休眠。
 - 收起章節選單時減少重畫，沒有可見光暈時減少環境光取樣。啟動時移除固定的等待時間。
 - 減少重複的連線檢查。音樂佇列按需建立項目，追番清單與最近加入的影片可分批載入。
@@ -33,6 +34,7 @@
 
 ### Changed
 
+- Ambient light now follows the video automatically when enabled. The interval and sync controls are gone. You can still adjust intensity, spread, and the glow above and below the video.
 - Android sends fewer media notification updates during steady playback. Pausing, seeking, changing videos and stopping still update the controls immediately. The display can follow the system sleep timer after playback pauses or ends.
 - The player redraws the chapter menu less often while hidden and reduces ambient light sampling when no glow is visible. Startup no longer includes a fixed delay.
 - JMS combines duplicate connection checks, builds music queue rows on demand and loads followed shows and recent videos in smaller batches.

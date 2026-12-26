@@ -8,7 +8,6 @@ import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:jms/util/poster_defaults.dart';
-import 'package:jms/util/ambient_interval.dart';
 import 'package:jms/widgets/shared/ambient_controls.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,48 +22,34 @@ void main() {
         {'ambientBlur': true, 'useLibass': false, 'hardwareAccel': false, 'internalVolume': 83.0});
     expect(model.ambientIntensity, 0.8);
     expect(model.ambientSpread, 0.9);
-    expect(model.ambientIntervalSeconds, 4);
-    expect(model.ambientSyncToPlayback, isFalse);
     expect(model.ambientBlur, isTrue);
     expect(model.useLibass, isFalse);
     expect(model.hardwareAccel, isFalse);
     expect(model.internalVolume, 83);
-    expect(
-        model
-            .copyWith(
-                ambientIntensity: 1, ambientSpread: 0.3, ambientIntervalSeconds: 0.75, ambientSyncToPlayback: true)
-            .playerSame(model),
-        isTrue);
+    expect(model.copyWith(ambientIntensity: 1, ambientSpread: 0.3).playerSame(model), isTrue);
   });
 
   test('appearance survives the existing SharedPreferences path and unrelated data remains intact', () async {
     SharedPreferences.setMockInitialValues({
       'test-account-sentinel': 'unchanged',
-      'videoPlayerSettings': jsonEncode({'ambientBlur': true, 'useLibass': false})
+      'videoPlayerSettings': jsonEncode({
+        'ambientBlur': true,
+        'useLibass': false,
+        'ambientIntervalSeconds': 60,
+        'ambientSyncToPlayback': false,
+      })
     });
     final preferences = await SharedPreferences.getInstance();
     final storage = SharedHelper(sharedPreferences: preferences);
-    storage.videoPlayerSettings = storage.videoPlayerSettings.copyWith(
-        ambientIntensity: 0.95, ambientSpread: 0.55, ambientIntervalSeconds: 0.75, ambientSyncToPlayback: true);
+    storage.videoPlayerSettings = storage.videoPlayerSettings.copyWith(ambientIntensity: 0.95, ambientSpread: 0.55);
     final reopened = SharedHelper(sharedPreferences: await SharedPreferences.getInstance()).videoPlayerSettings;
     expect(reopened.ambientIntensity, 0.95);
     expect(reopened.ambientSpread, 0.55);
-    expect(reopened.ambientIntervalSeconds, 0.75);
-    expect(reopened.ambientSyncToPlayback, isTrue);
+    expect(reopened.ambientBlur, isTrue);
+    expect(reopened.toJson(), isNot(contains('ambientIntervalSeconds')));
+    expect(reopened.toJson(), isNot(contains('ambientSyncToPlayback')));
     expect(reopened.useLibass, isFalse);
     expect(preferences.getString('test-account-sentinel'), 'unchanged');
-  });
-
-  test('interval bounds preserve the default and exact decimal seconds', () {
-    expect(VideoPlayerSettingsModel(ambientIntervalSeconds: -3).effectiveAmbientIntervalSeconds, 4);
-    expect(VideoPlayerSettingsModel(ambientIntervalSeconds: 0).effectiveAmbientIntervalSeconds, 4);
-    expect(VideoPlayerSettingsModel(ambientIntervalSeconds: 0.0001).effectiveAmbientIntervalSeconds, 0.001);
-    expect(VideoPlayerSettingsModel(ambientIntervalSeconds: 61).effectiveAmbientIntervalSeconds, 60);
-    for (final value in [double.nan, double.infinity, double.negativeInfinity]) {
-      expect(VideoPlayerSettingsModel(ambientIntervalSeconds: value).effectiveAmbientIntervalSeconds, 4);
-    }
-    expect(ambientIntervalDuration(0.75), const Duration(milliseconds: 750));
-    expect(ambientIntervalDuration(0.001), const Duration(milliseconds: 1));
   });
 
   test('out of range appearance values are bounded without changing blur or decoding', () {
@@ -89,28 +74,24 @@ void main() {
     expect(container.read(ambientAppearanceProvider), (intensity: 0.8, spread: 0.9));
   });
 
-  test('interval preview is bounded and does not save or recreate the player', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final subscription = container.listen(ambientIntervalProvider, (_, next) {}, fireImmediately: true);
-    addTearDown(subscription.close);
-    final initial = container.read(videoPlayerSettingsProvider);
-    container.read(ambientIntervalPreviewProvider.notifier).state = 0.75;
-    expect(container.read(ambientIntervalProvider), 0.75);
-    expect(identical(container.read(videoPlayerSettingsProvider), initial), isTrue);
-    container.read(ambientIntervalPreviewProvider.notifier).state = 0;
-    expect(container.read(ambientIntervalProvider), 4);
-    container.read(ambientIntervalPreviewProvider.notifier).state = null;
-    expect(container.read(ambientIntervalProvider), 4);
-  });
-
   testWidgets('appearance sliders preview during drag and persist only on release', (tester) async {
-    SharedPreferences.setMockInitialValues({'test-account-sentinel': 'unchanged'});
+    SharedPreferences.setMockInitialValues({
+      'test-account-sentinel': 'unchanged',
+      'jms.ambient.autoCadence': false,
+      'videoPlayerSettings': jsonEncode({
+        'ambientBlur': true,
+        'ambientIntervalSeconds': 60,
+        'ambientSyncToPlayback': false,
+      }),
+    });
     final preferences = await SharedPreferences.getInstance();
     final container = ProviderContainer(overrides: [
       sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
     ]);
     addTearDown(container.dispose);
+    container.read(videoPlayerSettingsProvider.notifier).applyRestoredSettings(
+          SharedHelper(sharedPreferences: preferences).videoPlayerSettings,
+        );
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: const MaterialApp(
@@ -135,7 +116,13 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    for (final control in ['ambient-intensity', 'ambient-spread', 'ambient-interval']) {
+    expect(find.byKey(const Key('ambient-top-bottom')), findsOneWidget);
+    for (final key in ['ambient-auto-cadence', 'ambient-sync-to-playback', 'ambient-interval', 'ambient-interval-edit']) {
+      expect(find.byKey(Key(key)), findsNothing);
+    }
+    expect(find.textContaining('秒'), findsNothing);
+    expect(find.textContaining('環境光會自動跟隨影片畫面變化'), findsOneWidget);
+    for (final control in ['ambient-intensity', 'ambient-spread']) {
       final saved = container.read(videoPlayerSettingsProvider);
       final slider = find.byKey(Key(control));
       await tester.ensureVisible(slider);
@@ -145,58 +132,16 @@ void main() {
       await gesture.moveBy(const Offset(-60, 0));
       await tester.pump();
       final preview = container.read(ambientAppearanceProvider);
-      final intervalPreview = container.read(ambientIntervalProvider);
-      expect(
-          control == 'ambient-interval'
-              ? container.read(ambientIntervalPreviewProvider)
-              : container.read(ambientPreviewProvider),
-          isNotNull);
+      expect(container.read(ambientPreviewProvider), isNotNull);
       expect(identical(container.read(videoPlayerSettingsProvider), saved), isTrue);
       await gesture.up();
       await tester.pumpAndSettle();
       final persisted = SharedHelper(sharedPreferences: preferences).videoPlayerSettings;
       expect(persisted.ambientIntensity, preview.intensity);
       expect(persisted.ambientSpread, preview.spread);
-      expect(persisted.effectiveAmbientIntervalSeconds, intervalPreview);
       expect(persisted.playerSame(saved), isTrue);
       expect(container.read(ambientPreviewProvider), isNull);
-      expect(container.read(ambientIntervalPreviewProvider), isNull);
     }
-    await tester.ensureVisible(find.byKey(const Key('ambient-interval-edit')));
-    await tester.tap(find.byKey(const Key('ambient-interval-edit')));
-    await tester.pumpAndSettle();
-    final input = find.byKey(const Key('ambient-interval-input'));
-    await tester.enterText(input, '0');
-    await tester.tap(find.byKey(const Key('ambient-interval-save')));
-    await tester.pumpAndSettle();
-    expect(find.text('請輸入 0.001～60.000 秒，最多三位小數。'), findsOneWidget);
-    await tester.enterText(input, '0.075');
-    await tester.tap(find.byKey(const Key('ambient-interval-save')));
-    await tester.pumpAndSettle();
-    expect(SharedHelper(sharedPreferences: preferences).videoPlayerSettings.ambientIntervalSeconds, 0.075);
-    expect(find.byKey(const Key('ambient-fast-warning')), findsOneWidget);
-    final mode = find.byKey(const Key('ambient-sync-to-playback'));
-    await tester.ensureVisible(mode);
-    await tester.tap(mode);
-    await tester.pumpAndSettle();
-    expect(SharedHelper(sharedPreferences: preferences).videoPlayerSettings.ambientSyncToPlayback, isTrue);
-    expect(find.byKey(const Key('ambient-interval')), findsOneWidget);
-    expect(find.byKey(const Key('ambient-fast-warning')), findsOneWidget);
-    await tester.tap(mode);
-    await tester.pumpAndSettle();
-    expect(container.read(ambientIntervalProvider), 0.075);
-    final auto = find.byKey(const Key('ambient-auto-cadence'));
-    await tester.ensureVisible(auto);
-    await tester.tap(auto);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('ambient-interval')), findsNothing);
-    expect(find.byKey(const Key('ambient-sync-to-playback')), findsNothing);
-    expect(find.textContaining('手動間隔 0.075 秒已暫停'), findsOneWidget);
-    expect(container.read(ambientIntervalProvider), 0.075);
-    await tester.tap(auto);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('ambient-interval')), findsOneWidget);
-    expect(container.read(ambientIntervalProvider), 0.075);
     expect(preferences.getString('test-account-sentinel'), 'unchanged');
     await tester.pumpWidget(const SizedBox.shrink());
   });

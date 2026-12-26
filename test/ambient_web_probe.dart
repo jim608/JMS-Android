@@ -235,8 +235,6 @@ class _AmbientWebProbeState extends State<AmbientWebProbe> {
                       playing: _state.playing && !_state.buffering,
                       frameSource: _player.ambientFrameSource,
                       captureFrame: _captureFrame,
-                      maxCaptureDimension: 192,
-                      duration: const Duration(milliseconds: 200),
                       opacity: 1,
                       child: _player.videoWidget(_videoKey, _fit) ??
                           const SizedBox.expand(),

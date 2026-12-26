@@ -17,7 +17,7 @@ void main() {
   List<int> document(Object? settings, {Object? version = 1}) =>
       utf8.encode(jsonEncode({'schemaVersion': version, 'settings': settings}));
 
-  test('export round trip contains exactly 22 permitted preferences, never secrets', () {
+  test('export round trip contains exactly 20 permitted preferences, never secrets', () {
     final backup = SettingsBackup.capture(
         {...client(), 'syncPath': 'private-location', 'token': 'secret', 'serverUrl': 'private-server'},
         {...player(), 'audioDevice': 'private-device', 'playerOptions': 'secret-backend', 'signer': 'private-key'});
@@ -26,18 +26,23 @@ void main() {
       expect(text.contains(secret), false);
     }
     final decoded = SettingsBackup.parse(backup.encode());
-    expect(decoded.settings.values.fold<int>(0, (count, fields) => count + fields.length), 22);
+    expect(decoded.settings.values.fold<int>(0, (count, fields) => count + fields.length), 20);
     expect(decoded.settings, backup.settings);
     expect(decoded.changes(client(), player()), isEmpty);
   });
   test('schema, unknown fields, wrong types, bounds and malformed content are rejected', () {
+    final theme = {
+      'client': {'themeMode': 'dark'}
+    };
+    // JavaScript encodes 1.0 as the valid integer 1. Only test it as invalid
+    // when the serialized document actually distinguishes the two.
+    final decimalVersion = document(theme, version: 1.0);
+    final sameEncoding = jsonEncode(1.0) == jsonEncode(1);
+    if (sameEncoding) expect(decimalVersion, document(theme));
     final invalid = [
-      document({
-        'client': {'themeMode': 'dark'}
-      }, version: 2),
-      document({
-        'client': {'themeMode': 'dark'}
-      }, version: 1.0),
+      document(theme, version: 2),
+      document(theme, version: 1.5),
+      if (!sameEncoding) decimalVersion,
       document({
         'client': {'token': 'forbidden'}
       }),
@@ -78,12 +83,20 @@ void main() {
       expect(() => SettingsBackup.parse(bytes), throwsA(isA<SettingsBackupFailure>()));
     }
   });
-  test('ambient timing and synchronization survive backup and restore', () {
-    final changed = VideoPlayerSettingsModel(ambientIntervalSeconds: 0.075, ambientSyncToPlayback: true);
-    final backup = SettingsBackup.parse(SettingsBackup.capture(client(), changed.toJson()).encode());
+  test('legacy timing is ignored when previewing and restoring ambient preferences', () {
+    final backup = SettingsBackup.parse(document({
+      'player': {
+        'ambientBlur': true,
+        'ambientSpread': 0.4,
+        'ambientIntervalSeconds': 60,
+        'ambientSyncToPlayback': false,
+      },
+    }));
+    expect(backup.settings['player'], {'ambientBlur': true, 'ambientSpread': 0.4});
+    expect(backup.changes(client(), player()).map((change) => change.field), ['ambientBlur', 'ambientSpread']);
     final restored = VideoPlayerSettingsModel.fromJson(backup.merge('player', player()));
-    expect(restored.ambientIntervalSeconds, 0.075);
-    expect(restored.ambientSyncToPlayback, isTrue);
+    expect(restored.ambientBlur, isTrue);
+    expect(restored.ambientSpread, 0.4);
   });
   test('entry and diagnostic caches are excluded from export and rejected on import', () {
     const local = {

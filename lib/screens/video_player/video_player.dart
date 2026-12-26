@@ -25,9 +25,7 @@ import 'package:jms/screens/video_player/components/video_player_next_wrapper.da
 import 'package:jms/screens/video_player/components/syncplay_room_panel.dart';
 import 'package:jms/screens/video_player/video_player_controls.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
-import 'package:jms/util/ambient_interval.dart';
 import 'package:jms/providers/playback_performance_provider.dart';
-import 'package:jms/services/playback_performance.dart';
 import 'package:jms/util/themes_data.dart';
 import 'package:jms/widgets/shared/ambient_blur.dart';
 import 'package:jms/widgets/shared/back_intent_dpad.dart';
@@ -153,21 +151,16 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
         child: child,
         builder: (context, ref, child) {
           final appearance = ref.watch(ambientAppearanceProvider);
-          final interval = ref.watch(ambientIntervalProvider);
           final work = ref.watch(ambientWorkProvider);
-          final automatic = ref.watch(smoothAmbientProvider);
-          final sync = ref.watch(videoPlayerSettingsProvider.select((settings) => settings.ambientSyncToPlayback));
           return AmbientBlur(
             topBottom: ref.watch(ambientTopBottomProvider),
-            enabled: ambientEnabled && work != AmbientWork.suspended,
-            maxCaptureDimension: work.captureDimension,
+            enabled: ambientEnabled,
+            work: work,
             playing: ambientPlaying,
             composition: composition,
             diagnostics: _ambientDiagnostics,
             opacity: appearance.intensity,
             spread: appearance.spread,
-            duration: work.interval(ambientIntervalDuration(interval), automatic: automatic),
-            synchronizeToPlayback: automatic || sync,
             frameSource: source,
             captureFrame: kIsWeb ? playerController.captureAmbientFrame : null,
             child: child!,

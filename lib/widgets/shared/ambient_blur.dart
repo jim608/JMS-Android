@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:jms/util/ambient_interval.dart';
+import 'package:jms/services/playback_performance.dart';
 import 'package:jms/widgets/shared/ambient_geometry.dart';
 import 'package:jms/widgets/shared/ambient_matte.dart';
 
@@ -139,15 +139,13 @@ class AmbientBlur extends StatefulWidget {
   final Widget child;
   final double sigmaX;
   final double sigmaY;
-  final Duration duration;
+  final AmbientWork work;
   final double downscaleFactor;
-  final double maxCaptureDimension;
   final double opacity;
   final double spread;
   final Color vignetteColor;
   final bool enabled;
   final bool playing;
-  final bool synchronizeToPlayback;
   final bool topBottom;
   final Object? frameSource;
   final Future<ui.Image?> Function(double maxDimension)? captureFrame;
@@ -163,32 +161,28 @@ class AmbientBlur extends StatefulWidget {
     required this.child,
     this.sigmaX = 64.0,
     this.sigmaY = 64.0,
-    this.duration = ambientDefaultInterval,
+    this.work = AmbientWork.normal,
     this.downscaleFactor = 4.0,
-    this.maxCaptureDimension = 192.0,
     this.opacity = 0.80,
     this.spread = 0.90,
     this.vignetteColor = Colors.black,
     this.vignetteCornerRadius = 64.0,
     this.vignetteFeather = 128,
     this.vignetteMargin = 0,
-    this.enabled = true,
+    bool enabled = true,
     this.playing = true,
-    this.synchronizeToPlayback = false,
     this.topBottom = true,
     this.frameSource,
     this.captureFrame,
     this.composition = AmbientComposition.direct,
     this.diagnostics,
-  })  : assert(downscaleFactor > 0),
-        assert(maxCaptureDimension > 0),
+  })  : enabled = enabled && work != AmbientWork.suspended,
+        assert(downscaleFactor > 0),
         assert(opacity >= 0 && opacity <= 1),
         assert(spread >= 0 && spread <= 1);
 
   @override
   State<AmbientBlur> createState() => _AmbientBlurState();
-
-  Duration get effectiveDuration => ambientIntervalDuration(duration.inMilliseconds / 1000);
 }
 
 class _AmbientBlurState extends State<AmbientBlur>
@@ -201,7 +195,6 @@ class _AmbientBlurState extends State<AmbientBlur>
   ui.Image? _currentImage;
   bool _isCapturing = false;
   Duration? _lastSynchronizedCapture;
-  bool _captureQueued = false;
   bool _waitingForSpace = false;
   Timer? _spaceCheck;
 
@@ -214,28 +207,16 @@ class _AmbientBlurState extends State<AmbientBlur>
   bool get _running => mounted && _active && widget.enabled && widget.playing;
 
   void _onPresentationFrame(Duration elapsed) {
-    if (!_running || !widget.synchronizeToPlayback || _isCapturing || _captureQueued) return;
-    if (_lastSynchronizedCapture != null && elapsed - _lastSynchronizedCapture! < widget.effectiveDuration) return;
-    _queueCapture(presentationTime: elapsed);
-  }
-
-  void _queueCapture({Duration? presentationTime}) {
-    if (!_running || _isCapturing || _captureQueued) return;
-    _captureQueued = true;
+    if (!_running || _isCapturing) return;
+    final last = _lastSynchronizedCapture;
+    if (last != null && elapsed - last < widget.work.sampleInterval) return;
     final generation = _generation;
-    final source = widget.frameSource;
-    // Sample after this presentation frame; no persistent callback is retained.
+    // Wait for the video to paint. A source change during build invalidates this tick.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (generation != _generation || !identical(source, widget.frameSource)) return;
-      _captureQueued = false;
-      if (!_running) return;
-      if (widget.synchronizeToPlayback) {
-        if (presentationTime == null) return;
-        _lastSynchronizedCapture = presentationTime;
-      }
+      if (!_running || generation != _generation) return;
+      _lastSynchronizedCapture = elapsed;
       _captureAndBlur();
     });
-    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _disposeImage(ui.Image? image) {
@@ -266,13 +247,9 @@ class _AmbientBlurState extends State<AmbientBlur>
   void _startSampling() {
     _spaceCheck?.cancel();
     _spaceCheck = null;
-    if (!_running) return;
-    if (widget.synchronizeToPlayback) {
-      _lastSynchronizedCapture = null;
-      if (!_presentationTicker.isActive) _presentationTicker.start();
-    } else {
-      _queueCapture();
-    }
+    if (!_running || _presentationTicker.isActive) return;
+    _lastSynchronizedCapture = null;
+    _presentationTicker.start();
   }
 
   /// No pixels are visible, so there is nothing to animate. The picture can
@@ -283,16 +260,12 @@ class _AmbientBlurState extends State<AmbientBlur>
     _spaceCheck?.cancel();
     _spaceCheck = null;
     if (widget.opacity == 0 || widget.spread == 0) return;
-    const minimum = Duration(milliseconds: 500);
-    final interval = widget.effectiveDuration;
-    _spaceCheck = Timer(interval < minimum ? minimum : interval, _startSampling);
+    _spaceCheck = Timer(const Duration(milliseconds: 500), _startSampling);
   }
 
   void _updateActivity({bool release = false}) {
     _generation++;
-    _captureQueued = false;
     _waitingForSpace = false;
-    _lastSynchronizedCapture = null;
     _lastMatteProbe = null;
     widget.diagnostics?.running = _running;
     _blendController.stop();
@@ -309,15 +282,9 @@ class _AmbientBlurState extends State<AmbientBlur>
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     _blendController = AnimationController(
       vsync: this,
-      duration: widget.effectiveDuration,
+      duration: widget.work.sampleInterval,
     );
     _presentationTicker = createTicker(_onPresentationFrame);
-
-    _blendController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        if (!widget.synchronizeToPlayback) _queueCapture();
-      }
-    });
 
     _updateActivity();
   }
@@ -336,7 +303,6 @@ class _AmbientBlurState extends State<AmbientBlur>
     if (oldWidget.enabled != widget.enabled ||
         oldWidget.playing != widget.playing ||
         oldWidget.composition != widget.composition ||
-        oldWidget.synchronizeToPlayback != widget.synchronizeToPlayback ||
         !identical(oldWidget.frameSource, widget.frameSource) ||
         captureModeChanged) {
       _updateActivity(
@@ -345,8 +311,8 @@ class _AmbientBlurState extends State<AmbientBlur>
               !identical(oldWidget.frameSource, widget.frameSource) ||
               captureModeChanged);
     }
-    if (oldWidget.effectiveDuration != widget.effectiveDuration) {
-      _blendController.duration = widget.effectiveDuration;
+    if (oldWidget.work != widget.work) {
+      _blendController.duration = widget.work.sampleInterval;
       if (_blendController.isAnimating) {
         _blendController.forward(from: 0.0);
       }
@@ -458,12 +424,12 @@ class _AmbientBlurState extends State<AmbientBlur>
       if ((!probe || widget.opacity == 0 || widget.spread == 0) && skipHiddenFrame()) return;
       var renderScale = math.min(
         pixelRatio / widget.downscaleFactor,
-        widget.maxCaptureDimension / boundary.size.longestSide,
+        widget.work.captureDimension / boundary.size.longestSide,
       );
 
       unblurredImage = externalCapture == null
           ? await boundary.toImage(pixelRatio: renderScale)
-          : await externalCapture(widget.maxCaptureDimension);
+          : await externalCapture(widget.work.captureDimension);
       if (unblurredImage == null) {
         diagnostics?.failures++;
         if (_running &&
@@ -600,16 +566,13 @@ class _AmbientBlurState extends State<AmbientBlur>
         } else {
           _blendController.forward(from: 0.0);
         }
-      } else if (_running && !widget.synchronizeToPlayback) {
-        _queueCapture();
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // A resize or an edge control can make light visible again even when
-    // the manual capture interval is several seconds long.
+    // A resize or an edge control can make light visible before the next space check.
     if (_waitingForSpace && _running) {
       _startSampling();
     }
