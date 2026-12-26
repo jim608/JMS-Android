@@ -1,3 +1,26 @@
+# JMS 0.12.1-jms.83
+
+## Added
+
+- The beta player recognizes opening chapters named OP, Opening, Intro, and common Chinese and Japanese equivalents. When the server provides no intro marker and the next chapter has a clear start time, the player offers Skip Intro and Keep watching.
+- Choose Prompt only under Settings → Player → Intro. The prompt remains available when the controls hide. Choose Keep watching to dismiss it and continue playing the opening.
+
+## Changed
+
+- Android sends fewer media notification updates during steady playback. Pausing, seeking, changing videos and stopping still update the controls immediately. The display can follow the system sleep timer after playback pauses or ends.
+- The player redraws the chapter menu less often while hidden and reduces ambient light sampling when no glow is visible. Startup no longer includes a fixed delay.
+- JMS combines duplicate connection checks, builds music queue rows on demand and loads followed shows and recent videos in smaller batches.
+
+## Fixed
+
+- A slow server status check could leave the app showing an offline message after the library had loaded.
+- The intro prompt could cover controls on narrow screens. Playback could also start without sound in some browsers.
+
+## Update notes
+
+- Server markers take priority. Chapter-only skips require confirmation even when automatic skipping is enabled. When chapters conflict or the opening has no following chapter, use the regular chapter menu.
+- This Android ARM64 beta uses version code 2094 and updates the existing JMS installation. Stable and beta share app data. Early access installs separately. Switching channels does not automatically install an older version.
+
 # JMS 0.12.1-jms.82
 
 ## Added
