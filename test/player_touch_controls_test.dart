@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/models/items/chapters_model.dart';
 import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
@@ -108,10 +109,12 @@ Future<ProviderContainer> _mount(
   bool initialPointer = false,
   TargetPlatform platform = TargetPlatform.iOS,
   bool desktop = false,
+  Size? viewport,
+  bool withOpening = false,
   GestureScaleUpdateCallback? onScaleUpdate,
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = desktop ? const Size(1280, 720) : const Size(844, 390);
+  tester.view.physicalSize = viewport ?? (desktop ? const Size(1280, 720) : const Size(844, 390));
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   SharedPreferences.setMockInitialValues({});
@@ -128,7 +131,17 @@ Future<ProviderContainer> _mount(
       sharedPreferencesProvider.overrideWithValue(preferences),
       sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
       videoPlayerProvider.overrideWith((ref) => _Notifier(ref)),
-      playBackModel.overrideWith((ref) => PlaybackModel(item: item, media: null, playbackInfo: null)),
+      playBackModel.overrideWith((ref) => PlaybackModel(
+            item: item,
+            media: null,
+            playbackInfo: null,
+            chapters: withOpening
+                ? [
+                    Chapter(name: 'OP', imageUrl: '', startPosition: Duration.zero),
+                    Chapter(name: 'Part A', imageUrl: '', startPosition: const Duration(seconds: 31)),
+                  ]
+                : null,
+          )),
       mediaPlaybackProvider.overrideWith((ref) => MediaPlaybackModel(
             state: VideoPlayerState.fullScreen,
             playing: true,
@@ -209,6 +222,79 @@ class _PhoneLevels {
 }
 
 void main() {
+  testWidgets('opening keeps both actions and transport reachable across rotation and a cutout', (tester) async {
+    const portrait = Size(390, 844);
+    const landscape = Size(844, 390);
+    tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+    tester.view.viewPadding = tester.view.padding;
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    final container = await _mount(tester, platform: TargetPlatform.android, viewport: portrait, withOpening: true);
+    final skip = find.byKey(const ValueKey('skip-segment'));
+    final keep = find.byKey(const ValueKey('dismiss-segment'));
+    for (final viewport in [portrait, landscape, portrait]) {
+      final upright = viewport == portrait;
+      tester.view.physicalSize = viewport;
+      tester.view.padding = upright
+          ? const FakeViewPadding(top: 47, bottom: 34)
+          : const FakeViewPadding(left: 47, right: 47, bottom: 21);
+      tester.view.viewPadding = tester.view.padding;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(skip.hitTestable(), findsOneWidget);
+      expect(keep.hitTestable(), findsOneWidget);
+      expect(find.byIcon(IconsaxPlusBold.pause).hitTestable(), findsOneWidget);
+      if (upright) expect(find.byIcon(Icons.fullscreen_rounded).hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(skip).dy, greaterThan(tester.view.padding.top));
+      expect(tester.getBottomRight(keep).dx, lessThan(viewport.width - tester.view.padding.right));
+      expect(tester.takeException(), isNull);
+    }
+    expect((container.read(videoPlayerProvider) as _Player).seeks, isEmpty);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+  testWidgets('larger text leaves the skip prompt and title controls separate', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.75;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _mount(tester, platform: TargetPlatform.android, viewport: const Size(320, 560), withOpening: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final keep = find.byKey(const ValueKey('dismiss-segment'));
+    final full = find.byIcon(Icons.fullscreen_rounded);
+    expect(find.byKey(const ValueKey('skip-segment')).hitTestable(), findsOneWidget);
+    expect(keep.hitTestable(), findsOneWidget);
+    expect(full.hitTestable(), findsOneWidget);
+    expect(tester.getBottomRight(keep).dy, lessThan(tester.getTopLeft(full).dy));
+    expect(tester.takeException(), isNull);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+  for (final size in const [Size(411, 891), Size(320, 560), Size(360, 800)]) {
+    testWidgets('portrait opening leaves full screen and transport tappable at $size', (tester) async {
+      final container = await _mount(tester, platform: TargetPlatform.android, viewport: size, withOpening: true);
+      final player = container.read(videoPlayerProvider) as _Player;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final skip = find.byKey(const ValueKey('skip-segment'));
+      final keep = find.byKey(const ValueKey('dismiss-segment'));
+      final full = find.byIcon(Icons.fullscreen_rounded);
+      expect(skip.hitTestable(), findsOneWidget);
+      expect(keep.hitTestable(), findsOneWidget);
+      expect(full.hitTestable(), findsOneWidget);
+      expect(find.byIcon(IconsaxPlusBold.pause).hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(keep).dy, lessThan(tester.getTopLeft(full).dy));
+      await tester.tap(full);
+      await tester.pumpAndSettle();
+      expect(_opacity(tester), 0);
+      expect(keep.hitTestable(), findsOneWidget);
+      expect(skip.hitTestable(), findsOneWidget);
+      await tester.tap(keep);
+      await tester.pumpAndSettle();
+      expect(skip, findsNothing);
+      expect(player.seeks, isEmpty);
+      expect(player.toggles, 0);
+      expect(tester.takeException(), isNull);
+    }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+  }
+
   testWidgets('Android phone keeps short swipes while reading native levels', (tester) async {
     final levels = _PhoneLevels(tester);
     final container = await _mount(tester, platform: TargetPlatform.android, onScaleUpdate: (_) {});

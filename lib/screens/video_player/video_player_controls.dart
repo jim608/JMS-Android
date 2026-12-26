@@ -56,6 +56,9 @@ import 'package:jms/wrappers/pip_manager.dart';
 
 bool usesPortraitPlayer(Size size) => size.height >= 535 && size.height > size.width * 1.42;
 
+// The title, full-screen button and transport share the lower portrait band.
+const _portraitControlsFraction = .55;
+
 const _touchDevices = {
   PointerDeviceKind.touch,
   PointerDeviceKind.stylus,
@@ -223,6 +226,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     final isDesktop = AdaptiveLayout.of(context).isDesktop || kIsWeb;
     final speedBoostEnabled = ref.watch(videoPlayerSettingsProvider.select((value) => value.enableSpeedBoost));
     final subtitleOffsetVisible = ref.watch(subtitleOffsetVisibleProvider);
+    final viewport = MediaQuery.sizeOf(context);
+    final portrait = usesPortraitPlayer(viewport);
 
     final controllerMode = AdaptiveLayout.of(context).controllerMode;
     final phone = !isDesktop && !controllerMode && ref.watch(playbackOrientationProvider).isAndroidPhone;
@@ -334,7 +339,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                       ),
                     ),
                   ),
-                  if (!usesPortraitPlayer(MediaQuery.sizeOf(context)))
+                  if (!portrait)
                     Positioned.fill(
                       child: IgnorePointer(
                         child: AnimatedOpacity(
@@ -368,7 +373,10 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   const VideoPlayerSpeedIndicator(),
                   const VideoPlayerSubtitleOffsetIndicator(),
                   const VideoPlayerScreenshotIndicator(),
-                  SegmentSkipOverlay(onInteraction: resetTimer),
+                  SegmentSkipOverlay(
+                    onInteraction: resetTimer,
+                    reservedBottom: portrait ? viewport.height * _portraitControlsFraction : 0,
+                  ),
                   const Positioned.fill(child: SubtitleOffsetOverlay()),
                 ],
               ),
@@ -411,7 +419,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         ? EdgeInsets.only(left: safe.left + 8, right: safe.right + 8)
         : EdgeInsets.symmetric(horizontal: gutter);
     final bottom = safe.bottom + (compact ? 8 : (size.height * .035).clamp(12.0, 40.0));
-    final portraitHeight = size.height * .55 - bottom;
+    final portraitHeight = size.height * _portraitControlsFraction - bottom;
     final compactPortrait = portraitHeight < 310 || MediaQuery.textScalerOf(context).scale(16) > 23;
     final header = Column(
       mainAxisSize: MainAxisSize.min,

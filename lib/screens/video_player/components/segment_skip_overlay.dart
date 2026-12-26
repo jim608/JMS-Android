@@ -43,9 +43,10 @@ void skipCurrentSegment(WidgetRef ref, VoidCallback onInteraction) {
 /// The prompt has its own lifetime, independent of the touch controls timer.
 /// It never requests focus and only its visible card intercepts pointer input.
 class SegmentSkipOverlay extends ConsumerStatefulWidget {
-  const SegmentSkipOverlay({required this.onInteraction, super.key});
+  const SegmentSkipOverlay({required this.onInteraction, this.reservedBottom = 0, super.key});
 
   final VoidCallback onInteraction;
+  final double reservedBottom;
 
   @override
   ConsumerState<SegmentSkipOverlay> createState() => _SegmentSkipOverlayState();
@@ -180,8 +181,10 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
     final canSeek = segmentSkipCanSeek(sync.room,
         wrapperActive: active, busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive);
     return SafeArea(
+      minimum: EdgeInsets.only(bottom: widget.reservedBottom),
       child: Align(
-        alignment: Alignment.centerRight,
+        // Keep a stationary hit target when the controls fade or reappear.
+        alignment: widget.reservedBottom > 0 ? Alignment.bottomRight : Alignment.centerRight,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: SegmentSkipCard(

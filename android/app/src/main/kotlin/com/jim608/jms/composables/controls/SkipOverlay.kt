@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.onFocusChanged
@@ -48,7 +50,11 @@ import com.jim608.jms.utility.SegmentSkipTimeline
 
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BoxScope.SegmentSkipOverlay(modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit = {}) {
+internal fun BoxScope.SegmentSkipOverlay(
+    modifier: Modifier = Modifier,
+    handheld: Boolean = false,
+    onFocused: (Boolean) -> Unit = {},
+) {
     val implementation = VideoPlayerObject.implementation
     val state by implementation.playbackData.collectAsState()
     // Snapshot the identity for callbacks. A delegated read inside onClick
@@ -134,10 +140,15 @@ internal fun BoxScope.SegmentSkipOverlay(modifier: Modifier = Modifier, onFocuse
     }
     // Prompt lifetime is independent of the controls' touch/auto-hide timer.
     // Focus remains where the user left it; D-pad navigation can reach either action.
+    // Leave room for pause and forward in the center of a portrait handset.
+    val screen = LocalConfiguration.current
+    val anchor = if (handheld && screen.screenHeightDp > screen.screenWidthDp) {
+        BiasAlignment(1f, -0.30f)
+    } else Alignment.CenterEnd
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.align(Alignment.CenterEnd).padding(16.dp).safeContentPadding()
+        modifier = Modifier.align(anchor).padding(16.dp).safeContentPadding()
             .onFocusChanged { onFocused(it.hasFocus) }.focusGroup(),
     ) {
         Translate({ callback -> Localized.skip(segment.name.lowercase(), callback) }, key = segment.type) { label ->

@@ -371,7 +371,7 @@ fun CustomVideoControls(
                 }
             }
         }
-        SegmentSkipOverlay(onFocused = { skipPromptFocused = it })
+        SegmentSkipOverlay(handheld = handheld, onFocused = { skipPromptFocused = it })
         SeekOverlay(value = currentSkipTime)
         if (buffering && !playing) {
             CircularProgressIndicator(
