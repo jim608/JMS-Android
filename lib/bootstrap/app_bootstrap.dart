@@ -21,7 +21,6 @@ import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/src/video_player_helper.g.dart';
 import 'package:jms/util/application_info.dart';
 import 'package:jms/util/jms_config.dart';
-import 'package:jms/util/svg_utils.dart';
 
 bool get isDesktopPlatform {
   if (kIsWeb) return false;
@@ -78,23 +77,17 @@ Future<AppBootstrapResult> bootstrapApplication(List<String> args) async {
     }
   }
 
-  await SvgUtils.preCacheSVGs();
-
-  final sharedPreferences = await SharedPreferences.getInstance();
-  final leanBackEnabled = await resolveLeanBackEnabled() || _storedLeanBackMode(sharedPreferences);
-  final lowResourceDevice = await resolveLowResourceDevice();
-
-  var windowArguments = '';
-  if (isDesktopPlatform) {
-    windowArguments = await _resolveWindowArguments();
-  }
-
-  final packageInfo = await PackageInfo.fromPlatform();
-
-  var applicationDirectory = Directory('');
-  if (!kIsWeb) {
-    applicationDirectory = await getApplicationDocumentsDirectory();
-  }
+  // Resolve independent platform reads together, after profile isolation.
+  // Detail-page artwork is decoded only when the corresponding widget appears.
+  final (sharedPreferences, leanBack, lowResourceDevice, packageInfo, applicationDirectory, windowArguments) = await (
+    SharedPreferences.getInstance(),
+    resolveLeanBackEnabled(),
+    resolveLowResourceDevice(),
+    PackageInfo.fromPlatform(),
+    kIsWeb ? Future.value(Directory('')) : getApplicationDocumentsDirectory(),
+    isDesktopPlatform ? _resolveWindowArguments() : Future.value(''),
+  ).wait;
+  final leanBackEnabled = leanBack || _storedLeanBackMode(sharedPreferences);
 
   final applicationInfo = ApplicationInfo(
     name: Brand.name,

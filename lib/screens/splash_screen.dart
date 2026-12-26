@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:jms/bootstrap/startup_settings.dart';
 import 'package:jms/models/account_model.dart';
 import 'package:jms/providers/arguments_provider.dart';
 import 'package:jms/providers/auth_provider.dart';
@@ -28,42 +29,44 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((value) async {
-      await Future.delayed(const Duration(milliseconds: 500));
-      final shared = ref.read(sharedUtilityProvider);
-      try {
-        await shared.migrateJmsSeerrAccounts();
-      } catch (error) {
-        debugPrint('Seerr source migration will retry: ${error.runtimeType}');
-      }
-      final AccountModel? lastUsedAccount = shared.getActiveAccount();
-      ref.read(userProvider.notifier).updateUser(lastUsedAccount);
-
-      if (context.mounted) {
-        if (lastUsedAccount == null || ref.read(argumentsStateProvider).newWindow == true) {
-          callBackOrNavigate(false);
-        } else {
-          !await ensureLocalNetworkPermissions(
-            [lastUsedAccount.credentials.url],
-            context,
-          );
-
-          switch (lastUsedAccount.authMethod) {
-            case Authentication.autoLogin:
-              if (!mounted) return;
-              unawaited(ref.read(authProvider.notifier).restoreSeerrSession(lastUsedAccount));
-              callBackOrNavigate(true);
-              break;
-            case Authentication.biometrics:
-            case Authentication.none:
-            case Authentication.passcode:
-            case Authentication.pattern:
-              callBackOrNavigate(false);
-              break;
-          }
-        }
-      }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_restore());
     });
+  }
+
+  Future<void> _restore() async {
+    final ready = StartupSettings.of(context);
+    if (ready != null) await ready;
+    if (!mounted) return;
+    final shared = ref.read(sharedUtilityProvider);
+    try {
+      await shared.migrateJmsSeerrAccounts();
+    } catch (error) {
+      debugPrint('Seerr source migration will retry: ${error.runtimeType}');
+    }
+    if (!mounted) return;
+    final saved = shared.getActiveAccount();
+    ref.read(userProvider.notifier).updateUser(saved);
+    if (saved == null || ref.read(argumentsStateProvider).newWindow) {
+      callBackOrNavigate(false);
+      return;
+    }
+
+    await ensureLocalNetworkPermissions([saved.credentials.url], context);
+    if (!mounted) return;
+    // A permission prompt may outlive the session which requested it.
+    final active = ref.read(userProvider);
+    if (saved.authMethod != Authentication.autoLogin ||
+        active == null ||
+        active.authMethod != Authentication.autoLogin ||
+        !active.sameIdentity(saved) ||
+        active.credentials.url != saved.credentials.url ||
+        active.credentials.token != saved.credentials.token) {
+      callBackOrNavigate(false);
+      return;
+    }
+    unawaited(ref.read(authProvider.notifier).restoreSeerrSession(saved));
+    callBackOrNavigate(true);
   }
 
   void callBackOrNavigate(bool loggedIn) {
@@ -75,7 +78,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       }
     } else {
       widget.loggedIn?.call(loggedIn);
-      context.router.maybePop(loggedIn);
+      if (mounted) context.router.maybePop(loggedIn);
     }
   }
 
@@ -83,12 +86,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   Widget build(BuildContext context) {
     return const RouteWrapper(
       child: Scaffold(
-        body: Center(
-          child: FractionallySizedBox(
-            heightFactor: 0.4,
-            child: JmsLogo(),
-          ),
-        ),
+        body: Center(child: FractionallySizedBox(heightFactor: 0.4, child: JmsLogo())),
       ),
     );
   }

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' show CollectionType;
 import 'package:jms/models/item_base_model.dart';
@@ -12,6 +11,7 @@ import 'package:jms/models/view_model.dart';
 import 'package:jms/providers/views_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/shared/jms_icon.dart';
 import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -189,7 +189,7 @@ class CinemaWordmark extends StatelessWidget {
     tooltip: context.localized.navigation,
     onPressed: onPressed,
     padding: EdgeInsets.zero,
-    icon: SizedBox(
+    icon: const SizedBox(
       width: 64,
       height: 44,
       child: ClipRect(
@@ -198,7 +198,7 @@ class CinemaWordmark extends StatelessWidget {
           maxWidth: 104,
           minHeight: 104,
           maxHeight: 104,
-          child: SvgPicture.asset('icons/jms/mark.svg', excludeFromSemantics: true),
+          child: JmsIconOutlined(size: 104, color: Colors.white),
         ),
       ),
     ),
