@@ -4,7 +4,6 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:jms/models/items/photos_model.dart';
@@ -104,7 +103,9 @@ class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with
     return FocusScope(
       autofocus: true,
       child: PopScope(
-        onPopInvokedWithResult: (didPop, result) async => await WakelockPlus.disable(),
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) timerController.cancel();
+        },
         child: InputHandler(
           autoFocus: true,
           keyMap: ref.watch(videoPlayerSettingsProvider.select((value) => value.currentShortcuts)),

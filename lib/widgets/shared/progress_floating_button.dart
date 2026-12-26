@@ -8,8 +8,8 @@ import 'package:async/async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:jms/services/playback/screen_awake.dart';
 import 'package:jms/util/simple_duration_picker.dart';
 
 bool get _isDesktop {
@@ -22,6 +22,7 @@ bool get _isDesktop {
 }
 
 class RestartableTimerController {
+  final _screen = ScreenAwake.shared.request();
   late Duration _steps = const Duration(milliseconds: 32);
   RestartableTimer? _timer;
   late Duration _duration = const Duration(seconds: 1);
@@ -58,7 +59,7 @@ class RestartableTimerController {
 
   RestartableTimer _startTimer() {
     if (!_isDesktop) {
-      WakelockPlus.enable();
+      unawaited(_screen.setActive(true));
     }
     return RestartableTimer(
       _steps,
@@ -85,9 +86,7 @@ class RestartableTimerController {
       };
 
   void cancel() {
-    if (_timer?.isActive == true) {
-      WakelockPlus.disable();
-    }
+    unawaited(_screen.setActive(false));
     _timer?.cancel();
     _timer = null;
     _isActiveController.add(false);
@@ -99,9 +98,7 @@ class RestartableTimerController {
   }
 
   void dispose() {
-    if (_timer?.isActive == true) {
-      WakelockPlus.disable();
-    }
+    unawaited(_screen.dispose());
     _timer?.cancel();
   }
 }

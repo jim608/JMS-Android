@@ -10,7 +10,6 @@ import 'package:audio_service/audio_service.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smtc_windows/smtc_windows.dart' if (dart.library.js_interop) 'package:jms/stubs/web/smtc_web.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/audio_model.dart';
@@ -40,6 +39,7 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/providers/window_title_provider.dart';
 import 'package:jms/services/playback/android_media_session.dart';
+import 'package:jms/services/playback/screen_awake.dart';
 import 'package:jms/services/playback_diagnostics.dart';
 import 'package:jms/services/playback_health.dart';
 import 'package:jms/util/diagnostic_event.dart';
@@ -254,7 +254,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   ({BasePlayer player, Future<void> done})? _cancelledOpenStop;
   bool _isNewPlayback = false;
   bool _isAudioQueueMode = false;
-  bool _wakelockEnabled = false;
+  final _screen = ScreenAwake.shared.request();
   bool _lastCompleted = false;
   final _androidSession = AndroidMediaSessionClock();
   int _skipSteps = 0;
@@ -324,6 +324,8 @@ class MediaControlsWrapper extends BaseAudioHandler
   }
 
   Future<void> dispose() async {
+    // VideoPlayerNotifier reuses this wrapper after disposing its renderer.
+    unawaited(_screen.setActive(false));
     syncPlayCommands = null;
     final ownedPlaybackModel = _resourceOwningPlaybackModel;
     _resourceOwningPlaybackModel = null;
@@ -409,6 +411,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   }
 
   void _markPlayerFailure() {
+    unawaited(_applyWakelock(false));
     ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(
           errorPlaying: true,
           buffering: false,
@@ -429,6 +432,7 @@ class MediaControlsWrapper extends BaseAudioHandler
       _player?.applySubtitleSettings(next);
     });
     _playbackModelSubscription = ref.listen(playBackModel, (previous, next) {
+      if (next == null || next.item is AudioModel) unawaited(_applyWakelock(false));
       if (_health != null && !_samePlaybackOccurrence(previous, next)) {
         _health = null;
       }
@@ -578,6 +582,9 @@ class MediaControlsWrapper extends BaseAudioHandler
             .read(windowTitleProvider.notifier)
             .setPlayTitle(model.item.windowTitle(context.localized));
       }
+    } catch (_) {
+      if (current() && identical(_player, player)) unawaited(_applyWakelock(false));
+      rethrow;
     } finally {
       if (current() && identical(_player, player)) _isStopped = false;
     }
@@ -733,7 +740,10 @@ class MediaControlsWrapper extends BaseAudioHandler
     smtc?.setPlaybackStatus(
         keepForegroundAlive ? PlaybackStatus.playing : PlaybackStatus.paused);
 
-    return unawaited(_applyWakelock(_shouldKeepScreenOn(keepForegroundAlive)));
+    // Buffering alone also occurs during a paused seek. Preserve an existing
+    // video lock through a stall, but don't wake a paused screen.
+    final keepScreen = !value.completed && (value.playing || (value.buffering && _screen.active));
+    unawaited(_applyWakelock(_shouldKeepScreenOn(keepScreen)));
   }
 
   @override
@@ -759,21 +769,15 @@ class MediaControlsWrapper extends BaseAudioHandler
   }
 
   bool _shouldKeepScreenOn(bool playing) {
-    final item = ref.read(playBackModel.select((value) => value?.item));
-    return playing && item is! AudioModel;
+    if (!playing || _player == null || _isStopped || _isAudioQueueMode) return false;
+    final item = ref.read(playBackModel)?.item;
+    return item != null && item is! AudioModel;
   }
 
   /// [force] re-applies even when the cached state already matches, since
   /// Android silently clears the keep-screen-on flag while we still think it's set.
-  Future<void> _applyWakelock(bool shouldEnable, {bool force = false}) async {
-    if (!force && shouldEnable == _wakelockEnabled) return;
-    _wakelockEnabled = shouldEnable;
-    if (shouldEnable) {
-      await WakelockPlus.enable();
-    } else {
-      await WakelockPlus.disable();
-    }
-  }
+  Future<void> _applyWakelock(bool shouldEnable, {bool force = false}) =>
+      _screen.setActive(shouldEnable, reassert: force);
 
   Future<void> reassertWakelock() async =>
       _applyWakelock(_shouldKeepScreenOn(_player?.lastState.playing ?? false),
@@ -868,7 +872,7 @@ class MediaControlsWrapper extends BaseAudioHandler
     }
     await player.play();
     _requireRemoteCurrent(current);
-    unawaited(_applyWakelock(!ref.read(playBackModel)!.isAudioPlayback));
+    unawaited(_applyWakelock(_shouldKeepScreenOn(true)));
     final position = await ref.read(playBackModel)?.startDuration();
     _requireRemoteCurrent(current);
     if (_isNewPlayback || !playbackState.value.playing) {
@@ -993,10 +997,9 @@ class MediaControlsWrapper extends BaseAudioHandler
     if (playBackItem is AudioModel) {
       _isStopped = false;
     }
-    unawaited(_applyWakelock(_shouldKeepScreenOn(true)));
-
     await _player?.play();
     if (_isStopped || !current()) return;
+    unawaited(_applyWakelock(_shouldKeepScreenOn(true)));
 
     if (_isNewPlayback || !playbackState.value.playing) {
       _isNewPlayback = false;
@@ -1188,6 +1191,7 @@ class MediaControlsWrapper extends BaseAudioHandler
     if (!preserveSleepTimer) ref.read(sleepTimerProvider).endSession();
     final playbackModel = ref.read(playBackModel);
     final rendererStopped = _isStopped;
+    unawaited(_applyWakelock(false));
     if (rendererStopped && (reportProgress || playbackModel == null)) return;
     _isStopped = true;
 
@@ -1217,8 +1221,6 @@ class MediaControlsWrapper extends BaseAudioHandler
           buffering: false,
           fullScreen: false,
         ));
-    unawaited(_applyWakelock(false));
-
     final player = _player;
     // Stopping the renderer can reset both values before its future completes.
     final position = player?.lastState.position;

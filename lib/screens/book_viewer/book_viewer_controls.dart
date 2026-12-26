@@ -6,7 +6,6 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:screen_brightness/screen_brightness.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:jms/models/book_model.dart';
 import 'package:jms/providers/book_viewer_provider.dart';
@@ -16,6 +15,7 @@ import 'package:jms/screens/book_viewer/book_viewer_chapters.dart';
 import 'package:jms/screens/book_viewer/book_viewer_settings.dart';
 import 'package:jms/screens/shared/default_title_bar.dart';
 import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/services/playback/screen_awake.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/input_handler.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -50,6 +50,7 @@ class BookViewerControls extends ConsumerStatefulWidget {
 }
 
 class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
+  final _screen = ScreenAwake.shared.request();
   final Throttler throttler = Throttler(duration: const Duration(milliseconds: 130));
   final Duration pageAnimDuration = const Duration(milliseconds: 125);
   final Curve pageAnimCurve = Curves.easeInCubic;
@@ -74,7 +75,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
   @override
   void initState() {
     super.initState();
-    WakelockPlus.enable();
+    _screen.setActive(true);
     viewController.visibilityChanged.addListener(() {
       toggleControls(value: viewController.controlsVisible);
     });
@@ -82,7 +83,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
 
   @override
   void dispose() {
-    WakelockPlus.disable();
+    _screen.dispose();
     ScreenBrightness().resetApplicationScreenBrightness();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge, overlays: []);
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(

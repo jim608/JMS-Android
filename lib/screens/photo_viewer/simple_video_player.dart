@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:jms/models/items/photos_model.dart';
@@ -15,6 +14,7 @@ import 'package:jms/providers/settings/photo_view_settings_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/playback/screen_awake.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/duration_extensions.dart';
 import 'package:jms/util/jms_image.dart';
@@ -42,6 +42,7 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
   };
   late String videoUrl = "";
   final _videoKey = UniqueKey();
+  final _screen = ScreenAwake.shared.request();
 
   bool playing = false;
   bool wasPlaying = false;
@@ -112,6 +113,10 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
             '';
 
     subscriptions.add(player.stateStream.listen((event) {
+      if (!mounted) return;
+      if (playing != event.playing || event.completed) {
+        unawaited(_screen.setActive(event.playing && !event.completed && !AdaptiveLayout.isDesktop(context)));
+      }
       setState(() {
         playing = event.playing;
         position = event.position;
@@ -127,6 +132,7 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
 
   @override
   void dispose() {
+    unawaited(_screen.dispose());
     unawaited(player.dispose());
     for (final s in subscriptions) {
       s.cancel();
@@ -229,15 +235,7 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
                             const SizedBox(width: 16),
                             IconButton(
                               color: Theme.of(context).colorScheme.onSurface,
-                              onPressed: () async {
-                                await player.playOrPause();
-                                if (AdaptiveLayout.isDesktop(context)) return;
-                                if (player.lastState.playing) {
-                                  WakelockPlus.enable();
-                                } else {
-                                  WakelockPlus.disable();
-                                }
-                              },
+                              onPressed: player.playOrPause,
                               icon: Icon(
                                 player.lastState.playing ? IconsaxPlusBold.pause_circle : IconsaxPlusBold.play_circle,
                               ),

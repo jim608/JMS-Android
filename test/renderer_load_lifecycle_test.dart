@@ -311,12 +311,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const wakelockChannel =
       'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle';
+  var screenChanges = 0;
   setUpAll(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMessageHandler(
-            wakelockChannel,
-            (_) async =>
-                const StandardMessageCodec().encodeMessage(<Object?>[null]));
+        .setMockMessageHandler(wakelockChannel, (_) async {
+          screenChanges++;
+          return const StandardMessageCodec().encodeMessage(<Object?>[null]);
+        });
   });
   tearDownAll(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -588,6 +589,51 @@ void main() {
     });
     expect(wrapper.events, isNot(contains('route')));
   });
+
+  test(
+    'renderer reset, pause and paused buffering only toggle the active video lock',
+    () async {
+      final actual = container.read(
+        Provider((ref) => MediaControlsWrapper(ref: ref)),
+      );
+      addTearDown(actual.dispose);
+      // The notifier disposes the old renderer before initializing the same wrapper.
+      await actual.dispose();
+      final player = _StatePlayer();
+      await actual.setup(player);
+      container.read(playBackModel.notifier).state = _Playback();
+      screenChanges = 0;
+      Future<void> emit({bool playing = false, bool buffering = false}) async {
+        player.lastState = PlayerState(playing: playing, buffering: buffering);
+        player.stream.callback!(player.lastState);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      await emit(buffering: true);
+      expect(screenChanges, 0);
+      await emit(playing: true);
+      await emit(buffering: true);
+      await emit(playing: true);
+      expect(screenChanges, 1);
+      await emit();
+      await emit(buffering: true);
+      expect(screenChanges, 2);
+      await emit(playing: true);
+      await actual.dispose();
+      expect(screenChanges, 4);
+
+      final replacement = _StatePlayer();
+      await actual.setup(replacement);
+      replacement.stream.callback!(
+        PlayerState(playing: true, buffering: false),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(screenChanges, 5);
+      container.read(playBackModel.notifier).state = null;
+      await Future<void>.delayed(Duration.zero);
+      expect(screenChanges, 6);
+    },
+  );
 
   test('queued state callback from replaced player is ignored', () async {
     final actual =
