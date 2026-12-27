@@ -39,9 +39,6 @@ final sharedUtilityProvider = Provider<SharedUtility>((ref) {
   return SharedUtility(ref: ref, sharedPreferences: sharedPrefs)..init();
 });
 
-SharedHelper get sharedHelper => SharedHelper(
-    sharedPreferences: SharedPreferences.getInstance() as SharedPreferences);
-
 class SharedUtility extends SharedHelper {
   SharedUtility({
     required Ref ref,
@@ -53,27 +50,32 @@ class SharedUtility extends SharedHelper {
   late final JellyService api = _ref.read(jellyApiProvider);
 
   void init() {
-    SharedKeys.instance.onKeyChanged.listen((key) async {
-      await Future.delayed(const Duration(milliseconds: 500));
-      switch (key) {
-        case SharedKeys.lastSeenNotificationsKey:
-          _ref.read(notificationsProvider.notifier).state =
-              lastSeenNotifications;
-          break;
-      }
+    Timer? refresh;
+    final subscription = SharedKeys.instance.onKeyChanged.listen((key) {
+      if (key != SharedKeys.lastSeenNotificationsKey) return;
+      refresh?.cancel();
+      refresh = Timer(const Duration(milliseconds: 500), () {
+        if (_ref.mounted) _ref.read(notificationsProvider.notifier).state = lastSeenNotifications;
+      });
+    });
+    _ref.onDispose(() {
+      refresh?.cancel();
+      unawaited(subscription.cancel());
     });
   }
 
-  Future<bool?> loadSettings() async {
+  // Loading an older or damaged preference must never overwrite the original
+  // bytes with a fallback. Only an explicit edit should persist a new value.
+  Future<bool> loadSettings() async {
     try {
-      _ref.read(clientSettingsProvider.notifier).initialize(clientSettings);
-      _ref.read(homeSettingsProvider.notifier).state = homeSettings;
-      _ref.read(videoPlayerSettingsProvider.notifier).state =
-          videoPlayerSettings;
-      _ref.read(subtitleSettingsProvider.notifier).state = subtitleSettings;
-      _ref.read(bookViewerSettingsProvider.notifier).state = bookViewSettings;
-      _ref.read(photoViewSettingsProvider.notifier).state = photoViewSettings;
+      final client = _ref.read(clientSettingsProvider.notifier).initialize(clientSettings);
+      _ref.read(homeSettingsProvider.notifier).initialize(homeSettings);
+      _ref.read(videoPlayerSettingsProvider.notifier).initialize(videoPlayerSettings);
+      _ref.read(subtitleSettingsProvider.notifier).initialize(subtitleSettings);
+      _ref.read(bookViewerSettingsProvider.notifier).initialize(bookViewSettings);
+      _ref.read(photoViewSettingsProvider.notifier).initialize(photoViewSettings);
       _ref.read(notificationsProvider.notifier).state = lastSeenNotifications;
+      await client;
       return true;
     } catch (e) {
       return false;
@@ -254,18 +256,28 @@ class SharedHelper {
       sharedPreferences.setStringList(SharedKeys._loginCredentialsKey,
           accounts.map((e) => jsonEncode(e)).toList());
 
-  ClientSettingsModel get clientSettings {
+  T _read<T>(String key, T Function(String) decode, T Function() fallback) {
     try {
-      return ClientSettingsModel.fromJson(
-          SettingsBundleStore(sharedPreferences).section('client') ??
-              jsonDecode(
-                  sharedPreferences.getString(SharedKeys.clientSettingsKey) ??
-                      ""));
-    } catch (e) {
-      log('Unable to load client settings');
-      return ClientSettingsModel.defaultModel();
+      final source = sharedPreferences.getString(key);
+      if (source != null && source.isNotEmpty) return decode(source);
+    } catch (_) {
+      // Never log the contents of an unreadable preference.
     }
+    return fallback();
   }
+
+  T _section<T>(String name, String legacyKey, T Function(Map<String, dynamic>) decode, T Function() fallback) {
+    try {
+      final section = SettingsBundleStore(sharedPreferences).section(name);
+      if (section != null) return decode(section);
+    } catch (_) {
+      return fallback();
+    }
+    return _read(legacyKey, (raw) => decode(jsonDecode(raw) as Map<String, dynamic>), fallback);
+  }
+
+  ClientSettingsModel get clientSettings => _section(
+      'client', SharedKeys.clientSettingsKey, ClientSettingsModel.fromJson, ClientSettingsModel.defaultModel);
 
   Future<bool> saveClientSettings(ClientSettingsModel settings) =>
       SettingsBundleStore(sharedPreferences).writeSection(
@@ -274,28 +286,14 @@ class SharedHelper {
   set clientSettings(ClientSettingsModel settings) =>
       unawaited(saveClientSettings(settings));
 
-  HomeSettingsModel get homeSettings {
-    try {
-      return HomeSettingsModel.fromJson(jsonDecode(
-          sharedPreferences.getString(SharedKeys._homeSettingsKey) ?? ""));
-    } catch (e) {
-      log(e.toString());
-      return HomeSettingsModel.defaultModel();
-    }
-  }
+  HomeSettingsModel get homeSettings => _read(SharedKeys._homeSettingsKey,
+      (raw) => HomeSettingsModel.fromJson(jsonDecode(raw)), HomeSettingsModel.defaultModel);
 
   set homeSettings(HomeSettingsModel settings) => sharedPreferences.setString(
       SharedKeys._homeSettingsKey, jsonEncode(settings.toJson()));
 
-  BookViewerSettingsModel get bookViewSettings {
-    try {
-      return BookViewerSettingsModel.fromJson(
-          sharedPreferences.getString(SharedKeys._bookViewSettingsKey) ?? "");
-    } catch (e) {
-      log(e.toString());
-      return BookViewerSettingsModel();
-    }
-  }
+  BookViewerSettingsModel get bookViewSettings =>
+      _read(SharedKeys._bookViewSettingsKey, BookViewerSettingsModel.fromJson, BookViewerSettingsModel.new);
 
   set bookViewSettings(BookViewerSettingsModel settings) {
     sharedPreferences.setString(
@@ -317,16 +315,8 @@ class SharedHelper {
     });
   }
 
-  LastSeenNotificationsModel get lastSeenNotifications {
-    try {
-      return LastSeenNotificationsModel.fromJson(jsonDecode(
-          sharedPreferences.getString(SharedKeys.lastSeenNotificationsKey) ??
-              ""));
-    } catch (e) {
-      log(e.toString());
-      return const LastSeenNotificationsModel();
-    }
-  }
+  LastSeenNotificationsModel get lastSeenNotifications => _read(SharedKeys.lastSeenNotificationsKey,
+      (raw) => LastSeenNotificationsModel.fromJson(jsonDecode(raw)), () => const LastSeenNotificationsModel());
 
   Future<void> setLastSeenNotifications(
       LastSeenNotificationsModel serverLastSeen) async {
@@ -335,48 +325,24 @@ class SharedHelper {
     SharedKeys.instance._keyChanged.add(SharedKeys.lastSeenNotificationsKey);
   }
 
-  SubtitleSettingsModel get subtitleSettings {
-    try {
-      return SubtitleSettingsModel.fromJson(
-          sharedPreferences.getString(SharedKeys._subtitleSettingsKey) ?? "");
-    } catch (e) {
-      log(e.toString());
-      return const SubtitleSettingsModel();
-    }
-  }
+  SubtitleSettingsModel get subtitleSettings =>
+      _read(SharedKeys._subtitleSettingsKey, SubtitleSettingsModel.fromJson, () => const SubtitleSettingsModel());
 
   set subtitleSettings(SubtitleSettingsModel settings) {
     sharedPreferences.setString(
         SharedKeys._subtitleSettingsKey, settings.toJson());
   }
 
-  VideoPlayerSettingsModel get videoPlayerSettings {
-    try {
-      return VideoPlayerSettingsModel.fromJson(
-          SettingsBundleStore(sharedPreferences).section('player') ??
-              jsonDecode(sharedPreferences
-                      .getString(SharedKeys._videoPlayerSettingsKey) ??
-                  ""));
-    } catch (e) {
-      log('Unable to load player settings');
-      return VideoPlayerSettingsModel();
-    }
-  }
+  VideoPlayerSettingsModel get videoPlayerSettings => _section(
+      'player', SharedKeys._videoPlayerSettingsKey, VideoPlayerSettingsModel.fromJson, VideoPlayerSettingsModel.new);
 
   set videoPlayerSettings(VideoPlayerSettingsModel settings) {
     unawaited(SettingsBundleStore(sharedPreferences).writeSection(
         'player', settings.toJson(), SharedKeys._videoPlayerSettingsKey));
   }
 
-  PhotoViewSettingsModel get photoViewSettings {
-    try {
-      return PhotoViewSettingsModel.fromJson(
-          sharedPreferences.getString(SharedKeys._photoViewSettingsKey) ?? "");
-    } catch (e) {
-      log(e.toString());
-      return PhotoViewSettingsModel();
-    }
-  }
+  PhotoViewSettingsModel get photoViewSettings =>
+      _read(SharedKeys._photoViewSettingsKey, PhotoViewSettingsModel.fromJson, PhotoViewSettingsModel.new);
 
   set photoViewSettings(PhotoViewSettingsModel settings) {
     sharedPreferences.setString(

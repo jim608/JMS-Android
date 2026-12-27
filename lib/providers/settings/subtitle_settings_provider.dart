@@ -36,8 +36,12 @@ class SubtitleSettingsNotifier extends StateNotifier<SubtitleSettingsModel> {
 
   @override
   set state(SubtitleSettingsModel value) {
-    super.state = value;
+    initialize(value);
     ref.read(sharedUtilityProvider).subtitleSettings = value;
+  }
+
+  void initialize(SubtitleSettingsModel value) {
+    super.state = value;
     _nativeSettings?.submit(
       pigeon.SubtitleSettings(
         fontSize: state.fontSize,

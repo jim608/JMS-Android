@@ -116,6 +116,17 @@ class BookViewerSettingsNotifier extends StateNotifier<BookViewerSettingsModel> 
   final Debouncer _debouncer = Debouncer(const Duration(seconds: 1));
 
   @override
+  void dispose() {
+    _debouncer.cancel();
+    super.dispose();
+  }
+
+  void initialize(BookViewerSettingsModel value) {
+    _debouncer.cancel();
+    super.state = value;
+  }
+
+  @override
   set state(BookViewerSettingsModel value) {
     _debouncer.run(() => ref.read(sharedUtilityProvider).bookViewSettings = value);
     super.state = value;

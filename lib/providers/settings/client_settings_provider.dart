@@ -50,6 +50,8 @@ class ClientSettingsNotifier extends StateNotifier<ClientSettingsModel> {
   }
 
   Future<void> initialize(ClientSettingsModel value) async {
+    _debouncer.cancel();
+    final initial = state;
     ClientSettingsModel newState = value;
     try {
       if (!kIsWeb && Platform.isMacOS) {
@@ -58,9 +60,8 @@ class ClientSettingsNotifier extends StateNotifier<ClientSettingsModel> {
       }
     } catch (e) {
       log("Error fetching bookmarks (macOS)");
-    } finally {
-      state = newState;
     }
+    if (mounted && identical(state, initial)) applyRestoredSettings(newState);
   }
 
   void setWindowPosition(Offset windowPosition) =>

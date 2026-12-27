@@ -69,6 +69,8 @@ class PhotoViewSettingsNotifier extends StateNotifier<PhotoViewSettingsModel> {
 
   final Ref ref;
 
+  void initialize(PhotoViewSettingsModel value) => super.state = value;
+
   @override
   set state(PhotoViewSettingsModel value) {
     super.state = value;

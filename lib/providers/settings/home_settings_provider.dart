@@ -25,6 +25,8 @@ class HomeSettingsNotifier extends StateNotifier<HomeSettingsModel> {
 
   final Ref ref;
 
+  void initialize(HomeSettingsModel value) => super.state = value;
+
   @override
   set state(HomeSettingsModel value) {
     super.state = value;

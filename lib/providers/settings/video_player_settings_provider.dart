@@ -42,11 +42,15 @@ class VideoPlayerSettingsProviderNotifier extends StateNotifier<VideoPlayerSetti
   void applyRestoredSettings(VideoPlayerSettingsModel value) => super.state = _sanitizeCrossfade(value);
 
   @override
-  set state(VideoPlayerSettingsModel value) {
+  set state(VideoPlayerSettingsModel value) => _apply(value, persist: true);
+
+  void initialize(VideoPlayerSettingsModel value) => _apply(value, persist: false);
+
+  void _apply(VideoPlayerSettingsModel value, {required bool persist}) {
     value = _sanitizeCrossfade(value);
     final oldState = super.state;
     super.state = value;
-    ref.read(sharedUtilityProvider).videoPlayerSettings = value;
+    if (persist) ref.read(sharedUtilityProvider).videoPlayerSettings = value;
     if (!oldState.playerSame(value)) {
       ref.read(videoPlayerProvider.notifier).init();
     }
