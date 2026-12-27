@@ -103,6 +103,8 @@ class PlaybackQueueState {
     return _Queue([anchor, ...rest]);
   }
 
+  bool get ownsQueue => queue is _Queue;
+
   int _index(String id) {
     final items = queue;
     if (items is _Queue) return items.indexOfId(id);

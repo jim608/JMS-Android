@@ -12,6 +12,7 @@ import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/items/overview_model.dart';
 import 'package:jms/models/playback/direct_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/models/playback/transcode_playback_model.dart';
 import 'package:jms/models/settings/arguments_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
@@ -192,6 +193,54 @@ void main() {
               queue: queue,
             );
     }
+
+    test('$label reuses a read-only report for each owned queue, including duplicates', () async {
+      final api = _Api();
+      final queue = [_Item('first'), _Item('movie'), _Item('movie'), _Item('last')];
+      final model = create(queue: queue, api: api);
+      queue.clear();
+      final session = playbackTestRef();
+      await model.playbackStarted(Duration.zero, session);
+      final result = await model.updatePlaybackPosition(const Duration(seconds: 3), true, session);
+      await model.playbackStopped(const Duration(seconds: 4), null, session);
+      final start = api.starts.single;
+      final report = start.nowPlayingQueue!;
+      expect(report.map((q) => q.id), ['first', 'movie', 'movie', 'last']);
+      expect(report.map((q) => q.playlistItemId), [
+        'playlistItem0',
+        'jms-remote-occurrence-one',
+        'playlistItem2',
+        'playlistItem3',
+      ]);
+      expect(start.sessionId, transcode ? 'occurrence-one' : null);
+      expect(start.playMethod, transcode ? PlayMethod.transcode : PlayMethod.directplay);
+      expect(api.progressReports.single.playMethod, start.playMethod);
+      expect(result, transcode ? same(model) : isNull);
+      expect(api.progressReports.single.nowPlayingQueue, same(report));
+      expect(api.stops.single.nowPlayingQueue, same(report));
+      expect(() => report.removeLast(), throwsUnsupportedError);
+      final next = model.updatePlaybackQueue(PlaybackQueueState.fromQueue([_Item('new')]));
+      expect(next.localItemsInQueue.map((item) => item.id), ['movie', 'new']);
+      expect(next.isServerTranscoded, transcode);
+    });
+
+    test('$label caller-owned queue changes remain visible without mutating earlier reports', () {
+      final input = <ItemBaseModel>[_Item('first')];
+      final original = create().updatePlaybackQueue(PlaybackQueueState(queue: input));
+      final first = original.localItemsInQueue;
+      input.add(_Item('second'));
+      expect(first.map((q) => q.id), ['movie', 'first']);
+      expect(original.localItemsInQueue.map((q) => q.id), ['movie', 'first', 'second']);
+      final dynamic typed = original;
+      final PlaybackModel copy = typed.copyWith(
+        media: () => null,
+        mediaStreams: () => null,
+        playbackInfo: const PlaybackInfoResponse(playSessionId: 'next'),
+      );
+      expect(copy.mediaStreams, isNull);
+      expect(copy.localItemsInQueue.first.playlistItemId, 'jms-remote-next');
+      expect(copy.isServerTranscoded, transcode);
+    });
 
     test('$label MPV opt-in requires confirmed playback, opt-out restores ordinary progress', () async {
       final player = _Player()

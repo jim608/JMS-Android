@@ -268,7 +268,14 @@ class PlaybackModel {
     return _reportingPlaylistItemId(playbackInfo);
   }
 
-  List<QueueItem> get localItemsInQueue {
+  // Retain one bounded, immutable payload per playback occurrence. A queue
+  // supplied by a caller may be mutated between reports and must be reread.
+  late final _reportQueue = List<QueueItem>.unmodifiable(_buildQueue());
+
+  List<QueueItem> get localItemsInQueue =>
+      playbackQueue.ownsQueue && queue.length <= 8192 ? _reportQueue : _buildQueue();
+
+  List<QueueItem> _buildQueue() {
     final currentIndex = queue.indexWhere((entry) => entry.id == item.id);
     final entries = queue
         .mapIndexed(
