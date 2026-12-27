@@ -9,18 +9,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/localization_delegates.dart';
+import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/chapters_model.dart';
 import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/settings/subtitle_settings_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/pip_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/video_player/video_player_controls.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/input_handler.dart';
 import 'package:jms/util/poster_defaults.dart';
 import 'package:jms/util/subtitle_position_calculator.dart';
 import 'package:jms/widgets/dual_subtitle_text.dart';
@@ -75,7 +78,17 @@ class _IdleNotifier extends VideoPlayerNotifier {
   }
 }
 
-Future<void> _pumpTouchControls(WidgetTester tester, {bool largeChinese = false}) async {
+class _Loads extends Fake implements PlaybackModelHelper {
+  final ids = <String>[];
+
+  @override
+  Future<PlaybackModel?> loadNewVideo(ItemBaseModel newItem) async {
+    ids.add(newItem.id);
+    return null;
+  }
+}
+
+Future<void> _pumpTouchControls(WidgetTester tester, {bool largeChinese = false, _Loads? loads}) async {
   SharedPreferences.setMockInitialValues({});
   final preferences = await SharedPreferences.getInstance();
   final item = MovieModel.fromBaseDto(
@@ -90,6 +103,7 @@ Future<void> _pumpTouchControls(WidgetTester tester, {bool largeChinese = false}
       sharedPreferencesProvider.overrideWithValue(preferences),
       sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
       videoPlayerProvider.overrideWith((ref) => _IdleNotifier(ref)),
+      if (loads != null) playbackModelHelper.overrideWithValue(loads),
       playBackModel.overrideWith((ref) => PlaybackModel(
             item: item,
             media: null,
@@ -162,6 +176,41 @@ void main() {
     expect(MediaStreamsModel(versionStreams: []).mediaInfoTag, isNull);
   });
 
+  testWidgets('episode buttons stay usable while buffering and shortcuts resume after it', (tester) async {
+    final loads = _Loads();
+    await _pumpTouchControls(tester, loads: loads);
+    final scope = ProviderScope.containerOf(tester.element(find.byType(DesktopControls)));
+    final current = scope.read(playBackModel)!.item;
+    MovieModel movie(String id) => MovieModel.fromBaseDto(BaseItemDto(id: id, name: id), null);
+    scope.read(playBackModel.notifier).state = PlaybackModel(
+      item: current,
+      queue: [movie('before'), current, movie('after')],
+      media: null,
+      playbackInfo: null,
+    );
+    await tester.pump();
+    Finder button(IconData icon) => find.widgetWithIcon(IconButton, icon);
+    final back = button(IconsaxPlusLinear.backward);
+    final next = button(IconsaxPlusLinear.forward);
+    final handler = find.ancestor(of: back, matching: find.byType(InputHandler<VideoHotKeys>));
+    final shortcuts = tester.widget<InputHandler<VideoHotKeys>>(handler).keyMapResult!;
+    for (final buffering in [false, true, false]) {
+      loads.ids.clear();
+      scope.read(mediaPlaybackProvider.notifier).update((s) => s.copyWith(buffering: buffering));
+      await tester.pump();
+      await tester.tap(back);
+      await tester.tap(next);
+      expect(shortcuts(VideoHotKeys.prevVideo), isTrue);
+      expect(shortcuts(VideoHotKeys.nextVideo), isTrue);
+      expect(loads.ids, buffering ? ['before', 'after'] : ['before', 'after', 'before', 'after']);
+    }
+    expect(shortcuts(VideoHotKeys.subtitleOffsetForward), isFalse);
+    expect(shortcuts(VideoHotKeys.seekForwardInstant), isTrue);
+    expect(shortcuts(VideoHotKeys.seekBackInstant), isTrue);
+    expect((scope.read(videoPlayerProvider) as _IdlePlayer).seeks, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final cutoutOnLeft in [true, false]) {
     testWidgets('landscape transport stays centered with a side cutout (left: $cutoutOnLeft)', (tester) async {
       const viewport = Size(888, 410);
@@ -217,10 +266,19 @@ void main() {
       return Color.lerp(gradient.colors[i - 1], gradient.colors[i], ratio)!.a;
     }
 
-    final toolbar = tester.getCenter(find.byIcon(IconsaxPlusLinear.subtitle));
+    final subtitles = find.byIcon(IconsaxPlusLinear.subtitle);
+    final toolbar = tester.getCenter(subtitles);
+    expect(subtitles.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(subtitles).dy, lessThan(viewport.height - 24));
     expect(darknessAt(toolbar.dy), greaterThanOrEqualTo(.55));
     expect(darknessAt(viewport.height * .94), lessThan(.15));
     expect(darknessAt(viewport.height * .50), lessThan(.15));
+    // The toolbar shade must not end in a bright horizontal strip above
+    // the gesture area. Check the entire transition, not just its endpoints.
+    for (var y = toolbar.dy; y + 1 <= viewport.height; y++) {
+      expect((darknessAt(y) - darknessAt(y + 1)).abs(), lessThan(.025), reason: 'y=$y');
+    }
+    expect(darknessAt(viewport.height), inExclusiveRange(.06, .15));
     await tester.pumpWidget(const SizedBox.shrink());
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 

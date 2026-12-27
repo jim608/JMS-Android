@@ -112,6 +112,21 @@ void main() {
     expect(() => navigation.chapters.clear(), throwsUnsupportedError);
   });
 
+  test('a playback index snapshots timestamps and handles forward and reverse seeking', () {
+    final first = chapter(0), middle = chapter(10), last = chapter(20);
+    final chapters = [last, middle, first, chapter(10), chapter(30)];
+    final timeline = ChapterTimeline(chapters, duration: const Duration(seconds: 30));
+    chapters.clear();
+    expect(timeline.at(Duration.zero).chapters, [first, middle, last]);
+    final atCut = timeline.at(const Duration(seconds: 10));
+    expect(atCut.previous, same(first));
+    expect(atCut.next, same(last));
+    expect(timeline.at(const Duration(microseconds: 10000001)).previous, same(middle));
+    expect(timeline.at(const Duration(microseconds: 9999999)).next, same(middle));
+    expect(timeline.at(const Duration(seconds: 9)), timeline.at(const Duration(seconds: 1)));
+    expect(timeline.at(Duration.zero).chapters, same(atCut.chapters));
+  });
+
   test('unknown media duration does not discard server timestamps', () {
     final chapters = [chapter(0), chapter(100)];
     expect(chapters.navigationAt(Duration.zero).next?.startPosition,

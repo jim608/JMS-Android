@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -97,58 +98,31 @@ class Chapter {
 
 extension ChapterExtension on List<Chapter> {
   ChapterNavigation navigationAt(Duration position, {Duration? duration}) =>
-      ChapterNavigation(chapters: this, position: position, duration: duration);
+      ChapterTimeline(this, duration: duration).at(position);
 
-  Chapter? getChapterFromDuration(Duration duration) {
-    return lastWhereOrNull((element) => element.startPosition < duration);
-  }
-
-  Chapter? previousChapter(Duration position, {Duration threshold = const Duration(milliseconds: 3000)}) {
-    if (isEmpty) return null;
-    final earlier = where((chapter) => chapter.startPosition < position - threshold).toList();
-    return earlier.isNotEmpty ? earlier.last : first;
-  }
-
-  Chapter? nextChapter(Duration position) {
-    if (isEmpty) return null;
-    for (final chapter in this) {
-      if (chapter.startPosition > position) {
-        return chapter;
-      }
-    }
-    return null;
-  }
+  Chapter? getChapterFromDuration(Duration duration) =>
+      lastWhereOrNull((chapter) => chapter.startPosition < duration);
 }
 
-/// Navigation uses actual, unique chapter starts and never wraps at an edge.
-/// A zero/unknown media duration does not manufacture an upper bound.
-class ChapterNavigation {
-  ChapterNavigation({
-    required Iterable<Chapter> chapters,
-    required this.position,
-    Duration? duration,
-  }) : chapters = _normalize(chapters, duration);
+typedef ChapterNavigation = ({List<Chapter> chapters, Chapter? previous, Chapter? next});
 
-  final List<Chapter> chapters;
-  final Duration position;
+/// Normalize once per source and duration. Equal starts retain the first
+/// thumbnail, and unknown durations impose no upper bound.
+class ChapterTimeline {
+  final _starts = SplayTreeMap<Duration, Chapter>();
+  late final List<Chapter> chapters = List.unmodifiable(_starts.values);
 
-  Chapter? get previous =>
-      chapters.lastWhereOrNull((chapter) => chapter.startPosition < position);
-  Chapter? get next =>
-      chapters.firstWhereOrNull((chapter) => chapter.startPosition > position);
-
-  static List<Chapter> _normalize(
-      Iterable<Chapter> source, Duration? duration) {
-    final unique = <Duration, Chapter>{};
+  ChapterTimeline(Iterable<Chapter> source, {Duration? duration}) {
     for (final chapter in source) {
       final start = chapter.startPosition;
-      if (start < Duration.zero ||
-          (duration != null && duration > Duration.zero && start >= duration)) {
-        continue;
-      }
-      unique.putIfAbsent(start, () => chapter);
+      if (start.isNegative || (duration != null && duration > Duration.zero && start >= duration)) continue;
+      _starts.putIfAbsent(start, () => chapter);
     }
-    final starts = unique.keys.toList()..sort();
-    return List.unmodifiable(starts.map((start) => unique[start]!));
   }
+
+  ChapterNavigation at(Duration position) => (
+        chapters: chapters,
+        previous: _starts[_starts.lastKeyBefore(position)],
+        next: _starts[_starts.firstKeyAfter(position)],
+      );
 }

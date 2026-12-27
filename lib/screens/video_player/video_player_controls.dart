@@ -59,6 +59,37 @@ bool usesPortraitPlayer(Size size) => size.height >= 535 && size.height > size.w
 // The title, full-screen button and transport share the lower portrait band.
 const _portraitControlsFraction = .55;
 
+double _footerGap(double height, double inset) =>
+    inset + (height < 435 ? 8 : (height * .035).clamp(12.0, 40.0));
+
+class _LandscapeShade extends StatelessWidget {
+  const _LandscapeShade();
+
+  @override
+  Widget build(BuildContext context) {
+    final height = MediaQuery.sizeOf(context).height;
+    final gap = _footerGap(height, MediaQuery.paddingOf(context).bottom);
+    final captions = gap >= 16 && height >= 300 && gap <= height * .18;
+    // Fade from the button centers through the caption line. Keep a light
+    // scrim over the gesture area so the video has no abrupt bright strip.
+    const header = [Color(0xBA000000), Color(0x15000000), Color(0x19000000)];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: captions
+              ? const [...header, Color(0x9E000000), Color(0xAD000000), Color(0x1C000000), Color(0x14000000)]
+              : const [...header, Color(0xDA000000)],
+          stops: captions
+              ? [0, .34, .57, .73, 1 - (gap + kMinInteractiveDimension / 2) / height, 1 - .75 * gap / height, 1]
+              : const [0, .34, .57, 1],
+        ),
+      ),
+    );
+  }
+}
+
 const _touchDevices = {
   PointerDeviceKind.touch,
   PointerDeviceKind.stylus,
@@ -346,7 +377,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                         child: AnimatedOpacity(
                           duration: fadeDuration,
                           opacity: controlsVisible ? 1 : 0,
-                          child: DecoratedBox(decoration: _landscapeShade(stableMedia)),
+                          child: const _LandscapeShade(),
                         ),
                       ),
                     ),
@@ -378,43 +409,6 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       ),
     );
     return MediaQuery(data: stableMedia, child: controls);
-  }
-
-  static double _footerGap(double height, double inset) =>
-      inset + (height < 435 ? 8 : (height * .035).clamp(12.0, 40.0));
-
-  // Embedded captions are part of the video surface, below this gradient.
-  // Fade out below the controls when there is room for a caption line.
-  static BoxDecoration _landscapeShade(MediaQueryData media) {
-    final height = media.size.height;
-    final gap = _footerGap(height, media.padding.bottom);
-    if (gap < 16 || height < 300 || gap > height * .18) {
-      return const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xBA000000), Color(0x15000000), Color(0x19000000), Color(0xDA000000)],
-          stops: [0, .34, .57, 1],
-        ),
-      );
-    }
-    final edge = 1 - gap / height;
-    return BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: const [
-          Color(0xBA000000),
-          Color(0x15000000),
-          Color(0x19000000),
-          Color(0x9E000000),
-          Color(0xAD000000),
-          Color(0x0C000000),
-          Color(0x00000000),
-        ],
-        stops: [0, .34, .57, .76, edge - 12 / height, edge, 1],
-      ),
-    );
   }
 
   MediaQueryData _stableMediaQuery(BuildContext context) {
@@ -726,8 +720,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         },
         spacing: spacing,
         children: [
-          if (episodes) SizedBox(width: compact ? 40 : 48, child: previous == null ? null : previousButton),
-          seekButton(ref, forward: false, dimension: compact ? 48 : skip, portrait: portrait),
+          if (episodes) SizedBox(width: compact ? 40 : 48, child: _episodeButton(context, previous, IconsaxPlusLinear.backward)),
+          _seekButton(forward: false, dimension: compact ? 48 : skip, portrait: portrait),
           AnimatedScale(
             scale: showOverlay ? 1 : .94,
             duration: const Duration(milliseconds: 180),
@@ -758,8 +752,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
               icon: Icon(playing ? IconsaxPlusBold.pause : IconsaxPlusBold.play),
             ),
           ),
-          seekButton(ref, forward: true, dimension: compact ? 48 : skip, portrait: portrait),
-          if (episodes) SizedBox(width: compact ? 40 : 48, child: next == null ? null : nextVideoButton),
+          _seekButton(forward: true, dimension: compact ? 48 : skip, portrait: portrait),
+          if (episodes) SizedBox(width: compact ? 40 : 48, child: _episodeButton(context, next, IconsaxPlusLinear.forward)),
         ],
       );
     },
@@ -944,70 +938,41 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     },
   );
 
-  Widget get previousButton {
-    return Consumer(
-      builder: (context, ref, child) {
-        final previousVideo = ref.watch(playBackModel.select((value) => value?.previousVideo));
-        return Tooltip(
-          message: previousVideo?.detailedName(context.localized) ?? "",
-          textAlign: TextAlign.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
-          ),
-          textStyle: Theme.of(context).textTheme.labelLarge,
-          child: IconButton(
-            onPressed: loadPreviousVideo(ref, video: previousVideo),
-            iconSize: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone ? 24 : 30,
-            icon: const Icon(IconsaxPlusLinear.backward),
-          ),
-        );
-      },
+  Widget? _episodeButton(BuildContext context, ItemBaseModel? video, IconData icon) {
+    if (video == null) return null;
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: video.detailedName(context.localized) ?? '',
+      textAlign: TextAlign.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        color: theme.colorScheme.surface.withValues(alpha: 0.95),
+      ),
+      textStyle: theme.textTheme.labelLarge,
+      child: IconButton(
+        // Keep the user able to leave an episode that is stuck buffering.
+        onPressed: () => ref.read(playbackModelHelper).loadNewVideo(video),
+        iconSize: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone ? 24 : 30,
+        icon: Icon(icon),
+      ),
     );
   }
 
-  Function()? loadPreviousVideo(WidgetRef ref, {ItemBaseModel? video}) {
-    final previousVideo = video ?? ref.read(playBackModel.select((value) => value?.previousVideo));
-    final buffering = ref.read(mediaPlaybackProvider.select((value) => value.buffering));
-    return previousVideo != null && !buffering ? () => ref.read(playbackModelHelper).loadNewVideo(previousVideo) : null;
-  }
-
-  Widget get nextVideoButton {
-    return Consumer(
-      builder: (context, ref, child) {
-        final nextVideo = ref.watch(playBackModel.select((value) => value?.nextVideo));
-        return Tooltip(
-          message: nextVideo?.detailedName(context.localized) ?? "",
-          textAlign: TextAlign.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
-          ),
-          textStyle: Theme.of(context).textTheme.labelLarge,
-          child: IconButton(
-            onPressed: loadNextVideo(ref, video: nextVideo),
-            iconSize: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone ? 24 : 30,
-            icon: const Icon(IconsaxPlusLinear.forward),
-          ),
-        );
-      },
-    );
-  }
-
-  Function()? loadNextVideo(WidgetRef ref, {ItemBaseModel? video}) {
-    final nextVideo = video ?? ref.read(playBackModel.select((value) => value?.nextVideo));
-    final buffering = ref.read(mediaPlaybackProvider.select((value) => value.buffering));
-    return nextVideo != null && !buffering ? () => ref.read(playbackModelHelper).loadNewVideo(nextVideo) : null;
-  }
-
-  Widget seekButton(WidgetRef ref, {required bool forward, required double dimension, required bool portrait}) {
+  int _seekSeconds(bool forward) {
     final settings = ref.read(userProvider)?.userSettings;
     final seconds = (forward ? settings?.skipForwardDuration : settings?.skipBackDuration)?.inSeconds ?? 30;
-    final label = forward ? seconds.toString() : '-$seconds';
+    return forward ? seconds : -seconds;
+  }
+
+  Widget _seekButton({required bool forward, required double dimension, required bool portrait}) {
+    final seconds = _seekSeconds(forward);
     final size = dimension * .63;
     return IconButton(
-      onPressed: () => forward ? seekForward(ref, seconds: seconds) : seekBack(ref, seconds: seconds),
-      tooltip: label,
+      onPressed: () {
+        resetTimer();
+        _seek(seconds);
+      },
+      tooltip: seconds.toString(),
       style: _glassButton.copyWith(
         fixedSize: WidgetStatePropertyAll(Size.square(dimension)),
         backgroundColor: portrait ? const WidgetStatePropertyAll(Colors.transparent) : null,
@@ -1029,7 +994,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  seconds.toString(),
+                  seconds.abs().toString(),
                   maxLines: 1,
                   style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
                 ),
@@ -1041,46 +1006,24 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     );
   }
 
-  void seekBack(WidgetRef ref, {int seconds = 15}) {
-    _seek(ref, -seconds);
-  }
-
-  void seekForward(WidgetRef ref, {int seconds = 15}) {
-    _seek(ref, seconds);
-  }
-
-  void _seek(WidgetRef ref, int seconds) {
+  void _seek(int seconds) {
     final mediaPlayback = ref.read(mediaPlaybackProvider);
-    resetTimer();
     final newPosition = (mediaPlayback.position.inSeconds + seconds).clamp(0, mediaPlayback.duration.inSeconds);
     ref.read(videoPlayerProvider).seek(Duration(seconds: newPosition));
   }
 
-  void stepBack(WidgetRef ref) {
-    _step(ref, -1);
-  }
-
-  void stepForward(WidgetRef ref) {
-    _step(ref, 1);
-  }
-
-  void _step(WidgetRef ref, int frames) {
+  void _step(int frames) {
     final mediaPlayback = ref.read(mediaPlaybackProvider);
-    final framerate = ref.read(playBackModel.select((value) => value?.mediaStreams?.videoStreams.first.frameRate));
-    if (framerate == null || framerate == 0) return;
+    if (mediaPlayback.playing) {
+      ref.read(videoPlayerProvider).playOrPause();
+      return;
+    }
+    final framerate = ref.read(playBackModel)?.mediaStreams?.videoStreams.firstOrNull?.frameRate;
+    if (framerate == null || framerate <= 0 || !framerate.isFinite) return;
 
     final step = ((1000000.0 / framerate) * frames).round();
-    resetTimer();
     final newPosition = (mediaPlayback.position.inMicroseconds + step).clamp(0, mediaPlayback.duration.inMicroseconds);
     ref.read(videoPlayerProvider).seek(Duration(microseconds: newPosition));
-  }
-
-  void seekBackWithIndicator() {
-    _seekController.seekBack();
-  }
-
-  void seekForwardWithIndicator() {
-    _seekController.seekForward();
   }
 
   void toggleOverlay({bool? value}) {
@@ -1241,9 +1184,9 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     final zoneThird = screenWidth / 3;
 
     if (tapX < zoneThird) {
-      seekBackWithIndicator();
+      _seekController.seekBack();
     } else if (tapX > zoneThird * 2) {
-      seekForwardWithIndicator();
+      _seekController.seekForward();
     } else {
       ref.read(videoPlayerProvider).playOrPause();
     }
@@ -1401,12 +1344,6 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   bool _onKey(VideoHotKeys value) {
     resetTimer();
-    final playing = ref.read(mediaPlaybackProvider.select((value) => value.playing));
-    final subtitlesEnabled = ref.read(playBackModel)?.mediaStreams?.defaultSubStreamIndex != null &&
-        ref.read(playBackModel)!.mediaStreams!.defaultSubStreamIndex != -1;
-
-    final volume = ref.read(videoPlayerSettingsProvider.select((value) => value.volume));
-
     switch (value) {
       case VideoHotKeys.playPause:
         if (_speedBoostActive) {
@@ -1415,20 +1352,12 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         ref.read(videoPlayerProvider).playOrPause();
         return true;
       case VideoHotKeys.volumeUp:
-        resetTimer();
-        ref.read(videoPlayerSettingsProvider.notifier).steppedVolume(5);
-        return true;
       case VideoHotKeys.volumeDown:
-        resetTimer();
-        ref.read(videoPlayerSettingsProvider.notifier).steppedVolume(-5);
+        ref.read(videoPlayerSettingsProvider.notifier).steppedVolume(value == VideoHotKeys.volumeUp ? 5 : -5);
         return true;
       case VideoHotKeys.speedUp:
-        resetTimer();
-        ref.read(videoPlayerSettingsProvider.notifier).steppedSpeed(0.1);
-        return true;
       case VideoHotKeys.speedDown:
-        resetTimer();
-        ref.read(videoPlayerSettingsProvider.notifier).steppedSpeed(-0.1);
+        ref.read(videoPlayerSettingsProvider.notifier).steppedSpeed(value == VideoHotKeys.speedUp ? 0.1 : -0.1);
         return true;
       case VideoHotKeys.fullScreen:
         fullScreenHelper.toggleFullScreen(ref);
@@ -1448,16 +1377,19 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         return false;
 
       case VideoHotKeys.mute:
+        final volume = ref.read(videoPlayerSettingsProvider).volume;
         if (volume != 0) {
           previousVolume = volume;
         }
         ref.read(videoPlayerSettingsProvider.notifier).setVolume(volume == 0 ? (previousVolume ?? 100) : 0);
         return true;
       case VideoHotKeys.nextVideo:
-        loadNextVideo(ref)?.call();
-        return true;
       case VideoHotKeys.prevVideo:
-        loadPreviousVideo(ref)?.call();
+        final model = ref.read(playBackModel);
+        final video = value == VideoHotKeys.nextVideo ? model?.nextVideo : model?.previousVideo;
+        if (video != null && !ref.read(mediaPlaybackProvider).buffering) {
+          ref.read(playbackModelHelper).loadNewVideo(video);
+        }
         return true;
       case VideoHotKeys.nextChapter:
         ref.read(videoPlayerSettingsProvider.notifier).nextChapter();
@@ -1469,28 +1401,19 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         _toggleSubtitles();
         return true;
       case VideoHotKeys.subtitleOffsetBackward:
-        if (!subtitlesEnabled) return false;
-        unawaited(ref.read(videoPlayerProvider).shiftSubtitleOffset(const Duration(milliseconds: -250)));
-        return true;
       case VideoHotKeys.subtitleOffsetForward:
-        if (!subtitlesEnabled) return false;
-        unawaited(ref.read(videoPlayerProvider).shiftSubtitleOffset(const Duration(milliseconds: 250)));
+        final index = ref.read(playBackModel)?.mediaStreams?.defaultSubStreamIndex;
+        if (index == null || index == -1) return false;
+        final delta = Duration(milliseconds: value == VideoHotKeys.subtitleOffsetForward ? 250 : -250);
+        unawaited(ref.read(videoPlayerProvider).shiftSubtitleOffset(delta));
         return true;
       case VideoHotKeys.seekForwardInstant:
-        final seekForwardSeconds =
-            ref.read(userProvider.select((value) => value?.userSettings?.skipForwardDuration.inSeconds ?? 30));
-        seekForward(ref, seconds: seekForwardSeconds);
-        return true;
       case VideoHotKeys.seekBackInstant:
-        final seekBackSeconds =
-            ref.read(userProvider.select((value) => value?.userSettings?.skipBackDuration.inSeconds ?? 30));
-        seekBack(ref, seconds: seekBackSeconds);
+        _seek(_seekSeconds(value == VideoHotKeys.seekForwardInstant));
         return true;
       case VideoHotKeys.stepForward:
-        playing ? ref.read(videoPlayerProvider).playOrPause() : stepForward(ref);
-        return true;
       case VideoHotKeys.stepBack:
-        playing ? ref.read(videoPlayerProvider).playOrPause() : stepBack(ref);
+        _step(value == VideoHotKeys.stepForward ? 1 : -1);
         return true;
       default:
         return false;

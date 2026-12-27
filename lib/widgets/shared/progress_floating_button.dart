@@ -4,8 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:async/async.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:square_progress_indicator/square_progress_indicator.dart';
 
@@ -14,19 +12,15 @@ import 'package:jms/util/simple_duration_picker.dart';
 
 bool get _isDesktop {
   if (kIsWeb) return false;
-  return [
-    TargetPlatform.windows,
-    TargetPlatform.linux,
-    TargetPlatform.macOS,
-  ].contains(defaultTargetPlatform);
+  return [TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS].contains(defaultTargetPlatform);
 }
 
 class RestartableTimerController {
   final _screen = ScreenAwake.shared.request();
-  late Duration _steps = const Duration(milliseconds: 32);
-  RestartableTimer? _timer;
-  late Duration _duration = const Duration(seconds: 1);
-  late Function()? _onTimeout;
+  final Duration _steps;
+  Timer? _timer;
+  Duration _duration;
+  final VoidCallback? _onTimeout;
 
   late Duration _timeLeft = _duration;
   set setTimeLeft(Duration value) {
@@ -37,42 +31,22 @@ class RestartableTimerController {
   final StreamController<Duration> _timeLeftController = StreamController<Duration>.broadcast();
   final StreamController<bool> _isActiveController = StreamController<bool>.broadcast();
 
-  RestartableTimerController(Duration duration, Duration steps, {Function()? onTimeout}) {
-    _steps = steps;
-    _duration = duration;
-    _onTimeout = onTimeout;
-  }
+  RestartableTimerController(this._duration, this._steps, {VoidCallback? onTimeout}) : _onTimeout = onTimeout;
 
-  void playPause() {
-    if (_timer?.isActive == true) {
-      cancel();
-    } else {
-      play();
-    }
-  }
+  void playPause() => timerIsActive ? cancel() : play();
 
   void play() {
+    if (!_isDesktop) unawaited(_screen.setActive(true));
     _timer?.cancel();
-    _timer = _startTimer();
-    _isActiveController.add(_timer?.isActive ?? true);
-  }
-
-  RestartableTimer _startTimer() {
-    if (!_isDesktop) {
-      unawaited(_screen.setActive(true));
-    }
-    return RestartableTimer(
-      _steps,
-      () {
-        if (_timeLeft < _steps) {
-          setTimeLeft = _duration;
-          _onTimeout?.call();
-        } else {
-          setTimeLeft = _timeLeft - _steps;
-        }
-        _timer?.reset();
-      },
-    );
+    _timer = Timer.periodic(_steps, (_) {
+      if (_timeLeft <= _steps) {
+        setTimeLeft = _duration;
+        _onTimeout?.call();
+      } else {
+        setTimeLeft = _timeLeft - _steps;
+      }
+    });
+    _isActiveController.add(true);
   }
 
   bool get timerIsActive => _timer?.isActive ?? false;
@@ -81,9 +55,10 @@ class RestartableTimerController {
 
   Stream<Duration> get timeLeft => _timeLeftController.stream;
 
-  void setDuration(Duration value) => {
-        _duration = value,
-      };
+  void setDuration(Duration value) {
+    _duration = value;
+    reset();
+  }
 
   void cancel() {
     unawaited(_screen.setActive(false));
@@ -94,93 +69,99 @@ class RestartableTimerController {
 
   void reset() {
     setTimeLeft = _duration;
-    _timer?.reset();
+    if (timerIsActive) play();
   }
 
   void dispose() {
     unawaited(_screen.dispose());
     _timer?.cancel();
+    _timer = null;
+    unawaited(_timeLeftController.close());
+    unawaited(_isActiveController.close());
   }
 }
 
-class ProgressFloatingButton extends ConsumerStatefulWidget {
+class ProgressFloatingButton extends StatefulWidget {
   final RestartableTimerController? controller;
-  final Function()? onTimeOut;
-  final Function(Duration? newDuration)? onLongPress;
+  final VoidCallback? onTimeOut;
+  final ValueChanged<Duration?>? onLongPress;
   const ProgressFloatingButton({this.controller, this.onTimeOut, this.onLongPress, super.key});
 
   @override
-  ConsumerState<ConsumerStatefulWidget> createState() => _ProgressFloatingButtonState();
+  State<ProgressFloatingButton> createState() => _ProgressFloatingButtonState();
 }
 
-class _ProgressFloatingButtonState extends ConsumerState<ProgressFloatingButton> {
-  late RestartableTimerController timer;
-  late Duration timeLeft = timer._duration;
-  late bool isActive = false;
-
-  List<StreamSubscription> subscriptions = [];
+class _ProgressFloatingButtonState extends State<ProgressFloatingButton> {
+  RestartableTimerController? _owned;
+  RestartableTimerController get timer =>
+      widget.controller ??
+      (_owned ??= RestartableTimerController(
+        const Duration(seconds: 1),
+        const Duration(milliseconds: 32),
+        onTimeout: () => widget.onTimeOut?.call(),
+      ));
 
   @override
-  void initState() {
-    super.initState();
-    timer = widget.controller ??
-        RestartableTimerController(
-          const Duration(seconds: 1),
-          const Duration(milliseconds: 32),
-          onTimeout: widget.onTimeOut ?? () {},
-        );
-    subscriptions.addAll([
-      timer.timeLeft.listen((event) => setState(() => timeLeft = event)),
-      timer.isActive.listen((event) => setState(() => isActive = event))
-    ]);
+  void didUpdateWidget(ProgressFloatingButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != null) {
+      _owned?.dispose();
+      _owned = null;
+    }
   }
 
   @override
   void dispose() {
-    timer.cancel();
-    for (var element in subscriptions) {
-      element.cancel();
-    }
+    // A slideshow or the next video can outlive its visible controls (PiP).
+    _owned?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = timer;
     return GestureDetector(
       onDoubleTap: () {
         HapticFeedback.vibrate();
-        setState(() {
-          timer.reset();
-        });
+        controller.reset();
       },
-      onLongPress: widget.onLongPress != null
-          ? () async {
+      onLongPress: widget.onLongPress == null
+          ? null
+          : () async {
               HapticFeedback.vibrate();
-              final newTimer =
-                  await showSimpleDurationPicker(context: context, initialValue: timer._duration, showNever: false);
-              widget.onLongPress?.call(newTimer);
-              if (newTimer != null) {
-                setState(() {
-                  timer.setDuration(newTimer);
-                });
-              }
-            }
-          : null,
-      child: FloatingActionButton(
-        heroTag: null,
-        onPressed: isActive ? timer.cancel : timer.play,
-        child: Stack(
-          fit: StackFit.expand,
-          alignment: Alignment.center,
-          children: [
-            SquareProgressIndicator(
-              color: Theme.of(context).colorScheme.onSecondaryContainer,
-              borderRadius: 6,
-              strokeWidth: 4,
-              value: timeLeft.inMilliseconds / timer._duration.inMilliseconds,
-            ),
-            Icon(isActive ? IconsaxPlusBold.pause : IconsaxPlusBold.play)
-          ],
+              final value = await showSimpleDurationPicker(
+                context: context,
+                initialValue: controller._duration,
+                showNever: false,
+              );
+              if (!mounted || controller != timer) return;
+              widget.onLongPress?.call(value);
+              if (value != null) controller.setDuration(value);
+            },
+      child: StreamBuilder<bool>(
+        key: ObjectKey(controller),
+        stream: controller.isActive,
+        initialData: controller.timerIsActive,
+        builder: (context, active) => FloatingActionButton(
+          heroTag: null,
+          onPressed: controller.playPause,
+          child: Stack(
+            fit: StackFit.expand,
+            alignment: Alignment.center,
+            children: [
+              StreamBuilder<Duration>(
+                stream: controller.timeLeft,
+                initialData: controller._timeLeft,
+                builder: (context, remaining) => SquareProgressIndicator(
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  borderRadius: 6,
+                  strokeWidth: 4,
+                  value: remaining.requireData.inMilliseconds / controller._duration.inMilliseconds,
+                ),
+              ),
+              Icon(active.requireData ? IconsaxPlusBold.pause : IconsaxPlusBold.play),
+            ],
+          ),
         ),
       ),
     );

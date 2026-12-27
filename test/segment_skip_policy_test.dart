@@ -67,6 +67,18 @@ void main() {
     expect(evaluate(segments: [_segment(90, 100)], position: 100), isNull);
   });
 
+  test('overlap chains and nested ranges never become standalone skip targets', () {
+    final first = _segment(0, 2);
+    final last = _segment(60, 80);
+    final candidates = [
+      first, _segment(2, 40), _segment(3, 4), _segment(39, 50),
+      _segment(44, 46), _segment(49, 60), last,
+    ];
+    for (final input in [candidates, candidates.reversed]) {
+      expect(SegmentSkipPolicy.validSegments(input, duration: const Duration(seconds: 80)), [first, last]);
+    }
+  });
+
   test('conflicting overlaps are rejected rather than choosing an arbitrary skip endpoint', () {
     expect(SegmentSkipPolicy.validSegments([intro, _segment(20, 35), outro], duration: const Duration(seconds: 100)),
         [outro]);

@@ -2,6 +2,8 @@ import 'package:jms/models/items/chapters_model.dart';
 import 'package:jms/models/items/media_segments_model.dart';
 import 'package:jms/services/playback/opening_chapter.dart';
 
+typedef _SegmentKey = (MediaSegmentType, Duration, Duration);
+
 /// One decision for a server segment or a chapter prompt. Callers route its seek through
 /// the normal player/SyncPlay seek path; this policy never seeks a player.
 class SegmentSkipDecision {
@@ -20,9 +22,9 @@ class SegmentSkipPolicy {
   Object? _playbackId;
   List<MediaSegment> _segments = const [];
   Map<MediaSegmentType, SegmentSkip> _previousModes = const {};
-  final Set<String> _attempted = {};
-  final Set<String> _dismissed = {};
-  final Set<String> _manualReplay = {};
+  final Set<_SegmentKey> _attempted = {};
+  final Set<_SegmentKey> _dismissed = {};
+  final Set<_SegmentKey> _manualReplay = {};
   final List<(Duration, Duration)> _manualSeekRanges = [];
 
   void reset([Object? playbackId]) {
@@ -137,15 +139,14 @@ class SegmentSkipPolicy {
   /// or mode changes. It must never turn into a deferred automatic skip.
   void cancel(MediaSegment segment) => _dismissed.add(_key(segment));
 
-  static String _key(MediaSegment segment) =>
-      '${segment.type.name}:${segment.start.inMicroseconds}:${segment.end.inMicroseconds}';
+  static _SegmentKey _key(MediaSegment segment) => (segment.type, segment.start, segment.end);
 
   /// Never trust cached segments without explicit bounds. Only a fresh pair
   /// of chapter timestamps can supply a separate, prompt-only fallback.
   static List<MediaSegment> validSegments(Iterable<MediaSegment> segments,
       {required Duration duration, List<Chapter>? chapters}) {
     if (duration <= Duration.zero) return const [];
-    final unique = <String, MediaSegment>{};
+    final unique = <_SegmentKey, MediaSegment>{};
     for (final segment in segments) {
       if (!segment.explicitBounds ||
           segment.type == MediaSegmentType.unknown ||
@@ -165,21 +166,18 @@ class SegmentSkipPolicy {
       }
     }
     if (unique.isEmpty) return const [];
-    final sorted = unique.values.toList()
-      ..sort((a, b) {
-        final startOrder = a.start.compareTo(b.start);
-        if (startOrder != 0) return startOrder;
-        final endOrder = a.end.compareTo(b.end);
-        return endOrder != 0 ? endOrder : a.type.index.compareTo(b.type.index);
-      });
-    final conflicts = <String>{};
+    final sorted = unique.values.toList()..sort((a, b) => a.start.compareTo(b.start));
+    final valid = <MediaSegment>[];
+    var furthestEnd = Duration.zero;
+    // In start order, a range must clear every earlier end and only the
+    // nearest later start. Touching endpoints are valid, overlaps reject both.
     for (var i = 0; i < sorted.length; i++) {
-      for (var j = i + 1; j < sorted.length; j++) {
-        if (sorted[j].start >= sorted[i].end) break;
-        conflicts.add(_key(sorted[i]));
-        conflicts.add(_key(sorted[j]));
+      final segment = sorted[i];
+      if (segment.start >= furthestEnd && (i + 1 == sorted.length || segment.end <= sorted[i + 1].start)) {
+        valid.add(segment);
       }
+      if (segment.end > furthestEnd) furthestEnd = segment.end;
     }
-    return sorted.where((segment) => !conflicts.contains(_key(segment))).toList();
+    return valid;
   }
 }

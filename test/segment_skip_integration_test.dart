@@ -188,7 +188,7 @@ void main() {
   final skip = find.byKey(const ValueKey('skip-segment'));
   final dismiss = find.byKey(const ValueKey('dismiss-segment'));
 
-  testWidgets('hidden control panels ignore progress and resubscribe to the current position when shown', (tester) async {
+  testWidgets('chapter controls ignore intra-chapter ticks and resubscribe to the current position when shown', (tester) async {
     final harness = _Harness(segments: [], chapters: _opening(), position: 5);
     addTearDown(() => harness.dispose(tester));
     var builds = 0;
@@ -210,6 +210,14 @@ void main() {
           ),
         );
     await tester.pumpWidget(panel(true));
+    await tester.pumpAndSettle();
+    final visibleBuilds = builds;
+    for (var i = 0; i < 60; i++) {
+      harness.container.read(mediaPlaybackProvider.notifier).update(
+            (s) => s.copyWith(position: Duration(milliseconds: 5100 + i * 50)));
+      await tester.pump();
+    }
+    expect(builds, visibleBuilds);
     final next = find.byKey(const ValueKey('next-chapter'));
     final previous = find.byKey(const ValueKey('previous-chapter'));
     expect(tester.widget<IconButton>(next).onPressed, isNotNull);
