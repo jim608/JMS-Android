@@ -14,7 +14,7 @@ import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:jms/util/poster_defaults.dart';
 
 void main() {
-  for (final size in [const Size(780, 360), const Size(568, 260)]) {
+  for (final (size, seconds) in const [(Size(780, 360), 55), (Size(568, 260), 55), (Size(640, 300), 50)]) {
     testWidgets('chapter previews stay in the panel while scrolling at $size', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -60,7 +60,7 @@ void main() {
       showPlayerChapterDialogue(
         tester.element(find.byType(Scaffold)),
         chapters: chapters,
-        currentPosition: const Duration(seconds: 55),
+        currentPosition: Duration(seconds: seconds),
         onChapterTapped: selected.add,
       );
       await tester.pumpAndSettle();
@@ -68,6 +68,8 @@ void main() {
       final rail = find.byType(ListView);
       expect(tester.getRect(rail).contains(tester.getCenter(find.text('Chapter 5'))), isTrue);
       expect(find.text('Chapter 19'), findsNothing);
+      final highlighted = find.ancestor(of: find.text('Chapter 5'), matching: find.byType(Card)).first;
+      expect(tester.widget<Card>(highlighted).color, Theme.of(tester.element(highlighted)).colorScheme.onPrimary);
       await tester.drag(rail, const Offset(-130, 0));
       await tester.pumpAndSettle();
       final rect = tester.getRect(rail);

@@ -10,8 +10,7 @@ import 'package:jms/models/items/chapters_model.dart';
 import 'package:jms/models/items/media_segments_model.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/util/duration_extensions.dart';
-import 'package:jms/util/list_padding.dart';
-import 'package:jms/util/string_extensions.dart';
+import 'package:jms/screens/video_player/components/chapter_navigation_controls.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 import 'package:jms/widgets/gapped_container_shape.dart';
 import 'package:jms/widgets/shared/jms_slider.dart';
@@ -75,10 +74,16 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
     return () => mounted && identical(ref.read(videoPlayerProvider), player) && playbackCurrent();
   }
 
-  void _startScrub(double _) {
+  void _startScrub(double value) {
     _scrubVersion++;
     _ignoreDragEnd = false;
-    setState(() => onHoverStart = true);
+    // Direction keys don't send pointer-down. Keep their tentative target
+    // stable while the player reports its final pre-pause position.
+    setState(() {
+      currentDuration = Duration(milliseconds: value.toInt());
+      onHoverStart = true;
+      onDragStart = true;
+    });
     final player = ref.read(videoPlayerProvider);
     final current = _captureScrub(player);
     _dragCurrent = current;
@@ -119,175 +124,144 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
 
   @override
   Widget build(BuildContext context) {
-    final List<Chapter> chapters = ref.read(playBackModel.select((value) => value?.chapters ?? []));
-    final isVisible = (onDragStart ? true : onHoverStart);
-    final canSeek = widget.onPositionChanged != null;
+    final chapters = widget.buffering
+        ? const <Chapter>[]
+        : ref.watch(chapterTimelineProvider(widget.duration)).chapters;
+    final mediaSegments = ref.watch(playBackModel.select((model) => model?.mediaSegments));
+    final isVisible = onDragStart || onHoverStart;
+    final canSeek = _dragCurrent != null || (widget.onPositionChanged != null && widget.duration.inMilliseconds > 0);
     final position = onDragStart ? currentDuration : widget.position;
-    final MediaSegmentsModel? mediaSegments = ref.read(playBackModel.select((value) => value?.mediaSegments));
-    final relativeFraction = position.inMilliseconds / widget.duration.inMilliseconds;
+    final durationMs = math.max(0, widget.duration.inMilliseconds).toDouble();
     return LayoutBuilder(
       builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        if (!width.isFinite || width < 1) return const SizedBox.shrink();
         final sliderHeight = SliderTheme.of(context).trackHeight ?? (constraints.maxHeight / 3);
-        final bufferWidth = calculateFractionWidth(constraints, widget.buffer);
-        final bufferFraction = relativeFraction / (bufferWidth / constraints.maxWidth);
+        final colors = Theme.of(context).colorScheme;
+        final bufferWidth = width * _fraction(widget.buffer, widget.duration);
+        final bufferFraction = _fraction(position, widget.buffer);
+        final bufferColor = colors.primary.withValues(alpha: 0.5);
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            Align(
-              alignment: Alignment.center,
-              child: MouseRegion(
-                opaque: !widget.buffering,
-                onHover: (event) {
-                  setState(() {
-                    onHoverStart = true;
-                    _updateSliderPosition(event.localPosition.dx, constraints.maxWidth);
-                  });
-                },
-                onExit: (event) {
-                  setState(() {
-                    onHoverStart = false;
-                  });
-                },
-                child: Listener(
-                  onPointerDown: (event) {
-                    if (_dragPointer != null) return;
-                    _dragPointer = event.pointer;
-                    _ignoreDragEnd = false;
-                    setState(() {
-                      onDragStart = true;
-                      _updateSliderPosition(event.localPosition.dx, constraints.maxWidth);
-                    });
-                  },
-                  onPointerMove: (event) {
-                    if (_dragPointer == event.pointer) {
-                      _updateSliderPosition(event.localPosition.dx, constraints.maxWidth);
-                    }
-                  },
-                  onPointerUp: (event) {
-                    if (_dragPointer != event.pointer) return;
-                    _dragPointer = null;
-                    setState(() => onDragStart = false);
-                  },
-                  onPointerCancel: (event) {
-                    if (_dragPointer != event.pointer) return;
-                    _dragPointer = null;
-                    // A recognizer can still report drag-end for this cancel.
-                    _ignoreDragEnd = true;
-                    _finishScrub(null);
-                  },
-                  child: Opacity(
-                    opacity: widget.buffering ? 0 : 1.0,
-                    child: JmsSlider(
-                      min: 0.0,
-                      max: widget.duration.inMilliseconds.toDouble(),
-                      animation: Duration.zero,
-                      inactiveTrackColor: Colors.white24,
-                      thumbWidth: 10.0,
-                      showThumb: false,
-                      value: (position.inMilliseconds).toDouble().clamp(
-                            0,
-                            widget.duration.inMilliseconds.toDouble(),
-                          ),
-                      onChangeEnd: canSeek
-                          ? (value) {
-                              if (!_ignoreDragEnd) _finishScrub(Duration(milliseconds: value.toInt()));
-                            }
-                          : null,
-                      onChangeStart: canSeek ? _startScrub : null,
-                      onChanged: (e) {
-                        setState(() {
-                          currentDuration = Duration(milliseconds: e.toInt());
-                          if (widget.duration.inMilliseconds > 0) {
-                            _chapterPosition = constraints.maxWidth * e / widget.duration.inMilliseconds;
-                          }
-                        });
-                        widget.timerReset.call();
+            ExcludeFocus(
+              excluding: !canSeek,
+              child: IgnorePointer(
+                ignoring: !canSeek,
+                child: Align(
+                  alignment: Alignment.center,
+                  child: MouseRegion(
+                    opaque: !widget.buffering,
+                    onHover: (event) => _updateSliderPosition(event.localPosition.dx, width, hover: true),
+                    onExit: (event) {
+                      setState(() {
+                        onHoverStart = false;
+                      });
+                    },
+                    child: Listener(
+                      onPointerDown: (event) {
+                        if (_dragPointer != null) return;
+                        _dragPointer = event.pointer;
+                        _ignoreDragEnd = false;
+                        _updateSliderPosition(event.localPosition.dx, width, drag: true);
                       },
+                      onPointerMove: (event) {
+                        if (_dragPointer == event.pointer) {
+                          _updateSliderPosition(event.localPosition.dx, width);
+                        }
+                      },
+                      onPointerUp: (event) {
+                        if (_dragPointer != event.pointer) return;
+                        _dragPointer = null;
+                        setState(() => onDragStart = false);
+                      },
+                      onPointerCancel: (event) {
+                        if (_dragPointer != event.pointer) return;
+                        _dragPointer = null;
+                        // A recognizer can still report drag-end for this cancel.
+                        _ignoreDragEnd = true;
+                        _finishScrub(null);
+                      },
+                      child: Opacity(
+                        opacity: widget.buffering ? 0 : 1.0,
+                        child: JmsSlider(
+                          min: 0.0,
+                          max: math.max(1.0, durationMs),
+                          animation: Duration.zero,
+                          inactiveTrackColor: Colors.white24,
+                          thumbWidth: 10.0,
+                          showThumb: false,
+                          value: position.inMilliseconds.toDouble().clamp(0.0, durationMs),
+                          onChangeEnd: canSeek
+                              ? (value) {
+                                  if (!_ignoreDragEnd) {
+                                    _finishScrub(durationMs > 0 ? Duration(milliseconds: value.toInt()) : null);
+                                  }
+                                }
+                              : null,
+                          onChangeStart: canSeek ? _startScrub : null,
+                          onChanged: (e) {
+                            setState(() {
+                              currentDuration = Duration(milliseconds: e.toInt());
+                              if (widget.duration.inMilliseconds > 0) {
+                                _chapterPosition = constraints.maxWidth * e / widget.duration.inMilliseconds;
+                              }
+                            });
+                            widget.timerReset.call();
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            IgnorePointer(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  ...?mediaSegments?.segments.map(
-                    (segment) => Positioned(
-                      left: calculateStartOffset(constraints, segment.start),
-                      right: calculateRightOffset(constraints, segment.end),
-                      bottom: 0,
-                      child: Container(
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: segment.type.color,
-                          borderRadius: BorderRadius.circular(
-                            100,
-                          ),
-                        ),
+            if (!widget.buffering && bufferWidth > 0)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: bufferWidth,
+                      height: sliderHeight,
+                      child: GappedContainerShape(
+                        activeColor: bufferColor,
+                        inActiveColor: bufferColor,
+                        thumbPosition: bufferFraction,
                       ),
                     ),
                   ),
-                  if (!widget.buffering) ...{
-                    //VideoBufferBar
-                    Positioned(
-                      left: 0,
-                      child: SizedBox(
-                        width: (constraints.maxWidth / (widget.duration.inMilliseconds / widget.buffer.inMilliseconds))
-                            .clamp(1, constraints.maxWidth),
-                        height: sliderHeight,
-                        child: GappedContainerShape(
-                          activeColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
-                          inActiveColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
-                          thumbPosition: bufferFraction,
-                        ),
-                      ),
-                    ),
-                  } else
-                    Align(
-                      alignment: Alignment.center,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(100),
-                        child: LinearProgressIndicator(
-                          backgroundColor: Colors.transparent,
-                          minHeight: sliderHeight,
-                        ),
-                      ),
-                    ),
-                  if (chapters.isNotEmpty && !widget.buffering) ...{
-                    ...chapters.map(
-                      (chapter) {
-                        final offset = constraints.maxWidth /
-                            (widget.duration.inMilliseconds / chapter.startPosition.inMilliseconds)
-                                .clamp(1, constraints.maxWidth);
-                        final activePosition = chapter.startPosition < widget.position;
-                        if (chapter.startPosition.inSeconds == 0) return null;
-                        return Positioned(
-                          left: offset,
-                          child: IgnorePointer(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: activePosition
-                                    ? Theme.of(context).colorScheme.onPrimary
-                                    : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
-                              ),
-                              height: constraints.maxHeight,
-                              width: (sliderHeight - (activePosition ? 2 : 4)).clamp(1, sliderHeight),
-                            ),
-                          ),
-                        );
-                      },
-                    ).nonNulls,
-                  },
-                ],
+                ),
               ),
-            ),
+            if (chapters.isNotEmpty || mediaSegments?.segments.isNotEmpty == true)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _TimelineMarks(
+                        chapters,
+                        mediaSegments,
+                        widget.duration,
+                        chapters.chapterIndexAt(widget.position),
+                        sliderHeight,
+                        colors.onPrimary,
+                        colors.onSurface.withValues(alpha: 0.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (widget.buffering)
+              Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(100),
+                  child: LinearProgressIndicator(backgroundColor: Colors.transparent, minHeight: sliderHeight),
+                ),
+              ),
             if (!widget.buffering) ...[
-              if (isVisible && canSeek) chapterCard(context, constraints.maxWidth),
+              if (isVisible && canSeek) chapterCard(context, width, chapters),
               Positioned(
-                left: (constraints.maxWidth / (widget.duration.inMilliseconds / position.inMilliseconds))
-                    .clamp(1, constraints.maxWidth),
+                left: width * _fraction(position, widget.duration),
                 child: Transform.translate(
                   offset: Offset(-(constraints.maxHeight / 2), 0),
                   child: IgnorePointer(
@@ -318,135 +292,106 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
     );
   }
 
-  double calculateFractionWidth(BoxConstraints constraints, Duration incoming) {
-    return (constraints.maxWidth * (incoming.inSeconds / widget.duration.inSeconds)).clamp(0, constraints.maxWidth);
-  }
-
-  double calculateStartOffset(BoxConstraints constraints, Duration start) {
-    return (constraints.maxWidth * (start.inSeconds / widget.duration.inSeconds)).clamp(0, constraints.maxWidth);
-  }
-
-  double calculateEndOffset(BoxConstraints constraints, Duration end) {
-    return (constraints.maxWidth * (end.inSeconds / widget.duration.inSeconds)).clamp(0, constraints.maxWidth);
-  }
-
-  double calculateRightOffset(BoxConstraints constraints, Duration end) {
-    double endOffset = calculateEndOffset(constraints, end);
-    return constraints.maxWidth - endOffset;
-  }
-
-  Widget chapterCard(BuildContext context, double barWidth) {
+  Widget chapterCard(BuildContext context, double barWidth, List<Chapter> chapters) {
     const double height = 350;
-    final currentStream = ref.watch(playBackModel.select((value) => value));
-    final chapter = (currentStream?.chapters ?? []).getChapterFromDuration(currentDuration);
-    final trickPlay = currentStream?.trickPlay;
+    final current = chapters.chapterIndexAt(currentDuration);
+    final chapter = current >= 0 ? chapters[current] : null;
+    final trickPlay = ref.watch(playBackModel.select((model) => model?.trickPlay));
     final cardWidth = math.min(barWidth, chapterCardWidth);
     final calculatedPosition = (_chapterPosition - cardWidth / 2).clamp(0.0, barWidth - cardWidth);
-    final offsetDifference = _chapterPosition - calculatedPosition - cardWidth / 2;
-    final fallback = chapter == null
+    final offsetDifference = _chapterPosition.clamp(0.0, barWidth) - calculatedPosition - cardWidth / 2;
+    final style = Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold);
+    final surface = Theme.of(context).colorScheme.surface;
+    final fallback = chapter == null || (chapter.imageData == null && chapter.imageUrl.isEmpty)
         ? const SizedBox.shrink()
-        : Image(image: chapter.imageProvider, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink());
+        : Image(
+            image: ResizeImage.resizeIfNeeded(
+              (cardWidth * MediaQuery.devicePixelRatioOf(context)).ceil(),
+              null,
+              chapter.imageProvider,
+            ),
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          );
     return Positioned(
       left: calculatedPosition,
       child: IgnorePointer(
-        child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: height, maxWidth: cardWidth),
-            child: Transform.translate(
-              offset: const Offset(0, -height - 10),
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: AnimatedSize(
-                    duration: InterfaceMotion.of(context, quick: true),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        AnimatedContainer(
-                          duration: InterfaceMotion.of(context, quick: true),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 250),
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.all(Radius.circular(8)),
-                              child: trickPlay == null || !trickPlay.hasPreview
-                                  ? fallback
-                                  : AspectRatio(
-                                      aspectRatio: trickPlay.width.toDouble() / trickPlay.height.toDouble(),
-                                      child: TrickPlayImage(
-                                        trickPlay,
-                                        fallback: fallback,
-                                        position: currentDuration,
-                                      ),
-                                    ),
-                            ),
+        child: SizedBox(
+          height: height,
+          width: cardWidth,
+          child: Transform.translate(
+            offset: const Offset(0, -height - 10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: AnimatedSize(
+                      duration: InterfaceMotion.of(context, quick: true),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 250),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: trickPlay == null || !trickPlay.hasPreview
+                              ? fallback
+                              : AspectRatio(
+                                  aspectRatio: trickPlay.width / trickPlay.height,
+                                  child: TrickPlayImage(trickPlay, fallback: fallback, position: currentDuration),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      Transform.translate(
+                        offset: Offset(offsetDifference, 10),
+                        child: Transform.rotate(
+                          angle: -math.pi / 4,
+                          child: Container(
+                            height: 30,
+                            width: 30,
+                            decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(8)),
                           ),
                         ),
-                        Stack(
-                          alignment: Alignment.bottomCenter,
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(8)),
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
                           children: [
-                            Transform.translate(
-                              offset: Offset(offsetDifference, 10),
-                              child: Transform.rotate(
-                                angle: -math.pi / 4,
-                                child: Container(
-                                  height: 30,
-                                  width: 30,
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.surface,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.surface,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(8.0),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    if (chapter?.name.isNotEmpty ?? false)
-                                      Flexible(
-                                        child: Text(
-                                          chapter?.name.capitalize() ?? "",
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall
-                                              ?.copyWith(fontWeight: FontWeight.bold),
-                                        ),
-                                      ),
-                                    Text(
-                                      currentDuration.readAbleDuration,
-                                      textAlign: TextAlign.center,
-                                      style:
-                                          Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                                    )
-                                  ],
-                                ),
-                              ),
+                            if (chapter?.name.isNotEmpty == true)
+                              Text(chapter!.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(currentDuration.readAbleDuration, style: style),
                             ),
                           ],
                         ),
-                      ].addPadding(const EdgeInsets.symmetric(vertical: 4)),
-                    ),
+                      ),
+                    ],
                   ),
-                ),
+                ],
               ),
             ),
+          ),
         ),
       ),
     );
   }
 
-  void _updateSliderPosition(double xPosition, double maxWidth) {
+  void _updateSliderPosition(double xPosition, double maxWidth, {bool drag = false, bool hover = false}) {
     if (widget.buffering || maxWidth <= 0 || !maxWidth.isFinite) return;
     setState(() {
+      if (drag) onDragStart = true;
+      if (hover) onHoverStart = true;
       _chapterPosition = xPosition.clamp(0.0, maxWidth);
       final value = _chapterPosition / maxWidth;
       currentDuration = Duration(milliseconds: (widget.duration.inMilliseconds * value).toInt());
@@ -454,19 +399,62 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
   }
 }
 
-class CustomTrackShape extends RoundedRectSliderTrackShape {
+double _fraction(Duration time, Duration duration) =>
+    duration <= Duration.zero ? 0 : (time.inMicroseconds / duration.inMicroseconds).clamp(0.0, 1.0);
+
+/// Markers share a layer and only need repainting at chapter boundaries,
+/// layout or palette changes, and when the source metadata changes.
+class _TimelineMarks extends CustomPainter {
+  final List<Chapter> chapters;
+  final MediaSegmentsModel? segments;
+  final Duration duration;
+  final int current;
+  final double trackHeight;
+  final Color played;
+  final Color upcoming;
+
+  const _TimelineMarks(
+    this.chapters,
+    this.segments,
+    this.duration,
+    this.current,
+    this.trackHeight,
+    this.played,
+    this.upcoming,
+  );
+
   @override
-  Rect getPreferredRect({
-    required RenderBox parentBox,
-    Offset offset = Offset.zero,
-    required SliderThemeData sliderTheme,
-    bool isEnabled = false,
-    bool isDiscrete = false,
-  }) {
-    final trackHeight = sliderTheme.trackHeight;
-    final trackLeft = offset.dx;
-    final trackTop = offset.dy + (parentBox.size.height - trackHeight!) / 2;
-    final trackWidth = parentBox.size.width;
-    return Rect.fromLTWH(trackLeft, trackTop, trackWidth, trackHeight);
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || duration <= Duration.zero) return;
+    final paint = Paint();
+    final bottom = size.height;
+    for (final segment in segments?.segments ?? const <MediaSegment>[]) {
+      final left = size.width * _fraction(segment.start, duration);
+      final right = size.width * _fraction(segment.end, duration);
+      if (right <= left) continue;
+      canvas.drawRRect(
+        RRect.fromLTRBR(left, math.max(0.0, bottom - 6), right, bottom, const Radius.circular(3)),
+        paint..color = segment.type.color,
+      );
+    }
+    for (int i = 0; i < chapters.length; i++) {
+      final start = chapters[i].startPosition;
+      if (start <= Duration.zero) continue;
+      final active = i <= current;
+      final radius = math.min(size.shortestSide, math.max(1.0, trackHeight - (active ? 2 : 4))) / 2;
+      final left = size.width * _fraction(start, duration);
+      final center = math.min(size.width - radius, left + radius);
+      canvas.drawCircle(Offset(center, size.height / 2), radius, paint..color = active ? played : upcoming);
+    }
   }
+
+  @override
+  bool shouldRepaint(_TimelineMarks old) =>
+      old.chapters != chapters ||
+      old.current != current ||
+      old.segments != segments ||
+      old.duration != duration ||
+      old.trackHeight != trackHeight ||
+      old.played != played ||
+      old.upcoming != upcoming;
 }

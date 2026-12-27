@@ -10,10 +10,12 @@ import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/screens/video_player/components/video_player_chapters.dart';
 import 'package:jms/util/localization_helper.dart';
 
-final _timeline = Provider.autoDispose((ref) => ChapterTimeline(
-      ref.watch(playBackModel.select((model) => model?.chapters)) ?? const [],
-      duration: ref.watch(mediaPlaybackProvider.select((value) => value.duration)),
-    ));
+final chapterTimelineProvider = Provider.autoDispose.family<ChapterTimeline, Duration>(
+  (ref, duration) => ChapterTimeline(
+    ref.watch(playBackModel.select((model) => model?.chapters)) ?? const [],
+    duration: duration,
+  ),
+);
 
 /// Chapter navigation stays separate from the previous/next episode transport.
 class ChapterNavigationControls extends ConsumerWidget {
@@ -26,7 +28,8 @@ class ChapterNavigationControls extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final timeline = ref.watch(_timeline);
+    final duration = ref.watch(mediaPlaybackProvider.select((value) => value.duration));
+    final timeline = ref.watch(chapterTimelineProvider(duration));
     final navigation = ref.watch(mediaPlaybackProvider.select((value) => timeline.at(value.position)));
     final sync = ref.watch(syncPlayProvider);
     final player = ref.watch(videoPlayerProvider);

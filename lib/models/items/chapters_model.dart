@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -100,8 +99,20 @@ extension ChapterExtension on List<Chapter> {
   ChapterNavigation navigationAt(Duration position, {Duration? duration}) =>
       ChapterTimeline(this, duration: duration).at(position);
 
-  Chapter? getChapterFromDuration(Duration duration) =>
-      lastWhereOrNull((chapter) => chapter.startPosition < duration);
+  /// Index of the playing chapter in a normalized timeline. A cut belongs to
+  /// the chapter that starts there, independently of the strict skip actions.
+  int chapterIndexAt(Duration position) {
+    int lo = 0, hi = length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (this[mid].startPosition <= position) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo - 1;
+  }
 }
 
 typedef ChapterNavigation = ({List<Chapter> chapters, Chapter? previous, Chapter? next});
@@ -109,20 +120,28 @@ typedef ChapterNavigation = ({List<Chapter> chapters, Chapter? previous, Chapter
 /// Normalize once per source and duration. Equal starts retain the first
 /// thumbnail, and unknown durations impose no upper bound.
 class ChapterTimeline {
-  final _starts = SplayTreeMap<Duration, Chapter>();
-  late final List<Chapter> chapters = List.unmodifiable(_starts.values);
+  final List<Chapter> chapters;
 
-  ChapterTimeline(Iterable<Chapter> source, {Duration? duration}) {
+  ChapterTimeline._(this.chapters);
+
+  factory ChapterTimeline(Iterable<Chapter> source, {Duration? duration}) {
+    final starts = <Duration, Chapter>{};
     for (final chapter in source) {
       final start = chapter.startPosition;
       if (start.isNegative || (duration != null && duration > Duration.zero && start >= duration)) continue;
-      _starts.putIfAbsent(start, () => chapter);
+      starts.putIfAbsent(start, () => chapter);
     }
+    final ordered = starts.values.toList()..sort((a, b) => a.startPosition.compareTo(b.startPosition));
+    return ChapterTimeline._(List.unmodifiable(ordered));
   }
 
-  ChapterNavigation at(Duration position) => (
-        chapters: chapters,
-        previous: _starts[_starts.lastKeyBefore(position)],
-        next: _starts[_starts.firstKeyAfter(position)],
-      );
+  ChapterNavigation at(Duration position) {
+    final current = chapters.chapterIndexAt(position);
+    final previous = current >= 0 && chapters[current].startPosition == position ? current - 1 : current;
+    return (
+      chapters: chapters,
+      previous: previous < 0 ? null : chapters[previous],
+      next: current + 1 < chapters.length ? chapters[current + 1] : null,
+    );
+  }
 }
