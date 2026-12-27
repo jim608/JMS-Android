@@ -10,17 +10,16 @@ import 'package:jms/providers/sync/smart_download_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/settings/widgets/offline_storage_tile.dart';
 import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
 import 'package:jms/screens/settings/widgets/settings_list_group.dart';
 import 'package:jms/screens/settings/widgets/transcode_music_settings_popup.dart';
 import 'package:jms/screens/settings/widgets/transcode_settings_popup.dart';
-import 'package:jms/screens/shared/default_alert_dialog.dart';
 import 'package:jms/screens/shared/input_fields.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/localization_helper.dart';
-import 'package:jms/util/size_formatting.dart';
 
-List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref, Function setState) {
+List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref) {
   final clientSettings = ref.watch(clientSettingsProvider);
   final currentFolder = ref.watch(syncProvider.notifier).savePath;
   final canSync = ref.watch(userProvider.select((value) => value?.canDownload ?? false));
@@ -132,49 +131,7 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref, Fu
                   : null,
             ),
           ],
-          FutureBuilder(
-            future: ref.watch(syncProvider.notifier).directorySize,
-            builder: (context, snapshot) {
-              final data = snapshot.data ?? 0;
-              return SettingsListTile(
-                label: Text(context.localized.downloadsSyncedData),
-                subLabel: Text(data.byteFormat ?? ""),
-                onTap: () {
-                  showDefaultAlertDialog(
-                    context,
-                    context.localized.downloadsClearTitle,
-                    context.localized.downloadsClearDesc,
-                    (context) async {
-                      await ref.read(syncProvider.notifier).removeAllSyncedData();
-                      setState(() {});
-                      Navigator.of(context).pop();
-                    },
-                    context.localized.clear,
-                    (context) => Navigator.of(context).pop(),
-                    context.localized.cancel,
-                  );
-                },
-                trailing: FilledButton(
-                  onPressed: () {
-                    showDefaultAlertDialog(
-                      context,
-                      context.localized.downloadsClearTitle,
-                      context.localized.downloadsClearDesc,
-                      (context) async {
-                        await ref.read(syncProvider.notifier).removeAllSyncedData();
-                        setState(() {});
-                        Navigator.of(context).pop();
-                      },
-                      context.localized.clear,
-                      (context) => Navigator.of(context).pop(),
-                      context.localized.cancel,
-                    );
-                  },
-                  child: Text(context.localized.clear),
-                ),
-              );
-            },
-          ),
+          OfflineStorageTile(folder: currentFolder),
           SettingsListTile(
             label: Text(context.localized.clientSettingsRequireWifiTitle),
             subLabel: Text(context.localized.clientSettingsRequireWifiDesc),

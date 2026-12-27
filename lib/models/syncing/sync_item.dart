@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:developer';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -130,41 +129,28 @@ abstract class SyncedItem with _$SyncedItem {
         _ => TaskStatus.notFound,
       };
 
-  double get totalProgress => 0.0;
-
   bool get hasVideoFile => videoFileName?.isNotEmpty == true && ((fileSize ?? 0) > 0 || itemModel is PhotoModel);
 
-  TaskStatus get anyStatus {
-    return TaskStatus.notFound;
-  }
-
-  Future<bool> deleteDatFiles(Ref ref) async {
-    bool success = true;
+  Future<bool> deleteMediaFiles(bool Function() current) async {
     for (final entity in [
-      videoFile,
+      if (videoFileName?.isNotEmpty == true) videoFile,
       overlayFile,
       lyricsFile,
-      Directory(joinAll([directory.path, trickPlayPath])),
-      Directory(joinAll([directory.path, chaptersPath])),
+      trickPlayDirectory,
+      Directory(join(directory.path, chaptersPath)),
     ]) {
       try {
-        if (entity is File) {
-          if (entity.existsSync()) await entity.delete();
-        } else if (entity is Directory) {
-          if (entity.existsSync()) await entity.delete(recursive: true);
-        }
-      } catch (e) {
-        log('Failed to delete ${entity.path} for item $id: $e');
-        success = false;
+        if (!current()) return false;
+        final kind = await FileSystemEntity.type(entity.path, followLinks: false);
+        if (kind == FileSystemEntityType.notFound) continue;
+        final expected = entity is Directory ? FileSystemEntityType.directory : FileSystemEntityType.file;
+        if (!current() || kind != expected) return false;
+        await entity.delete(recursive: entity is Directory);
+      } on FileSystemException {
+        return false;
       }
     }
-    return success;
-  }
-
-  Future<int> get getDirSize async {
-    var files = await directory.list(recursive: true).toList();
-    var dirSize = files.fold(0, (int sum, file) => sum + file.statSync().size);
-    return dirSize;
+    return current();
   }
 
   ItemBaseModel? createItemModel(Ref ref) {

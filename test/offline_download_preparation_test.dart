@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:chopper/chopper.dart';
 import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show ApplyInterceptor, QueryExecutor, QueryInterceptor;
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -39,7 +42,20 @@ import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/sync/background_download_provider.dart';
 import 'package:jms/providers/sync/sync_provider_media.dart';
 import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/sync/sync_provider_helpers.dart';
 import 'package:jms/providers/user_provider.dart';
+
+class _Context extends Fake implements BuildContext {}
+
+class _SongSelects extends QueryInterceptor {
+  int count = 0;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(QueryExecutor executor, String statement, List<Object?> args) {
+    if (args.any((id) => id is String && id.startsWith('clip-'))) count++;
+    return executor.runSelect(statement, args);
+  }
+}
 
 class _FixtureUser extends User {
   @override
@@ -75,6 +91,9 @@ class _Notifier extends SyncNotifier {
   _Notifier(super.ref, super.mobileDirectory, this.database) : super(database: database);
 
   final AppDatabase database;
+
+  @override
+  String get savePath => mobileDirectory.path;
 
   @override
   set state(SyncSettingsModel value) {}
@@ -151,6 +170,20 @@ class _Downloader extends Fake implements FileDownloader {
 class _DownloadRecords extends Fake implements Database {
   @override
   Future<TaskRecord?> recordForId(String id) async => null;
+}
+
+class _HeldSegments extends _Api {
+  final started = Completer<void>(), finished = Completer<void>();
+  @override
+  Future<Response<MediaSegmentsModel>?> mediaSegmentsGet({required String id}) async {
+    started.complete();
+    await finished.future;
+    return null;
+  }
+
+  @override
+  Future<Response<TrickPlayModel>?> getTrickPlay({required ItemBaseModel? item, int? width, required Ref ref}) async =>
+      null;
 }
 
 class _SeasonApi extends _Api {
@@ -245,12 +278,14 @@ SubStreamModel _subtitle(int index) => SubStreamModel(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory sandbox;
   late Directory directory;
   late ProviderContainer container;
   late Ref ref;
   late _Notifier notifier;
   late SyncedItem item;
   late AppDatabase database;
+  late _SongSelects reads;
   late _Api service;
   late _Downloader downloadFixture;
 
@@ -258,7 +293,8 @@ void main() {
   void setServer(String serverUrl) => container.read(serverUrlProvider.notifier).state = serverUrl;
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('jms-offline-test-');
+    sandbox = await Directory.systemTemp.createTemp('jms-offline-test-');
+    directory = await Directory(path.join(sandbox.path, 'Synced', 'user')).create(recursive: true);
     service = _Api();
     downloadFixture = _Downloader([]);
     SharedPreferences.setMockInitialValues({});
@@ -275,8 +311,9 @@ void main() {
     );
     final fixture = Provider<_Notifier>((providerRef) {
       ref = providerRef;
-      database = AppDatabase(ref, NativeDatabase.memory());
-      return _Notifier(ref, directory, database);
+      reads = _SongSelects();
+      database = AppDatabase(ref, NativeDatabase.memory().interceptWith(reads));
+      return _Notifier(ref, sandbox, database);
     });
     notifier = container.read(fixture);
     item = SyncedItem(id: 'movie', userId: 'user', path: directory.path, videoFileName: 'movie.mkv');
@@ -286,7 +323,7 @@ void main() {
     notifier.dispose();
     container.dispose();
     await database.close();
-    await directory.delete(recursive: true);
+    await sandbox.delete(recursive: true);
   });
 
   test('same-label offline subtitles keep separate contents', () async {
@@ -335,6 +372,354 @@ void main() {
     expect(result.map((e) => e.id), expected.map((e) => e.id));
     expect(result.map((e) => e.id), ['album', 'track', 's1', 'e1', 'e2', 'z', 'a']);
     expect(await notifier.getOfflineLibrary([]), isEmpty);
+  });
+
+  test('leaving and returning to the same server cannot finish a previous media preparation', () async {
+    final hold = _HeldSegments();
+    final downloader = await prepareSync([], api: hold);
+    final job = notifier.syncFile(item, false);
+    await hold.started.future.timeout(const Duration(seconds: 3));
+    setServer('https://second.example.invalid');
+    setServer('https://fixture.invalid');
+    hold.finished.complete();
+    expect(await job, isNull);
+    expect(downloader.enqueuedIds, isEmpty);
+    expect(await item.overlayFile.exists(), isFalse);
+    expect(await notifier.getSyncedItem(item.id), isNull);
+  });
+
+  test('library refresh picks up detached files without a download callback', () async {
+    await prepareSync([]);
+    final local = item.copyWith(fileSize: 10);
+    await local.videoFile.writeAsString('complete');
+    final size = syncSizeProvider(local, const []);
+    final status = syncDownloadStatusProvider(local, const []);
+    container.listen(size, (_, _) {});
+    container.listen(status, (_, _) {});
+    expect(container.read(size), 8);
+    expect(container.read(status)?.status, TaskStatus.complete);
+    await local.videoFile.delete();
+    await notifier.refresh();
+    expect(container.read(size), 10);
+    expect(container.read(status)?.status, TaskStatus.notFound);
+    await local.videoFile.writeAsString('new');
+    await notifier.refresh();
+    expect(container.read(size), 3);
+    expect(container.read(status)?.status, TaskStatus.complete);
+  });
+
+  Future<SyncedItem> playlist(String id, List<String> ids) async {
+    final list = SyncedItem(
+      id: id,
+      userId: 'user',
+      path: path.join(directory.path, id),
+      itemModel: PlaylistModel.fromBaseDto(BaseItemDto(id: id, type: BaseItemKind.playlist), null),
+    );
+    await list.directory.create();
+    await list.overlayFile.writeAsString(jsonEncode({'playlistChildIds': ids}));
+    return list;
+  }
+
+  Future<void> saveSongs(Iterable<String> ids) async {
+    final songs = [
+      for (final id in ids) SyncedItem(id: id, userId: 'user', parentId: 'album', path: path.join(directory.path, id)),
+    ];
+    for (final song in songs) {
+      await song.directory.create();
+      await song.dataFile.writeAsString(jsonEncode({'Id': song.id, 'Name': song.id, 'Type': 'Audio'}));
+    }
+    await database.insertMultipleEntries(songs);
+  }
+
+  test('an implicit playlist deletion keeps tracks present in the library', () async {
+    await prepareSync([]);
+    final list = await playlist('keep', ['clip-1']);
+    await database.insertItem(list);
+    await saveSongs(['clip-1']);
+    final existing = (await notifier.getSyncedItem('clip-1'))!;
+    expect(await notifier.removeSync(_Context(), list), isTrue);
+    expect(await notifier.getSyncedItem(list.id), isNull);
+    expect(await notifier.getSyncedItem('clip-1'), isNotNull);
+    expect(await existing.dataFile.exists(), isTrue);
+  });
+
+  test('explicit linked deletion processes each valid track once and never removes a movie', () async {
+    final downloader = await prepareSync([]);
+    final list = await playlist('remove', ['clip-1', 'clip-1', 'film', 'missing']);
+    await database.insertItem(list);
+    await saveSongs(['clip-1']);
+    final film = item.copyWith(id: 'film', path: path.join(directory.path, 'film'));
+    await film.directory.create();
+    await film.dataFile.writeAsString('{"Id":"film","Name":"stay","Type":"Movie"}');
+    await database.insertItem(film);
+    expect(await notifier.removePlaylistSync(_Context(), list, removeLinkedItems: true), isTrue);
+    expect(await notifier.getSyncedItem(list.id), isNull);
+    expect(await notifier.getSyncedItem('clip-1'), isNull);
+    expect(await notifier.getSyncedItem('film'), isNotNull);
+    expect(await film.dataFile.exists(), isTrue);
+    expect(downloader.canceledIds, unorderedEquals(['clip-1', list.id]));
+  });
+
+  for (final sibling in [false, true]) {
+    test('playlist cleanup removes only empty albums and artists (non-audio child: $sibling)', () async {
+      final downloader = await prepareSync([]);
+      final list = await playlist('remove', ['clip-1']);
+      final artist = SyncedItem(id: 'artist', userId: 'user', path: path.join(directory.path, 'artist'));
+      final album = SyncedItem(
+        id: 'album',
+        userId: 'user',
+        parentId: artist.id,
+        path: path.join(artist.path!, 'album'),
+      );
+      await album.directory.create(recursive: true);
+      await artist.dataFile.writeAsString('{"Id":"artist","Name":"artist","Type":"MusicArtist"}');
+      await album.dataFile.writeAsString('{"Id":"album","Name":"album","Type":"MusicAlbum"}');
+      final other = item.copyWith(id: 'movie', parentId: album.id, path: path.join(album.path!, 'movie'));
+      if (sibling) {
+        await other.directory.create();
+        await other.dataFile.writeAsString('{"Id":"movie","Name":"keep","Type":"Movie"}');
+      }
+      await database.insertMultipleEntries([list, artist, album, if (sibling) other]);
+      await saveSongs(['clip-1']);
+      expect(await notifier.removePlaylistSync(_Context(), list, removeLinkedItems: true), isTrue);
+      expect(await album.directory.exists(), sibling);
+      expect(await artist.directory.exists(), sibling);
+      expect(await other.dataFile.exists(), sibling);
+      expect(
+        downloader.canceledIds,
+        unorderedEquals([
+          'clip-1',
+          list.id,
+          if (!sibling) ...['album', 'artist'],
+        ]),
+      );
+    });
+  }
+
+  test('a server switch while resolving linked rows cannot authorize removal', () async {
+    await prepareSync([]);
+    final list = await playlist('stale', ['clip-1']);
+    await database.insertItem(list);
+    await saveSongs(['clip-1']);
+    final pending = notifier.removePlaylistSync(_Context(), list, removeLinkedItems: true);
+    setServer('https://different.example.invalid');
+    setServer('https://fixture.invalid');
+    expect(await pending, isFalse);
+    expect(await notifier.getSyncedItem('clip-1'), isNotNull);
+    expect(await notifier.getSyncedItem(list.id), isNotNull);
+    expect(await list.overlayFile.exists(), isTrue);
+  });
+
+  test('stale file and root commands cannot delete data from another user', () async {
+    final downloader = await prepareSync([]);
+    final stale = item.copyWith(id: 'saved-film', userId: 'previous', path: path.join(directory.path, 'previous'));
+    await stale.directory.create();
+    await stale.videoFile.writeAsString('saved');
+    await database.insertItem(stale);
+    await notifier.deleteFullSyncFiles(stale, null);
+    expect(await stale.videoFile.exists(), isTrue);
+    expect(await notifier.removeSync(_Context(), stale), isFalse);
+    expect(await stale.videoFile.exists(), isTrue);
+    expect(downloader.canceledIds, isEmpty);
+  });
+
+  test('an active task belonging to another path cannot be cancelled by a matching item ID', () async {
+    final downloader = await prepareSync([]);
+    final movie = item.copyWith(path: path.join(directory.path, item.id));
+    await movie.directory.create();
+    await movie.videoFile.writeAsString('keep');
+    await database.insertItem(movie);
+    downloader.nativeTask = DownloadTask(
+      taskId: movie.id,
+      url: 'https://fixture.invalid/another',
+      directory: path.join(sandbox.path, 'Synced', 'other', movie.id),
+      baseDirectory: BaseDirectory.root,
+      filename: 'movie.mkv',
+      metaData: 'jms.1.unrelated.attempt',
+    );
+    await notifier.deleteFullSyncFiles(movie, null);
+    expect(await notifier.removeSync(_Context(), movie), isFalse);
+    expect(await movie.videoFile.readAsString(), 'keep');
+    expect(downloader.canceledIds, isEmpty);
+  });
+
+  test('size counts media files once and does not create folders by reading preferences', () async {
+    await prepareSync([]);
+    final first = File(path.join(directory.path, 'one'));
+    final sub = await Directory(path.join(directory.path, 'sub')).create();
+    final second = File(path.join(sub.path, 'two'));
+    await first.writeAsString('123');
+    await second.writeAsString('45678');
+    final siblings = await Directory(path.join(sandbox.path, 'Synced', 'other')).create();
+    await File(path.join(siblings.path, 'old')).writeAsString('other');
+    expect(await notifier.directorySize, 8 + await item.dataFile.length());
+    expect(await File(path.join(directory.path, '.nomedia')).exists(), isFalse);
+    await directory.delete(recursive: true);
+    expect(await notifier.directorySize, 0);
+    expect(await directory.exists(), isFalse);
+  });
+
+  for (final all in [false, true]) {
+    test('clear matches the confirmed disk and database scope (all accounts: $all)', () async {
+      await prepareSync([]);
+      final other = await Directory(path.join(sandbox.path, 'Synced', 'other')).create();
+      final markers = <File>[
+        for (final dir in [directory, other, sandbox]) File(path.join(dir.path, 'marker')),
+      ];
+      for (final file in markers) {
+        await file.writeAsString('keep');
+      }
+      await database.insertMultipleEntries([item, item.copyWith(id: 'second', userId: 'other', path: other.path)]);
+      expect(await notifier.removeAllSyncedData(allAccounts: all), isTrue);
+      final rows = await database.select(database.databaseItems).get();
+      expect(rows.map((row) => row.userId), all ? isEmpty : equals(['other']));
+      expect(await Future.wait(markers.map((file) => file.exists())), [false, !all, true]);
+    });
+  }
+
+  test('clearing the open download store removes rows immediately and keeps unrelated files', () async {
+    final original = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _FixturePaths(directory.path);
+    try {
+      await prepareSync([]);
+      final other = item.copyWith(id: 'second', userId: 'other');
+      await database.insertMultipleEntries([item, other]);
+      final marker = File(path.join(directory.path, 'personal.txt'));
+      await marker.writeAsString('keep');
+      await database.clearDatabase();
+      expect(await database.select(database.databaseItems).get(), isEmpty);
+      expect(await marker.readAsString(), 'keep');
+      await database.insertItem(item);
+      expect(await notifier.getSyncedItem(item.id), isNotNull);
+    } finally {
+      PathProviderPlatform.instance = original;
+    }
+  });
+
+  test('even a matching folder name outside this account is never removed', () async {
+    final downloader = await prepareSync([]);
+    for (final root in [sandbox.path, path.join(sandbox.path, 'Synced', 'other')]) {
+      final bad = item.copyWith(path: path.join(root, item.id));
+      await bad.directory.create(recursive: true);
+      await bad.videoFile.writeAsString('keep');
+      await database.insertItem(bad);
+      expect(await notifier.removeSync(_Context(), bad), isFalse);
+      expect(await bad.videoFile.readAsString(), 'keep');
+      expect(downloader.canceledIds, isEmpty);
+    }
+  });
+
+  test('a matching database row cannot erase an unrelated folder', () async {
+    final downloader = await prepareSync([]);
+    final personal = await Directory(path.join(directory.path, 'personal')).create();
+    final marker = File(path.join(personal.path, 'notes.txt'));
+    await marker.writeAsString('keep');
+    final bad = item.copyWith(path: personal.path);
+    await database.insertItem(bad);
+    expect(await notifier.removeSync(_Context(), bad), isFalse);
+    expect(await marker.readAsString(), 'keep');
+    expect(downloader.canceledIds, isEmpty);
+    expect(await notifier.getSyncedItem(bad.id), isNotNull);
+  });
+
+  test('a stored filename may not reach outside its item directory', () async {
+    final downloader = await prepareSync([]);
+    final media = await Directory(path.join(directory.path, 'movie')).create();
+    final marker = File(path.join(directory.path, 'personal.txt'));
+    await marker.writeAsString('keep');
+    final bad = item.copyWith(path: media.path, videoFileName: path.join('..', 'personal.txt'));
+    await database.insertItem(bad);
+    await notifier.deleteFullSyncFiles(bad, null);
+    expect(await marker.exists(), isTrue);
+    expect(downloader.canceledIds, isEmpty);
+    expect(await notifier.getSyncedItem(bad.id), isNotNull);
+  });
+
+  test('a missing media name never identifies a literal file called null', () async {
+    await prepareSync([]);
+    final row = SyncedItem(id: 'unnamed', userId: 'user', path: path.join(directory.path, 'unnamed'));
+    await row.directory.create();
+    final unrelated = File(path.join(row.path!, 'null'));
+    await unrelated.writeAsString('keep');
+    await database.insertItem(row);
+    await notifier.deleteFullSyncFiles(row, null);
+    expect(await unrelated.exists(), isTrue);
+  });
+
+  test('a stale row with the current ID cannot remove a replacement at another path', () async {
+    final downloader = await prepareSync([]);
+    final old = item.copyWith(id: 'same-id', path: path.join(directory.path, 'old'));
+    final current = old.copyWith(path: path.join(directory.path, 'new'));
+    for (final entry in [old, current]) {
+      await entry.directory.create();
+      await entry.videoFile.writeAsString('keep');
+    }
+    await database.insertItem(current);
+    await notifier.deleteFullSyncFiles(old, null);
+    expect(await old.videoFile.exists(), isTrue);
+    expect(await notifier.removeSync(_Context(), old), isFalse);
+    expect((await notifier.getSyncedItem(old.id))?.path, current.path);
+    expect(await current.videoFile.exists(), isTrue);
+    expect(downloader.canceledIds, isEmpty);
+  });
+
+  test('confirmed deletion of the current movie only clears its media and retains the row', () async {
+    final downloader = await prepareSync([]);
+    item = item.copyWith(path: path.join(directory.path, item.id));
+    await item.directory.create();
+    await item.dataFile.writeAsString('{"Id":"movie","Name":"movie","Type":"Movie"}');
+    await item.videoFile.writeAsString('content');
+    await database.insertItem(item);
+    await notifier.deleteFullSyncFiles(item, null);
+    expect(await item.videoFile.exists(), isFalse);
+    expect(await item.dataFile.exists(), isTrue);
+    expect(await notifier.getSyncedItem(item.id), isNotNull);
+    expect(downloader.canceledIds, [item.id]);
+  });
+
+  test('overlapping offline playlists fetch each track in one bounded SQL batch', () async {
+    await prepareSync([]);
+    final ids = List.generate(120, (i) => 'clip-${i % 20}');
+    final lists = [await playlist('morning', ids), await playlist('evening', ids.reversed.toList())];
+    await saveSongs(ids.toSet());
+    final samples = <int>[];
+    for (var i = 0; i < 14; i++) {
+      reads.count = 0;
+      final clock = Stopwatch()..start();
+      final rows = await notifier.getOfflineLibrary(lists);
+      clock.stop();
+      expect(rows.map((row) => row.id), [...ids, ...ids.reversed, 'morning', 'evening']);
+      if (i >= 3) samples.add(clock.elapsedMicroseconds);
+    }
+    samples.sort();
+    debugPrint('OFFLINE playlist_items=240 distinct=20 selects=${reads.count} samples_us=$samples');
+    expect(reads.count, 1);
+  });
+
+  test('large playlist queries preserve duplicates and skip missing, non-audio and other user rows', () async {
+    await prepareSync([]);
+    final ids = List.generate(1200, (i) => 'clip-$i');
+    final list = await playlist('mix', [...ids, ids.first, ids.last]);
+    await saveSongs([ids.first, ids.last]);
+    await database.insertMultipleEntries([
+      item.copyWith(id: ids[1]),
+      item.copyWith(id: ids[2], userId: 'other', path: path.join(directory.path, ids.first)),
+    ]);
+    reads.count = 0;
+    final rows = await notifier.getChildrenForItem(list);
+    expect(rows.map((row) => row.id), [ids.first, ids.last, ids.first, ids.last]);
+    expect(reads.count, 2);
+  });
+
+  test('follow-up playlist reads cannot cross an account or server change', () async {
+    await prepareSync([]);
+    final list = await playlist('queue', ['clip-1']);
+    await saveSongs(['clip-1']);
+    final pending = notifier.getNestedChildren(list);
+    setServer('https://different.example.invalid');
+    expect(await pending, isEmpty);
+    expect(await notifier.getChildrenForItem(list.copyWith(userId: 'other')), isEmpty);
+    expect(await notifier.getNestedChildren(list.copyWith(userId: 'other')), isEmpty);
   });
 
   test('offline playlists keep overlay order, repeated songs and ordinary album membership', () async {

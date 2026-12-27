@@ -10,8 +10,7 @@ import 'package:jms/models/items/images_models.dart';
 import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/providers/sync_provider.dart';
-import 'package:jms/screens/shared/jms_notification_overlay.dart';
-import 'package:jms/util/string_extensions.dart';
+import 'package:jms/util/jelly_id.dart';
 
 Future<http.Response> _getSyncAsset(String url) async {
   final client = http.Client();
@@ -22,36 +21,96 @@ Future<http.Response> _getSyncAsset(String url) async {
   }
 }
 
-extension SyncMediaHelpers on SyncNotifier {
-  Future<List<SubStreamModel>> saveExternalSubtitles(List<SubStreamModel>? subtitles, SyncedItem item) async {
-    if (subtitles == null) return [];
-
-    final directory = item.directory;
-
-    await directory.create(recursive: true);
-
-    return Stream.fromIterable(subtitles.mapIndexed((position, element) => (position, element)))
-        .asyncMap((track) async {
-      final (position, element) = track;
-      final canDownload = element.isExternal || (element.supportsExternalStream && element.url != null);
-      if (canDownload) {
+// Keep memory bounded to three image responses per batch. The same URL may
+// fill several slots, but each destination keeps its own offline fallback.
+Future<Set<String>> _saveImages(Directory directory, Map<String, String> files, {bool Function()? current}) async {
+  final destinations = <String, List<String>>{};
+  for (final entry in files.entries) {
+    (destinations[entry.value] ??= []).add(entry.key);
+  }
+  final saved = <String>{};
+  for (final batch in destinations.entries.slices(3)) {
+    if (current?.call() == false) break;
+    await Future.wait(
+      batch.map((entry) async {
+        http.Response? response;
         try {
-          final response = await _getSyncAsset(element.url!);
-          if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-            final ext = subtitleExtension(element.codec);
-            final file = File(path.join(directory.path, 'subtitle-${element.index}-$position.$ext'));
-            await file.writeAsBytes(response.bodyBytes);
-            return element.copyWith(
-              url: () => file.path,
-              isExternal: true,
-            );
-          }
-        } catch (e) {
-          log('Failed to download subtitle: ${element.displayTitle} - $e');
+          response = await _getSyncAsset(entry.key);
+        } on Exception {
+          // A previously cached copy can still be used offline.
         }
+        final mime = response?.headers['content-type']?.split(';').first.trim().toLowerCase();
+        final valid =
+            response != null &&
+            response.statusCode == 200 &&
+            response.bodyBytes.isNotEmpty &&
+            (mime == null || mime.startsWith('image/') || mime == 'application/octet-stream');
+        for (final name in entry.value) {
+          if (current?.call() == false) return;
+          final file = File(path.join(directory.path, name));
+          if (valid && await _replaceAsset(file, response.bodyBytes, current)) {
+            saved.add(name);
+          } else if (await file.stat() case FileStat(type: FileSystemEntityType.file, size: > 0)) {
+            saved.add(name);
+          }
+        }
+      }),
+    );
+  }
+  return saved;
+}
+
+// Never truncate an existing attachment when storage fills up mid-write.
+Future<bool> _replaceAsset(File file, List<int> data, bool Function()? current) async {
+  final staged = File('${file.path}.$jellyId.part');
+  var published = false;
+  try {
+    await staged.writeAsBytes(data);
+    if (current?.call() == false) return false;
+    await staged.rename(file.path);
+    published = true;
+    return true;
+  } on FileSystemException {
+    return false;
+  } finally {
+    if (!published) {
+      try {
+        await staged.delete();
+      } on FileSystemException {
+        // A failed create or a concurrent removal may leave no partial file.
       }
-      return element;
-    }).toList();
+    }
+  }
+}
+
+extension SyncMediaHelpers on SyncNotifier {
+  Future<List<SubStreamModel>> saveExternalSubtitles(
+    List<SubStreamModel>? subtitles,
+    SyncedItem item, {
+    bool Function()? current,
+  }) async {
+    if (subtitles == null || subtitles.isEmpty) return [];
+    final directory = item.directory;
+    await directory.create(recursive: true);
+    final result = List.of(subtitles);
+    for (final (index, track) in subtitles.indexed) {
+      if (current?.call() == false) break;
+      final url = track.url;
+      if (url == null || !track.isExternal && !track.supportsExternalStream) continue;
+      try {
+        final response = await _getSyncAsset(url);
+        if (current?.call() == false) break;
+        if (response.statusCode != 200 || response.bodyBytes.isEmpty) continue;
+        final ext = subtitleExtension(track.codec);
+        final file = File(path.join(directory.path, 'subtitle-${track.index}-$index.$ext'));
+        if (await _replaceAsset(file, response.bodyBytes, current)) {
+          result[index] = track.copyWith(url: () => file.path, isExternal: true);
+        }
+      } on Exception {
+        log('An optional offline subtitle was unavailable.');
+      }
+    }
+    return result;
   }
 
   // Map codec to subtitle file extension, defaulting to .srt if unknown
@@ -68,72 +127,51 @@ extension SyncMediaHelpers on SyncNotifier {
   }
 
   Future<ImagesData?> saveImageData(ImagesData? data, Directory saveDirectory) async {
-    if (data == null) return data;
-    if (!saveDirectory.existsSync()) return data;
-
-    final primary = await urlDataToFileData(data.primary, saveDirectory, "primary.jpg");
-    final logo = await urlDataToFileData(data.logo, saveDirectory, "logo.jpg");
-    final backdrops = await Stream.fromIterable(data.backDrop ?? <ImageData>[])
-        .asyncMap((element) async => await urlDataToFileData(element, saveDirectory, "backdrop-${element.key}.jpg"))
-        .toList();
-
+    if (data == null || !saveDirectory.existsSync()) return data;
+    final files = {
+      if (data.primary case final primary?) 'primary.jpg': primary,
+      if (data.logo case final logo?) 'logo.jpg': logo,
+    };
+    final names = <String>{};
+    for (final (index, item) in (data.backDrop ?? const <ImageData>[]).indexed) {
+      final key = item.key;
+      final safe = RegExp(r'^[A-Za-z0-9_-]{0,100}$').hasMatch(key) && names.add(key.toLowerCase());
+      files[safe ? 'backdrop-$key.jpg' : 'backdrop.$index.jpg'] = item;
+    }
+    final saved = await _saveImages(saveDirectory, {for (final file in files.entries) file.key: file.value.path});
+    ImageData? local(String name) => saved.contains(name) ? files[name]?.copyWith(path: name) : null;
     return data.copyWith(
-      primary: () => primary,
-      logo: () => logo,
-      backDrop: () => backdrops.nonNulls.toList(),
+      primary: () => local('primary.jpg'),
+      logo: () => local('logo.jpg'),
+      backDrop: () => [
+        for (final name in files.keys)
+          if (name.startsWith('backdrop')) ?local(name),
+      ],
     );
   }
 
-  Future<List<Chapter>?> saveChapterImages(List<Chapter>? data, Directory itemPath) async {
-    if (data == null) return data;
-    if (!itemPath.existsSync()) return data;
-    if (data.isEmpty) return data;
-    final saveDirectory = Directory(path.joinAll([itemPath.path, SyncedItem.chaptersPath]));
-
-    await saveDirectory.create(recursive: true);
-
-    final saveChapters = await Stream.fromIterable(data).asyncMap((event) async {
-      if (event.imageUrl.isEmpty) return event;
-
-      final safeName = event.name.sanitizedFileName;
-      final fileName = '$safeName.jpg';
-
-      try {
-        final response = await _getSyncAsset(event.imageUrl);
-        if (response.statusCode != 200 || response.bodyBytes.isEmpty) return event;
-
-        final file = File(path.joinAll([saveDirectory.path, fileName]));
-        await file.parent.create(recursive: true);
-        await file.writeAsBytes(response.bodyBytes);
-
-        return event.copyWith(
-          imageUrl: path.joinAll([SyncedItem.chaptersPath, fileName]),
-        );
-      } catch (e, stackTrace) {
-        JmsSnack.showException(e, stackTrace: stackTrace);
-        return event;
-      }
-    }).toList();
-
-    return saveChapters.nonNulls.toList();
+  Future<List<Chapter>?> saveChapterImages(List<Chapter>? data, Directory itemPath, {bool Function()? current}) async {
+    if (data == null || data.isEmpty || !itemPath.existsSync()) return data;
+    final directory = Directory(path.join(itemPath.path, SyncedItem.chaptersPath));
+    await directory.create(recursive: true);
+    // Localized names can collide or be empty. Save the actual relative path
+    // in each chapter as before, so previously synced chapters remain usable.
+    String name(int index) => 'chapter-$index-${data[index].startPosition.inMicroseconds}.jpg';
+    final saved = await _saveImages(directory, {
+      for (final (index, chapter) in data.indexed)
+        if (chapter.imageUrl.isNotEmpty) name(index): chapter.imageUrl,
+    }, current: current);
+    return [
+      for (final (index, chapter) in data.indexed)
+        saved.contains(name(index))
+            ? chapter.copyWith(imageUrl: path.join(SyncedItem.chaptersPath, name(index)))
+            : chapter,
+    ];
   }
 
   Future<ImageData?> urlDataToFileData(ImageData? data, Directory directory, String fileName) async {
-    if (data == null) return null;
-    final file = File(path.joinAll([directory.path, fileName]));
-    http.Response? response;
-    try {
-      response = await _getSyncAsset(data.path);
-    } on Exception {
-      // Artwork is optional. A cached copy can still be used offline.
-    }
-    final mimeType = response?.headers['content-type']?.split(';').first.trim().toLowerCase();
-    if (response?.statusCode == 200 && response!.bodyBytes.isNotEmpty &&
-        (mimeType == null || mimeType.startsWith('image/') || mimeType == 'application/octet-stream')) {
-      await file.writeAsBytes(response.bodyBytes);
-    } else if (!await file.exists() || await file.length() == 0) {
-      return null;
-    }
-    return data.copyWith(path: fileName);
+    if (data == null || fileName != path.basename(fileName)) return null;
+    final saved = await _saveImages(directory, {fileName: data.path});
+    return saved.contains(fileName) ? data.copyWith(path: fileName) : null;
   }
 }

@@ -1,4 +1,7 @@
 {
+  "jmsCurrentDownloadAccount": "目前帳號",
+  "jmsClearMyDownloads": "要清除這個帳號在此裝置上的下載嗎？其他帳號的檔案會保留。",
+  "jmsClearOtherDownloads": "同時清除其他所有帳號的下載",
   "jmsChooseAccount": "選擇帳號",
   "jmsAddAccount": "新增帳號",
   "segmentActionOff": "關閉",

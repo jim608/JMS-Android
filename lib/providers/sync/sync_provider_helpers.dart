@@ -8,6 +8,7 @@ import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/album_model.dart';
 import 'package:jms/models/items/artist_model.dart';
 import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/items/playlist_model.dart';
 import 'package:jms/models/syncing/download_stream.dart';
 import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/providers/api_provider.dart';
@@ -31,12 +32,10 @@ Stream<SyncedItem?> syncedItem(Ref ref, ItemBaseModel? item) {
 class SyncedChildren extends _$SyncedChildren {
   @override
   FutureOr<List<SyncedItem>> build(SyncedItem item) async {
-    final syncNotifier = ref.read(syncProvider.notifier);
-    final localChildren = await syncNotifier.getChildrenForItem(item);
+    if (item.itemModel is PlaylistModel) return ref.watch(syncedNestedChildrenProvider(item).future);
     final isOnline = ref.watch(connectivityStatusProvider.select((value) => value != ConnectionState.offline));
-    if (!isOnline) {
-      return localChildren;
-    }
+    final localChildren = await ref.watch(syncProvider.notifier).getChildrenForItem(item);
+    if (!ref.mounted || !isOnline) return localChildren;
 
     try {
       final api = ref.read(jellyApiProvider);
@@ -93,7 +92,8 @@ Future<List<SyncedItem>> _mergeArtistChildren({
   required JellyService api,
   required Ref ref,
 }) async {
-  final localNested = await ref.read(syncProvider.notifier).getNestedChildren(item);
+  final localNested = await ref.read(syncedNestedChildrenProvider(item).future);
+  if (!ref.mounted) return [];
   final localById = {
     for (final child in localChildren.followedBy(localNested)) child.id: child,
   };
@@ -145,56 +145,54 @@ SyncedItem _createUnsyncedRemoteItem({required SyncedItem parent, required ItemB
 @riverpod
 class SyncedNestedChildren extends _$SyncedNestedChildren {
   @override
-  FutureOr<List<SyncedItem>> build(SyncedItem item) => ref.read(syncProvider.notifier).getNestedChildren(item);
+  FutureOr<List<SyncedItem>> build(SyncedItem item) {
+    // The root list is republished after database changes and explicit refresh.
+    ref.watch(syncProvider.select((state) => state.items));
+    return ref.watch(syncProvider.notifier).getNestedChildren(item);
+  }
 }
+
+// Keep the full list out of the high-frequency progress path. Each slot is
+// counted separately so repeated tracks keep their weight in the playlist.
+final _activeChildren = Provider.autoDispose.family<({bool complete, List<String> tasks}), List<SyncedItem>>((
+  ref,
+  children,
+) {
+  var playable = 0;
+  var local = 0;
+  final tasks = <String>[];
+  for (final child in children) {
+    if (child.hasVideoFile) {
+      playable++;
+      if (ref.watch(syncFileLengthProvider(child).select((bytes) => bytes != null))) local++;
+    }
+    if (ref.watch(downloadTasksProvider(child.id).select((task) => task.isEnqueuedOrDownloading))) {
+      tasks.add(child.id);
+    }
+  }
+  return (complete: playable > 0 && local == playable, tasks: tasks);
+});
 
 @riverpod
 class SyncDownloadStatus extends _$SyncDownloadStatus {
   @override
   DownloadStream? build(SyncedItem arg, List<SyncedItem> children) {
-    final mainStream = ref.watch(downloadTasksProvider(arg.id));
-
+    final main = ref.watch(downloadTasksProvider(arg.id));
     if (children.isEmpty) {
-      final isSelfSynced = arg.videoFile.existsSync();
-      return mainStream.copyWith(
-        status: isSelfSynced ? TaskStatus.complete : mainStream.status,
-      );
+      return ref.watch(syncFileLengthProvider(arg)) == null ? main : main.copyWith(status: TaskStatus.complete);
     }
 
-    int activeDownloadCount = 0;
-    double aggregatedProgress = 0.0;
-    int syncAbleChildrenCount = 0;
-    int syncedChildrenCount = 0;
-    TaskStatus compositeStatus = mainStream.status;
-
-    for (final child in children) {
-      final stream = ref.watch(downloadTasksProvider(child.id));
-
-      // Containers like seasons or albums have no file of their own
-      if (child.hasVideoFile) {
-        syncAbleChildrenCount++;
-        if (child.videoFile.existsSync()) {
-          syncedChildrenCount++;
-        }
-      }
-
-      if (stream.isEnqueuedOrDownloading) {
-        activeDownloadCount++;
-        aggregatedProgress += stream.progress.clamp(0.0, 1.0);
-        if (compositeStatus != TaskStatus.running) {
-          compositeStatus = stream.status;
-        }
-      }
+    final group = ref.watch(_activeChildren(children));
+    var status = main.status;
+    var progress = 0.0;
+    for (final id in group.tasks) {
+      final task = ref.watch(downloadTasksProvider(id));
+      if (status != TaskStatus.running) status = task.status;
+      progress += task.progress.clamp(0.0, 1.0);
     }
-
-    final isFullySynced = syncedChildrenCount == syncAbleChildrenCount;
-    final averageProgress = activeDownloadCount > 0
-        ? aggregatedProgress / activeDownloadCount
-        : (isFullySynced ? 1.0 : mainStream.progress);
-
-    return mainStream.copyWith(
-      status: isFullySynced ? TaskStatus.complete : compositeStatus,
-      progress: averageProgress,
+    return main.copyWith(
+      status: group.complete ? TaskStatus.complete : status,
+      progress: group.tasks.isNotEmpty ? progress / group.tasks.length : (group.complete ? 1.0 : main.progress),
     );
   }
 }
@@ -203,29 +201,7 @@ class SyncDownloadStatus extends _$SyncDownloadStatus {
 class SyncSize extends _$SyncSize {
   @override
   int? build(SyncedItem arg, List<SyncedItem>? children) {
-    final nestedChildren = children;
-
-    ref.watch(downloadTasksProvider(arg.id));
-    int size = 0;
-    if (arg.videoFile.existsSync()) {
-      size = arg.videoFile.lengthSync();
-    } else {
-      size = arg.fileSize ?? 0;
-    }
-
-    if (nestedChildren != null) {
-      for (var element in nestedChildren) {
-        ref.watch(downloadTasksProvider(element.id));
-      }
-      for (var element in nestedChildren) {
-        if (element.videoFile.existsSync()) {
-          size += element.videoFile.lengthSync();
-        } else {
-          size += element.fileSize ?? 0;
-        }
-      }
-    }
-
-    return size;
+    int bytes(SyncedItem item) => ref.watch(syncFileLengthProvider(item)) ?? item.fileSize ?? 0;
+    return (children ?? const <SyncedItem>[]).fold<int>(bytes(arg), (size, child) => size + bytes(child));
   }
 }

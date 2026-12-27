@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/models/items/album_model.dart';
 import 'package:jms/models/items/audio_model.dart';
@@ -11,7 +10,6 @@ import 'package:jms/models/items/images_models.dart';
 import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/providers/sync/sync_provider_helpers.dart';
 import 'package:jms/providers/sync_provider.dart';
-import 'package:jms/screens/shared/default_alert_dialog.dart';
 import 'package:jms/screens/shared/flat_button.dart';
 import 'package:jms/screens/syncing/sync_widgets.dart';
 import 'package:jms/screens/syncing/widgets/sync_file_button.dart';
@@ -20,7 +18,6 @@ import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/list_padding.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/size_formatting.dart';
-import 'package:jms/widgets/shared/icon_button_await.dart';
 
 final _albumArtworkProvider = FutureProvider.autoDispose.family<ImageData?, ({String albumId, String userId})>((
   ref,
@@ -43,7 +40,7 @@ class SyncedAudioItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final syncedItem = ref.watch(syncedItemProvider(this.syncedItem.itemModel)).value ?? this.syncedItem;
     final downloadTask = ref.watch(downloadTasksProvider(syncedItem.id));
-    final hasFile = syncedItem.videoFile.existsSync();
+    final hasFile = ref.watch(syncFileLengthProvider(syncedItem)) != null;
     final artistLabel = audio.artistsLabel;
     final trackLabel = audio.trackLabel(context, audio.trackNumber);
     final albumLabel = audio.albumLabel();
@@ -122,12 +119,12 @@ class SyncedAudioItem extends ConsumerWidget {
                   Flexible(
                     child: SyncLabel(
                       label: context.localized.totalSize(
-                        ref.watch(syncSizeProvider(syncedItem, [])).byteFormat ?? '--',
+                        ref.watch(syncSizeProvider(syncedItem, const [])).byteFormat ?? '--',
                       ),
                       status: ref.watch(
                         syncDownloadStatusProvider(
                           syncedItem,
-                          [],
+                          const [],
                         ).select((value) => value?.status ?? TaskStatus.notFound),
                       ),
                     ),
@@ -138,24 +135,7 @@ class SyncedAudioItem extends ConsumerWidget {
           if (!hasFile && !downloadTask.hasDownload)
             SyncFileButton(syncedItem: syncedItem)
           else if (hasFile)
-            IconButtonAwait(
-              color: Theme.of(context).colorScheme.error,
-              onPressed: () async {
-                await showDefaultAlertDialog(
-                  context,
-                  context.localized.syncRemoveDataTitle,
-                  context.localized.syncRemoveDataDesc,
-                  (context) async {
-                    await ref.read(syncProvider.notifier).deleteFullSyncFiles(syncedItem, downloadTask.task);
-                    Navigator.pop(context);
-                  },
-                  context.localized.delete,
-                  (context) => Navigator.pop(context),
-                  context.localized.cancel,
-                );
-              },
-              icon: const Icon(IconsaxPlusLinear.trash),
-            ),
+            RemoveOfflineFileButton(item:syncedItem,task:downloadTask.task),
         ].addInBetween(const SizedBox(width: 16)),
       ),
     );

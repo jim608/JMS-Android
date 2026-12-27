@@ -9,7 +9,6 @@ import 'package:jms/models/items/photos_model.dart';
 import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/providers/sync/sync_provider_helpers.dart';
 import 'package:jms/providers/sync_provider.dart';
-import 'package:jms/screens/shared/default_alert_dialog.dart';
 import 'package:jms/screens/shared/flat_button.dart';
 import 'package:jms/screens/syncing/sync_widgets.dart';
 import 'package:jms/theme.dart';
@@ -32,7 +31,7 @@ class SyncedPhotoItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final downloadTask = ref.watch(downloadTasksProvider(syncedItem.id));
-    final hasFile = syncedItem.videoFile.existsSync();
+    final hasFile = ref.watch(syncFileLengthProvider(syncedItem)) != null;
     return Row(
       children: [
         FlatButton(
@@ -67,8 +66,8 @@ class SyncedPhotoItem extends ConsumerWidget {
                 SyncProgressBar(item: syncedItem, task: downloadTask)
               else
                 SyncLabel(
-                  label: context.localized.totalSize(ref.watch(syncSizeProvider(syncedItem, [])).byteFormat ?? '--'),
-                  status: ref.watch(syncDownloadStatusProvider(syncedItem, [])
+                  label: context.localized.totalSize(ref.watch(syncSizeProvider(syncedItem, const [])).byteFormat ?? '--'),
+                  status: ref.watch(syncDownloadStatusProvider(syncedItem, const [])
                       .select((value) => value?.status ?? TaskStatus.notFound)),
                 ),
             ],
@@ -80,24 +79,7 @@ class SyncedPhotoItem extends ConsumerWidget {
             icon: const Icon(IconsaxPlusLinear.import_3),
           )
         else if (hasFile)
-          IconButtonAwait(
-            color: Theme.of(context).colorScheme.error,
-            onPressed: () async {
-              await showDefaultAlertDialog(
-                context,
-                context.localized.syncRemoveDataTitle,
-                context.localized.syncRemoveDataDesc,
-                (context) async {
-                  await ref.read(syncProvider.notifier).deleteFullSyncFiles(syncedItem, downloadTask.task);
-                  Navigator.pop(context);
-                },
-                context.localized.delete,
-                (context) => Navigator.pop(context),
-                context.localized.cancel,
-              );
-            },
-            icon: const Icon(IconsaxPlusLinear.trash),
-          ),
+          RemoveOfflineFileButton(item:syncedItem,task:downloadTask.task),
       ].addInBetween(const SizedBox(width: 16)),
     );
   }

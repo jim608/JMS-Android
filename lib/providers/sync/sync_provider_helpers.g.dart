@@ -125,7 +125,7 @@ final class SyncedChildrenProvider
   }
 }
 
-String _$syncedChildrenHash() => r'13e1df8d7e855f0bc455bd6e367e179e0d1fbf85';
+String _$syncedChildrenHash() => r'006221662016bf7bcadce0259377e0c9773a6eeb';
 
 final class SyncedChildrenFamily extends $Family
     with
@@ -216,7 +216,7 @@ final class SyncedNestedChildrenProvider
 }
 
 String _$syncedNestedChildrenHash() =>
-    r'ea8dd0e694efa6d6ec0c73d699b5fb3e933f9322';
+    r'ec9fe25af51c9bd04f7275493ca28cb72327f38e';
 
 final class SyncedNestedChildrenFamily extends $Family
     with
@@ -315,7 +315,7 @@ final class SyncDownloadStatusProvider
 }
 
 String _$syncDownloadStatusHash() =>
-    r'242a0a6cfe5314d75ab09dca50a88527acb92e9e';
+    r'935009df2678d6b702eea2759da0ebabbae13e3c';
 
 final class SyncDownloadStatusFamily extends $Family
     with
@@ -412,7 +412,7 @@ final class SyncSizeProvider extends $NotifierProvider<SyncSize, int?> {
   }
 }
 
-String _$syncSizeHash() => r'a975c17b0918892ccf9ee36a3635d34d7398512f';
+String _$syncSizeHash() => r'3eb28ad31679fc42a8269ab21c5822c268cd862a';
 
 final class SyncSizeFamily extends $Family
     with

@@ -64,6 +64,19 @@ final syncProvider = StateNotifierProvider<SyncNotifier, SyncSettingsModel>((ref
 
 final downloadTasksProvider = StateProvider.family<DownloadStream, String?>((ref, id) => DownloadStream.empty());
 
+// Reuse a single stat while a row is visible. A task event invalidates only
+// its own file. Explicit library refreshes also pick up external changes.
+final syncFileLengthProvider = Provider.autoDispose.family<int?, SyncedItem>((ref, item) {
+  if (item.path?.isNotEmpty != true || item.videoFileName?.isNotEmpty != true) return null;
+  ref.watch(downloadTasksProvider(item.id));
+  try {
+    final stat = item.videoFile.statSync();
+    return stat.type == FileSystemEntityType.file ? stat.size : null;
+  } on FileSystemException {
+    return null;
+  }
+});
+
 final activeDownloadTasksProvider = StateProvider<List<DownloadTask>>((ref) {
   return [];
 });
@@ -286,31 +299,27 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
   late final JellyService api = ref.read(jellyApiProvider);
 
-  String? get _savePath => JmsTestProfilePolicy.enabled
+  String? get savePath => JmsTestProfilePolicy.enabled
       ? mobileDirectory.path
       : !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-          ? ref.read(clientSettingsProvider.select((value) => value.syncPath))
-          : mobileDirectory.path;
+      ? ref.read(clientSettingsProvider.select((value) => value.syncPath))
+      : mobileDirectory.path;
 
-  String? get savePath => _savePath;
+  Directory get mainDirectory => Directory(path.join(savePath ?? '', subPath));
 
-  Directory get mainDirectory => Directory(path.joinAll([_savePath ?? "", subPath]));
+  Directory? _userDirectory(String? user) =>
+      savePath == null || !validOfflineId(user) ? null : Directory(path.join(mainDirectory.path, user!));
 
   Directory? get saveDirectory {
+    if (kIsWeb) return null;
     try {
-      if (kIsWeb) return null;
-      final directory = _savePath != null
-          ? Directory(path.joinAll([_savePath ?? "", subPath, ref.read(userProvider)?.id ?? "UnknownUser"]))
-          : null;
-      directory?.createSync(recursive: true);
-      if (directory?.existsSync() == true) {
-        final noMedia = File(path.joinAll([directory?.path ?? "", ".nomedia"]));
-        noMedia.writeAsString('');
-        noMedia.createSync();
-      }
-      return directory;
-    } catch (e) {
-      log('Error accessing save directory: ${e.toString()}');
+      final folder = _userDirectory(ref.read(userProvider)?.id ?? 'UnknownUser');
+      if (folder == null || !path.isAbsolute(folder.path)) return null;
+      folder.createSync(recursive: true);
+      File(path.join(folder.path, '.nomedia')).createSync();
+      return folder;
+    } on FileSystemException {
+      log('Could not access the offline folder.');
       return null;
     }
   }
@@ -318,10 +327,20 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   String? get syncPath => saveDirectory?.path;
 
   Future<int> get directorySize async {
-    if (saveDirectory == null) return 0;
-    var files = await saveDirectory!.list(recursive: true).toList();
-    var dirSize = files.fold(0, (int sum, file) => sum + file.statSync().size);
-    return dirSize;
+    final owner = _db.userId;
+    final epoch = _offlineAccountEpoch;
+    final folder = _userDirectory(owner);
+    if (folder == null || !path.isAbsolute(folder.path)) return 0;
+    if (!await _plainFolder(mainDirectory.path) || !await _plainFolder(folder.path) || !await folder.exists()) return 0;
+    var bytes = 0;
+    await for (final entry in folder.list(recursive: true, followLinks: false)) {
+      if (!_currentLibrary(epoch, owner)) return 0;
+      if (entry is File) {
+        final info = await entry.stat();
+        if (info.type == FileSystemEntityType.file) bytes += info.size;
+      }
+    }
+    return bytes;
   }
 
   @override
@@ -332,53 +351,66 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   }
 
   Future<void> refresh() async {
+    if (!mounted) return;
+    ref.invalidate(syncFileLengthProvider);
     final generation = _queryGeneration;
     final items = await _db.getParentItems.get();
     if (mounted && generation == _queryGeneration) state = state.copyWith(items: items);
   }
 
-  Future<List<SyncedItem>> getNestedChildren(SyncedItem? item) async {
-    if (item == null) return [];
-    if (item.itemModel?.type == FladderItemType.playlist) {
-      return _getPlaylistChildrenFromOverlay(item);
-    }
-    return (await _db.descendantsByRoot([item.id]))[item.id] ?? [];
-  }
+  bool _currentLibrary(int epoch, String user) =>
+      mounted && epoch == _offlineAccountEpoch && user.isNotEmpty && _db.userId == user;
 
-  Future<List<SyncedItem>> getOfflineLibrary(List<SyncedItem> items) async {
+  Future<List<SyncedItem>> getNestedChildren(SyncedItem? item) => _readLibrary([?item], includeRoots: false);
+
+  Future<List<SyncedItem>> getOfflineLibrary(List<SyncedItem> items) => _readLibrary(items, includeRoots: true);
+
+  Future<List<SyncedItem>> _readLibrary(List<SyncedItem> items, {required bool includeRoots}) async {
+    if (!mounted || items.isEmpty) return [];
+    final account = _db.userId;
+    final roots = items.where((item) => item.userId == account).toList();
+    if (roots.isEmpty || account.isEmpty) return [];
     final epoch = _offlineAccountEpoch;
-    final user = _db.userId;
-    final roots = items.where((item) => item.userId == user).toList();
+    bool current() => _currentLibrary(epoch, account);
     bool playlist(SyncedItem item) => item.itemModel?.type == FladderItemType.playlist;
-    final trees = await _db.descendantsByRoot(roots.where((item) => !playlist(item)).map((item) => item.id));
-    final result = <SyncedItem>[];
-    for (final root in roots) {
-      if (!mounted || epoch != _offlineAccountEpoch) return [];
-      if (playlist(root)) {
-        result.addAll(await _getPlaylistChildrenFromOverlay(root));
-      } else {
-        result.addAll(trees[root.id] ?? const []);
+    final trees = await _db.descendantsByRoot(roots.whereNot(playlist).map((item) => item.id));
+    if (!current()) return [];
+    final overlays = <String, List<String>>{};
+    for (final root in roots.where(playlist)) {
+      overlays[root.id] = await root.getPlaylistChildIdsAsync();
+      if (!current()) return [];
+    }
+    if (overlays.isNotEmpty) {
+      // Resolve each row once, even if it appears on multiple playlists and in
+      // its album. Rebuild from the original IDs so repeats and ordering survive.
+      final tracks = {
+        for (final group in trees.values)
+          for (final child in group)
+            if (child.itemModel is AudioModel) child.id: child,
+      };
+      final missing = overlays.values.expand((ids) => ids).whereNot(tracks.containsKey).toSet();
+      if (missing.isNotEmpty) {
+        tracks.addAll(await _db.playlistItems(missing, current));
+        if (!current()) return [];
+      }
+      for (final entry in overlays.entries) {
+        trees[entry.key] = [
+          for (final id in entry.value)
+            if (tracks[id] case final track? when track.itemModel is AudioModel) track,
+        ];
       }
     }
-    if (!mounted || epoch != _offlineAccountEpoch || _db.userId != user) return [];
-    return result..addAll(roots);
+    return [for (final root in roots) ...?trees[root.id], if (includeRoots) ...roots];
   }
 
   Future<List<SyncedItem>> getChildren(String parentId) => _db.getChildren(parentId);
 
   Future<List<SyncedItem>> getChildrenForItem(SyncedItem item) async {
-    if (item.itemModel?.type == FladderItemType.playlist) {
-      return _getPlaylistChildrenFromOverlay(item);
-    }
-    return getChildren(item.id);
-  }
-
-  Future<List<SyncedItem>> _getPlaylistChildrenFromOverlay(SyncedItem item) async {
-    final childIds = await item.getPlaylistChildIdsAsync();
-    if (childIds.isEmpty) return [];
-
-    final children = await Future.wait(childIds.map(getSyncedItem));
-    return children.whereType<SyncedItem>().where((child) => child.itemModel is AudioModel).toList();
+    final epoch = _offlineAccountEpoch;
+    if (!_currentLibrary(epoch, item.userId)) return [];
+    if (item.itemModel?.type == FladderItemType.playlist) return getNestedChildren(item);
+    final children = await getChildren(item.id);
+    return _currentLibrary(epoch, item.userId) ? children : [];
   }
 
   Future<List<SyncedItem>> getSiblings(SyncedItem syncedItem) async {
@@ -397,6 +429,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     final epoch = _offlineAccountEpoch;
     bool currentAccount() => mounted && epoch == _offlineAccountEpoch && ref.read(userProvider)?.id == item.userId;
     if (!currentAccount()) return item;
+    ref.invalidate(syncFileLengthProvider);
     if (ref.read(offlineStateProvider)) return await getSyncedItem(item.id) ?? item;
     final itemsToSync = [item, ...await getNestedChildren(item)];
     for (final itemToSync in itemsToSync) {
@@ -468,151 +501,143 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   void viewDatabase(BuildContext context) =>
       Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (context) => DriftDbViewer(_db)));
 
-  Future<bool> removeSync(BuildContext context, SyncedItem? item) async {
-    try {
-      if (item == null) return false;
+  Future<bool> removeSync(BuildContext context, SyncedItem? item) =>
+      _removeEntry(context, item, removeLinkedItems: false);
 
-      final nestedChildren = await getNestedChildren(item);
+  Future<bool> removePlaylistSync(BuildContext context, SyncedItem item, {required bool removeLinkedItems}) =>
+      _removeEntry(context, item, removeLinkedItems: removeLinkedItems);
 
+  Future<bool> _removeEntry(BuildContext context, SyncedItem? item, {required bool removeLinkedItems}) async {
+    final epoch = _offlineAccountEpoch;
+    if (item == null || !_currentLibrary(epoch, item.userId)) return false;
+    final playlist = item.itemModel is PlaylistModel;
+    void mark(bool deleting) {
+      if (!mounted) return;
       state = state.copyWith(
-          items: state.items
-              .map(
-                (e) => e.copyWith(markedForDelete: e.id == item.id ? true : false),
-              )
-              .toList());
+        items: [
+          for (final row in state.items)
+            if (row.id == item.id && row.userId == item.userId && row.path == item.path)
+              row.copyWith(markedForDelete: deleting)
+            else
+              row,
+        ],
+      );
+    }
 
-      await Future.wait([item, ...nestedChildren].map((entry) => _cancelOfflineTrickPlay(entry.directory.path)));
-      await ref.read(backgroundDownloaderProvider).cancelTaskWithId(item.id);
-
-      await _db.deleteAllItems([...nestedChildren, item]);
-
-      for (var i = 0; i < nestedChildren.length; i++) {
-        final element = nestedChildren[i];
-        await ref.read(backgroundDownloaderProvider).cancelTaskWithId(element.id);
-        if (await element.directory.exists()) {
-          await element.directory.delete(recursive: true);
-        }
-      }
-
-      if (await item.directory.exists()) {
-        await item.directory.delete(recursive: true);
-      }
-
+    var removed = false;
+    try {
+      mark(true);
+      final children = playlist && !removeLinkedItems ? const <SyncedItem>[] : await getNestedChildren(item);
+      final rows = {for (final child in children) child.id: child, item.id: item}.values.toList();
+      removed = await _deleteRows(rows, epoch);
+      if (!removed) return false;
+      if (playlist && removeLinkedItems) await _cleanupOrphanedMusicParents(children, epoch);
       return true;
-    } catch (e) {
-      log('Error deleting synced item ${e.toString()}');
-      state = state.copyWith(items: state.items.map((e) => e.copyWith(markedForDelete: false)).toList());
-      JmsSnack.show(context.localized.syncRemoveUnableToDeleteItem, context: context);
+    } catch (_) {
+      if (context.mounted && _currentLibrary(epoch, item.userId)) {
+        JmsSnack.show(context.localized.syncRemoveUnableToDeleteItem, context: context);
+      }
+      return false;
+    } finally {
+      if (!removed && _currentLibrary(epoch, item.userId)) mark(false);
+    }
+  }
+
+  Future<bool> _plainFolder(String value) async {
+    final type = await FileSystemEntity.type(value, followLinks: false);
+    return type == FileSystemEntityType.directory || type == FileSystemEntityType.notFound;
+  }
+
+  // The database may outlive a path change. Verify every existing ancestor
+  // once per batch and reject links (including a redirected Synced folder).
+  Future<bool> _ownsDownloads(List<SyncedItem> rows, String? root, bool Function() current) async {
+    if (root == null || !path.isAbsolute(root) || !current() || !await _db.matchDownloads(rows) || !current()) {
       return false;
     }
-  }
-
-  Future<bool> removePlaylistSync(
-    BuildContext context,
-    SyncedItem item, {
-    required bool removeLinkedItems,
-  }) async {
-    try {
-      state = state.copyWith(
-          items: state.items.map((e) => e.copyWith(markedForDelete: e.id == item.id ? true : false)).toList());
-
-      await ref.read(backgroundDownloaderProvider).cancelTaskWithId(item.id);
-
-      if (removeLinkedItems) {
-        final linkedIds = await item.getPlaylistChildIdsAsync();
-        final removedTracks = <SyncedItem>[];
-        for (final id in linkedIds) {
-          final linkedItem = await getSyncedItem(id);
-          if (linkedItem == null) continue;
-          if (linkedItem.itemModel is AudioModel) {
-            removedTracks.add(linkedItem);
-          }
-          await _deleteSyncedItemAndFiles(linkedItem);
-        }
-
-        await _cleanupOrphanedMusicParents(removedTracks);
+    final checked = <String>{};
+    for (final item in rows) {
+      if (item.path == null) continue;
+      final file = item.videoFileName;
+      if (file != null &&
+          file.isNotEmpty &&
+          (file == '.' ||
+              file == '..' ||
+              file.contains('/') ||
+              file.contains(r'\') ||
+              path.isAbsolute(file) ||
+              path.basename(file) != file)) {
+        return false;
       }
-
-      await _deleteSyncedItemAndFiles(item);
-
-      return true;
-    } catch (e) {
-      log('Error deleting synced playlist ${e.toString()}');
-      state = state.copyWith(items: state.items.map((e) => e.copyWith(markedForDelete: false)).toList());
-      JmsSnack.show(context.localized.syncRemoveUnableToDeleteItem, context: context);
-      return false;
-    }
-  }
-
-  Future<void> _deleteSyncedItemAndFiles(SyncedItem item) async {
-    await _cancelOfflineTrickPlay(item.directory.path);
-    await ref.read(backgroundDownloaderProvider).cancelTaskWithId(item.id);
-    await _db.deleteAllItems([item]);
-    if (await item.directory.exists()) {
-      await item.directory.delete(recursive: true);
-    }
-  }
-
-  Future<bool> _hasSyncedAudioDescendants(String parentId) async {
-    final queue = <SyncedItem>[...await getChildren(parentId)];
-
-    while (queue.isNotEmpty) {
-      final current = queue.removeLast();
-      if (current.itemModel is AudioModel) return true;
-      queue.addAll(await getChildren(current.id));
-    }
-
-    return false;
-  }
-
-  Future<void> _cleanupOrphanedMusicParents(Iterable<SyncedItem> removedTracks) async {
-    final candidateAlbumIds = <String>{};
-    final candidateArtistIds = <String>{};
-
-    for (final removedTrack in removedTracks) {
-      final parentId = removedTrack.parentId;
-      if (parentId == null) continue;
-
-      final parent = await getSyncedItem(parentId);
-      if (parent == null) continue;
-
-      switch (parent.itemModel?.type) {
-        case FladderItemType.musicAlbum:
-          candidateAlbumIds.add(parent.id);
-          if (parent.parentId != null) {
-            candidateArtistIds.add(parent.parentId!);
-          }
-          break;
-        case FladderItemType.musicArtist:
-          candidateArtistIds.add(parent.id);
-          break;
-        default:
-          break;
+      final folder = item.directory.path;
+      final account = path.join(root, subPath, item.userId);
+      if (!validOfflineId(item.userId) ||
+          !validOfflineId(item.id) ||
+          !path.isWithin(account, folder) ||
+          path.basename(folder) != item.id ||
+          path.split(folder).contains('..')) {
+        return false;
+      }
+      var pathSoFar = root;
+      for (final part in path.split(path.relative(folder, from: root))) {
+        pathSoFar = path.join(pathSoFar, part);
+        if (checked.add(pathSoFar) && !await _plainFolder(pathSoFar)) return false;
       }
     }
+    return current();
+  }
 
-    for (final albumId in candidateAlbumIds) {
-      final album = await getSyncedItem(albumId);
-      if (album == null || album.itemModel?.type != FladderItemType.musicAlbum) continue;
+  Future<bool> _cancelMedia(SyncedItem item, bool Function() current) async {
+    if (!current()) return false;
+    final native = ref.read(backgroundDownloaderProvider.notifier);
+    final owned = await native.existingDownload(item.id, item.directory.path);
+    if (owned == false || !current()) return false;
+    // A finished task can still own a persisted partial download.
+    final cancelled = await ref.read(backgroundDownloaderProvider).cancelTaskWithId(item.id);
+    return current() && (owned == null || cancelled);
+  }
 
-      final hasTracks = await _hasSyncedAudioDescendants(album.id);
-      if (hasTracks) continue;
-
-      if (album.parentId != null) {
-        candidateArtistIds.add(album.parentId!);
-      }
-
-      await _deleteSyncedItemAndFiles(album);
+  Future<bool> _deleteRows(List<SyncedItem> rows, int epoch) async {
+    final owner = rows.first.userId;
+    final root = savePath;
+    bool current() => _currentLibrary(epoch, owner) && savePath == root;
+    if (!current() || rows.any((row) => row.userId != owner)) return false;
+    if (!await _ownsDownloads(rows, root, current)) return false;
+    await Future.wait([
+      for (final row in rows)
+        if (row.path != null) _cancelOfflineTrickPlay(row.directory.path),
+    ]);
+    for (final row in rows) {
+      if (!await _cancelMedia(row, current)) return false;
     }
+    if (!await _ownsDownloads(rows, root, current)) return false;
+    for (final row in rows) {
+      if (!current()) return false;
+      if (row.path != null && await row.directory.exists()) {
+        if (!current()) return false;
+        await row.directory.delete(recursive: true);
+      }
+      if (current()) ref.read(downloadTasksProvider(row.id).notifier).state = DownloadStream.empty(id: row.id);
+    }
+    if (!current()) return false;
+    await _db.deleteAllItems(rows);
+    return true;
+  }
 
-    for (final artistId in candidateArtistIds) {
-      final artist = await getSyncedItem(artistId);
-      if (artist == null || artist.itemModel?.type != FladderItemType.musicArtist) continue;
-
-      final hasTracks = await _hasSyncedAudioDescendants(artist.id);
-      if (hasTracks) continue;
-
-      await _deleteSyncedItemAndFiles(artist);
+  Future<void> _cleanupOrphanedMusicParents(Iterable<SyncedItem> removedTracks, int epoch) async {
+    var parents = removedTracks.map((track) => track.parentId).nonNulls.toSet();
+    // Delete only empty containers. Incomplete metadata may hide a child's
+    // media type, and a parent may become empty only after a later pass.
+    while (parents.isNotEmpty) {
+      final next = <String>{};
+      for (final id in parents) {
+        if (!mounted || epoch != _offlineAccountEpoch) return;
+        final parent = await getSyncedItem(id);
+        if (parent == null || parent.itemModel is! AlbumModel && parent.itemModel is! ArtistModel) continue;
+        if (!_currentLibrary(epoch, parent.userId)) return;
+        if ((await getChildren(id)).isNotEmpty) continue;
+        if (await _deleteRows([parent], epoch) && parent.parentId != null) next.add(parent.parentId!);
+      }
+      parents = next;
     }
   }
 
@@ -679,55 +704,32 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   }
 
   Future<SyncedItem> deleteFullSyncFiles(SyncedItem syncedItem, DownloadTask? task) async {
-    final itemType = syncedItem.itemModel?.type;
-
-    if (itemType == FladderItemType.audio) {
-      await _deleteSyncedItemAndFiles(syncedItem);
-      ref.read(downloadTasksProvider(syncedItem.id).notifier).update((state) => DownloadStream.empty());
-      await _cleanupOrphanedMusicParents([syncedItem]);
-      refresh();
+    final epoch = _offlineAccountEpoch;
+    final root = savePath;
+    bool current() => _currentLibrary(epoch, syncedItem.userId) && savePath == root;
+    if (!current() || syncedItem.path == null) return syncedItem;
+    final type = syncedItem.itemModel?.type;
+    if (type == FladderItemType.audio || type == FladderItemType.musicAlbum) {
+      final rows = [if (type == FladderItemType.musicAlbum) ...await getNestedChildren(syncedItem), syncedItem];
+      if (!await _deleteRows(rows, epoch)) return syncedItem;
+      await _cleanupOrphanedMusicParents(rows, epoch);
+      if (current()) await refresh();
       return syncedItem;
     }
 
-    if (itemType == FladderItemType.musicAlbum) {
-      final nestedChildren = await getNestedChildren(syncedItem);
-      final removedTracks = nestedChildren.where((element) => element.itemModel is AudioModel).toList();
-
-      for (var i = 0; i < nestedChildren.length; i++) {
-        final child = nestedChildren[i];
-        await ref.read(backgroundDownloaderProvider).cancelTaskWithId(child.id);
-        ref.read(downloadTasksProvider(child.id).notifier).update((state) => DownloadStream.empty());
-      }
-
-      await ref.read(backgroundDownloaderProvider).cancelTaskWithId(syncedItem.id);
-      ref.read(downloadTasksProvider(syncedItem.id).notifier).update((state) => DownloadStream.empty());
-
-      await _db.deleteAllItems([...nestedChildren, syncedItem]);
-
-      if (await syncedItem.directory.exists()) {
-        await syncedItem.directory.delete(recursive: true);
-      }
-
-      await _cleanupOrphanedMusicParents(removedTracks);
-
-      refresh();
-      return syncedItem;
-    }
-
+    if (!await _ownsDownloads([syncedItem], root, current)) return syncedItem;
     await _cancelOfflineTrickPlay(syncedItem.directory.path);
-    await ref.read(backgroundDownloaderProvider).cancelTaskWithId(syncedItem.id);
-    await syncedItem.deleteDatFiles(ref);
+    if (!await _cancelMedia(syncedItem, current)) return syncedItem;
+    if (!await _ownsDownloads([syncedItem], root, current)) return syncedItem;
+    if (!await syncedItem.deleteMediaFiles(current) || !current()) return syncedItem;
     await _db.saveTrickPlay(syncedItem, null);
-
-    syncedItem = syncedItem.copyWith(
-      transcodeDownloadModel: null,
-      fTrickPlayModel: null,
-    );
+    if (!current()) return syncedItem;
+    syncedItem = syncedItem.copyWith(transcodeDownloadModel: null, fTrickPlayModel: null);
     await updateItem(syncedItem);
-
-    ref.read(downloadTasksProvider(syncedItem.id).notifier).update((state) => DownloadStream.empty());
-
-    refresh();
+    if (current()) {
+      ref.read(downloadTasksProvider(syncedItem.id).notifier).state = DownloadStream.empty(id: syncedItem.id);
+      await refresh();
+    }
     return syncedItem;
   }
 
@@ -790,7 +792,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     final user = ref.read(userProvider);
     if (user == null || user.id != syncItem.userId) return null;
     final serverUrl = ref.read(serverUrlProvider);
-    bool isCurrentAccount() => _matchesDownloadAccount(user, serverUrl) && (smartCurrent?.call() ?? true);
+    final epoch = _offlineAccountEpoch;
+    bool isCurrentAccount() =>
+        epoch == _offlineAccountEpoch && _matchesDownloadAccount(user, serverUrl) && (smartCurrent?.call() ?? true);
 
     final item = syncItem.createItemModel(ref);
     if (item == null) return null;
@@ -833,16 +837,21 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     if (!isCurrentAccount()) return null;
 
     final directory = await Directory(syncItem.directory.path).create(recursive: true);
+    if (!isCurrentAccount()) return null;
 
     final newState = VideoStream.fromPlayBackInfo(playbackData, ref)?.copyWith();
     final subtitles = isAudioItem
         ? <SubStreamModel>[]
-        : await saveExternalSubtitles(newState?.mediaStreamsModel?.subStreams, syncItem);
+        : await saveExternalSubtitles(newState?.mediaStreamsModel?.subStreams, syncItem, current: isCurrentAccount);
+    if (!isCurrentAccount()) return null;
 
     final mediaSegments = isAudioItem ? null : (await api.mediaSegmentsGet(id: syncItem.id))?.body;
+    if (!isCurrentAccount()) return null;
+    final chapters = await saveChapterImages(item.overview.chapters, directory, current: isCurrentAccount);
+    if (!isCurrentAccount()) return null;
 
     syncItem = syncItem.copyWith(
-      fChapters: await saveChapterImages(item.overview.chapters, directory) ?? [],
+      fChapters: chapters ?? [],
       subtitles: subtitles,
       videoFileName: transcodeEnabled
           ? syncItem.videoFileName?.replaceAll(
@@ -858,6 +867,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
     if (isAudioItem) {
       await writeMusicOverlayFile(syncItem, effectiveMusicTranscodeModel);
+      if (!isCurrentAccount()) return null;
       await _saveSyncedLyrics(syncItem);
     } else {
       await writeOverlayFile(syncItem, effectiveTranscodeModel, subtitles);
@@ -1037,13 +1047,49 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     }
   }
 
-  Future<void> removeAllSyncedData() async {
-    await Future.wait(_offlineTrickPlay.keys.toList().map(_cancelOfflineTrickPlay));
-    if (await mainDirectory.exists()) {
-      await mainDirectory.delete(recursive: true);
+  bool _clearing = false;
+
+  Future<bool> removeAllSyncedData({bool allAccounts = true}) async {
+    final owner = _db.userId;
+    final epoch = _offlineAccountEpoch;
+    final root = savePath;
+    if (_clearing || root == null || !path.isAbsolute(root) || !validOfflineId(owner)) return false;
+    final parent = mainDirectory;
+    final target = allAccounts ? parent : _userDirectory(owner)!;
+    bool current() => _currentLibrary(epoch, owner) && root == savePath;
+    bool inside(String folder) => path.isWithin(target.path, folder);
+    bool preparing() => _preparingDownloads.values.any((entry) => inside(entry.directory));
+    Future<bool> valid() async =>
+        !preparing() && current() && await _plainFolder(parent.path) && await _plainFolder(target.path) && current();
+
+    _clearing = true;
+    try {
+      if (!await valid()) return false;
+      final pending = ref.read(activeDownloadTasksProvider).where((task) => inside(task.directory)).toList();
+      await Future.wait(_offlineTrickPlay.keys.where(inside).toList().map(_cancelOfflineTrickPlay));
+      for (final task in pending) {
+        if (!current() || !await ref.read(backgroundDownloaderProvider).cancelTaskWithId(task.taskId)) return false;
+      }
+      if (preparing() || !current()) return false;
+      if (await target.exists()) {
+        if (!await valid()) return false;
+        await target.delete(recursive: true);
+      }
+      // Finish the database half using the captured scope even when switching
+      // during the filesystem operation. Never replace the new user's view.
+      await _db.clearDatabase(owner: allAccounts ? null : owner);
+      if (current()) {
+        ref.invalidate(syncFileLengthProvider);
+        ref.invalidate(downloadTasksProvider);
+        ref.invalidate(activeDownloadTasksProvider);
+        state = state.copyWith(items: []);
+      }
+      return true;
+    } on Exception {
+      return false;
+    } finally {
+      _clearing = false;
     }
-    await _db.clearDatabase();
-    state = state.copyWith(items: []);
   }
 
   Future<void> updatePlaybackPosition({String? itemId, required Duration position}) async {

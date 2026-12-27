@@ -1,11 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:collection/collection.dart' show mergeSort;
+import 'package:collection/collection.dart' show IterableExtension, mergeSort;
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:jms/models/items/chapters_model.dart';
@@ -66,13 +64,12 @@ class AppDatabase extends _$AppDatabase {
             .write(const DatabaseItemsCompanion(syncing: Value(false)));
       });
 
-  Future<void> clearDatabase() async {
-    final dbPath = await getApplicationSupportDirectory();
-    final dbFile = File(p.join(dbPath.path, '$_databseName.sqlite'));
-
-    if (await dbFile.exists()) {
-      await dbFile.delete(recursive: true);
-    }
+  // Clear the active store, including its watchers. Removing the backing
+  // file leaves the connection open and can miss rows in the write-ahead log.
+  Future<void> clearDatabase({String? owner}) async {
+    final query = delete(databaseItems);
+    if (owner != null) query.where((row) => row.userId.equals(owner));
+    await query.go();
   }
 
   // Each download has one parent. Query a level at a time across all roots,
@@ -101,6 +98,21 @@ class AppDatabase extends _$AppDatabase {
       owners = next;
     }
     return result;
+  }
+
+  // Only the current account may supply rows for an overlay. Preserve the
+  // caller's order separately from SQLite's result order and variable limit.
+  Future<Map<String, SyncedItem>> playlistItems(Set<String> ids, bool Function() current) async {
+    final account = userId;
+    final items = <String, SyncedItem>{};
+    for (final batch in ids.slices(900)) {
+      final rows = await (select(databaseItems)..where((t) => t.userId.equals(account) & t.id.isIn(batch))).get();
+      if (!ref.mounted || !current()) return {};
+      for (final row in rows) {
+        items[row.id] = databaseConverter(row);
+      }
+    }
+    return items;
   }
 
   Selectable<DatabaseItem> _itemRow(String id) =>
@@ -211,6 +223,26 @@ class AppDatabase extends _$AppDatabase {
     await batch((batch) {
       batch.insertAllOnConflictUpdate(databaseItems, items.map(toDataBaseItem));
     });
+  }
+
+  // Recheck identity before destructive work. A matching ID alone may refer
+  // to a replacement download at another location or a different filename.
+  Future<bool> matchDownloads(List<SyncedItem> rows) async {
+    final owner = userId;
+    final table = databaseItems;
+    for (final batch in rows.slices(900)) {
+      final wanted = {for (final row in batch) row.id: (row.path, row.videoFileName)};
+      final actual =
+          await (selectOnly(table)
+                ..addColumns([table.id, table.path, table.videoFileName])
+                ..where(table.userId.equals(owner) & table.id.isIn(wanted.keys)))
+              .get();
+      if (!ref.mounted || userId != owner || actual.length != wanted.length) return false;
+      for (final row in actual) {
+        if (wanted[row.read(table.id)] != (row.read(table.path), row.read(table.videoFileName))) return false;
+      }
+    }
+    return true;
   }
 
   Future<void> deleteAllItems(List<SyncedItem> items) async {

@@ -1,4 +1,7 @@
 {
+  "jmsCurrentDownloadAccount": "This account",
+  "jmsClearMyDownloads": "Remove downloads for this account from this device? Other accounts will keep their files.",
+  "jmsClearOtherDownloads": "Also remove downloads for all other accounts",
   "jmsChooseAccount": "Choose an account",
   "jmsAddAccount": "Add account",
   "segmentActionOff": "Off",

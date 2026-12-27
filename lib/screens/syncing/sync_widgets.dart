@@ -18,7 +18,93 @@ import 'package:jms/providers/sync/background_download_provider.dart';
 import 'package:jms/providers/sync/sync_provider_helpers.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/util/localization_helper.dart';
+import 'package:jms/screens/syncing/widgets/download_options.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/widgets/shared/icon_button_await.dart';
 import 'package:jms/util/size_formatting.dart';
+
+// The swipe action and the details panel must ask the same question. A
+// playlist is a reference list, not an owner of all its shared tracks.
+Future<bool> confirmOfflineRemoval(
+  BuildContext context,
+  WidgetRef ref,
+  SyncedItem item, {
+  bool filesOnly = false,
+  DownloadTask? task,
+}) async {
+  final session = ref.read(downloadSessionProvider);
+  if (!session.owns(ref, item.userId)) return false;
+  final model = item.itemModel;
+  final playlist = !filesOnly && model is PlaylistModel;
+  final l = context.localized;
+  final dPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
+  final choice = await showDialog<bool>(
+    context: context,
+    builder: (dialog) {
+      final colors = Theme.of(dialog).colorScheme;
+      return AlertDialog(
+        scrollable: true,
+        title: Text(
+          filesOnly
+              ? l.syncRemoveDataTitle
+              : playlist
+              ? l.syncPlaylistDeleteTitle
+              : l.syncDeleteItemTitle,
+        ),
+        content: Text(
+          filesOnly
+              ? l.syncRemoveDataDesc
+              : playlist
+              ? l.syncPlaylistDeleteContent
+              : l.syncDeleteItemDesc(model?.detailedName(l) ?? item.id),
+        ),
+        actions: [
+          ElevatedButton(autofocus: dPad, onPressed: () => Navigator.of(dialog).pop(), child: Text(l.cancel)),
+          if (playlist)
+            ElevatedButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l.syncPlaylistKeepTracks)),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colors.errorContainer,
+              foregroundColor: colors.onErrorContainer,
+            ),
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(playlist ? l.syncPlaylistRemoveTracks : l.delete),
+          ),
+        ],
+      );
+    },
+  );
+  if (choice == null || !context.mounted || !session.owns(ref, item.userId)) return false;
+  final downloads = ref.read(syncProvider.notifier);
+  if (filesOnly) {
+    await downloads.deleteFullSyncFiles(item, task);
+    return true;
+  }
+  if (playlist) return downloads.removePlaylistSync(context, item, removeLinkedItems: choice);
+  return downloads.removeSync(context, item);
+}
+
+class RemoveOfflineFileButton extends ConsumerWidget {
+  const RemoveOfflineFileButton({required this.item, this.task, super.key});
+
+  final SyncedItem item;
+  final DownloadTask? task;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(downloadSessionProvider);
+    return Tooltip(
+      message: context.localized.syncRemoveDataTitle,
+      child: IconButtonAwait(
+        color: Theme.of(context).colorScheme.error,
+        onPressed: () async {
+          await confirmOfflineRemoval(context, ref, item, filesOnly: true, task: task);
+        },
+        icon: const Icon(IconsaxPlusLinear.trash),
+      ),
+    );
+  }
+}
 
 class SyncMediaRow extends StatelessWidget {
   const SyncMediaRow({super.key, required this.poster, required this.information, required this.actions});
@@ -85,18 +171,12 @@ class SyncLabel extends ConsumerWidget {
     final colors = Theme.of(context).colorScheme;
     final fill = Color.alphaBlend(status.color(context).withValues(alpha: 0.15), colors.surface);
     return Container(
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(10),
-      ),
+      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(10)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Text(
           label ?? status.name(context),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colors.onSurface,
-              ),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, color: colors.onSurface),
         ),
       ),
     );
@@ -141,10 +221,7 @@ class SyncProgressBar extends ConsumerWidget {
                   child: TweenAnimationBuilder(
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeInOut,
-                    tween: Tween<double>(
-                      begin: 0,
-                      end: downloadProgress,
-                    ),
+                    tween: Tween<double>(begin: 0, end: downloadProgress),
                     builder: (context, value, child) => LinearProgressIndicator(
                       minHeight: 8,
                       value: value,
@@ -156,10 +233,9 @@ class SyncProgressBar extends ConsumerWidget {
               ),
               Text(
                 "${(downloadProgress * 100).toStringAsFixed(0)}%",
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
-                    ?.copyWith(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75)),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
+                ),
               ),
             ],
             if (downloadTask != null) ...{
@@ -198,17 +274,35 @@ class SyncProgressBar extends ConsumerWidget {
 class SyncSubtitle extends ConsumerWidget {
   final SyncedItem syncItem;
   final List<SyncedItem> children;
-  const SyncSubtitle({
-    required this.syncItem,
-    this.children = const [],
-    super.key,
-  });
+  const SyncSubtitle({required this.syncItem, this.children = const [], super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final baseItem = syncItem.itemModel;
-    final syncStatus = ref
-        .watch(syncDownloadStatusProvider(syncItem, children).select((value) => value?.status ?? TaskStatus.notFound));
+    final syncStatus = ref.watch(
+      syncDownloadStatusProvider(syncItem, children).select((value) => value?.status ?? TaskStatus.notFound),
+    );
+    final l = context.localized;
+    String count<T>(String label) {
+      var total = 0, saved = 0;
+      for (final item in children) {
+        if (item.itemModel is! T) continue;
+        total++;
+        if (ref.watch(syncFileLengthProvider(item).select((size) => size != null))) saved++;
+      }
+      return '$label: $total | ${l.syncStatusSynced}: $saved';
+    }
+
+    final label = switch (baseItem) {
+      SeasonModel _ => count<EpisodeModel>(l.episode(2)),
+      SeriesModel _ =>
+        '${l.season(2)}: ${children.where((row) => row.itemModel is SeasonModel).length}\n${count<EpisodeModel>(l.episode(2))}',
+      ArtistModel _ =>
+        '${l.musicAlbum(2)}: ${children.where((row) => row.itemModel is AlbumModel).length}\n${count<AudioModel>(l.audio(2))}',
+      AlbumModel _ || PlaylistModel _ => count<AudioModel>(l.audio(2)),
+      PhotoAlbumModel _ => count<PhotoModel>(l.mediaTypePhoto(2)),
+      _ => syncStatus.name(context),
+    };
     final colors = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
@@ -217,84 +311,10 @@ class SyncSubtitle extends ConsumerWidget {
       ),
       child: Material(
         color: Colors.transparent,
-        textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, color: colors.onSurface),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: switch (baseItem) {
-            SeasonModel _ => Builder(
-                builder: (context) {
-                  final itemBaseModels = children.map((e) => e.itemModel);
-                  final episodes = itemBaseModels.whereType<EpisodeModel>().length;
-                  return Text(
-                    [
-                      "${context.localized.episode(2)}: $episodes | ${context.localized.syncStatusSynced}: ${children.where((element) => element.videoFile.existsSync()).length}"
-                    ].join('\n'),
-                  );
-                },
-              ),
-            SeriesModel _ => Builder(
-                builder: (context) {
-                  final itemBaseModels = children.map((e) => e.itemModel);
-                  final seasons = itemBaseModels.whereType<SeasonModel>().length;
-                  final episodes = itemBaseModels.whereType<EpisodeModel>().length;
-                  return Text(
-                    [
-                      "${context.localized.season(2)}: $seasons",
-                      "${context.localized.episode(2)}: $episodes | ${context.localized.syncStatusSynced}: ${children.where((element) => element.videoFile.existsSync()).length}"
-                    ].join('\n'),
-                  );
-                },
-              ),
-            ArtistModel _ => Builder(
-                builder: (context) {
-                  final itemBaseModels = children.map((e) => e.itemModel);
-                  final albums = itemBaseModels.whereType<AlbumModel>().length;
-                  final tracks = itemBaseModels.whereType<AudioModel>().length;
-                  final syncedTracks = children
-                      .where((element) => element.itemModel is AudioModel && element.videoFile.existsSync())
-                      .length;
-                  return Text(
-                    [
-                      '${context.localized.musicAlbum(2)}: $albums',
-                      '${context.localized.audio(2)}: $tracks | ${context.localized.syncStatusSynced}: $syncedTracks',
-                    ].join('\n'),
-                  );
-                },
-              ),
-            AlbumModel _ => Builder(
-                builder: (context) {
-                  final tracks = children.where((element) => element.itemModel is AudioModel).length;
-                  final syncedTracks = children
-                      .where((element) => element.itemModel is AudioModel && element.videoFile.existsSync())
-                      .length;
-                  return Text(
-                    '${context.localized.audio(2)}: $tracks | ${context.localized.syncStatusSynced}: $syncedTracks',
-                  );
-                },
-              ),
-            PlaylistModel _ => Builder(
-                builder: (context) {
-                  final totalTracks = children.where((element) => element.itemModel is AudioModel).length;
-                  final syncedTracks = children
-                      .where((element) => element.itemModel is AudioModel && element.videoFile.existsSync())
-                      .length;
-                  return Text(
-                    '${context.localized.audio(2)}: $totalTracks | ${context.localized.syncStatusSynced}: $syncedTracks',
-                  );
-                },
-              ),
-            PhotoAlbumModel _ => Builder(
-                builder: (context) {
-                  final photos = children.where((element) => element.itemModel is PhotoModel).toList();
-                  final syncedPhotos = photos.where((element) => element.videoFile.existsSync()).length;
-                  return Text(
-                    '${context.localized.mediaTypePhoto(2)}: ${photos.length} | ${context.localized.syncStatusSynced}: $syncedPhotos',
-                  );
-                },
-              ),
-            _ => Text(syncStatus.name(context)),
-          },
-        ),
+        textStyle: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, color: colors.onSurface),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(label)),
       ),
     );
   }

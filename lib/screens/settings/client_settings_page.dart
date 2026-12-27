@@ -48,7 +48,7 @@ class _ClientSettingsPageState extends ConsumerState<ClientSettingsPage> {
       label: ref.watch(classicInterfaceProvider) ? Brand.name : context.localized.general,
       items: [
         const SettingsBackupTile(),
-        ...buildClientSettingsDownload(context, ref, setState),
+        ...buildClientSettingsDownload(context, ref),
         ...settingsListGroup(
           context,
           SettingsLabelDivider(label: context.localized.lockscreen),
