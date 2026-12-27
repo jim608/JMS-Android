@@ -14,6 +14,7 @@ import 'package:jms/providers/auth_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/http_status_log.dart';
 import 'package:jms/util/seerr_http_client.dart'
     if (dart.library.html) 'package:jms/util/seerr_http_client_web.dart';
 part 'api_provider.g.dart';
@@ -55,8 +56,7 @@ JellyfinOpenApi createJellyfinApiForAccount(Ref ref, String baseUrl, Map<String,
     httpClient: privateLink ? ref.read(jellyfinPrivateClientFactoryProvider)() : null,
     interceptors: [
       _TempJellyRequest(baseUrl: baseUrl, headers: headers),
-      if (!privateLink) JellyResponse(ref),
-      if (!privateLink) HttpLoggingInterceptor(level: Level.basic),
+      if (!privateLink) HttpStatusLog.jellyfin,
     ],
   );
 }
@@ -93,7 +93,7 @@ class JellyRequest implements Interceptor {
     // conversion. Rotate the request guard even for A -> B -> A in one event.
     var generation = 0;
     JellyRequest guard(int origin) => JellyRequest._(ref, () => generation == origin);
-    final stages = <Interceptor>[guard(generation), JellyResponse(ref), HttpLoggingInterceptor(level: Level.basic)];
+    final stages = <Interceptor>[guard(generation), HttpStatusLog.jellyfin];
     void retire() => stages.first = guard(++generation);
 
     ref.listen(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) => retire());
@@ -152,7 +152,7 @@ class JellyRequest implements Interceptor {
         }
 
         final delay = Duration(milliseconds: 200 * (attempt + 1));
-        log('Connection failed (attempt ${attempt + 1}/$_maxRetries), retrying in ${delay.inMilliseconds}ms: $e');
+        log('Jellyfin ${e.runtimeType}. Retrying ${attempt + 1}/$_maxRetries in ${delay.inMilliseconds} ms');
         await Future.delayed(delay);
       }
     }
@@ -195,7 +195,7 @@ Future<String?> _probeUrl(String baseUrl, String endpoint) async {
     // This only acts as scheme detection, not as health check.
     return baseUrl;
   } catch (e) {
-    log('Probe failed for $baseUrl$endpoint: $e');
+    log('Jellyfin server probe failed (${e.runtimeType})');
   }
   return null;
 }
@@ -310,24 +310,4 @@ String buildServerUrl(
         queryParameters: queryParameters,
       )?.toString() ??
       '';
-}
-
-class JellyResponse implements Interceptor {
-  JellyResponse(this.ref);
-
-  final Ref ref;
-
-  @override
-  FutureOr<Response<BodyType>> intercept<BodyType>(Chain<BodyType> chain) async {
-    final Response<BodyType> response = await chain.proceed(chain.request);
-
-    if (!response.isSuccessful) {
-      log('x- ${response.base.statusCode} - ${response.base.reasonPhrase} - ${response.error} - ${response.base.request?.method} ${response.base.request?.url.toString()}');
-    }
-    if (response.statusCode == 404) {
-      chopperLogger.severe('404 NOT FOUND');
-    }
-
-    return response;
-  }
 }

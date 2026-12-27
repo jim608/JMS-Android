@@ -10,6 +10,7 @@ import 'package:jms/seerr/seerr_chopper_service.dart';
 import 'package:jms/seerr/seerr_json_converter.dart';
 import 'package:jms/seerr/seerr_models.dart';
 import 'package:jms/util/deep_link_helper.dart';
+import 'package:jms/util/http_status_log.dart';
 
 const String updateTaskName = 'nl.jknaapen.fladder.update_notifications_check';
 const String updateTaskNameDebug = 'nl.jknaapen.fladder.update_notifications_check_debug';
@@ -36,7 +37,7 @@ class NotificationHelpers {
             apiKey: credentials.apiKey.trim(),
             cookie: credentials.sessionCookie.trim(),
             customHeaders: credentials.customHeaders),
-        HttpLoggingInterceptor(level: Level.basic),
+        HttpStatusLog.seerr,
       ],
     );
 
