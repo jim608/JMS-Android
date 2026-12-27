@@ -17,14 +17,12 @@ import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/items/photos_model.dart';
 import 'package:jms/models/items/series_model.dart';
 import 'package:jms/models/playback/playback_queue_source.dart';
-import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/audio_lyrics_provider.dart';
 import 'package:jms/providers/dashboard_provider.dart';
 import 'package:jms/providers/music_dashboard_provider.dart';
 import 'package:jms/providers/pending_items_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/providers/user_provider.dart';
-import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/screens/collections/add_to_collection.dart';
 import 'package:jms/screens/details_screens/tracks_detail_screen.dart';
@@ -516,78 +514,56 @@ extension ItemBaseModelExtensions on ItemBaseModel {
   }
 }
 
-Future<void> _showTrackLyricsPopup(BuildContext context, WidgetRef ref, AudioModel track) {
-  final providerState = ref.read(audioLyricsProvider);
-  final isCurrentProviderTrack = providerState.itemId == track.id && providerState.hasLyrics;
-
-  if (isCurrentProviderTrack) {
-    return _showTrackLyricsPopupWithTimeline(context, providerState.lines);
-  }
-
-  return showDialog<void>(
+Future<void> _showTrackLyricsPopup(BuildContext context, WidgetRef ref, AudioModel track) async {
+  final source = ref.read(audioLyricsProvider.notifier);
+  Future<AudioLyricsState?> read() => source.preview(track.id, track.overview.runTime);
+  var pending = read();
+  final route = DialogRoute<void>(
     context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(context.localized.lyrics),
-        content: SizedBox(
-          width: 540,
-          child: FutureBuilder(
-            future: ref.read(jellyApiProvider).audioItemIdLyricsGet(itemId: track.id),
+    builder: (context) => AlertDialog(
+      title: Text(context.localized.lyrics),
+      content: SizedBox(
+        width: 540,
+        child: StatefulBuilder(
+          builder: (context, setState) => FutureBuilder(
+            future: pending,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
                 return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: CircularProgressIndicator(),
-                  ),
+                  child: Padding(padding: EdgeInsets.symmetric(vertical: 24), child: CircularProgressIndicator()),
                 );
               }
-
-              final response = snapshot.data;
-              final trackDuration = ref.read(playBackModel)?.item.overview.runTime ?? track.overview.runTime;
-              final lyricsState = AudioLyricsState(
-                rawLines: AudioLyricsTimelineBuilder.parseSyncedLines(response?.body),
-                trackDuration: trackDuration,
-              );
-              final timeline = lyricsState.lines;
-
-              return _buildLyricsTimelineList(context, timeline);
+              final lyrics = snapshot.data;
+              if (lyrics == null) {
+                return TextButton.icon(
+                  onPressed: () => setState(() {
+                    pending = read();
+                  }),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(context.localized.retry),
+                );
+              }
+              return _buildLyricsTimelineList(context, lyrics.lines);
             },
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.localized.close),
-          ),
-        ],
-      );
-    },
+      ),
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.localized.close))],
+    ),
   );
-}
-
-Future<void> _showTrackLyricsPopupWithTimeline(
-  BuildContext context,
-  List<SyncedLyricLine> timeline,
-) {
-  return showDialog<void>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(context.localized.lyrics),
-        content: SizedBox(
-          width: 540,
-          child: _buildLyricsTimelineList(context, timeline),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.localized.close),
-          ),
-        ],
-      );
-    },
-  );
+  // Account changes can occur while a newer dialog is covering this route.
+  final changed = ProviderScope.containerOf(context, listen: false).listen(audioLyricsProvider.notifier, (_, next) {
+    if (identical(next, source)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (route.isActive) route.navigator?.removeRoute(route);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  });
+  try {
+    await Navigator.of(context, rootNavigator: true).push(route);
+  } finally {
+    changed.close();
+  }
 }
 
 Widget _buildLyricsTimelineList(BuildContext context, List<SyncedLyricLine> timeline) {

@@ -4,12 +4,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/providers/account_reset.dart';
 import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 
-final audioLyricsProvider = StateNotifierProvider<AudioLyricsNotifier, AudioLyricsState>(
-  (ref) => AudioLyricsNotifier(ref),
-);
+final audioLyricsProvider = StateNotifierProvider<AudioLyricsNotifier, AudioLyricsState>((ref) {
+  ref.watch(
+    userProvider.select(
+      (user) => (user?.id, user?.credentials, user?.policy?.isDisabled, user?.policy?.enableMediaPlayback),
+    ),
+  );
+  ref.watch(serverUrlProvider);
+  ref.onAccountReset(ref.invalidateSelf);
+  return AudioLyricsNotifier(ref);
+});
 
 /// Only a visible lyrics surface needs more than whole-second progress. The
 /// renderer already emits precise positions, including seeks while paused.
@@ -252,31 +261,50 @@ class AudioLyricsNotifier extends StateNotifier<AudioLyricsState> {
 
   final Ref ref;
 
-  final Map<String, List<SyncedLyricLine>> _cache = <String, List<SyncedLyricLine>>{};
+  // Playback and the preview share raw lines. Keep duration and cursor per track.
+  int _generation = 0;
+  final _cache = <String, Future<List<SyncedLyricLine>?>>{};
+
+  Future<List<SyncedLyricLine>?> _readLines(String id) async {
+    try {
+      final response = await ref.read(jellyApiProvider).audioItemIdLyricsGet(itemId: id);
+      if (!mounted || !ref.mounted) return null;
+      // Missing downloads and tracks with no lyrics use the same empty view.
+      if (response.statusCode == 404) return const [];
+      if (!response.isSuccessful) return null;
+      return AudioLyricsTimelineBuilder.parseSyncedLines(response.body);
+    } catch (_) {
+      // This optional request must not interrupt playback or expose server errors.
+      return null;
+    }
+  }
+
+  Future<AudioLyricsState?> preview(String id, Duration? duration) async {
+    if (!mounted || !ref.mounted || id.isEmpty) return null;
+    if (state.itemId == id && state.hasLyrics) return state;
+    final request = _cache.remove(id) ?? _readLines(id);
+    if (_cache.length >= 16) _cache.remove(_cache.keys.first);
+    _cache[id] = request;
+    final lines = await request;
+    if (!mounted || !ref.mounted) return null;
+    if ((lines == null || lines.isEmpty || lines.length > 4096) && identical(request, _cache[id])) _cache.remove(id);
+    return lines == null ? null : AudioLyricsState(itemId: id, rawLines: lines, trackDuration: duration);
+  }
 
   Future<void> loadForTrack(String? itemId) async {
-    if (itemId == null || itemId.isEmpty) {
-      state = AudioLyricsState();
-      return;
-    }
-
-    if (state.itemId == itemId && (state.loading || state.lines.isNotEmpty)) {
-      return;
-    }
-
-    final trackDuration = ref.read(playBackModel)?.item.overview.runTime;
-    var rawLines = _cache[itemId];
-    if (rawLines == null) {
-      final request = AudioLyricsState(itemId: itemId, trackDuration: trackDuration, loading: true);
-      state = request;
-      final response = await ref.read(jellyApiProvider).audioItemIdLyricsGet(itemId: itemId);
-      // Only the still-selected track may attach its clock.
-      if (!mounted || !identical(state, request)) return;
-      rawLines = AudioLyricsTimelineBuilder.parseSyncedLines(response.body);
-      if (rawLines.isNotEmpty) _cache[itemId] = rawLines;
-    }
-    final track = AudioLyricsState(itemId: itemId, rawLines: rawLines, trackDuration: trackDuration);
-    state = track.copyWith(activeLineIndex: _findActiveIndex(ref.read(mediaPlaybackProvider).position, track.lines));
+    if (itemId == null || itemId.isEmpty) return clear();
+    if (state.itemId == itemId && (state.loading || state.hasLyrics)) return;
+    final duration = ref.read(playBackModel)?.item.overview.runTime;
+    final generation = ++_generation;
+    state = AudioLyricsState(itemId: itemId, trackDuration: duration, loading: true);
+    final track = await preview(itemId, duration);
+    if (!mounted || !ref.mounted || generation != _generation) return;
+    state = track == null
+        ? state.copyWith(loading: false)
+        : track.copyWith(
+            autoFollow: state.autoFollow,
+            activeLineIndex: _findActiveIndex(ref.read(mediaPlaybackProvider).position, track.lines),
+          );
   }
 
   void updatePosition(Duration position) {
@@ -309,12 +337,14 @@ class AudioLyricsNotifier extends StateNotifier<AudioLyricsState> {
   }
 
   void clear() {
+    _generation++;
     state = AudioLyricsState();
   }
 
   Future<void> seekToLine(SyncedLyricLine line) async {
+    final timeline = state.lines;
     await ref.read(videoPlayerProvider).seek(line.start);
-    updatePosition(line.start);
+    if (mounted && identical(timeline, state.lines)) updatePosition(line.start);
   }
 
   int _findActiveIndex(Duration position, List<SyncedLyricLine> lines) {
