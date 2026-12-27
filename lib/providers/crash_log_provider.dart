@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:jms/models/error_log_model.dart';
+import 'package:jms/services/playback_diagnostics.dart';
 
 final crashLogProvider = StateNotifierProvider<CrashLogNotifier, List<ErrorLogModel>>((ref) => CrashLogNotifier());
 
@@ -17,108 +18,111 @@ class CrashLogNotifier extends StateNotifier<List<ErrorLogModel>> {
     init();
   }
 
-  late final Logger logger;
+  final logger = Logger.root;
   final maxLength = 50;
-  String? logFilePath;
+  StreamSubscription<LogRecord>? _records;
   Timer? _debounceTimer;
-  static const _debounceDuration = Duration(milliseconds: 500);
+  Level? _previousLevel;
+  FlutterExceptionHandler? _previousFlutter;
+  bool Function(Object, StackTrace)? _previousPlatform;
+  File? _file;
+  bool _cleared = false;
+  Future<void> _pending = Future.value();
 
-  void init() async {
-    logger = Logger.root;
+  @visibleForTesting
+  Future<void> get settled => _pending;
+
+  void init() {
+    _previousLevel = logger.level;
     logger.level = Level.ALL;
-    logger.onRecord.listen(logPrint);
-
-    FlutterError.onError = (FlutterErrorDetails details) => logFile(details);
-
-    PlatformDispatcher.instance.onError = (error, stack) {
-      logFile(FlutterErrorDetails(
-        exception: error,
-        stack: stack,
-        library: 'Unhandled',
-      ));
-      return false;
-    };
-
-    if (!kIsWeb) {
-      await _initializeLogFile();
-      await _loadLogsFromFile();
-    }
+    _records = logger.onRecord.listen(logPrint);
+    _previousFlutter = FlutterError.onError;
+    _previousPlatform = PlatformDispatcher.instance.onError;
+    FlutterError.onError = logFile;
+    PlatformDispatcher.instance.onError = _onPlatformError;
+    if (!kIsWeb) _pending = _loadLogs();
   }
 
-  Future<void> _initializeLogFile() async {
-    final directory = await getApplicationCacheDirectory();
-    logFilePath = '${directory.path}/crash_logs.json';
+  bool _onPlatformError(Object error, StackTrace stack) {
+    logFile(FlutterErrorDetails(exception: error, stack: stack, library: 'Unhandled'));
+    return false;
   }
 
-  Future<void> _loadLogsFromFile() async {
-    if (logFilePath == null) return;
-
+  Future<void> _loadLogs() async {
     try {
-      final file = File(logFilePath!);
-      if (!await file.exists()) return;
-
-      final content = await file.readAsString();
-      if (content.isEmpty) return;
-
-      final List<dynamic> jsonData = jsonDecode(content);
-      state = jsonData.map((json) => ErrorLogModel.fromJson(json)).toList();
-    } catch (e) {
-      print('Failed to load crash logs: $e');
+      final directory = await getApplicationCacheDirectory();
+      final file = _file = File('${directory.path}/crash_logs.json');
+      if (!mounted || _cleared || !await file.exists()) return;
+      final raw = await file.readAsString();
+      if (!mounted || _cleared || raw.isEmpty || state.length >= maxLength) return;
+      final history = jsonDecode(raw);
+      if (history is! List) return;
+      // Logs received while the file was being read belong before the old ones.
+      final merged = [...state];
+      for (final record in history.whereType<Map<String, dynamic>>()) {
+        if (merged.length == maxLength) break;
+        try {
+          merged.add(ErrorLogModel.fromJson(record));
+        } catch (_) {
+          // A single incomplete record must not discard the rest of the history.
+        }
+      }
+      state = merged;
+    } catch (_) {
+      // A missing or unavailable cache must not prevent startup or log recursively.
+      debugPrint('Crash log cache unavailable');
     }
   }
 
-  Future<void> _saveLogsToFile() async {
-    if (logFilePath == null) return;
-
-    try {
-      final file = File(logFilePath!);
-      final jsonData = state.map((log) => log.toJson()).toList();
-      await file.writeAsString(jsonEncode(jsonData));
-    } catch (e) {
-      print('Failed to save crash logs: $e');
-    }
-  }
-
-  Future<void> clearLogs() async {
-    state = [];
-    if (!kIsWeb) {
-      _debounceTimer?.cancel();
-      await _saveLogsToFile();
-    }
-  }
-
-  void _scheduleSave() {
-    _debounceTimer?.cancel();
-    _debounceTimer = Timer(_debounceDuration, () {
-      _saveLogsToFile();
+  // Clear and delayed writes must complete in order even if the cache
+  // directory is still resolving or a previous save has already started.
+  Future<void> _save(List<ErrorLogModel> entries) {
+    return _pending = _pending.then((_) async {
+      try {
+        await _file?.writeAsString(jsonEncode(entries));
+      } catch (_) {
+        debugPrint('Could not save crash history');
+      }
     });
   }
 
+  Future<void> clearLogs() {
+    _cleared = true;
+    _debounceTimer?.cancel();
+    state = [];
+    return kIsWeb ? Future.value() : _save(const []);
+  }
+
   void logPrint(LogRecord rec) {
-    if (kDebugMode) {
-      print('${rec.level.name}: ${rec.time}: ${rec.message}');
-    }
-    if (rec.level > Level.INFO) {
-      state = [ErrorLogModel.fromLogRecord(rec), ...state];
-      if (state.length >= maxLength) {
-        state = state.sublist(0, maxLength);
-      }
-      if (!kIsWeb) {
-        _scheduleSave();
-      }
+    if (!mounted) return;
+    if (kDebugMode) debugPrint('${rec.level.name}: ${rec.time}: ${PlaybackDiagnosticRedactor.sanitize(rec.message)}');
+    if (rec.level <= Level.INFO) return;
+    state = [ErrorLogModel.fromLogRecord(rec), ...state.take(maxLength - 1)];
+    if (!kIsWeb) {
+      _debounceTimer?.cancel();
+      _debounceTimer = Timer(const Duration(milliseconds: 500), () async {
+        await _pending;
+        if (mounted && state.isNotEmpty) await _save(state);
+      });
     }
   }
 
   void logFile(FlutterErrorDetails details) {
-    logger.severe('Flutter error: ${details.exception}', details.exception, details.stack);
-    if (details.stack != null && kDebugMode) {
-      print('${details.stack}');
-    }
+    final error = PlaybackDiagnosticRedactor.sanitize(details.exceptionAsString());
+    final trace = ErrorLogModel.safeTrace(details.stack);
+    logger.severe('Flutter error: $error', null, trace);
+    if (kDebugMode && trace != null) debugPrint(trace.toString());
   }
 
   @override
   void dispose() {
     _debounceTimer?.cancel();
+    unawaited(_records?.cancel());
+    if (FlutterError.onError == logFile) FlutterError.onError = _previousFlutter;
+    if (PlatformDispatcher.instance.onError == _onPlatformError) {
+      PlatformDispatcher.instance.onError = _previousPlatform;
+    }
+    if (_previousLevel != null && logger.level == Level.ALL) logger.level = _previousLevel!;
     super.dispose();
   }
 }
