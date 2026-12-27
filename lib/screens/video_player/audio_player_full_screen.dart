@@ -21,7 +21,6 @@ import 'package:jms/providers/audio_lyrics_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
-import 'package:jms/screens/shared/detail_scaffold.dart';
 import 'package:jms/screens/video_player/components/audio_player_lyrics_panel.dart';
 import 'package:jms/screens/video_player/components/audio_player_queue_dialog.dart';
 import 'package:jms/screens/video_player/components/video_volume_slider.dart';
@@ -49,29 +48,13 @@ class AudioPlayerFullScreen extends ConsumerStatefulWidget {
 }
 
 class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
-  ItemBaseModel? lastItem;
   bool _showLyricsPanel = false;
-
-  Color? dominantColor;
-
-  Future<void> fetchAlbumDominantColor() async {
-    final currentItem = ref.read(playBackModel)?.item;
-    if (currentItem == null) return;
-    final newImage = currentItem.getPosters?.primary;
-    if (newImage == null) return;
-    final provider = newImage.imageProvider;
-    final newColor = await getDominantColor(provider);
-    if (!mounted) return;
-    setState(() {
-      dominantColor = newColor;
-    });
-  }
 
   @override
   void initState() {
     super.initState();
-    fetchAlbumDominantColor();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final playbackModel = ref.read(playBackModel);
       if (playbackModel?.item is AudioModel) {
         ref.read(audioLyricsProvider.notifier).loadForTrack(playbackModel?.item.id);
@@ -117,11 +100,6 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
           ),
         ),
       );
-    }
-
-    if (lastItem == null || lastItem!.id != playbackModel.item.id) {
-      lastItem = playbackModel.item;
-      fetchAlbumDominantColor();
     }
 
     final currentItem = playbackModel.item as AudioModel;
@@ -642,7 +620,7 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
           }
         },
         child: ThemeOverwrite(
-          color: dominantColor,
+          image: currentItem.getPosters?.primary?.imageProvider,
           child: (context) => Material(
             child: Stack(
               children: [

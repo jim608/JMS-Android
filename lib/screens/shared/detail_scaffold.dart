@@ -3,11 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
-import 'package:palette_generator_master/palette_generator_master.dart';
 
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/images_models.dart';
-import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/sync/sync_provider_helpers.dart';
 import 'package:jms/providers/sync_provider.dart';
@@ -30,17 +28,6 @@ import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 import 'package:jms/widgets/shared/pull_to_refresh.dart';
 import 'package:jms/widgets/shared/theme_overwrite.dart';
-
-Future<Color?> getDominantColor(ImageProvider imageProvider) async {
-  final paletteGenerator = await PaletteGeneratorMaster.fromImageProvider(
-    imageProvider,
-    size: const Size(16, 16),
-    maximumColorCount: 3,
-  );
-
-  return paletteGenerator.dominantColor?.color ??
-      paletteGenerator.vibrantColor?.color;
-}
 
 class DetailScaffold extends ConsumerStatefulWidget {
   final String label;
@@ -77,10 +64,6 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
   late ItemBaseModel? item = widget.item;
   List<ImageData>? lastImages;
   ImageData? backgroundImage;
-  Color? dominantColor;
-
-  ImageProvider? _lastRequestedImage;
-  ImageData? _lastColorImage;
 
   WindowTitleNotifier? _windowTitleNotifier;
 
@@ -94,11 +77,6 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
     if (newTitle.isNotEmpty) {
       ref.read(windowTitleProvider.notifier).updateTitle(this, newTitle);
     }
-  }
-
-  @override
-  void initState() {
-    super.initState();
   }
 
   @override
@@ -119,7 +97,6 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
     super.didUpdateWidget(oldWidget);
     _pushTitle();
     updateImage();
-    _updateDominantColor();
     if (widget.backDrops != oldWidget.backDrops) {
       lastImages = widget.backDrops?.backDrop;
       backgroundImage = widget.backDrops?.randomBackDrop;
@@ -134,36 +111,6 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
       lastImages = widget.backDrops?.backDrop;
       backgroundImage = widget.backDrops?.randomBackDrop;
     }
-  }
-
-  Future<void> _updateDominantColor() async {
-    if (widget.dominantColor != null) {
-      setState(() {
-        dominantColor = widget.dominantColor;
-      });
-      return;
-    }
-    if (!ref.read(
-        clientSettingsProvider.select((value) => value.deriveColorsFromItem))) {
-      return;
-    }
-    final newImage =
-        widget.item?.getPosters?.primary ?? widget.item?.getPosters?.logo;
-    if (newImage == null || identical(newImage, _lastColorImage)) return;
-    _lastColorImage = newImage;
-
-    final provider = newImage.imageProvider;
-    _lastRequestedImage = provider;
-
-    final newColor = await getDominantColor(provider);
-
-    if (!mounted || !identical(_lastRequestedImage, provider)) {
-      return;
-    }
-
-    setState(() {
-      dominantColor = newColor;
-    });
   }
 
   @override
@@ -533,8 +480,10 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
         ),
       );
 
+    final posters = widget.dominantColor == null ? widget.item?.getPosters : null;
     return ThemeOverwrite(
-      color: dominantColor,
+      image: (posters?.primary ?? posters?.logo)?.imageProvider,
+      color: widget.dominantColor,
       child: (context) => darkCinematic
           ? Theme(data: JmsCinematicStyle.theme(Theme.of(context)), child: Builder(builder: buildContent))
           : buildContent(context),
