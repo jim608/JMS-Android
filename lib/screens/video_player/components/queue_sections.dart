@@ -16,6 +16,20 @@ import 'package:jms/wrappers/media_control_wrapper.dart';
 
 typedef QueueSectionReorderCallback = Future<void> Function(AudioQueueSection section, int oldIndex, int newIndex);
 
+// SliverReorderableList keys its own elements by index. Carry the tile's focus
+// across those elements, scoped to this panel and playlist occurrence.
+class _PlaylistTileKey extends GlobalObjectKey {
+  const _PlaylistTileKey(super.value, this.entry);
+
+  final (AudioQueueSection, String, String) entry;
+
+  @override
+  bool operator ==(Object other) => other is _PlaylistTileKey && identical(value, other.value) && entry == other.entry;
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(value), entry);
+}
+
 class PlaybackQueuePanel extends ConsumerWidget {
   const PlaybackQueuePanel({
     super.key,
@@ -50,6 +64,10 @@ class PlaybackQueuePanel extends ConsumerWidget {
     final total = rows.length + (now != null && !hasCurrent ? 1 : 0);
     final tempCount = player.temporaryQueueCountInDisplay() ?? 0;
     final (temporary, existing) = queueSections(hasCurrent || now == null ? rows : [now, ...rows], tempCount);
+
+    // A manual queue can contain the very same playlist entry twice. Only
+    // key the first built copy of each entry without scanning offscreen rows.
+    final keyedRows = <(AudioQueueSection, String, String), int>{};
 
     bool current() {
       if (!context.mounted) return false;
@@ -110,6 +128,12 @@ class PlaybackQueuePanel extends ConsumerWidget {
         );
       }
 
+      final entry = item.playlistId;
+      Key? focusKey;
+      if (!video && section != null && entry != null && entry.isNotEmpty) {
+        final id = (section, item.id, entry);
+        if ((keyedRows[id] ??= index) == index) focusKey = _PlaylistTileKey(context, id);
+      }
       return Semantics(
         key: ValueKey((section, index, item.id)),
         selected: section == null,
@@ -118,6 +142,7 @@ class PlaybackQueuePanel extends ConsumerWidget {
           if (down) CustomSemanticsAction(label: labels.reorderItemDown): () => move(index + 1),
         },
         child: _QueueTile(
+          key: focusKey,
           item: item,
           video: video,
           isCurrent: section == null,
@@ -292,6 +317,7 @@ class _QueueTile extends StatelessWidget {
   final int? dragIndex;
 
   const _QueueTile({
+    super.key,
     required this.video,
     required this.item,
     required this.onTap,
