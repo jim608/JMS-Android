@@ -27,6 +27,8 @@ final dashboardProvider = StateNotifierProvider<DashboardNotifier, HomeModel>((r
 
 class DashboardNotifier extends StateNotifier<HomeModel> {
   DashboardNotifier(this.ref) : super(HomeModel()) {
+    ref.listen(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) => clear());
+    ref.listen(serverUrlProvider, (_, _) => clear());
     ref.listen(rewatchProvider, (previous, next) {
       if (state.loading) {
         _refreshRequested = true;
@@ -190,20 +192,29 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
       final sections = _visibleSections();
       // Trim rows no longer requested; a later re-enable must fetch fresh data.
       state = state.copyWith(loadedSections: state.loadedSections.intersection(sections));
-      for (final section in sections) {
-        switch (section) {
-          case DashboardSorting.liveTV:
-            await _fetchLiveTV();
-          case DashboardSorting.nextUp:
-            await _fetchNextUpAndResume();
-          case DashboardSorting.recentlyAdded:
-            await ref.read(viewsProvider.notifier).fetchRecentlyAdded();
-          case DashboardSorting.filters:
-            _refreshPinnedFilters();
-        }
-        if (!_isCurrentRefresh(generation)) return;
-        state = state.copyWith(loadedSections: {...state.loadedSections, section});
-      }
+      await Future.wait(
+        sections.map((section) async {
+          if (!_isCurrentRefresh(generation)) return;
+          try {
+            switch (section) {
+              case DashboardSorting.liveTV:
+                await _fetchLiveTV();
+              case DashboardSorting.nextUp:
+                await _fetchNextUpAndResume(parallel: true);
+              case DashboardSorting.recentlyAdded:
+                await ref.read(viewsProvider.notifier).fetchRecentlyAdded();
+              case DashboardSorting.filters:
+                _refreshPinnedFilters();
+            }
+          } catch (_) {
+            // Preserve previously loaded content. The ordered home layout must
+            // still be able to reveal subsequent rows after a failed section.
+          }
+          if (_isCurrentRefresh(generation) && !state.loadedSections.contains(section)) {
+            state = state.copyWith(loadedSections: {...state.loadedSections, section});
+          }
+        }),
+      );
     } finally {
       if (_isCurrentRefresh(generation)) state = state.copyWith(loading: false);
     }
@@ -226,7 +237,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
       if (channels == null || !_isCurrentRefresh(generation)) return;
       final refreshed = await _readNextUp(generation);
       if (refreshed != null && _isCurrentRefresh(generation)) {
-        state = refreshed.copyWith(activePrograms: channels, loading: false);
+        state = refreshed(state).copyWith(activePrograms: channels, loading: false);
       }
     } finally {
       if (_isCurrentRefresh(generation) && state.loading) state = state.copyWith(loading: false);
@@ -298,43 +309,46 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
         : null;
   }
 
-  Future<void> _fetchNextUpAndResume() async {
+  Future<void> _fetchNextUpAndResume({bool parallel = false}) async {
     final generation = _refreshGeneration;
     final revision = requests.start(DashboardSorting.nextUp);
-    final refreshed = await _readNextUp(generation);
+    final refreshed = await _readNextUp(generation, parallel: parallel);
     if (refreshed != null && _isCurrentRefresh(generation) && requests.isLatest(DashboardSorting.nextUp, revision)) {
-      state = refreshed;
+      state = refreshed(state);
     }
   }
 
-  Future<HomeModel?> _readNextUp(int generation) async {
-    final viewTypes = {for (final view in ref.read(viewsProvider).dashboardViews) view.collectionType};
-
-    // Fetched together and applied in one update so the banner and rows don't pop in one by one
-    final [resumeVideo, resumeAudio, resumeBooks] = await Future.wait<List<ItemBaseModel>?>([
-      viewTypes.contains(CollectionType.movies) || viewTypes.contains(CollectionType.tvshows)
-          ? _fetchResume(MediaType.video, generation)
-          : Future.value(null),
-      viewTypes.contains(CollectionType.music) ? _fetchResume(MediaType.audio, generation) : Future.value(null),
-      viewTypes.contains(CollectionType.books) ? _fetchResume(MediaType.book, generation) : Future.value(null),
-    ]);
-    if (!_isCurrentRefresh(generation)) return null;
-
-    final nextResponse = await api.showsNextUpGet(
-      nextUpDateCutoff: DateTime.now().subtract(
-          ref.read(clientSettingsProvider.select((value) => value.nextUpDateCutoff ?? const Duration(days: 28)))),
+  Future<List<ItemBaseModel>?> _fetchNext(int generation) async {
+    final days = ref.read(clientSettingsProvider).nextUpDateCutoff ?? const Duration(days: 28);
+    final response = await api.showsNextUpGet(
+      nextUpDateCutoff: DateTime.now().subtract(days),
       fields: _fieldsToFetch,
       enableImageTypes: _imagesToFetch,
       imageTypeLimit: 1,
       limit: _limit,
     );
+    if (!_isCurrentRefresh(generation) || !response.isSuccessful) return null;
+    return response.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
+  }
+
+  Future<HomeModel Function(HomeModel)?> _readNextUp(int generation, {bool parallel = false}) async {
+    final viewTypes = {for (final view in ref.read(viewsProvider).dashboardViews) view.collectionType};
+    final [resumeVideo, resumeAudio, resumeBooks, earlyNext] = await Future.wait<List<ItemBaseModel>?>([
+      viewTypes.contains(CollectionType.movies) || viewTypes.contains(CollectionType.tvshows)
+          ? _fetchResume(MediaType.video, generation)
+          : Future.value(null),
+      viewTypes.contains(CollectionType.music) ? _fetchResume(MediaType.audio, generation) : Future.value(null),
+      viewTypes.contains(CollectionType.books) ? _fetchResume(MediaType.book, generation) : Future.value(null),
+      parallel ? _fetchNext(generation) : Future.value(null),
+    ], eagerError: true);
     if (!_isCurrentRefresh(generation)) return null;
-
-    final next = nextResponse.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
-
+    final next = parallel ? earlyNext : await _fetchNext(generation);
+    if (!_isCurrentRefresh(generation) || next == null) return null;
     final rewatches = await ref.read(rewatchProvider.notifier).fetch(api, fields: _fieldsToFetch);
     if (!_isCurrentRefresh(generation)) return null;
-    return state.copyWith(
+    // Merge into the latest home state so concurrent channel and section
+    // updates are preserved even when several requests finish in one frame.
+    return (HomeModel current) => current.copyWith(
       resumeVideo: resumeVideo == null ? null : mergeRewatch(rewatches, resumeVideo, resume: true),
       resumeAudio: resumeAudio,
       resumeBooks: resumeBooks,

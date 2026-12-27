@@ -13,6 +13,7 @@ import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/models/syncing/sync_settings_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
+import 'package:jms/providers/dashboard_provider.dart';
 import 'package:jms/providers/jellyfin_websocket_provider.dart';
 import 'package:jms/providers/library_screen_provider.dart';
 import 'package:jms/providers/library_search_provider.dart';
@@ -239,6 +240,80 @@ void main() {
     final empty = (await api.itemsGet(searchTerm: 'CHANGING KEYWORD')).body!;
     expect(empty.items, isEmpty);
     expect(empty.totalRecordCount, 0);
+  });
+
+  test('navigation, dashboard and the picker join a pending library listing without retaining stale views', () async {
+    final gate = Completer<Response<BaseItemDtoQueryResult>>();
+    final api = _Service()..heldViews = gate;
+    final container = _libraryContainer(api);
+    final views = container.read(viewsProvider.notifier);
+    final jobs = List.generate(12, (_) => views.fetchLibraryList());
+    gate.complete(
+      _ok(
+        const BaseItemDtoQueryResult(
+          items: [BaseItemDto(id: 'films', name: 'Films', collectionType: CollectionType.movies)],
+        ),
+      ),
+    );
+    final lists = await Future.wait(jobs);
+    expect(api.viewRequests, 1);
+    expect(lists.every((items) => items?.single.id == 'films'), isTrue);
+    api.heldViews = null;
+    await views.fetchViews();
+    expect(api.viewRequests, 2);
+    expect(container.read(viewsProvider).views, hasLength(2));
+  });
+
+  test('initial home rows start independently and keep recent items when resume is slow', () async {
+    final api = _Service()
+      ..heldResume = Completer()
+      ..latest = (id) async => _row('recent-$id');
+    final container = _libraryContainer(api);
+    final home = container.read(dashboardProvider.notifier);
+    final loading = home.refreshDashboard();
+    await _nextTurn();
+    await _nextTurn();
+    final launched = api.latestRequests;
+    final next = api.libraryContent.where((c) => c.operation == #showsNextUpGet).length;
+    api.heldResume!.complete(_ok(const BaseItemDtoQueryResult()));
+    await loading;
+    expect(launched, 2);
+    expect(next, 1);
+    expect(container.read(dashboardProvider).loading, isFalse);
+    expect(container.read(viewsProvider).dashboardViews.expand((v) => v.recentlyAdded).map((i) => i.id), [
+      'recent-movies',
+      'recent-shows',
+    ]);
+  });
+
+  test('rotating a session clears home and library data before old views return', () async {
+    final api = _Service();
+    final container = _libraryContainer(api);
+    final home = container.read(dashboardProvider.notifier);
+    final library = container.read(libraryScreenProvider.notifier);
+    final views = container.read(viewsProvider.notifier);
+    await home.refreshDashboard();
+    await library.fetchAllLibraries();
+    expect(container.read(dashboardProvider).loadedSections, isNotEmpty);
+    expect(container.read(libraryScreenProvider).views, isNotEmpty);
+    api.heldViews = Completer();
+    final pending = views.fetchLibraryList();
+    final current = container.read(userProvider)!;
+    container
+        .read(userProvider.notifier)
+        .loginUser(current.copyWith(credentials: current.credentials.copyWith(token: 'two')));
+    await container.pump();
+    api.heldViews!.complete(
+      _ok(
+        const BaseItemDtoQueryResult(
+          items: [BaseItemDto(id: 'stale', name: 'Old', collectionType: CollectionType.movies)],
+        ),
+      ),
+    );
+    expect(await pending, isNull);
+    expect(container.read(viewsProvider).views, isEmpty);
+    expect(container.read(dashboardProvider).loadedSections, isEmpty);
+    expect(container.read(libraryScreenProvider).views, isEmpty);
   });
 
   test('library entry reuses already loaded views, and switching fetches only the selected library', () async {

@@ -48,7 +48,10 @@ List<T>? patchDashboardRow<T extends Object>(List<T> row, T? Function(T) update)
 }
 
 class ViewsNotifier extends StateNotifier<ViewsModel> {
-  ViewsNotifier(this.ref) : super(ViewsModel());
+  ViewsNotifier(this.ref) : super(ViewsModel()) {
+    ref.listen(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) => clear());
+    ref.listen(serverUrlProvider, (_, _) => clear());
+  }
 
   final Ref ref;
 
@@ -61,14 +64,22 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
 
   Future<List<ViewModel>?> fetchLibraryList() async => (await fetchViews())?.views;
 
-  Future<ViewsModel?> fetchViews() async {
-    if (!mounted || state.loading) return null;
+  Future<ViewsModel?>? _listing;
+
+  Future<ViewsModel?> fetchViews() {
+    if (!mounted) return Future.value();
     final generation = _generation;
+    return _listing ??= _fetchViews(generation).whenComplete(() {
+      if (generation == _generation) _listing = null;
+    });
+  }
+
+  Future<ViewsModel?> _fetchViews(int generation) async {
     try {
-      final showAllCollections = ref.read(clientSettingsProvider.select((value) => value.showAllCollectionTypes));
       final response = await api.usersUserIdViewsGet();
       if (!mounted || generation != _generation) return null;
       if (!response.isSuccessful) return state;
+      final showAllCollections = ref.read(clientSettingsProvider).showAllCollectionTypes;
       final previousViews = {for (final view in state.views) view.id: view};
       final newList = response.body?.items
               ?.map((e) => ViewModel.fromBodyDto(e, ref))
@@ -181,6 +192,7 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
 
   void clear() {
     _generation++;
+    _listing = null;
     _requests.clear();
     state = ViewsModel();
   }

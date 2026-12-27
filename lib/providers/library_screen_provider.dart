@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -75,6 +76,8 @@ class LibraryScreen extends _$LibraryScreen {
       _generation++;
       _refreshTimer?.cancel();
     });
+    ref.listen(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) => clear());
+    ref.listen(serverUrlProvider, (_, _) => clear());
     ref.listen(jellyfinWebSocketProvider, (previous, next) {
       next.whenData(_handleWebSocketEvent);
     });
