@@ -269,8 +269,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   int _mpvCurrentIndex = 0;
   int _mpvGeneration = 0;
   StreamSubscription<int>? _playlistIndexSub;
-  bool _audioQueueSourceDepleted = false;
-  int _audioQueueNextStartIndex = 0;
+  _AudioQueueSession? _audioSession;
 
   Future<void> init({PlayerOptions? overridePlayer}) async {
     if (!initializedWrapper) {
@@ -325,6 +324,10 @@ class MediaControlsWrapper extends BaseAudioHandler
 
   Future<void> dispose() async {
     // VideoPlayerNotifier reuses this wrapper after disposing its renderer.
+    _endAudioQueue();
+    _isAudioQueueMode = false;
+    unawaited(_playlistIndexSub?.cancel());
+    _playlistIndexSub = null;
     unawaited(_screen.setActive(false));
     syncPlayCommands = null;
     final ownedPlaybackModel = _resourceOwningPlaybackModel;
@@ -355,6 +358,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   }
 
   Future<void> setup(BasePlayer newPlayer) async {
+    if (_isAudioQueueMode) _endAudioQueue();
     final generation = ++_setupGeneration;
     _videoLoadGeneration++;
     _health = null;
@@ -432,6 +436,7 @@ class MediaControlsWrapper extends BaseAudioHandler
       _player?.applySubtitleSettings(next);
     });
     _playbackModelSubscription = ref.listen(playBackModel, (previous, next) {
+      if (_audioSession != null && !_ownsAudioQueue(_audioSession)) _endAudioQueue();
       if (next == null || next.item is AudioModel) unawaited(_applyWakelock(false));
       if (_health != null && !_samePlaybackOccurrence(previous, next)) {
         _health = null;
@@ -1045,8 +1050,7 @@ class MediaControlsWrapper extends BaseAudioHandler
         ref.read(playBackModel.select((value) => value?.previousVideo != null));
 
     final queue = playbackModel.queue;
-    final currentQueueIndex =
-        queue.indexWhere((entry) => entry.id == playbackModel.item.id);
+    final currentQueueIndex = playbackModel.playbackQueue.currentIndex(playbackModel.item.id);
     final hasAudioQueue = queue.length > 1;
     final hasNextAudio = hasAudioQueue &&
         (currentQueueIndex >= 0 ? currentQueueIndex < queue.length - 1 : true);
@@ -1134,6 +1138,7 @@ class MediaControlsWrapper extends BaseAudioHandler
 
   @override
   Future<void> stop({bool preserveSleepTimer = false}) async {
+    _endAudioQueue();
     if (!_internalPlaybackStop) {
       _playbackStopEpoch++;
       ref.read(segmentSkipSessionProvider).reset();
@@ -1166,6 +1171,7 @@ class MediaControlsWrapper extends BaseAudioHandler
 
   Future<void> _stopLocally(
       {required bool preserveSleepTimer, bool reportProgress = true}) {
+    _endAudioQueue();
     final pending = _pendingStop;
     if (pending != null) {
       // Coalescing the backend operation must not discard a later caller's

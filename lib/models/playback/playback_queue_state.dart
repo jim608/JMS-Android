@@ -7,10 +7,11 @@ import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/util/list_extensions.dart';
 
-enum AudioQueueSection {
-  nextUp,
-  existing,
-}
+enum AudioQueueSection { nextUp, existing }
+
+// PlaylistItemId distinguishes multiple occurrences of one Jellyfin media ID.
+bool _matchesEntry(ItemBaseModel item, String id, String? playlistId) =>
+    item.id == id && (playlistId == null || playlistId.isEmpty || item.playlistId == playlistId);
 
 // Only owned snapshots can cache positions. A caller can pass a mutable
 // list to the public constructor, which must continue to see later edits.
@@ -20,21 +21,29 @@ class _Queue extends UnmodifiableListView<ItemBaseModel> {
 
   // Most queries repeat the current track. Building a full index costs
   // several scans, so defer it until the player has done that much work.
-  String? _lastId;
+  String? _lastId, _lastEntry;
   int _lastIndex = -1;
   int _scanned = 0;
 
-  int indexOfId(String id) {
-    if (id == _lastId) return _lastIndex;
-    if (length >= 32 && _scanned >= 8 * length) return _positions[id] ?? -1;
+  int indexOfId(String id, String? entry) {
+    if (id == _lastId && _lastEntry == entry) return _lastIndex;
+    if (length >= 32 && _scanned >= 8 * length) {
+      if (entry != null && entry.isNotEmpty) return _entries[(id, entry)] ?? -1;
+      return _positions[id] ?? -1;
+    }
     _lastId = id;
-    _lastIndex = _items.indexWhere((item) => item.id == id);
+    _lastEntry = entry;
+    _lastIndex = _items.indexWhere((item) => _matchesEntry(item, id, entry));
     _scanned += _lastIndex < 0 ? length : _lastIndex + 1;
     return _lastIndex;
   }
 
   // In a playlist with duplicates, indexWhere returns the first occurrence.
   late final _positions = {for (var i = length - 1; i >= 0; i--) _items[i].id: i};
+  late final _entries = {
+    for (var i = length - 1; i >= 0; i--)
+      if (_items[i].playlistId != null) (_items[i].id, _items[i].playlistId): i,
+  };
 }
 
 // The current item always precedes the temporary queue in the display.
@@ -50,7 +59,7 @@ class PlaybackQueueState {
   final List<ItemBaseModel> nextUpQueue;
   final bool shuffleEnabled;
   final AudioRepeatMode repeatMode;
-  final String? mainQueueCurrentId;
+  final String? mainQueueCurrentId, mainQueueEntryId;
   final bool playingFromNextUp;
 
   /// Set only when a rewatch starts with the series' ordered episode list.
@@ -64,6 +73,7 @@ class PlaybackQueueState {
     this.shuffleEnabled = false,
     this.repeatMode = AudioRepeatMode.off,
     this.mainQueueCurrentId,
+    this.mainQueueEntryId,
     this.playingFromNextUp = false,
     this.rewatchSeriesId,
   });
@@ -71,6 +81,7 @@ class PlaybackQueueState {
   factory PlaybackQueueState.fromQueue(
     List<ItemBaseModel> queue, {
     String? initialItemId,
+    String? initialPlaylistId,
     String? rewatchSeriesId,
     bool shuffleEnabled = false,
     AudioRepeatMode repeatMode = AudioRepeatMode.off,
@@ -80,36 +91,38 @@ class PlaybackQueueState {
       return PlaybackQueueState(shuffleEnabled: shuffleEnabled, repeatMode: repeatMode);
     }
     final original = _Queue(List.of(queue, growable: false));
-    final effective = shuffleEnabled ? _shuffled(queue, initialItemId, random ?? Random()) : original;
+    final effective = shuffleEnabled
+        ? _shuffled(queue, initialItemId, initialPlaylistId, random ?? Random())
+        : original;
     return PlaybackQueueState(
       queue: effective,
       originalQueue: original,
       shuffleEnabled: shuffleEnabled,
       repeatMode: repeatMode,
       mainQueueCurrentId: initialItemId,
+      mainQueueEntryId: initialPlaylistId,
       rewatchSeriesId: rewatchSeriesId,
     );
   }
 
-  static List<ItemBaseModel> _shuffled(
-    List<ItemBaseModel> items,
-    String? anchorId,
-    Random random,
-  ) {
-    final anchorIdx = anchorId != null ? items.indexWhere((e) => e.id == anchorId) : -1;
-    final anchor = anchorIdx >= 0 ? items[anchorIdx] : items.first;
-    final rest = List<ItemBaseModel>.from(items)..remove(anchor);
+  static List<ItemBaseModel> _shuffled(List<ItemBaseModel> items, String? anchorId, String? entryId, Random random) {
+    final anchorIdx = anchorId != null ? items.indexWhere((e) => _matchesEntry(e, anchorId, entryId)) : -1;
+    final rest = List<ItemBaseModel>.from(items);
+    final anchor = rest.removeAt(anchorIdx < 0 ? 0 : anchorIdx);
     rest.shuffle(random);
     return _Queue([anchor, ...rest]);
   }
 
   bool get ownsQueue => queue is _Queue;
 
-  int _index(String id) {
+  int _index(String id, {String? playlistId}) {
     final items = queue;
-    if (items is _Queue) return items.indexOfId(id);
-    return items.indexWhere((item) => item.id == id);
+    final entry = playlistId ?? (id == mainQueueCurrentId ? mainQueueEntryId : null);
+    if (items is _Queue) return items.indexOfId(id, entry);
+    return items.indexWhere((item) => _matchesEntry(item, id, entry));
   }
+
+  int currentIndex(String id) => _index(id);
 
   ItemBaseModel? _nextInQueue(String currentPlayingId) {
     if (queue.isEmpty) return null;
@@ -164,6 +177,7 @@ class PlaybackQueueState {
       state: advanceTo(
         fromId: currentPlayingId,
         toId: item.id,
+        playlistId: item.playlistId,
         fromNextUp: playingFromNextUp,
       ),
     );
@@ -172,44 +186,44 @@ class PlaybackQueueState {
   ({ItemBaseModel item, PlaybackQueueState state})? previousTransition(String currentPlayingId) {
     final item = previousItem(currentPlayingId);
     if (item == null) return null;
-    return (
-      item: item,
-      state: advanceTo(fromId: null, toId: item.id),
-    );
+    return (item: item, state: advanceTo(fromId: null, toId: item.id, playlistId: item.playlistId));
   }
 
-  PlaybackQueueState advanceFromCurrentTo(String currentPlayingId, String toId) {
-    return advanceTo(
-      fromId: currentPlayingId,
-      toId: toId,
-      fromNextUp: playingFromNextUp,
-    );
+  PlaybackQueueState advanceFromCurrentTo(String currentPlayingId, String toId, {String? playlistId}) {
+    return advanceTo(fromId: currentPlayingId, toId: toId, playlistId: playlistId, fromNextUp: playingFromNextUp);
   }
 
-  PlaybackQueueState advanceTo({required String? fromId, required String toId, bool fromNextUp = false}) {
+  PlaybackQueueState advanceTo({
+    required String? fromId,
+    required String toId,
+    String? playlistId,
+    bool fromNextUp = false,
+  }) {
     var state = this;
-    String? newMainQueueCurrentId = state.mainQueueCurrentId;
+    var newMainQueueCurrentId = state.mainQueueCurrentId;
+    var entry = state.mainQueueEntryId;
 
     if (fromId != null) {
       if (fromNextUp) {
         final fromNextUpIdx = state.nextUpQueue.indexWhere((e) => e.id == fromId);
         if (fromNextUpIdx >= 0) {
-          state = state.copyWith(
-            nextUpQueue: _Queue(List.of(state.nextUpQueue)..removeAt(fromNextUpIdx)),
-          );
+          state = state.copyWith(nextUpQueue: _Queue(List.of(state.nextUpQueue)..removeAt(fromNextUpIdx)));
         }
-      } else if (state._index(fromId) >= 0) {
+      } else if (state._index(fromId) >= 0 && newMainQueueCurrentId != fromId) {
         newMainQueueCurrentId = fromId;
+        entry = null;
       }
     }
 
-    final goingToNextUp = state.nextUpQueue.isNotEmpty && state.nextUpQueue.first.id == toId;
-    if (!goingToNextUp && state._index(toId) >= 0) {
+    final goingToNextUp = state.nextUpQueue.isNotEmpty && _matchesEntry(state.nextUpQueue.first, toId, playlistId);
+    if (!goingToNextUp && state._index(toId, playlistId: playlistId) >= 0) {
       newMainQueueCurrentId = toId;
+      entry = playlistId;
     }
 
     return state.copyWith(
       mainQueueCurrentId: newMainQueueCurrentId,
+      mainQueueEntryId: entry,
       playingFromNextUp: goingToNextUp,
     );
   }
@@ -222,11 +236,18 @@ class PlaybackQueueState {
   PlaybackQueueState appendToQueue(List<ItemBaseModel> items, {Random? random}) {
     if (items.isEmpty) return this;
 
-    final existingIds = {
-      ...queue.map((item) => item.id),
-      ...nextUpQueue.map((item) => item.id),
-    };
-    final uniqueItems = items.where((item) => !existingIds.contains(item.id)).toList();
+    final existingIds = <String>{};
+    final entries = <(String, String)>{};
+    for (final source in [queue, nextUpQueue]) {
+      for (final item in source) {
+        existingIds.add(item.id);
+        if (item.playlistId case final entry?) entries.add((item.id, entry));
+      }
+    }
+    final uniqueItems = items.where((item) {
+      final entry = item.playlistId;
+      return entry == null || entry.isEmpty ? !existingIds.contains(item.id) : entries.add((item.id, entry));
+    }).toList();
     if (uniqueItems.isEmpty) return this;
 
     final original = _Queue([...originalQueue, ...uniqueItems]);
@@ -242,27 +263,22 @@ class PlaybackQueueState {
     return copyWith(nextUpQueue: playingFromNextUp ? _Queue([nextUpQueue.first]) : const []);
   }
 
-  PlaybackQueueState jumpToItem(String itemId) {
-    final nextUpIdx = nextUpQueue.indexWhere((e) => e.id == itemId);
+  PlaybackQueueState jumpToItem(String itemId, {String? playlistId}) {
+    final nextUpIdx = nextUpQueue.indexWhere((e) => _matchesEntry(e, itemId, playlistId));
     if (nextUpIdx >= 0) {
-      return copyWith(
-        nextUpQueue: _Queue(nextUpQueue.sublist(nextUpIdx)),
-        playingFromNextUp: true,
-      );
+      return copyWith(nextUpQueue: _Queue(nextUpQueue.sublist(nextUpIdx)), playingFromNextUp: true);
     }
 
     return copyWith(
       nextUpQueue: _remainingNextUpQueue(),
       mainQueueCurrentId: itemId,
+      mainQueueEntryId: playlistId,
       playingFromNextUp: false,
     );
   }
 
   List<ItemBaseModel> queueAheadForPrefetch() {
-    return [
-      ..._remainingNextUpQueue(),
-      ...queue.skip(_afterAnchor),
-    ];
+    return [..._remainingNextUpQueue(), ...queue.skip(_afterAnchor)];
   }
 
   PlaybackQueueState withRepeatMode(AudioRepeatMode mode) => copyWith(repeatMode: mode);
@@ -275,15 +291,15 @@ class PlaybackQueueState {
     final base = originalQueue.isNotEmpty ? originalQueue : queue;
     return copyWith(
       shuffleEnabled: true,
-      queue: _shuffled(base, currentId, random ?? Random()),
+      queue: _shuffled(base, currentId, currentId == mainQueueCurrentId ? mainQueueEntryId : null, random ?? Random()),
       originalQueue: base is _Queue ? base : _Queue(List.of(base)),
     );
   }
 
-  PlaybackQueueState removeItemById(String itemId) {
-    final main = _index(itemId);
-    if (playingFromNextUp || mainQueueCurrentId != itemId) {
-      final index = nextUpQueue.indexWhere((item) => item.id == itemId);
+  PlaybackQueueState removeItemById(String itemId, {String? playlistId}) {
+    final main = _index(itemId, playlistId: playlistId);
+    if (playingFromNextUp || mainQueueCurrentId != itemId || (playlistId != null && playlistId != mainQueueEntryId)) {
+      final index = nextUpQueue.indexWhere((item) => _matchesEntry(item, itemId, playlistId));
       if (index >= 0) return copyWith(nextUpQueue: _Queue(List.of(nextUpQueue)..removeAt(index)));
     }
     return main < 0 ? this : _removeMain(main);
@@ -385,6 +401,7 @@ class PlaybackQueueState {
     bool? shuffleEnabled,
     AudioRepeatMode? repeatMode,
     String? mainQueueCurrentId,
+    String? mainQueueEntryId,
     bool? playingFromNextUp,
   }) {
     return PlaybackQueueState(
@@ -394,6 +411,7 @@ class PlaybackQueueState {
       shuffleEnabled: shuffleEnabled ?? this.shuffleEnabled,
       repeatMode: repeatMode ?? this.repeatMode,
       mainQueueCurrentId: mainQueueCurrentId ?? this.mainQueueCurrentId,
+      mainQueueEntryId: mainQueueCurrentId == null ? this.mainQueueEntryId : mainQueueEntryId,
       playingFromNextUp: playingFromNextUp ?? this.playingFromNextUp,
       rewatchSeriesId: rewatchSeriesId,
     );
