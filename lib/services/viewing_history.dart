@@ -175,24 +175,38 @@ class ViewingHistory {
 
     // Episodes often lack genres. Fetch parent metadata in batches, never
     // once per episode. A missing parent must not discard playback history.
+    metadata:
     for (final ids in snapshot.missingParents.toList().slices(40)) {
-      check();
+      var start = 0;
       try {
-        final response = await api
-            .usersUserIdItemsGet(
-              userId: userId,
-              recursive: true,
-              ids: ids,
-              fields: const [ItemFields.genres],
-              enableUserData: false,
-              enableImages: false,
-            )
-            .timeout(const Duration(seconds: 12));
-        if (response.statusCode != 200) break;
-        for (final item in response.body?.items ?? const <BaseItemDto>[]) {
-          if (item.type == BaseItemKind.series && ids.contains(item.id)) {
-            snapshot.parents[item.id!] = (item.name, item.genres);
+        while (start < ids.length) {
+          check();
+          final response = await api
+              .usersUserIdItemsGet(
+                userId: userId,
+                recursive: true,
+                ids: ids,
+                startIndex: start,
+                limit: ids.length - start,
+                fields: const [ItemFields.genres],
+                enableUserData: false,
+                enableImages: false,
+                enableTotalRecordCount: true,
+              )
+              .timeout(const Duration(seconds: 12));
+          check();
+          if (response.statusCode != 200) break metadata;
+          final page = response.body;
+          final items = page?.items;
+          if (items == null || items.isEmpty || (page?.startIndex ?? start) != start) break;
+          final before = snapshot.parents.length;
+          for (final item in items) {
+            if (item.type == BaseItemKind.series && ids.contains(item.id)) {
+              snapshot.parents.putIfAbsent(item.id!, () => (item.name, item.genres));
+            }
           }
+          start += items.length;
+          if ((page?.totalRecordCount ?? start) <= start || before == snapshot.parents.length) break;
         }
       } catch (_) {
         // Malformed optional metadata must not erase valid playback data.

@@ -362,6 +362,46 @@ void main() {
     expect(year.series, 1);
   });
 
+  for (final condition in ['next page', 'forbidden', 'repeated']) {
+    test('optional series metadata handles a capped response followed by $condition', () async {
+      final offsets = <int>[];
+      final result = await read(
+        scope((request) async {
+          final q = request.url.queryParameters;
+          if (q['filters'] == 'IsResumable') return page([]);
+          if (q['filters'] == 'IsPlayed') {
+            return page([
+              {...video('a', night, episode: true, duration: 600), 'SeriesId': 'x'},
+              {...video('b', night, episode: true, duration: 1600), 'SeriesId': 'y'},
+            ]);
+          }
+          final start = int.parse(q['startIndex'] ?? '0');
+          offsets.add(start);
+          if (start > 0 && condition == 'forbidden') return http.Response('', 403);
+          final first = start == 0 || condition == 'repeated';
+          return page(
+            [
+              {
+                'Id': first ? 'x' : 'y',
+                'Type': 'Series',
+                'Name': first ? 'Sun' : 'Moon',
+                'Genres': [first ? 'Comedy' : 'Sci-Fi'],
+              },
+            ],
+            start: start,
+            total: 2,
+          );
+        }),
+      );
+      final year = result!.years[2026]!;
+      expect(year.total, 2200);
+      expect(year.episodes, 2);
+      expect(year.titles, {'Sun': 600, if (condition == 'next page') 'Moon': 1600});
+      expect(year.genres, {'Comedy': 600, if (condition == 'next page') 'Sci-Fi': 1600});
+      expect(offsets, [0, 1]);
+    });
+  }
+
   test('a malformed optional parent cannot invalidate viewing time', () async {
     final container = scope((request) async {
       final q = request.url.queryParameters;
