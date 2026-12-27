@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:collection/collection.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' as enums;
@@ -305,23 +306,17 @@ class ImageData {
   @override
   int get hashCode => Object.hash(key, path, hash);
 
-  ImageProvider get imageProvider {
-    if (path.startsWith("http")) {
-      return CachedNetworkImageProvider(
-        cacheKey: key,
-        cacheManager: CustomCacheManager.instance,
-        path,
-      );
-    } else {
-      return Image.file(
-        key: Key(key),
-        File(path),
-      ).image;
-    }
-  }
+  // Explicit cache keys replace the URL in both the memory and disk cache.
+  // Scope them to the full resource without exposing credentials in the key.
+  late final String _resource = sha256.convert(utf8.encode(jsonEncode([key, path, hash]))).toString();
+
+  ImageProvider get imageProvider => path.startsWith('http')
+      ? CachedNetworkImageProvider(path, cacheKey: _resource, cacheManager: CustomCacheManager.instance)
+      : FileImage(File(path));
 
   ImageProvider sizedImageProvider(ImageRequestSize size, BoxFit fit) {
-    if (size.isEmpty || !path.startsWith("http")) return imageProvider;
+    if (size.isEmpty) return imageProvider;
+    if (!path.startsWith('http')) return size.localImage(imageProvider, fit);
     final uri = Uri.parse(path);
     final fillBox = switch (fit) {
       BoxFit.contain || BoxFit.scaleDown || BoxFit.none => false,
@@ -334,29 +329,18 @@ class ImageData {
         if (size.height != null) (fillBox ? 'fillHeight' : 'maxHeight'): size.height.toString(),
       });
     return CachedNetworkImageProvider(
-      cacheKey: '${key}_${fillBox ? 'fill' : 'max'}_${size.cacheSuffix}',
+      cacheKey: '${_resource}_${fillBox ? 'fill' : 'max'}_${size.cacheSuffix}',
       cacheManager: CustomCacheManager.instance,
       uri.replace(queryParameters: queryParameters).toString(),
     );
   }
 
-  ImageProvider get nonCachedImageProvider {
-    if (path.startsWith("http")) {
-      return CachedNetworkImageProvider(
-        cacheKey: UniqueKey().toString(),
-        cacheManager: CustomCacheManager.instance,
-        path,
-      );
-    } else {
-      return Image.file(
-        key: Key(key),
-        File(path),
-      ).image;
-    }
-  }
+  ImageProvider get nonCachedImageProvider => path.startsWith('http')
+      ? CachedNetworkImageProvider(path, cacheKey: UniqueKey().toString(), cacheManager: CustomCacheManager.instance)
+      : imageProvider;
 
   @override
-  String toString() => 'ImageData(path: $path, hash: $hash, key: $key)';
+  String toString() => 'ImageData(network: ${path.startsWith("http")}, placeholder: ${hash.isNotEmpty})';
 
   ImageData copyWith({
     String? path,

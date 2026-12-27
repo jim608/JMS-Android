@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -28,12 +28,60 @@ class ImageRequestSize {
 
   bool covers(ImageRequestSize other) => (width ?? 0) >= (other.width ?? 0) && (height ?? 0) >= (other.height ?? 0);
 
-  ImageRequestSize merge(ImageRequestSize other) => ImageRequestSize(
-        width: _maxOrNull(width, other.width),
-        height: _maxOrNull(height, other.height),
-      );
+  // Keep small fluctuations inside the current resolution bucket. Shrink
+  // only after a substantial drop to avoid churn as a window is dragged.
+  bool shouldReplaceWith(ImageRequestSize other) {
+    if (other.isEmpty) return false;
+    if (!covers(other)) return true;
+    return (other.width != null && (width ?? 0) >= other.width! * 2) ||
+        (other.height != null && (height ?? 0) >= other.height! * 2);
+  }
 
-  static int? _maxOrNull(int? a, int? b) => a == null ? b : (b == null ? a : math.max(a, b));
+  @override
+  bool operator ==(Object other) => other is ImageRequestSize && other.width == width && other.height == height;
+
+  @override
+  int get hashCode => Object.hash(width, height);
 
   String get cacheSuffix => '${width ?? 0}x${height ?? 0}';
+
+  ImageProvider localImage(ImageProvider original, BoxFit fit) {
+    if (isEmpty || fit == BoxFit.none || original is! FileImage) return original;
+    return _FittedFile(original, this, fit);
+  }
+}
+
+// Decode the whole image at the smallest size that still covers the crop.
+// A contain-only resize would undersample wide artwork in a tall tile.
+class _FittedFile extends FileImage {
+  _FittedFile(FileImage original, this.size, this.fit) : super(original.file, scale: original.scale);
+
+  final ImageRequestSize size;
+  final BoxFit fit;
+
+  ui.TargetImageSize _target(int width, int height) {
+    final x = size.width == null ? null : size.width! / width;
+    final y = size.height == null ? null : size.height! / height;
+    final scale = switch (fit) {
+      _ when x == null || y == null => x ?? y ?? 1.0,
+      BoxFit.fitWidth => x,
+      BoxFit.fitHeight => y,
+      BoxFit.contain || BoxFit.scaleDown => x < y ? x : y,
+      _ => x > y ? x : y,
+    };
+    return ui.TargetImageSize(
+      width: (width * scale).round().clamp(1, width),
+      height: (height * scale).round().clamp(1, height),
+    );
+  }
+
+  @override
+  ImageStreamCompleter loadImage(FileImage key, ImageDecoderCallback decode) =>
+      super.loadImage(key, (buffer, {getTargetSize}) => decode(buffer, getTargetSize: getTargetSize ?? _target));
+
+  @override
+  bool operator ==(Object other) => other is _FittedFile && super == other && other.size == size && other.fit == fit;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, size, fit);
 }

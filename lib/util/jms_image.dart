@@ -46,8 +46,12 @@ class JmsImage extends ConsumerStatefulWidget {
 }
 
 class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderStateMixin {
-  late final AnimationController _fade = AnimationController(vsync: this, duration: InterfaceMotion.transition);
-  late final Animation<double> _fadeCurve = CurvedAnimation(parent: _fade, curve: Curves.easeIn);
+  AnimationController? _fade;
+  late final Animation<double> _fadeCurve = (_fade = AnimationController(
+    vsync: this,
+    duration: InterfaceMotion.transition,
+  )).drive(CurveTween(curve: Curves.easeIn));
+  ImageProvider? _display;
   ImageRequestSize? _requestSize;
   ImageRequestSize? _pendingSize;
   Timer? _resizeTimer;
@@ -74,100 +78,102 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
     }
   }
 
+  void _clearPreload() {
+    _preloadTimer?.cancel();
+    _queued = null;
+  }
+
   @override
   void didUpdateWidget(covariant JmsImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.image?.key != widget.image?.key ||
-        oldWidget.preload?.key != widget.preload?.key ||
+    final changed = oldWidget.image != widget.image;
+    if (changed ||
+        oldWidget.decodeHeight != widget.decodeHeight ||
         oldWidget.cachedImage != widget.cachedImage ||
         oldWidget.blurOnly != widget.blurOnly) {
-      _preloadTimer?.cancel();
-      _queued = null;
-    }
-    if (oldWidget.image?.key != widget.image?.key) {
       _resizeTimer?.cancel();
-      _requestSize = null;
-      _pendingSize = null;
-      _fade.value = 0;
+      _requestSize = _pendingSize = null;
+      _display = null;
+      _clearPreload();
+      _fade?.reset();
+    } else if (oldWidget.fit != widget.fit) {
+      _display = null;
+      _clearPreload();
+    } else if (oldWidget.preload != widget.preload) {
+      _clearPreload();
     }
   }
 
   @override
   void dispose() {
     _resizeTimer?.cancel();
-    _preloadTimer?.cancel();
-    _fade.dispose();
+    _clearPreload();
+    _fade?.dispose();
     super.dispose();
   }
 
   ImageRequestSize _resolveRequestSize(ImageRequestSize measured) {
     final current = _requestSize;
     if (current == null) return _requestSize = measured;
-    if (!current.covers(measured) && _pendingSize?.covers(measured) != true) {
-      _pendingSize = measured;
+    final target = current.shouldReplaceWith(measured) ? measured : null;
+    if (target != _pendingSize) {
+      _pendingSize = target;
       _resizeTimer?.cancel();
-      _resizeTimer = Timer(const Duration(milliseconds: 300), () {
-        if (!mounted) return;
-        setState(() => _requestSize = current.merge(measured));
-        _pendingSize = null;
-      });
-    }
-    return current;
-  }
-
-  ImageProvider _imageProvider(ImageData image, BoxConstraints constraints) {
-    if (!widget.cachedImage) return image.nonCachedImageProvider;
-    final decodeHeight = widget.decodeHeight;
-    if (decodeHeight != null) {
-      return ResizeImage(image.imageProvider, policy: ResizeImagePolicy.fit, height: decodeHeight);
-    }
-    final requestSize = _resolveRequestSize(ImageRequestSize.fromConstraints(context, constraints));
-    return image.sizedImageProvider(requestSize, widget.fit);
-  }
-
-  ImageProvider _visibleImage(ImageData image, BoxConstraints constraints) {
-    final current = _imageProvider(image, constraints);
-    final next = widget.preload;
-    final provider = next == null || !widget.cachedImage || next.key == image.key || next.path.isEmpty
-        ? null
-        : _imageProvider(next, constraints);
-    if (provider != _queued) {
-      _queued = provider;
-      _preloadTimer?.cancel();
-      // Wait for rapid navigation to settle. Reuse the rendering provider's
-      // exact pixel budget and cache key instead of retaining a second bitmap.
-      if (provider != null) {
-        _preloadTimer = Timer(InterfaceMotion.feedback, () {
-          unawaited(_precache(provider));
+      if (target != null) {
+        _resizeTimer = Timer(const Duration(milliseconds: 300), () {
+          if (!mounted) return;
+          setState(() {
+            _requestSize = target;
+            _pendingSize = null;
+            _display = null;
+            _clearPreload();
+          });
         });
       }
     }
     return current;
   }
 
+  ImageProvider _imageProvider(ImageData image, ImageRequestSize size) {
+    final decodeHeight = widget.decodeHeight;
+    if (decodeHeight != null) {
+      return ResizeImage(image.imageProvider, policy: ResizeImagePolicy.fit, height: decodeHeight);
+    }
+    return image.sizedImageProvider(size, widget.fit);
+  }
+
+  ImageProvider _visibleImage(ImageData image, BoxConstraints constraints) {
+    if (!widget.cachedImage) return image.nonCachedImageProvider;
+    final size = widget.decodeHeight != null
+        ? const ImageRequestSize()
+        : _resolveRequestSize(ImageRequestSize.fromConstraints(context, constraints));
+    final current = _display ??= _imageProvider(image, size);
+    final next = widget.preload;
+    if (_queued == null && next != null && next != image && next.path.isNotEmpty) {
+      final provider = _queued = _imageProvider(next, size);
+      _preloadTimer = Timer(InterfaceMotion.feedback, () => unawaited(_precache(provider)));
+    }
+    return current;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final useBluredPlaceHolder = ref.watch(clientSettingsProvider.select((value) => value.blurPlaceHolders));
     final newImage = widget.image;
-
-    if (newImage == null) {
-      _preloadTimer?.cancel();
-      _queued = null;
-      return widget.placeHolder ?? Container();
-    }
+    if (newImage == null) return widget.placeHolder ?? Container();
+    final blur =
+        newImage.hash.isNotEmpty &&
+        (widget.blurOnly ||
+            !widget.disableBlur && ref.watch(clientSettingsProvider.select((value) => value.blurPlaceHolders)));
+    final fade = widget.frameBuilder == null && !MediaQuery.disableAnimationsOf(context);
     return LayoutBuilder(
       builder: (context, constraints) => Stack(
-        key: Key(newImage.key),
+        key: ValueKey(newImage),
         fit: widget.stackFit,
         children: [
-          if (!widget.disableBlur && useBluredPlaceHolder && newImage.hash.isNotEmpty ||
-              widget.blurOnly && newImage.hash.isNotEmpty)
+          if (blur)
             Image(
-              image: BlurHashImage(
-                newImage.hash,
-                decodingHeight: 16,
-                decodingWidth: 16,
-              ),
+              image: BlurHashImage(newImage.hash, decodingHeight: 16, decodingWidth: 16),
+              errorBuilder: (_, _, _) => widget.placeHolder ?? const SizedBox.shrink(),
               fit: widget.blurFit ?? widget.fit,
               height: 16,
             ),
@@ -177,9 +183,9 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
               fit: widget.fit,
               alignment: widget.alignment ?? Alignment.center,
               gaplessPlayback: true,
-              errorBuilder: widget.imageErrorBuilder,
-              frameBuilder: widget.frameBuilder ?? _fadeIn,
-              opacity: widget.frameBuilder == null ? _fadeCurve : null,
+              errorBuilder: widget.imageErrorBuilder ?? (_, _, _) => widget.placeHolder ?? const SizedBox.shrink(),
+              frameBuilder: widget.frameBuilder ?? (fade ? _fadeIn : null),
+              opacity: fade ? _fadeCurve : null,
             ),
         ],
       ),
@@ -187,11 +193,12 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
   }
 
   Widget _fadeIn(BuildContext context, Widget child, int? frame, bool wasSynchronouslyLoaded) {
-    if (frame != null && _fade.isDismissed) {
-      if (wasSynchronouslyLoaded || MediaQuery.disableAnimationsOf(context)) {
-        _fade.value = 1;
+    final fade = _fade;
+    if (frame != null && fade != null && fade.isDismissed) {
+      if (wasSynchronouslyLoaded) {
+        fade.value = 1;
       } else {
-        _fade.forward();
+        fade.forward();
       }
     }
     return child;
