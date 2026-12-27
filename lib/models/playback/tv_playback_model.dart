@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:developer';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +14,7 @@ import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/live_tv_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/src/video_player_helper.g.dart';
 import 'package:jms/util/bitrate_helper.dart';
@@ -22,12 +22,7 @@ import 'package:jms/util/localization_helper.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 
 class TvPlaybackModel extends PlaybackModel {
-  static Timer? _refreshTimer;
-  static Timer? _tickTimer;
-
-  static DateTime? _lastScheduledAt;
-  static String? _lastGuideProgId;
-  static bool _isSwitching = false;
+  late _GuideClock _clock = _GuideClock();
   final ChannelModel channel;
 
   final bool isNativePlayerBackend;
@@ -56,200 +51,12 @@ class TvPlaybackModel extends PlaybackModel {
     super.queueSource,
   });
 
-  void startTracking(Ref ref) {
-    _stopTimers();
-    _switchProgram(ref);
+  void startTracking(Ref ref) => _clock.start(ref);
 
-    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tick(ref));
-  }
-
-  void stopTracking() {
-    _stopTimers();
-    _isSwitching = false;
-    _lastGuideProgId = null;
-  }
+  void stopTracking() => _clock.stop();
 
   @override
-  void dispose() {
-    stopTracking();
-  }
-
-  void _stopTimers() {
-    _tickTimer?.cancel();
-    _tickTimer = null;
-    _refreshTimer?.cancel();
-    _refreshTimer = null;
-    _lastScheduledAt = null;
-  }
-
-  void _tick(Ref ref) {
-    final model = ref.read(playBackModel);
-    if (model is! TvPlaybackModel) {
-      _stopTimers();
-      return;
-    }
-
-    final currentProgram = model.playingProgram;
-    if (currentProgram == null || !ref.read(mediaPlaybackProvider).playing) {
-      return;
-    }
-
-    final now = DateTime.now();
-
-    if (!_isProgramValid(currentProgram, now)) {
-      _switchProgram(ref);
-      return;
-    }
-
-    final start = currentProgram.startDate;
-    final end = currentProgram.endDate;
-    final newPosition = now.isBefore(start) ? Duration.zero : now.difference(start);
-    final newDuration = end.difference(start);
-
-    ref.read(playBackModel.notifier).update((state) => model.copyWith(
-          position: newPosition,
-          duration: newDuration,
-        ));
-  }
-
-  bool _isProgramValid(ChannelProgram program, DateTime now) {
-    return now.isAfter(program.startDate) && now.isBefore(program.endDate);
-  }
-
-  Future<void> _switchProgram(Ref ref) async {
-    if (_isSwitching) return;
-    _isSwitching = true;
-    try {
-      final currentModel = ref.read(playBackModel);
-      if (currentModel is! TvPlaybackModel) {
-        return;
-      }
-
-      final tempState = await ref.read(liveTvProvider.notifier).fetchDashboard();
-      final updatedChannel =
-          tempState.channels.firstWhereOrNull((c) => c.id == currentModel.channel.id) ?? currentModel.channel;
-      final currentChannelPrograms = await ref.read(liveTvProvider.notifier).fetchPrograms(updatedChannel);
-      final channelWithPrograms = updatedChannel.copyChannelWith(programs: currentChannelPrograms);
-
-      final now = DateTime.now();
-      final prog = channelWithPrograms.currentProgram;
-
-      final start = prog?.startDate ?? now;
-      final end = prog?.endDate ?? now;
-      final newPosition = now.isBefore(start) ? Duration.zero : now.difference(start);
-      final newDuration = end.difference(start);
-
-      // Re-read in case model changed during async operations
-      final latestModel = ref.read(playBackModel);
-      if (latestModel is! TvPlaybackModel) {
-        _stopTimers();
-        return;
-      }
-
-      final newModel = latestModel.copyWith(
-        channel: channelWithPrograms,
-        currentProgram: prog,
-        position: newPosition,
-        duration: newDuration,
-      );
-
-      ref.read(playBackModel.notifier).update((state) => newModel);
-
-      if (prog != null && prog.endDate.isAfter(now)) {
-        _scheduleRefreshAt(prog.endDate, ref);
-      }
-
-      await _sendNativeGuideUpdate(ref, prog, channelWithPrograms, tempState, latestModel.isNativePlayerBackend);
-    } finally {
-      _isSwitching = false;
-    }
-  }
-
-  Future<void> _sendNativeGuideUpdate(
-    Ref ref,
-    ChannelProgram? prog,
-    ChannelModel channelWithPrograms,
-    LiveTvModel tempState,
-    bool isNativePlayerBackend,
-  ) async {
-    if (!isNativePlayerBackend || tempState.channels.isEmpty) {
-      return;
-    }
-
-    if (prog?.id != null && _lastGuideProgId == prog?.id) {
-      return;
-    }
-
-    final context = ref.read(localizationContextProvider);
-
-    var guideProgram = prog != null
-        ? GuideProgram(
-            id: prog.id,
-            channelId: channelWithPrograms.id,
-            name: prog.name,
-            startMs: prog.startDate.millisecondsSinceEpoch,
-            endMs: prog.endDate.millisecondsSinceEpoch,
-            overview: prog.overview,
-            primaryPoster: prog.images?.primary?.path,
-            subTitle: context != null ? prog.subLabel(context.localized) : null,
-          )
-        : null;
-
-    final newGuide = TVGuideModel(
-      currentProgram: guideProgram,
-      channels: tempState.channels.map(
-        (e) {
-          final isCurrentChannel = e.id == channelWithPrograms.id;
-          return GuideChannel(
-            channelId: e.id,
-            name: e.name,
-            logoUrl: e.images?.primary?.path,
-            programs: isCurrentChannel
-                ? channelWithPrograms.programs
-                    .map((p) => GuideProgram(
-                          id: p.id,
-                          channelId: e.id,
-                          name: p.name,
-                          startMs: p.startDate.millisecondsSinceEpoch,
-                          endMs: p.endDate.millisecondsSinceEpoch,
-                          primaryPoster: p.images?.primary?.path,
-                          overview: p.overview,
-                          subTitle: context != null ? p.subLabel(context.localized) : null,
-                        ))
-                    .toList()
-                : [],
-            programsLoaded: isCurrentChannel,
-          );
-        },
-      ).toList(),
-      startMs: tempState.startDate.millisecondsSinceEpoch,
-      endMs: tempState.endDate.millisecondsSinceEpoch,
-    );
-
-    try {
-      log("Sending TV Guide: ${newGuide.channels.length} channels, current program: ${newGuide.currentProgram?.name}");
-      VideoPlayerApi().sendTVGuideModel(newGuide);
-    } catch (e, stackTrace) {
-      log(e.toString(), stackTrace: stackTrace);
-    }
-  }
-
-  void _scheduleRefreshAt(DateTime at, Ref ref) {
-    if (_lastScheduledAt != null && _lastScheduledAt!.isAtSameMomentAs(at)) {
-      return;
-    }
-
-    _refreshTimer?.cancel();
-    _lastScheduledAt = at;
-
-    final now = DateTime.now();
-    final delay = at.isBefore(now) ? const Duration(seconds: 1) : at.difference(now) + const Duration(seconds: 1);
-
-    _refreshTimer = Timer(delay, () {
-      _lastScheduledAt = null;
-      _switchProgram(ref);
-    });
-  }
+  void dispose() => stopTracking();
 
   @override
   Future<PlaybackModel?> updatePlaybackPosition(Duration position, bool isPlaying, Ref ref) async {
@@ -258,10 +65,12 @@ class TvPlaybackModel extends PlaybackModel {
 
   @override
   Future<PlaybackModel?> playbackStarted(Duration position, Ref ref) async {
-    if (_tickTimer == null) {
+    if (_clock._tickTimer == null) {
       startTracking(ref);
     }
-    await ref.read(jellyApiProvider).sessionsPlayingPost(
+    await ref
+        .read(jellyApiProvider)
+        .sessionsPlayingPost(
           body: PlaybackStartInfo(
             canSeek: true,
             itemId: item.id,
@@ -283,12 +92,10 @@ class TvPlaybackModel extends PlaybackModel {
   Future<PlaybackModel?> playbackStopped(Duration position, Duration? totalDuration, Ref ref) async {
     stopTracking();
 
-    await ref.read(jellyApiProvider).sessionsPlayingStoppedPost(
-          body: PlaybackStopInfo(
-            itemId: item.id,
-            mediaSourceId: item.id,
-            playSessionId: playbackInfo?.playSessionId,
-          ),
+    await ref
+        .read(jellyApiProvider)
+        .sessionsPlayingStoppedPost(
+          body: PlaybackStopInfo(itemId: item.id, mediaSourceId: item.id, playSessionId: playbackInfo?.playSessionId),
         );
     return this;
   }
@@ -301,11 +108,7 @@ class TvPlaybackModel extends PlaybackModel {
 
   @override
   PlaybackModel? updateUserData(UserData userData) {
-    return copyWith(
-      item: item.copyWith(
-        userData: userData,
-      ),
-    );
+    return copyWith(item: item.copyWith(userData: userData));
   }
 
   @override
@@ -333,18 +136,178 @@ class TvPlaybackModel extends PlaybackModel {
     List<ItemBaseModel>? queue,
     PlaybackQueueState? playbackQueue,
     PlaybackQueueSource? queueSource,
-  }) =>
-      TvPlaybackModel(
-        channel: channel ?? this.channel,
-        currentProgram: currentProgram ?? this.currentProgram,
-        isNativePlayerBackend: isNativePlayerBackend ?? this.isNativePlayerBackend,
-        playbackInfo: playbackInfo ?? this.playbackInfo,
-        item: item ?? this.item,
-        position: position ?? this.position,
-        duration: duration ?? this.duration,
-        media: media ?? this.media,
-        queue: queue ?? this.queue,
-        playbackQueue: playbackQueue ?? this.playbackQueue,
-        queueSource: queueSource ?? this.queueSource,
+  }) => TvPlaybackModel(
+    channel: channel ?? this.channel,
+    currentProgram: currentProgram ?? this.currentProgram,
+    isNativePlayerBackend: isNativePlayerBackend ?? this.isNativePlayerBackend,
+    playbackInfo: playbackInfo ?? this.playbackInfo,
+    item: item ?? this.item,
+    position: position ?? this.position,
+    duration: duration ?? this.duration,
+    media: media ?? this.media,
+    queue: queue ?? this.queue,
+    playbackQueue: playbackQueue ?? this.playbackQueue,
+    queueSource: queueSource ?? this.queueSource,
+  ).._clock = channel == null || channel.id == this.channel.id ? _clock : _GuideClock();
+}
+
+/// Copies produced by playback ticks share this clock. A new tune, even to
+/// the same station, gets a separate lifetime and cannot inherit old replies.
+class _GuideClock {
+  Timer? _refreshTimer;
+  Timer? _tickTimer;
+  void Function()? _removeDispose;
+  void Function()? _stopAccount;
+  void Function()? _stopServer;
+  int _generation = 0;
+  bool _isSwitching = false;
+
+  void start(Ref ref) {
+    stop();
+    _removeDispose = ref.onDispose(() {
+      _removeDispose = null;
+      stop();
+    });
+    _stopAccount = ref.listen(userProvider.select((value) => (value?.id, value?.credentials)), (_, _) => stop()).close;
+    _stopServer = ref.listen(serverUrlProvider, (_, _) => stop()).close;
+    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tick(ref));
+    unawaited(_switchProgram(ref));
+  }
+
+  void stop() {
+    _generation++;
+    _isSwitching = false;
+    _tickTimer?.cancel();
+    _tickTimer = null;
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    _removeDispose?.call();
+    _stopAccount?.call();
+    _stopServer?.call();
+    _removeDispose = _stopAccount = _stopServer = null;
+  }
+
+  TvPlaybackModel? _active(Ref ref, int generation) {
+    if (generation != _generation || !ref.mounted) return null;
+    final model = ref.read(playBackModel);
+    return model is TvPlaybackModel && identical(model._clock, this) ? model : null;
+  }
+
+  void _tick(Ref ref) {
+    final model = _active(ref, _generation);
+    if (model == null) return stop();
+    final program = model.playingProgram;
+    if (program == null || !ref.read(mediaPlaybackProvider).playing) return;
+    final now = DateTime.now();
+    if (now.isBefore(program.startDate) || !now.isBefore(program.endDate)) {
+      if (_refreshTimer == null) unawaited(_switchProgram(ref));
+      return;
+    }
+    ref.read(playBackModel.notifier).state = model.copyWith(
+      position: now.difference(program.startDate),
+      duration: program.endDate.difference(program.startDate),
+    );
+  }
+
+  Future<void> _switchProgram(Ref ref) async {
+    final generation = _generation;
+    final current = _active(ref, generation);
+    if (_isSwitching || current == null) return;
+    _isSwitching = true;
+    try {
+      final guide = ref.read(liveTvProvider.notifier);
+      final list = await guide.fetchDashboard();
+      if (_active(ref, generation) == null) return;
+      final channel = list.channels.firstWhereOrNull((c) => c.id == current.channel.id) ?? current.channel;
+      final programs = await guide.fetchPrograms(channel);
+      final latest = _active(ref, generation);
+      if (latest == null) return;
+      final updated = channel.copyChannelWith(programs: programs);
+      final now = DateTime.now();
+      final program = updated.currentProgram;
+      final start = program?.startDate ?? now;
+      final end = program?.endDate ?? now;
+      ref.read(playBackModel.notifier).state = latest.copyWith(
+        channel: updated,
+        currentProgram: program,
+        position: now.isBefore(start) ? Duration.zero : now.difference(start),
+        duration: end.isBefore(start) ? Duration.zero : end.difference(start),
       );
+      if (_active(ref, generation) == null) return;
+      _refreshTimer?.cancel();
+      final next = start.isAfter(now) ? start : end;
+      final delay = next.isAfter(now) ? next.difference(now) + const Duration(seconds: 1) : const Duration(seconds: 30);
+      _refreshTimer = Timer(delay, () {
+        _refreshTimer = null;
+        unawaited(_switchProgram(ref));
+      });
+      await _sendNativeGuideUpdate(ref, program, updated, list, latest.isNativePlayerBackend);
+    } finally {
+      if (generation == _generation) _isSwitching = false;
+    }
+  }
+
+  Future<void> _sendNativeGuideUpdate(
+    Ref ref,
+    ChannelProgram? prog,
+    ChannelModel channelWithPrograms,
+    LiveTvModel tempState,
+    bool isNativePlayerBackend,
+  ) async {
+    if (!isNativePlayerBackend || tempState.channels.isEmpty) {
+      return;
+    }
+
+    final context = ref.read(localizationContextProvider);
+
+    var guideProgram = prog != null
+        ? GuideProgram(
+            id: prog.id,
+            channelId: channelWithPrograms.id,
+            name: prog.name,
+            startMs: prog.startDate.millisecondsSinceEpoch,
+            endMs: prog.endDate.millisecondsSinceEpoch,
+            overview: prog.overview,
+            primaryPoster: prog.images?.primary?.path,
+            subTitle: context != null ? prog.subLabel(context.localized) : null,
+          )
+        : null;
+
+    final newGuide = TVGuideModel(
+      currentProgram: guideProgram,
+      channels: tempState.channels.map((e) {
+        final isCurrentChannel = e.id == channelWithPrograms.id;
+        return GuideChannel(
+          channelId: e.id,
+          name: e.name,
+          logoUrl: e.images?.primary?.path,
+          programs: isCurrentChannel
+              ? channelWithPrograms.programs
+                    .map(
+                      (p) => GuideProgram(
+                        id: p.id,
+                        channelId: e.id,
+                        name: p.name,
+                        startMs: p.startDate.millisecondsSinceEpoch,
+                        endMs: p.endDate.millisecondsSinceEpoch,
+                        primaryPoster: p.images?.primary?.path,
+                        overview: p.overview,
+                        subTitle: context != null ? p.subLabel(context.localized) : null,
+                      ),
+                    )
+                    .toList()
+              : [],
+          programsLoaded: isCurrentChannel,
+        );
+      }).toList(),
+      startMs: tempState.startDate.millisecondsSinceEpoch,
+      endMs: tempState.endDate.millisecondsSinceEpoch,
+    );
+
+    try {
+      await VideoPlayerApi().sendTVGuideModel(newGuide);
+    } catch (_) {
+      // The platform view may have closed during the guide refresh.
+    }
+  }
 }

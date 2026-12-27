@@ -290,10 +290,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
     if (!_isCurrentRefresh(generation)) return null;
     final channels = response.body?.items?.map((e) => ChannelModel.fromBaseDto(e, ref)).toList() ?? <ChannelModel>[];
 
-    return Future.wait(channels.map((channel) async {
-      final programs = await ref.read(liveTvProvider.notifier).fetchProgramsForChannel(channel);
-      return channel.copyChannelWith(programs: programs);
-    }));
+    return channelPreviews(ref, channels, () => _isCurrentRefresh(generation));
   }
 
   Future<List<ItemBaseModel>?> _fetchResume(MediaType mediaType, int generation) async {

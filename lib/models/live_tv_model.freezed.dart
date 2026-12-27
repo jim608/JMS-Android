@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$LiveTvModel {
 
- DateTime get startDate; DateTime get endDate; List<ChannelModel> get channels; Set<String> get loadedChannelIds; Set<String> get loadingChannelIds;
+ DateTime get startDate; DateTime get endDate; List<ChannelModel> get channels; LiveTvStatus get status; Set<String> get failedChannelIds; Set<String> get loadedChannelIds; Set<String> get loadingChannelIds;
 /// Create a copy of LiveTvModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,7 +29,7 @@ $LiveTvModelCopyWith<LiveTvModel> get copyWith => _$LiveTvModelCopyWithImpl<Live
 @override
 String toString() {
   final _this = this as LiveTvModel;
-  return 'LiveTvModel(startDate: ${_this.startDate}, endDate: ${_this.endDate}, channels: ${_this.channels}, loadedChannelIds: ${_this.loadedChannelIds}, loadingChannelIds: ${_this.loadingChannelIds})';
+  return 'LiveTvModel(startDate: ${_this.startDate}, endDate: ${_this.endDate}, channels: ${_this.channels}, status: ${_this.status}, failedChannelIds: ${_this.failedChannelIds}, loadedChannelIds: ${_this.loadedChannelIds}, loadingChannelIds: ${_this.loadingChannelIds})';
 }
 
 
@@ -40,7 +40,7 @@ abstract mixin class $LiveTvModelCopyWith<$Res>  {
   factory $LiveTvModelCopyWith(LiveTvModel value, $Res Function(LiveTvModel) _then) = _$LiveTvModelCopyWithImpl;
 @useResult
 $Res call({
- DateTime startDate, DateTime endDate, List<ChannelModel> channels, Set<String> loadedChannelIds, Set<String> loadingChannelIds
+ DateTime startDate, DateTime endDate, List<ChannelModel> channels, LiveTvStatus status, Set<String> failedChannelIds, Set<String> loadedChannelIds, Set<String> loadingChannelIds
 });
 
 
@@ -57,12 +57,14 @@ class _$LiveTvModelCopyWithImpl<$Res>
 
 /// Create a copy of LiveTvModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? startDate = null,Object? endDate = null,Object? channels = null,Object? loadedChannelIds = null,Object? loadingChannelIds = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? startDate = null,Object? endDate = null,Object? channels = null,Object? status = null,Object? failedChannelIds = null,Object? loadedChannelIds = null,Object? loadingChannelIds = null,}) {
   return _then(LiveTvModel(
 startDate: null == startDate ? _self.startDate : startDate // ignore: cast_nullable_to_non_nullable
 as DateTime,endDate: null == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
 as DateTime,channels: null == channels ? _self.channels : channels // ignore: cast_nullable_to_non_nullable
-as List<ChannelModel>,loadedChannelIds: null == loadedChannelIds ? _self.loadedChannelIds : loadedChannelIds // ignore: cast_nullable_to_non_nullable
+as List<ChannelModel>,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as LiveTvStatus,failedChannelIds: null == failedChannelIds ? _self.failedChannelIds : failedChannelIds // ignore: cast_nullable_to_non_nullable
+as Set<String>,loadedChannelIds: null == loadedChannelIds ? _self.loadedChannelIds : loadedChannelIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,loadingChannelIds: null == loadingChannelIds ? _self.loadingChannelIds : loadingChannelIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,
   ));
@@ -149,10 +151,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime startDate,  DateTime endDate,  List<ChannelModel> channels,  Set<String> loadedChannelIds,  Set<String> loadingChannelIds)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime startDate,  DateTime endDate,  List<ChannelModel> channels,  LiveTvStatus status,  Set<String> failedChannelIds,  Set<String> loadedChannelIds,  Set<String> loadingChannelIds)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LiveTvModel() when $default != null:
-return $default(_that.startDate,_that.endDate,_that.channels,_that.loadedChannelIds,_that.loadingChannelIds);case _:
+return $default(_that.startDate,_that.endDate,_that.channels,_that.status,_that.failedChannelIds,_that.loadedChannelIds,_that.loadingChannelIds);case _:
   return orElse();
 
 }
@@ -170,10 +172,10 @@ return $default(_that.startDate,_that.endDate,_that.channels,_that.loadedChannel
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime startDate,  DateTime endDate,  List<ChannelModel> channels,  Set<String> loadedChannelIds,  Set<String> loadingChannelIds)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime startDate,  DateTime endDate,  List<ChannelModel> channels,  LiveTvStatus status,  Set<String> failedChannelIds,  Set<String> loadedChannelIds,  Set<String> loadingChannelIds)  $default,) {final _that = this;
 switch (_that) {
 case _LiveTvModel():
-return $default(_that.startDate,_that.endDate,_that.channels,_that.loadedChannelIds,_that.loadingChannelIds);case _:
+return $default(_that.startDate,_that.endDate,_that.channels,_that.status,_that.failedChannelIds,_that.loadedChannelIds,_that.loadingChannelIds);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -190,10 +192,10 @@ return $default(_that.startDate,_that.endDate,_that.channels,_that.loadedChannel
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime startDate,  DateTime endDate,  List<ChannelModel> channels,  Set<String> loadedChannelIds,  Set<String> loadingChannelIds)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime startDate,  DateTime endDate,  List<ChannelModel> channels,  LiveTvStatus status,  Set<String> failedChannelIds,  Set<String> loadedChannelIds,  Set<String> loadingChannelIds)?  $default,) {final _that = this;
 switch (_that) {
 case _LiveTvModel() when $default != null:
-return $default(_that.startDate,_that.endDate,_that.channels,_that.loadedChannelIds,_that.loadingChannelIds);case _:
+return $default(_that.startDate,_that.endDate,_that.channels,_that.status,_that.failedChannelIds,_that.loadedChannelIds,_that.loadingChannelIds);case _:
   return null;
 
 }
@@ -205,7 +207,7 @@ return $default(_that.startDate,_that.endDate,_that.channels,_that.loadedChannel
 
 
 class _LiveTvModel implements LiveTvModel {
-   _LiveTvModel({required this.startDate, required this.endDate,  List<ChannelModel> channels = const [],  Set<String> loadedChannelIds = const {},  Set<String> loadingChannelIds = const {}}): _channels = channels,_loadedChannelIds = loadedChannelIds,_loadingChannelIds = loadingChannelIds;
+   _LiveTvModel({required this.startDate, required this.endDate,  List<ChannelModel> channels = const [], this.status = LiveTvStatus.ready,  Set<String> failedChannelIds = const {},  Set<String> loadedChannelIds = const {},  Set<String> loadingChannelIds = const {}}): _channels = channels,_failedChannelIds = failedChannelIds,_loadedChannelIds = loadedChannelIds,_loadingChannelIds = loadingChannelIds;
   
 
 @override final  DateTime startDate;
@@ -215,6 +217,14 @@ class _LiveTvModel implements LiveTvModel {
   if (_channels is EqualUnmodifiableListView) return _channels;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_channels);
+}
+
+@override@JsonKey() final  LiveTvStatus status;
+ final  Set<String> _failedChannelIds;
+@override@JsonKey() Set<String> get failedChannelIds {
+  if (_failedChannelIds is EqualUnmodifiableSetView) return _failedChannelIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableSetView(_failedChannelIds);
 }
 
  final  Set<String> _loadedChannelIds;
@@ -244,7 +254,7 @@ _$LiveTvModelCopyWith<_LiveTvModel> get copyWith => __$LiveTvModelCopyWithImpl<_
 
 @override
 String toString() {
-    return 'LiveTvModel(startDate: $startDate, endDate: $endDate, channels: $channels, loadedChannelIds: $loadedChannelIds, loadingChannelIds: $loadingChannelIds)';
+    return 'LiveTvModel(startDate: $startDate, endDate: $endDate, channels: $channels, status: $status, failedChannelIds: $failedChannelIds, loadedChannelIds: $loadedChannelIds, loadingChannelIds: $loadingChannelIds)';
 }
 
 
@@ -255,7 +265,7 @@ abstract mixin class _$LiveTvModelCopyWith<$Res> implements $LiveTvModelCopyWith
   factory _$LiveTvModelCopyWith(_LiveTvModel value, $Res Function(_LiveTvModel) _then) = __$LiveTvModelCopyWithImpl;
 @override @useResult
 $Res call({
- DateTime startDate, DateTime endDate, List<ChannelModel> channels, Set<String> loadedChannelIds, Set<String> loadingChannelIds
+ DateTime startDate, DateTime endDate, List<ChannelModel> channels, LiveTvStatus status, Set<String> failedChannelIds, Set<String> loadedChannelIds, Set<String> loadingChannelIds
 });
 
 
@@ -272,12 +282,14 @@ class __$LiveTvModelCopyWithImpl<$Res>
 
 /// Create a copy of LiveTvModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? startDate = null,Object? endDate = null,Object? channels = null,Object? loadedChannelIds = null,Object? loadingChannelIds = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? startDate = null,Object? endDate = null,Object? channels = null,Object? status = null,Object? failedChannelIds = null,Object? loadedChannelIds = null,Object? loadingChannelIds = null,}) {
   return _then(_LiveTvModel(
 startDate: null == startDate ? _self.startDate : startDate // ignore: cast_nullable_to_non_nullable
 as DateTime,endDate: null == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
 as DateTime,channels: null == channels ? _self._channels : channels // ignore: cast_nullable_to_non_nullable
-as List<ChannelModel>,loadedChannelIds: null == loadedChannelIds ? _self._loadedChannelIds : loadedChannelIds // ignore: cast_nullable_to_non_nullable
+as List<ChannelModel>,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as LiveTvStatus,failedChannelIds: null == failedChannelIds ? _self._failedChannelIds : failedChannelIds // ignore: cast_nullable_to_non_nullable
+as Set<String>,loadedChannelIds: null == loadedChannelIds ? _self._loadedChannelIds : loadedChannelIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,loadingChannelIds: null == loadingChannelIds ? _self._loadingChannelIds : loadingChannelIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,
   ));

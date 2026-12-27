@@ -35,10 +35,10 @@ abstract class ChannelProgram with _$ChannelProgram {
 
   factory ChannelProgram.fromJson(Map<String, dynamic> json) => _$ChannelProgramFromJson(json);
 
-  factory ChannelProgram.fromBaseDto(dto.BaseItemDto item, Ref? ref) {
+  factory ChannelProgram.fromBaseDto(dto.BaseItemDto item, Ref? ref, {String? channelId}) {
     return ChannelProgram(
       id: item.id ?? "",
-      channelId: item.channelId ?? item.parentId ?? "",
+      channelId: channelId ?? item.channelId ?? item.parentId ?? "",
       name: item.name ?? "",
       officialRating: item.officialRating ?? "",
       productionYear: item.productionYear ?? 0,

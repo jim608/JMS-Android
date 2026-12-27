@@ -10,8 +10,26 @@ import 'package:jms/providers/live_tv_provider.dart';
 import 'package:jms/screens/live_tv/widgets/channel_row.dart';
 import 'package:jms/screens/live_tv/widgets/guide_constants.dart';
 import 'package:jms/screens/live_tv/widgets/timeline_header.dart';
+import 'package:jms/screens/shared/default_alert_dialog.dart';
+import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
+
+Future<void> confirmLiveChannel(WidgetRef ref, ChannelProgram program, ChannelModel channel, VoidCallback accept) {
+  final context = ref.context;
+  return showDefaultAlertDialog(
+    context,
+    context.localized.switchChannel,
+    context.localized.switchChannelDesc(program.name, channel.name),
+    (dialog) {
+      Navigator.of(dialog).pop();
+      if (context.mounted && ref.read(liveTvProvider).channels.any((item) => identical(item, channel))) accept();
+    },
+    context.localized.watch,
+    (dialog) => Navigator.of(dialog).pop(),
+    context.localized.decline,
+  );
+}
 
 class LiveTvGuide extends ConsumerStatefulWidget {
   final ChannelModel? currentChannel;
@@ -34,16 +52,12 @@ class LiveTvGuide extends ConsumerStatefulWidget {
 
 class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
   final ScrollController _verticalScrollController = JmsSmoothScrollController();
-  final List<ScrollController> _channelScrollControllers = [];
-  bool _isSyncingScroll = false;
-
   String? _lastScrolledChannelId;
   Timer? _nowTimer;
 
   @override
   void initState() {
     super.initState();
-    widget.horizontalScrollController.addListener(_onHorizontalScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeScrollToSelection());
     _startNowTimer();
   }
@@ -65,44 +79,9 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
 
   @override
   void dispose() {
-    widget.horizontalScrollController.removeListener(_onHorizontalScroll);
-    for (var controller in _channelScrollControllers) {
-      controller.dispose();
-    }
     _verticalScrollController.dispose();
     _nowTimer?.cancel();
     super.dispose();
-  }
-
-  void _onHorizontalScroll() {
-    if (_isSyncingScroll) return;
-    _syncScrollPositions(widget.horizontalScrollController);
-  }
-
-  void _syncScrollPositions(ScrollController source, {bool animate = false}) {
-    if (_isSyncingScroll) return;
-    _isSyncingScroll = true;
-    final offset = source.offset;
-
-    final allControllers = [
-      widget.horizontalScrollController,
-      ..._channelScrollControllers,
-    ];
-
-    for (var controller in allControllers) {
-      if (controller != source && controller.hasClients && controller.offset != offset) {
-        if (animate) {
-          controller.animateTo(
-            offset,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-          );
-        } else {
-          controller.jumpTo(offset);
-        }
-      }
-    }
-    _isSyncingScroll = false;
   }
 
   @override
@@ -115,15 +94,19 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
   }
 
   void _maybeScrollToSelection() {
+    if (!mounted || widget.currentChannel == null || !_verticalScrollController.hasClients) return;
     final state = ref.read(liveTvProvider);
     final channels = state.channels;
 
-    if (widget.currentChannel == null) return;
-
     final channelIndex = channels.indexWhere((c) => c.id == widget.currentChannel!.id);
     if (channelIndex >= 0 && _lastScrolledChannelId != widget.currentChannel!.id) {
-      final target = channelIndex * GuideConstants.channelRowHeight;
-      if (_verticalScrollController.hasClients) {
+      final target = (channelIndex * GuideConstants.channelRowHeight).clamp(
+        0.0,
+        _verticalScrollController.position.maxScrollExtent,
+      );
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _verticalScrollController.jumpTo(target);
+      } else {
         _verticalScrollController.animateTo(
           target,
           duration: const Duration(milliseconds: 300),
@@ -139,7 +122,9 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
     final state = ref.watch(liveTvProvider);
 
     final channels = state.channels;
-
+    if (widget.currentChannel != null && _lastScrolledChannelId != widget.currentChannel?.id && channels.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeScrollToSelection());
+    }
     final startDate = state.startDate;
     final endDate = state.endDate;
 
@@ -153,9 +138,7 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
     final timeLabels = _generateTimeLabels(startDate, endDate, 30);
 
     return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8.0),
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8.0)),
       width: double.infinity,
       child: Stack(
         children: [
@@ -181,19 +164,12 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
                   padding: EdgeInsets.zero,
                   controller: _verticalScrollController,
                   itemCount: channels.length,
+                  itemExtent: GuideConstants.channelRowHeight,
                   itemBuilder: (context, index) {
-                    while (_channelScrollControllers.length <= index) {
-                      final controller = JmsSmoothScrollController();
-                      controller.addListener(() {
-                        if (_isSyncingScroll) return;
-                        _syncScrollPositions(controller);
-                      });
-                      _channelScrollControllers.add(controller);
-                    }
-
                     final channel = channels[index];
                     final selected = channel.id == widget.currentChannel?.id;
                     return RepaintBoundary(
+                      key: ValueKey(channel.id),
                       child: SizedBox(
                         height: GuideConstants.channelRowHeight,
                         child: Row(
@@ -214,68 +190,36 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
                                   alignment: Alignment.center,
                                   child: Padding(
                                     padding: const EdgeInsets.all(4),
-                                    child: SizedBox(
-                                      child: channel.images != null
-                                          ? AspectRatio(
+                                    child: channel.images?.primary != null
+                                        ? Semantics(
+                                            label: channel.name,
+                                            child: AspectRatio(
                                               aspectRatio: 1,
-                                              child: JmsImage(
-                                                image: channel.images?.primary,
-                                                fit: BoxFit.contain,
-                                              ),
-                                            )
-                                          : const Icon(Icons.tv),
-                                    ),
+                                              child: JmsImage(image: channel.images?.primary, fit: BoxFit.contain),
+                                            ),
+                                          )
+                                        : Text(
+                                            channel.name,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                   ),
                                 ),
                               ),
                             ),
                             Expanded(
-                              child: SingleChildScrollView(
-                                controller: _channelScrollControllers[index],
-                                scrollDirection: Axis.horizontal,
-                                physics: const ClampingScrollPhysics(),
-                                child: SizedBox(
-                                  width: timelineWidth,
-                                  height: GuideConstants.channelRowHeight,
-                                  child: Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      ChannelRow(
-                                        channel: channel,
-                                        selectedProgram: widget.selectedProgram,
-                                        onProgramSelected: (program) =>
-                                            widget.onProgramSelected?.call(program, channel),
-                                        onLongPressProgram: (program) =>
-                                            widget.onLongPressProgram?.call(program, channel),
-                                        timelineStart: startDate,
-                                        scrollToPosition: (value) {
-                                          if (value < 0) value = 0;
-                                          _isSyncingScroll = true;
-                                          final offset = value;
-
-                                          final allControllers = [
-                                            widget.horizontalScrollController,
-                                            ..._channelScrollControllers,
-                                          ];
-
-                                          for (var controller in allControllers) {
-                                            if (controller.hasClients) {
-                                              controller.animateTo(
-                                                offset,
-                                                duration: const Duration(milliseconds: 300),
-                                                curve: Curves.easeInOut,
-                                              );
-                                            }
-                                          }
-
-                                          Future.delayed(const Duration(milliseconds: 300), () {
-                                            _isSyncingScroll = false;
-                                          });
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                              child: ChannelRow(
+                                channel: channel,
+                                selectedProgram: widget.selectedProgram,
+                                onProgramSelected: (program) => widget.onProgramSelected?.call(program, channel),
+                                onLongPressProgram: (program) => widget.onLongPressProgram?.call(program, channel),
+                                timelineStart: startDate,
+                                timelineEnd: endDate,
+                                header: widget.horizontalScrollController,
+                                loading: state.loadingChannelIds.contains(channel.id),
+                                loaded: state.loadedChannelIds.contains(channel.id),
+                                failed: state.failedChannelIds.contains(channel.id),
                               ),
                             ),
                           ],
@@ -290,13 +234,18 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
           AnimatedBuilder(
             animation: widget.horizontalScrollController,
             builder: (context, child) {
-              final scrollOffset =
-                  widget.horizontalScrollController.hasClients ? widget.horizontalScrollController.offset : 0.0;
+              final scrollOffset = widget.horizontalScrollController.hasClients
+                  ? widget.horizontalScrollController.offset
+                  : 0.0;
               final start = (GuideConstants.leftColumnWidth + nowLeft - scrollOffset);
-              final lineStart =
-                  start.clamp(GuideConstants.leftColumnWidth, GuideConstants.leftColumnWidth + timelineWidth);
-              final bubbleStart =
-                  (start - 24).clamp(GuideConstants.leftColumnWidth, GuideConstants.leftColumnWidth + timelineWidth);
+              final lineStart = start.clamp(
+                GuideConstants.leftColumnWidth,
+                GuideConstants.leftColumnWidth + timelineWidth,
+              );
+              final bubbleStart = (start - 24).clamp(
+                GuideConstants.leftColumnWidth,
+                GuideConstants.leftColumnWidth + timelineWidth,
+              );
               return Stack(
                 children: [
                   PositionedDirectional(
@@ -304,10 +253,7 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
                     top: 0,
                     bottom: 0,
                     child: IgnorePointer(
-                      child: Container(
-                        width: 2,
-                        color: Theme.of(context).colorScheme.primary.withAlpha(200),
-                      ),
+                      child: Container(width: 2, color: Theme.of(context).colorScheme.primary.withAlpha(200)),
                     ),
                   ),
                   PositionedDirectional(
@@ -315,16 +261,12 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
                     top: 0,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
-                      decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(4.0),
-                      ),
+                      decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(4.0)),
                       child: Text(
                         "${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}",
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -340,15 +282,22 @@ class _LiveTvGuideState extends ConsumerState<LiveTvGuide> {
 
 List<DateTime> _generateTimeLabels(DateTime start, DateTime end, int intervalMinutes) {
   DateTime alignToInterval(DateTime dt) {
-    final minutes = dt.hour * 60 + dt.minute;
-    final aligned = (minutes ~/ intervalMinutes) * intervalMinutes;
-    return DateTime(dt.year, dt.month, dt.day).add(Duration(minutes: aligned));
+    return dt.subtract(
+      Duration(
+        minutes: dt.minute % intervalMinutes,
+        seconds: dt.second,
+        milliseconds: dt.millisecond,
+        microseconds: dt.microsecond,
+      ),
+    );
   }
 
   final labels = <DateTime>[];
-  for (var t = alignToInterval(start);
-      t.isBefore(end.add(const Duration(minutes: 1)));
-      t = t.add(Duration(minutes: intervalMinutes))) {
+  for (
+    var t = alignToInterval(start);
+    t.isBefore(end.add(const Duration(minutes: 1)));
+    t = t.add(Duration(minutes: intervalMinutes))
+  ) {
     labels.add(t);
   }
   return labels;
