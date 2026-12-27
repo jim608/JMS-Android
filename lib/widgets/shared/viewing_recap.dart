@@ -8,11 +8,13 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:jms/services/viewing_history.dart';
+import 'package:jms/widgets/shared/viewing_trends.dart';
 
 /// Only the aggregate summary is included in the saved image. Titles,
 /// genre names, and account information stay outside the export boundary.
 class ViewingRecap extends StatefulWidget {
-  const ViewingRecap({super.key, required this.summary, required this.isCurrent});
+  const ViewingRecap({super.key, required this.summary, required this.isCurrent, this.history});
+  final ViewingHistory? history;
   final ViewingSummary summary;
   final bool Function() isCurrent;
 
@@ -274,7 +276,8 @@ class _ViewingRecapState extends State<ViewingRecap> {
     final from = hour.toString().padLeft(2, '0');
     final to = ((hour + 1) % 24).toString().padLeft(2, '0');
     return [
-      const SizedBox(height: 18),
+      if (data.days.isEmpty) const SizedBox(height: 18),
+      if (data.days.isNotEmpty) ...[ViewingTrends(summary: data, formatDuration: duration), const Divider(height: 36)],
       Text(t('你的觀影習慣', 'Your viewing habits'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),
       if (data.total > 0) Text('${t('觀影時間最長的月份', 'Peak month')} · ${_month(month)} · ${duration(data.months[month])}'),
@@ -283,6 +286,33 @@ class _ViewingRecapState extends State<ViewingRecap> {
       Text('${t('已標為看完', 'Marked as played')} · ${data.completed}'),
       ..._ranking(t('觀看時間最長的作品', 'Most watched titles'), data.titles),
       ..._ranking(t('最常看的類型', 'Top genres'), data.genres),
+      if (widget.history case final history?) ...[
+        const Divider(height: 36),
+        Text(t('所有年份的紀錄', 'Across all years'), style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 6),
+        Text(
+          t(
+            '${history.items} 項有日期的影片 · 預估 ${duration(history.total)}',
+            '${history.items} dated items · ${duration(history.total)} estimated',
+          ),
+        ),
+        if (history.estimatedReplays case final repeats?)
+          Text(
+            t(
+              '累計約重播 $repeats 次（${history.countedItems} 項有播放次數）',
+              '$repeats estimated replays across ${history.countedItems} items with play counts',
+            ),
+          )
+        else
+          Text(t('缺少播放次數，無法推算重播。', 'Replay counts are unavailable.')),
+        Text(
+          t(
+            '重播依 Jellyfin 累計次數扣除首次播放，無法分年，未加入估算時數。',
+            'Replays use lifetime counts after the first play. They cannot be dated and add no extra time.',
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     ];
   }
 

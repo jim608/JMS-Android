@@ -434,6 +434,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
         ViewingRecap(
           key: ObjectKey(summary),
           summary: summary,
+          history: snapshot,
           isCurrent: () {
             if (!mounted || !stats || _local || ref.read(viewingActivityProvider) != activity) return false;
             final current = ref.read(viewingHistoryProvider);

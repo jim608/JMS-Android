@@ -299,4 +299,265 @@ void main() {
     expect(find.textContaining('Could not load the full'), findsOneWidget);
     expect(find.text('Local'), findsOneWidget);
   });
+
+  test('calendar buckets preserve leap day, missing durations, week boundaries and duplicate plays', () async {
+    final leap = DateTime(2024, 2, 29, 23, 59);
+    final sample = video('leap', leap, duration: 60);
+    final container = scope((request) async {
+      if (request.url.queryParameters['filters'] == 'IsResumable') return page([sample]);
+      return page([
+        video('end', DateTime(2024, 12, 31), duration: 1),
+        video('zero', DateTime(2024, 3, 1), duration: 0),
+        sample,
+        video('later', DateTime(2024, 3, 4), duration: 30),
+        video('other', leap, duration: 120),
+        video('undated', null),
+        video('different-year', DateTime(2023, 12, 31), duration: 10),
+        video('start', DateTime(2024, 1, 1), duration: 5),
+      ]);
+    });
+    final history = (await read(container))!;
+    final y = history.years[2024]!;
+    expect(history.estimatedReplays, 42);
+    expect(history.countedItems, 7);
+    expect(history.total, 226);
+    expect(history.undated, 1);
+    expect(y.longestStreak, 2);
+    expect(y.activeDays, 5);
+    final days = y.periods(ViewingScale.day);
+    final weeks = y.periods(ViewingScale.week);
+    final months = y.periods(ViewingScale.month);
+    expect(days, hasLength(366));
+    expect((days[59].seconds, days[59].items), (180, 2));
+    expect((days[60].seconds, days[60].items), (0, 1));
+    expect(weeks, hasLength(53));
+    expect(weeks.first.start, DateTime.utc(2024, 1, 1));
+    expect(weeks.last.start, DateTime.utc(2024, 12, 30));
+    expect(weeks.last.end, DateTime.utc(2024, 12, 31));
+    expect((weeks[8].seconds, weeks[8].items), (180, 3));
+    expect(months, hasLength(12));
+    expect((months[1].seconds, months[2].seconds), (180, 30));
+    for (final periods in [days, weeks, months]) {
+      expect(periods.fold<int>(0, (t, p) => t + p.seconds), 216);
+      expect(periods.fold<int>(0, (t, p) => t + p.items), 6);
+    }
+    final prior = history.years[2023]!.periods(ViewingScale.week);
+    expect(prior.first.end, DateTime.utc(2023, 1, 1));
+    expect(prior[1].start, DateTime.utc(2023, 1, 2));
+    expect(prior.last.seconds, 10);
+  });
+
+  test('unavailable play counts are unknown, never counted as zero or multiplied by runtime', () async {
+    final item = video('unknown-count', night);
+    (item['UserData']! as Map).remove('PlayCount');
+    final res = (await read(scope((r) async => page(r.url.queryParameters['filters'] == 'IsPlayed' ? [item] : []))))!;
+    expect(res.countedItems, 0);
+    expect(res.estimatedReplays, isNull);
+    expect(res.total, 7200);
+  });
+
+  test('repeat title suffixes cannot overwrite real names or merge remakes', () async {
+    final res = (await read(
+      scope(
+        (r) async => page(
+          r.url.queryParameters['filters'] == 'IsPlayed'
+              ? [
+                  for (final (i, name) in ['A', 'A (2)', 'A', 'A', 'A (2)', 'A (3)'].indexed)
+                    {...video('$i', night, duration: i + 1), 'Name': name},
+                ]
+              : [],
+        ),
+      ),
+    ))!;
+    expect(res.years[2026]!.titles, {'A': 1, 'A (2)': 2, 'A (3)': 3, 'A (4)': 4, 'A (2) (2)': 5, 'A (3) (2)': 6});
+  });
+
+  test('top ten use duration then canonical order, including repeated genres', () async {
+    final rows = [for (var i = 20; i >= 0; i--) video('movie$i', night, duration: i > 9 ? 120 : i)];
+    final result = (await read(scope((r) async => page(r.url.queryParameters['filters'] == 'IsPlayed' ? rows : []))))!;
+    expect(result.years[2026]!.titles.keys.toList(), [
+      'movie10',
+      'movie11',
+      'movie12',
+      'movie13',
+      'movie14',
+      'movie15',
+      'movie16',
+      'movie17',
+      'movie18',
+      'movie19',
+    ]);
+    expect(result.years[2026]!.genres, {'Drama': 1365, 'Sci-Fi': 1365});
+  });
+
+  test('retained snapshot is never reused for another server, login or private session', () async {
+    final container = scope(
+      (request) async =>
+          page(request.url.queryParameters['filters'] == 'IsPlayed' ? [video(request.url.host, night)] : []),
+    );
+    final login = container.read(userProvider.notifier) as _User;
+    final sub = container.listen(viewingHistoryProvider, (_, _) {});
+    expect((await container.read(viewingHistoryProvider.future))!.items, 1);
+    sub.close();
+    await container.pump();
+    login.switchTo(_account.copyWith(incognitoMode: true));
+    expect(await read(container), isNull);
+    login.switchTo(
+      _account.copyWith(
+        credentials: _account.credentials.copyWith(
+          url: 'https://second.example.invalid',
+          serverId: 'elsewhere',
+          token: 'new-synthetic-token',
+        ),
+      ),
+    );
+    expect((await read(container))!.years[2026]!.titles.keys, ['second.example.invalid']);
+    login.switchTo(null);
+    expect(await read(container), isNull);
+  });
+
+  test('only completed results can be retained and failed requests retry on re-entry', () async {
+    var calls = 0;
+    final container = scope((request) async => ++calls == 1 ? http.Response('', 503) : page([]));
+    final sub = container.listen(viewingHistoryProvider, (_, _) {});
+    await expectLater(container.read(viewingHistoryProvider.future), throwsStateError);
+    sub.close();
+    await container.pump();
+    expect((await read(container))!.years, isEmpty);
+    expect(calls, 3);
+  });
+
+  testWidgets('returning to the stats tab reuses complete results and refresh is explicit', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var calls = 0;
+    final container = scope((request) async {
+      calls++;
+      return page(request.url.queryParameters['filters'] == 'IsPlayed' ? [video('a', night)] : []);
+    }, prefs: await SharedPreferences.getInstance());
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ViewingHub())),
+      ),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.text('Viewing stats'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ViewingRecap), findsOneWidget);
+      if (i < 5) {
+        await tester.tap(find.text('Following'));
+        await tester.pumpAndSettle();
+      }
+    }
+    expect(calls, 2);
+    await tester.tap(find.byTooltip('Refresh Jellyfin history'));
+    await tester.pumpAndSettle();
+    expect(calls, 4);
+    await tester.tap(find.text('Following'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 2));
+    await tester.tap(find.text('Viewing stats'));
+    await tester.pumpAndSettle();
+    expect(calls, 6);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 2));
+  });
+
+  testWidgets('weekly and monthly zoom preserve the selected date, including leap day', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final container = scope(
+      (r) async => page(
+        r.url.queryParameters['filters'] == 'IsPlayed'
+            ? [
+                video('a', DateTime(2024, 2, 29), duration: 3600),
+                video('b', DateTime(2024, 3, 1), duration: 1800),
+                video('c', DateTime(2024, 2, 10), duration: 900),
+              ]
+            : [],
+      ),
+      prefs: await SharedPreferences.getInstance(),
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: const Scaffold(body: ViewingHub()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Viewing stats'));
+    await tap(find.text('Show highlights'));
+    expect(find.text('1 h 0 min · 1 item'), findsOneWidget);
+    await tap(find.text('Weekly'));
+    expect(find.text('1 h 30 min · 2 items'), findsOneWidget);
+    await tap(find.text('Monthly'));
+    expect(find.text('1 h 15 min · 2 items'), findsOneWidget);
+    await tap(find.byTooltip('Next period'));
+    expect(find.text('30 min · 1 item'), findsOneWidget);
+    await tap(find.text('Daily'));
+    expect(find.text('30 min · 1 item'), findsOneWidget);
+    await tap(find.byTooltip('Previous period'));
+    expect(find.text('1 h 0 min · 1 item'), findsOneWidget);
+    await tap(find.byTooltip('Choose date'));
+    await tap(find.text('14').last);
+    await tap(find.text('OK'));
+    expect(find.text('No records'), findsOneWidget);
+    await tap(find.text('Monthly'));
+    expect(find.text('1 h 15 min · 2 items'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('daily detail, streak and lifetime count are separate from the annual export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final container = scope((request) async {
+      final leap = DateTime(2024, 2, 29);
+      return page(
+        request.url.queryParameters['filters'] == 'IsPlayed'
+            ? [
+                video('one', DateTime(2024, 2, 28)),
+                video('two', leap),
+                video('three', DateTime(2024, 3, 1), duration: 0),
+                video('four', DateTime(2023, 12, 31)),
+              ]
+            : [video('two', leap)],
+      );
+    }, prefs: await SharedPreferences.getInstance());
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ViewingHub())),
+      ),
+    );
+    await tester.tap(find.text('Viewing stats'));
+    await tester.pumpAndSettle();
+    final expand = find.text('Show highlights');
+    await tester.ensureVisible(expand);
+    await tester.pumpAndSettle();
+    await tester.tap(expand);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 consecutive days'), findsOneWidget);
+    expect(find.textContaining('24 estimated replays'), findsOneWidget);
+    expect(find.text('Daily'), findsOneWidget);
+    expect(find.text('Weekly'), findsOneWidget);
+    expect(find.text('Monthly'), findsOneWidget);
+    final recap = find.byType(ViewingRecap);
+    final boundary = find.descendant(of: recap, matching: find.byType(RepaintBoundary)).first;
+    expect(find.descendant(of: boundary, matching: find.textContaining('replays')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

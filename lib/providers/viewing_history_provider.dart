@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/providers/api_provider.dart';
@@ -38,7 +40,14 @@ final viewingHistoryProvider = FutureProvider.autoDispose<ViewingHistory?>((ref)
 
   ref.onDispose(close);
   try {
-    return await ViewingHistory.load(api, account.$1, () => ref.mounted);
+    final history = await ViewingHistory.load(api, account.$1, () => ref.mounted);
+    if (!ref.mounted) return null;
+    // A bounded reuse window for a completed snapshot. Never retain partial
+    // requests or errors. Dependency changes and manual refresh still dispose it.
+    final lease = ref.keepAlive();
+    final expiry = Timer(const Duration(seconds: 45), lease.close);
+    ref.onDispose(expiry.cancel);
+    return history;
   } catch (_) {
     if (!ref.mounted) return null;
     // Never pass response bodies, account URLs or title data to error reports.

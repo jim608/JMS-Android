@@ -2,6 +2,13 @@ import 'package:collection/collection.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 
+enum ViewingScale { day, week, month }
+
+/// Calendar dates, represented at UTC midnight after converting the event
+/// to local time. These labels are not instants and must not be shifted again.
+typedef ViewingPeriod = ({DateTime start, DateTime end, int seconds, int items});
+typedef ViewingVolume = ({int seconds, int items});
+
 /// An in-memory snapshot of the signed-in user's Jellyfin video library.
 /// Each item belongs to its last played year. PlayCount is a lifetime counter,
 /// so it cannot tell us the year or duration of any previous plays.
@@ -19,19 +26,65 @@ class ViewingSummary {
     required this.genres,
     required this.titles,
     this.unknownDuration = 0,
+    this.days = const {},
   });
 
   final int year, movies, episodes, series, completed, activeDays, unknownDuration;
   final List<int> months, weekdays, hours;
   final Map<String, int> genres, titles;
+  final Map<DateTime, ViewingVolume> days;
   int get total => months.sum;
+
+  int get longestStreak {
+    // Only the first day of each run looks ahead. Works for unsorted pages.
+    const step = Duration(days: 1);
+    var longest = 0;
+    for (final date in days.keys) {
+      if (days.containsKey(date.subtract(step))) continue;
+      var length = 1;
+      for (var d = date.add(step); days.containsKey(d); d = d.add(step)) {
+        length++;
+      }
+      if (length > longest) longest = length;
+    }
+    return longest;
+  }
+
+  /// Build just the requested view when the user opens the detail panel.
+  /// Boundary weeks never include time from another year.
+  List<ViewingPeriod> periods(ViewingScale scale) {
+    const step = Duration(days: 1);
+    final out = <ViewingPeriod>[];
+    var day = DateTime.utc(year);
+    while (day.year == year) {
+      final start = day;
+      var seconds = 0, items = 0;
+      do {
+        final value = days[day];
+        seconds += value?.seconds ?? 0;
+        items += value?.items ?? 0;
+        day = day.add(step);
+      } while (day.year == year &&
+          switch (scale) {
+            ViewingScale.day => false,
+            ViewingScale.week => day.weekday != DateTime.monday,
+            ViewingScale.month => day.month == start.month,
+          });
+      out.add((start: start, end: day.subtract(step), items: items, seconds: seconds));
+    }
+    return out;
+  }
 }
 
 class ViewingHistory {
-  const ViewingHistory(this.years, {this.undated = 0});
+  const ViewingHistory(this.years, {this.undated = 0, this.countedItems = 0, this.estimatedReplays});
 
   final Map<int, ViewingSummary> years;
-  final int undated;
+  final int undated, countedItems;
+  // Lifetime only. Unknown counts are excluded, not silently treated as zero.
+  final int? estimatedReplays;
+  int get total => years.values.map((s) => s.total).sum;
+  int get items => years.values.map((s) => s.episodes + s.movies).sum;
 
   static Future<ViewingHistory> load(JellyfinOpenApi api, String userId, bool Function() current) async {
     void check() {
@@ -130,6 +183,7 @@ typedef _Video = ({
   int seconds,
   bool completed,
   bool episode,
+  int plays,
 });
 
 class _Snapshot {
@@ -169,15 +223,26 @@ class _Snapshot {
       seconds: ticks > 0 ? ticks ~/ 10000000 : 0,
       completed: completed,
       episode: episode,
+      plays: data.playCount ?? 0,
     );
   }
 
   ViewingHistory finish() {
     final years = <int, _Year>{};
-    for (final MapEntry(:key, value: video) in videos.entries) {
-      (years[video.date.year] ??= _Year()).record(key, video, parents[video.parent]);
+    var counted = 0, repeats = 0;
+    for (final video in videos.values) {
+      if (video.plays > 0) {
+        counted++;
+        repeats += video.plays - 1;
+      }
+      (years[video.date.year] ??= _Year()).record(video, parents[video.parent]);
     }
-    return ViewingHistory(years.map((year, value) => MapEntry(year, value.summary(year))), undated: undated.length);
+    return ViewingHistory(
+      years.map((year, value) => MapEntry(year, value.summary(year))),
+      undated: undated.length,
+      countedItems: counted,
+      estimatedReplays: counted == 0 ? null : repeats,
+    );
   }
 }
 
@@ -185,17 +250,30 @@ class _Year {
   final months = List.filled(12, 0);
   final weekdays = List.filled(7, 0);
   final hours = List.filled(24, 0);
-  final days = <int>{};
+  final days = <int, ViewingVolume>{};
+  final _suffix = <String, int>{};
   final series = <String>{};
   final titles = <String, int>{};
-  final names = <(bool, String), String>{};
+  final seriesNames = <String, String>{};
   final genres = <String, int>{};
   int movies = 0, episodes = 0, completed = 0, unknown = 0;
 
-  void record(String id, _Video video, _Parent? parent) {
+  String _uniqueLabel(String name) {
+    if (!titles.containsKey(name)) return name;
+    var i = _suffix[name] ?? 2;
+    while (titles.containsKey('$name ($i)')) {
+      i++;
+    }
+    _suffix[name] = i + 1;
+    return '$name ($i)';
+  }
+
+  void record(_Video video, _Parent? parent) {
     final date = video.date;
     final seconds = video.seconds;
-    days.add(date.month * 100 + date.day);
+    final day = date.month * 100 + date.day;
+    final prev = days[day];
+    days[day] = (seconds: (prev?.seconds ?? 0) + seconds, items: (prev?.items ?? 0) + 1);
     months[date.month - 1] += seconds;
     weekdays[date.weekday - 1]++;
     hours[date.hour]++;
@@ -213,33 +291,39 @@ class _Year {
       unknown++;
       return;
     }
-    // Use stable media IDs for grouping. Distinguish remakes or a film
-    // and a series sharing a name without exposing IDs on the recap.
+    // Movies are already unique by ID. Only episodes reuse a parent label.
     if (name.isNotEmpty) {
-      final key = (video.episode, video.episode ? video.parent ?? name : id);
-      final label = names.putIfAbsent(key, () {
-        var text = name;
-        for (var i = 2; titles.containsKey(text); i++) {
-          text = '$name ($i)';
-        }
-        return text;
-      });
+      final label = video.episode
+          ? seriesNames.putIfAbsent(video.parent ?? name, () => _uniqueLabel(name))
+          : _uniqueLabel(name);
       titles[label] = (titles[label] ?? 0) + seconds;
     }
     final labels = video.genres.isEmpty ? parent?.$2 ?? const <String>[] : video.genres;
-    for (final label in labels.map((s) => s.trim()).where((s) => s.isNotEmpty).toSet()) {
+    final unique = <String>{};
+    for (final raw in labels) {
+      final label = raw.trim();
+      if (label.isEmpty || !unique.add(label)) continue;
       genres[label] = (genres[label] ?? 0) + seconds;
     }
   }
 
-  static Map<String, int> ranked(Map<String, int> totals) => Map.fromEntries(
-    totals.entries
-        .sorted((a, b) {
-          final comparison = b.value.compareTo(a.value);
-          return comparison != 0 ? comparison : a.key.compareTo(b.key);
-        })
-        .take(10),
-  );
+  static Map<String, int> ranked(Map<String, int> totals) {
+    int order(MapEntry<String, int> a, MapEntry<String, int> b) {
+      final comparison = b.value.compareTo(a.value);
+      return comparison != 0 ? comparison : a.key.compareTo(b.key);
+    }
+
+    // Bound the sorted working set even for a very large movie collection.
+    final best = <MapEntry<String, int>>[];
+    for (final entry in totals.entries) {
+      if (best.length == 10) {
+        if (order(entry, best.last) >= 0) continue;
+        best.removeLast();
+      }
+      best.insert(lowerBound(best, entry, compare: order), entry);
+    }
+    return Map.fromEntries(best);
+  }
 
   ViewingSummary summary(int year) => ViewingSummary(
     year: year,
@@ -248,6 +332,7 @@ class _Year {
     series: series.length,
     completed: completed,
     activeDays: days.length,
+    days: Map.unmodifiable(days.map((d, v) => MapEntry(DateTime.utc(year, d ~/ 100, d % 100), v))),
     months: months,
     weekdays: weekdays,
     hours: hours,
