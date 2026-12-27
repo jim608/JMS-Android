@@ -109,7 +109,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
     if (clear) return;
     _append(widget.items ?? const []);
     _totalPhotoCount = photos.length;
-    _nextFetchStartIndex = widget.items?.length ?? 0;
+    _nextFetchStartIndex = widget.photoQueueSource?.initialOffset(widget.items?.length ?? 0) ?? 0;
     currentPage = _indices[widget.selected] ?? 0;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || album != _album) return;
@@ -421,15 +421,27 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
       _failed = false;
     });
     try {
-      final result = await source.fetchPhotos(<T>(provider) {
-        if (!current()) throw StateError('Album closed');
-        return ref.read(provider);
-      }, startIndex: _nextFetchStartIndex);
-      if (!current()) return;
-      _append(result.items);
-      _nextFetchStartIndex += result.items.length;
-      _isFetchDepleted = result.items.isEmpty || _nextFetchStartIndex >= result.totalCount;
-      _totalPhotoCount = photos.length + (_isFetchDepleted ? 0 : result.totalCount - _nextFetchStartIndex);
+      final before = photos.length;
+      int? scanLimit;
+      while (true) {
+        final result = await source.fetchPhotos(<T>(provider) {
+          if (!current()) throw StateError('Album closed');
+          return ref.read(provider);
+        }, startIndex: _nextFetchStartIndex);
+        if (!current()) return;
+        _append(result.items);
+        _nextFetchStartIndex += result.items.length;
+        _isFetchDepleted = result.items.isEmpty || _nextFetchStartIndex >= result.totalCount;
+        final remaining = result.totalCount - _nextFetchStartIndex;
+        _totalPhotoCount = _isFetchDepleted
+            ? photos.length
+            : result.totalCount.clamp(photos.length, photos.length + remaining);
+        // A page may contain only images already in the grid. At the end
+        // there would be no page change left to trigger another request.
+        if (_isFetchDepleted || photos.length != before || photos.length - currentPage > _fetchThreshold) break;
+        scanLimit ??= result.totalCount;
+        if (_nextFetchStartIndex >= scanLimit) throw StateError('Album did not advance');
+      }
     } catch (_) {
       if (current()) _failed = true;
     } finally {

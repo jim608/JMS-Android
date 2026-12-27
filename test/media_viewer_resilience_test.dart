@@ -23,6 +23,9 @@ import 'package:jms/models/items/images_models.dart';
 import 'package:jms/models/items/item_shared_models.dart';
 import 'package:jms/models/items/photo_queue_source.dart';
 import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/library_filter_model.dart';
+import 'package:jms/models/library_search/library_search_model.dart';
+import 'package:jms/models/library_search/library_search_options.dart';
 import 'package:jms/models/playback/playback_queue_source.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/book_viewer_provider.dart';
@@ -101,7 +104,38 @@ class _Window extends WindowTitleNotifier {
   void updateTitle(Object key, String title) {}
 }
 
+class _GridPages extends PhotoQueueSource {
+  _GridPages({
+    required this.rows,
+    this.repeatPage = false,
+    LibrarySearchModel library = const LibrarySearchModel(),
+    List<String> ids = const ['a', 'b'],
+    super.limit = 2,
+    super.shuffle = false,
+  }) : super(libraryState: library, parentIds: ids, recursive: true);
+
+  final bool repeatPage;
+  final List<PhotoModel> rows;
+  final requests = <int>[];
+  @override
+  Future<({List<PhotoModel> items, int totalCount})> fetchPhotos(ProviderReader read, {int startIndex = 0}) async {
+    requests.add(startIndex);
+    if (repeatPage) {
+      if (requests.length > 5) throw StateError('Too many pages');
+      return (items: rows, totalCount: startIndex + rows.length + 1);
+    }
+    return (items: rows.skip(startIndex).take(limit).toList(), totalCount: rows.length);
+  }
+}
+
+Iterable<String> _displayedIds(WidgetTester tester) => tester
+    .widget<MediaGestureViewer<PhotoModel>>(find.byType(MediaGestureViewer<PhotoModel>))
+    .items
+    .map((item) => item.id);
+
 class _Queue implements PhotoQueueSource {
+  @override
+  int initialOffset(int gridLength) => gridLength;
   final requests = <int>[];
   final gate = Completer<({List<PhotoModel> items, int totalCount})>();
   @override
@@ -313,6 +347,102 @@ void main() {
     await tester.pump();
     expect(find.text('Retry'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a mixed grid opening at B1 also reaches A0 when non-photo rows filled the first A page', (tester) async {
+    final initial = [_photo(1), _photo(3)];
+    final source = _GridPages(
+      library: LibrarySearchModel(posters: [_book(0), _book(1), ...initial], lastIndices: const {'a': 2, 'b': 2}),
+      rows: List.generate(4, _photo),
+      limit: 4,
+    );
+    await _mount(tester, PhotoViewerScreen(items: initial, selected: 'p3', photoQueueSource: source));
+    await tester.pump();
+    final controls = tester.widget<PhotoViewerControls>(find.byType(PhotoViewerControls));
+    expect(controls.photo.id, 'p3');
+    expect(controls.totalPhotoCount, 4);
+    expect(_displayedIds(tester), ['p1', 'p3', 'p0', 'p2']);
+    expect(source.requests, [0]);
+    expect(initial, hasLength(2));
+  });
+
+  testWidgets('a duplicate-only page cannot strand the next unseen image or inflate the album count', (tester) async {
+    final initial = [_photo(0), _photo(1), _photo(3)];
+    final source = _GridPages(
+      library: LibrarySearchModel(posters: [_book(0), ...initial], lastIndices: const {'a': 2, 'b': 2}),
+      rows: List.generate(6, _photo),
+    );
+    await _mount(tester, PhotoViewerScreen(items: initial, selected: 'p3', photoQueueSource: source));
+    await tester.pump();
+    expect(source.requests, [0, 2]);
+    expect(_displayedIds(tester), ['p0', 'p1', 'p3', 'p2']);
+    expect(tester.widget<PhotoViewerControls>(find.byType(PhotoViewerControls)).totalPhotoCount, 6);
+  });
+
+  testWidgets('a random grid does not share the viewer shuffle seed', (tester) async {
+    final source = _GridPages(
+      ids: const ['a'],
+      library: const LibrarySearchModel(filters: LibraryFilterModel(sortingOption: SortingOptions.random)),
+      rows: List.generate(4, _photo),
+      limit: 4,
+    );
+    await _mount(tester, PhotoViewerScreen(items: [_photo(2), _photo(3)], photoQueueSource: source));
+    await tester.pump();
+    expect(_displayedIds(tester), ['p2', 'p3', 'p0', 'p1']);
+    expect(source.requests, [0]);
+  });
+
+  testWidgets('a local grid edit invalidates stale folder offsets', (tester) async {
+    final initial = List.generate(4, _photo);
+    final source = _GridPages(
+      library: LibrarySearchModel(posters: initial, lastIndices: const {'a': 3, 'b': 3}),
+      rows: List.generate(6, _photo),
+    );
+    await _mount(tester, PhotoViewerScreen(items: initial, photoQueueSource: source));
+    await tester.pump();
+    expect(_displayedIds(tester), ['p0', 'p1', 'p2', 'p3', 'p4', 'p5']);
+  });
+
+  testWidgets('do not drain already seen pages while the user is far from the next page', (tester) async {
+    final source = _GridPages(rows: List.generate(50, _photo));
+    await _mount(tester, PhotoViewerScreen(items: List.generate(32, _photo), photoQueueSource: source));
+    await tester.pump();
+    expect(source.requests, [0]);
+    expect(_displayedIds(tester), hasLength(32));
+    expect(tester.widget<PhotoViewerControls>(find.byType(PhotoViewerControls)).totalPhotoCount, 50);
+  });
+
+  testWidgets('a server that repeats rows and keeps growing its total cannot cause endless requests', (tester) async {
+    final source = _GridPages(rows: List.generate(2, _photo), repeatPage: true);
+    await _mount(tester, PhotoViewerScreen(items: List.generate(2, _photo), photoQueueSource: source));
+    await tester.pump();
+    expect(source.requests, [0, 2]);
+    expect(find.byTooltip('Retry'), findsOneWidget);
+    expect(_displayedIds(tester), ['p0', 'p1']);
+  });
+
+  testWidgets('a shuffled album continues its own first page without fetching it twice', (tester) async {
+    final source = _GridPages(shuffle: true, rows: List.generate(4, _photo));
+    await _mount(tester, PhotoViewerScreen(items: [_photo(0), _photo(1)], photoQueueSource: source));
+    await tester.pump();
+    expect(source.requests, [2]);
+    expect(_displayedIds(tester), ['p0', 'p1', 'p2', 'p3']);
+  });
+
+  testWidgets('known photo-only prefixes skip already fetched rounds even if a folder has ended', (tester) async {
+    final initial = List.generate(4, _photo);
+    final source = _GridPages(
+      library: LibrarySearchModel(
+        posters: initial,
+        lastIndices: const {'a': 1, 'b': 3},
+        libraryItemCounts: const {'a': 1, 'b': 5},
+      ),
+      rows: List.generate(6, _photo),
+    );
+    await _mount(tester, PhotoViewerScreen(items: initial, photoQueueSource: source));
+    await tester.pump();
+    expect(source.requests, [4]);
+    expect(_displayedIds(tester), ['p0', 'p1', 'p2', 'p3', 'p4', 'p5']);
   });
 
   testWidgets('the viewer drops an old album and its in-flight page on sign out', (tester) async {
