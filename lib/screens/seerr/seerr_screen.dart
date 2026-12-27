@@ -51,7 +51,7 @@ class _SeerrScreenState extends ConsumerState<SeerrScreen> {
 
   Future<void> openRequest(BuildContext context, SeerrDashboardPosterModel poster) async {
     await openSeerrRequestPopup(context, poster);
-    await ref.read(seerrDashboardProvider.notifier).fetchDashboard();
+    if (mounted) await ref.read(seerrDashboardProvider.notifier).fetchDashboard(refresh: true);
   }
 
   @override
@@ -83,7 +83,7 @@ class _SeerrScreenState extends ConsumerState<SeerrScreen> {
         ),
         body: PullToRefresh(
           onRefresh: () => connected
-              ? ref.read(seerrDashboardProvider.notifier).fetchDashboard()
+              ? ref.read(seerrDashboardProvider.notifier).fetchDashboard(refresh: true)
               : ref.read(seerrLinkProvider.notifier).ensure(manual: true),
           child: (context) => CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),

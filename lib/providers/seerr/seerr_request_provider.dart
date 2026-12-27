@@ -29,65 +29,33 @@ class SeerrRequest extends _$SeerrRequest {
   Future<void> initialize(SeerrDashboardPosterModel poster) async {
     final generation = ++_generation;
     final api = this.api;
-    state = state.copyWith(poster: poster);
+    final previous = state.poster;
+    state = previous?.tmdbId == poster.tmdbId && previous?.type == poster.type
+        ? state.copyWith(poster: poster)
+        : SeerrRequestModel(poster: poster);
 
-    final currentUserBody =
-        await ref.read(seerrUserProvider.notifier).refreshUser();
-    if (generation != _generation) return;
     final isTv = poster.type == SeerrMediaType.tvshow;
-
-    SeerrDashboardPosterModel updatedPoster = poster;
-    if (isTv) {
-      final tvDetailsResponse = await api.tvDetails(tvId: poster.tmdbId);
-      if (generation != _generation) return;
-      if (tvDetailsResponse.isSuccessful && tvDetailsResponse.body != null) {
-        final details = tvDetailsResponse.body!;
-
-        final isAnime = SeerrHelpers.isAnime(details);
-        final seasonStatusMap = SeerrHelpers.buildSeasonStatusMap(details);
-
-        updatedPoster = poster.copyWith(
-          seasons: details.seasons,
-          seasonStatuses:
-              seasonStatusMap.isEmpty ? poster.seasonStatuses : seasonStatusMap,
-          mediaInfo: details.mediaInfo,
-        );
-        final userRegion = currentUserBody?.settings?.discoverRegion ?? 'US';
-        final contentRating = SeerrHelpers.extractContentRating(
-            details.contentRatings, userRegion);
-        state = state.copyWith(
-          poster: updatedPoster,
-          isAnime: isAnime,
-          genres: details.genres ?? [],
-          voteAverage: details.voteAverage,
-          contentRating: contentRating,
-          releaseDate: details.firstAirDate,
-        );
-      }
-    } else if (!isTv) {
-      final movieDetailsResponse =
-          await api.movieDetails(tmdbId: poster.tmdbId);
-      if (generation != _generation) return;
-      if (movieDetailsResponse.isSuccessful &&
-          movieDetailsResponse.body != null) {
-        final details = movieDetailsResponse.body!;
-        updatedPoster = poster.copyWith(mediaInfo: details.mediaInfo);
-        final userRegion = currentUserBody?.settings?.discoverRegion ?? 'US';
-        final contentRating = SeerrHelpers.extractContentRating(
-            details.contentRatings, userRegion);
-        state = state.copyWith(
-          poster: updatedPoster,
-          genres: details.genres ?? [],
-          voteAverage: details.voteAverage,
-          contentRating: contentRating,
-          releaseDate: details.releaseDate,
-        );
-      }
+    final (currentUserBody, title) = await (
+      ref.read(seerrUserProvider.notifier).refreshUser(),
+      api.titleDetails(poster.tmdbId, isTv: isTv),
+    ).wait;
+    if (generation != _generation) return;
+    final updatedPoster = poster.copyWith(
+      seasons: title?.poster.seasons,
+      seasonStatuses: title?.poster.seasonStatuses,
+      mediaInfo: title?.poster.mediaInfo,
+    );
+    if (title != null) {
+      state = state.copyWith(
+        poster: updatedPoster,
+        isAnime: title.tv != null && SeerrHelpers.isAnime(title.tv!),
+        genres: title.genres,
+        voteAverage: title.voteAverage,
+        contentRating: title.contentRating(currentUserBody),
+        releaseDate: title.releaseDate,
+      );
     }
-
-    if (isTv) {
-      _initializeSeasonSelection(updatedPoster);
-    }
+    if (isTv) _initializeSeasonSelection(updatedPoster);
 
     await _loadQuotaForUser(currentUserBody?.id, force: true);
     if (generation != _generation) return;

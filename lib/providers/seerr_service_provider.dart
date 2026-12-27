@@ -17,6 +17,8 @@ import 'package:jms/seerr/seerr_issue_models.dart';
 import 'package:jms/seerr/seerr_connection.dart';
 import 'package:jms/seerr/seerr_cookie_jar.dart';
 import 'package:jms/seerr/seerr_session_store.dart';
+import 'package:jms/util/seerr_helpers.dart';
+import 'package:jms/util/request_limiter.dart';
 
 part '../seerr/seerr_issue_service.dart';
 part '../seerr/seerr_link_service.dart';
@@ -37,6 +39,18 @@ class _SeerrMutations {
   final pending = <String>{};
   final uncertain = <String>{};
   final completed = <String, Object>{};
+}
+
+typedef SeerrTitleDetails = ({SeerrDashboardPosterModel poster, SeerrTvDetails? tv, SeerrMovieDetails? movie});
+
+extension SeerrTitleFields on SeerrTitleDetails {
+  List<SeerrGenre> get genres => tv?.genres ?? movie?.genres ?? const [];
+  double? get voteAverage => tv?.voteAverage ?? movie?.voteAverage;
+  String? get releaseDate => tv?.firstAirDate ?? movie?.releaseDate;
+  String? contentRating(SeerrUserModel? user) => SeerrHelpers.extractContentRating(
+    tv?.contentRatings ?? movie?.contentRatings,
+    user?.settings?.discoverRegion ?? 'US',
+  );
 }
 
 class SeerrService {
@@ -164,7 +178,7 @@ class SeerrService {
     return response.body;
   }
 
-  SeerrDashboardPosterModel? _posterFromDetails({
+  SeerrDashboardPosterModel _posterFromDetails({
     required SeerrMediaType type,
     required int tmdbId,
     required String title,
@@ -245,14 +259,13 @@ class SeerrService {
     );
   }
 
-  Map<int, SeerrMediaStatus> _seasonStatusMap(
-      List<SeerrMediaInfoSeason>? seasons) {
-    if (seasons == null) return const {};
-    return {
-      for (final season in seasons)
-        if (season.seasonNumber != null)
-          season.seasonNumber!: SeerrMediaStatus.fromRaw(season.status),
-    };
+  final _pendingTitles = <(int, bool, String?), Future<SeerrTitleDetails?>>{};
+  int _titleEpoch = 0;
+  final _titleSlots = RequestLimiter(6);
+
+  void _invalidateTitles() {
+    _titleEpoch++;
+    _pendingTitles.clear();
   }
 
   Future<SeerrDashboardPosterModel?> fetchDashboardPosterFromIds({
@@ -261,88 +274,62 @@ class SeerrService {
     String? language,
     SeerrMediaType? mediaType,
   }) async {
-    final isOffline = ref.read(offlineStateProvider);
-    if (isOffline) return null;
-    if (tvdbId != null) {
-      if (tmdbId == null) return null;
-      final tvResponse = await tvDetails(tvId: tmdbId, language: language);
-      if (!tvResponse.isSuccessful || tvResponse.body == null) return null;
-      final details = tvResponse.body!;
-      final seasonStatusMap = _seasonStatusMap(details.mediaInfo?.seasons);
-      String? releaseYear;
-      final firstAirDate = details.firstAirDate;
-      if (firstAirDate != null && firstAirDate.isNotEmpty) {
-        releaseYear = firstAirDate.split('-').first;
-      }
-      return _posterFromDetails(
-        type: SeerrMediaType.tvshow,
-        tmdbId: details.id?.toInt() ?? 0,
-        jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
-        title: details.name ?? '',
-        overview: details.overview ?? '',
-        posterUrl: details.posterUrl,
-        backdropUrl: details.backdropUrl,
-        mediaStatus: details.mediaInfo?.mediaStatus,
-        seasons: details.seasons,
-        seasonStatuses: seasonStatusMap.isEmpty ? null : seasonStatusMap,
-        mediaInfo: details.mediaInfo,
-        releaseYear: releaseYear,
-      );
-    }
+    if (tmdbId == null) return null;
+    return (await titleDetails(
+      tmdbId,
+      isTv: tvdbId != null || mediaType == SeerrMediaType.tvshow,
+      language: language,
+    ))?.poster;
+  }
 
-    if (tmdbId != null) {
-      if (mediaType == SeerrMediaType.tvshow) {
-        final tvResponse = await tvDetails(tvId: tmdbId, language: language);
-        if (!tvResponse.isSuccessful || tvResponse.body == null) return null;
-        final details = tvResponse.body!;
-        final seasonStatusMap = _seasonStatusMap(details.mediaInfo?.seasons);
-        String? releaseYear;
-        final firstAirDate = details.firstAirDate;
-        if (firstAirDate != null && firstAirDate.isNotEmpty) {
-          releaseYear = firstAirDate.split('-').first;
+  // The service belongs to one authenticated source. Share only pending
+  // reads. Completing a mutation invalidates reads started before the write.
+  Future<SeerrTitleDetails?> titleDetails(int tmdbId, {required bool isTv, String? language}) {
+    if (ref.read(offlineStateProvider)) return Future.value();
+    final key = (tmdbId, isTv, language);
+    final epoch = _titleEpoch;
+    return _pendingTitles.putIfAbsent(
+      key,
+      () => _titleSlots.run<SeerrTitleDetails?>(() async {
+        try {
+          if (!ref.mounted || epoch != _titleEpoch || ref.read(offlineStateProvider)) return null;
+          SeerrTvDetails? tv;
+          SeerrMovieDetails? movie;
+          if (isTv) {
+            final response = await tvDetails(tvId: tmdbId, language: language);
+            if (!response.isSuccessful || response.body == null) return null;
+            tv = response.body;
+          } else {
+            final response = await movieDetails(tmdbId: tmdbId, language: language);
+            if (!response.isSuccessful || response.body == null) return null;
+            movie = response.body;
+          }
+          if (!ref.mounted || epoch != _titleEpoch) return null;
+          final responseId = tv?.id ?? movie?.id;
+          if (responseId != null && responseId != tmdbId) return null;
+          final info = tv?.mediaInfo ?? movie?.mediaInfo;
+          final date = tv?.firstAirDate ?? movie?.releaseDate;
+          final statuses = tv == null ? null : SeerrHelpers.buildSeasonStatusMap(tv);
+          final poster = _posterFromDetails(
+            type: isTv ? SeerrMediaType.tvshow : SeerrMediaType.movie,
+            tmdbId: tmdbId,
+            jellyfinItemId: info?.primaryJellyfinMediaId,
+            title: tv?.name ?? movie?.title ?? '',
+            overview: tv?.overview ?? movie?.overview ?? '',
+            posterUrl: tv?.posterUrl ?? movie?.posterUrl,
+            backdropUrl: tv?.backdropUrl ?? movie?.backdropUrl,
+            mediaStatus: info?.mediaStatus,
+            seasons: tv?.seasons,
+            seasonStatuses: statuses?.isNotEmpty == true ? statuses : null,
+            mediaInfo: info,
+            releaseYear: date == null || date.isEmpty ? null : date.split('-').first,
+          );
+          return (poster: poster, tv: tv, movie: movie);
+        } finally {
+          if (epoch == _titleEpoch) _pendingTitles.remove(key);
         }
-        return _posterFromDetails(
-          type: SeerrMediaType.tvshow,
-          tmdbId: details.id?.toInt() ?? 0,
-          jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
-          title: details.name ?? '',
-          overview: details.overview ?? '',
-          posterUrl: details.posterUrl,
-          backdropUrl: details.backdropUrl,
-          mediaStatus: details.mediaInfo?.mediaStatus,
-          seasons: details.seasons,
-          seasonStatuses: seasonStatusMap.isEmpty ? null : seasonStatusMap,
-          mediaInfo: details.mediaInfo,
-          releaseYear: releaseYear,
-        );
-      } else {
-        final movieResponse =
-            await movieDetails(tmdbId: tmdbId, language: language);
-        if (!movieResponse.isSuccessful || movieResponse.body == null) {
-          return null;
-        }
-        final details = movieResponse.body!;
-        String? releaseYear;
-        final releaseDate = details.releaseDate;
-        if (releaseDate != null && releaseDate.isNotEmpty) {
-          releaseYear = releaseDate.split('-').first;
-        }
-        return _posterFromDetails(
-          type: SeerrMediaType.movie,
-          tmdbId: details.id?.toInt() ?? 0,
-          jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
-          title: details.title ?? '',
-          overview: details.overview ?? '',
-          posterUrl: details.posterUrl,
-          backdropUrl: details.backdropUrl,
-          mediaStatus: details.mediaInfo?.mediaStatus,
-          mediaInfo: details.mediaInfo,
-          releaseYear: releaseYear,
-        );
-      }
-    }
-
-    return null;
+      }),
+    );
   }
 
   Future<Response<SeerrMovieDetails>> movieDetails(
@@ -402,15 +389,19 @@ class SeerrService {
     );
   }
 
-  Future<List<SeerrDashboardPosterModel>> discoverTrending(
-      {int? page, String? language}) async {
-    final response =
-        await _api.getDiscoverTrending(page: page, language: language);
+  List<SeerrDashboardPosterModel> _posters(Response<SeerrDiscoverResponse> response) {
     final results = response.body?.results ?? const <SeerrDiscoverItem>[];
     return results
         .map(_posterFromDiscoverItem)
         .whereType<SeerrDashboardPosterModel>()
         .toList(growable: false);
+  }
+
+  Future<List<SeerrDashboardPosterModel>> discoverTrending(
+      {int? page, String? language}) async {
+    final response =
+        await _api.getDiscoverTrending(page: page, language: language);
+    return _posters(response);
   }
 
   SeerrMediaType? _resolveMediaType(SeerrDiscoverItem item) {
@@ -471,11 +462,7 @@ class SeerrService {
       sortBy: SeerrSortBy.popularityDesc
           .valueForMode(SeerrSearchMode.discoverMovies),
     );
-    final results = response.body?.results ?? const <SeerrDiscoverItem>[];
-    return results
-        .map(_posterFromDiscoverItem)
-        .whereType<SeerrDashboardPosterModel>()
-        .toList(growable: false);
+    return _posters(response);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverPopularSeries(
@@ -486,33 +473,21 @@ class SeerrService {
       sortBy:
           SeerrSortBy.popularityDesc.valueForMode(SeerrSearchMode.discoverTv),
     );
-    final results = response.body?.results ?? const <SeerrDiscoverItem>[];
-    return results
-        .map(_posterFromDiscoverItem)
-        .whereType<SeerrDashboardPosterModel>()
-        .toList(growable: false);
+    return _posters(response);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverExpectedMovies(
       {int? page, String? language}) async {
     final response =
         await _api.getDiscoverMoviesUpcoming(page: page, language: language);
-    final results = response.body?.results ?? const <SeerrDiscoverItem>[];
-    return results
-        .map(_posterFromDiscoverItem)
-        .whereType<SeerrDashboardPosterModel>()
-        .toList(growable: false);
+    return _posters(response);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverExpectedSeries(
       {int? page, String? language}) async {
     final response =
         await _api.getDiscoverTvUpcoming(page: page, language: language);
-    final results = response.body?.results ?? const <SeerrDiscoverItem>[];
-    return results
-        .map(_posterFromDiscoverItem)
-        .whereType<SeerrDashboardPosterModel>()
-        .toList(growable: false);
+    return _posters(response);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverRelatedMovies({
@@ -520,11 +495,7 @@ class SeerrService {
     String? language,
   }) async {
     final response = await _api.getMovieSimilar(tmdbId, language: language);
-    final results = response.body?.results ?? const <SeerrDiscoverItem>[];
-    return results
-        .map(_posterFromDiscoverItem)
-        .whereType<SeerrDashboardPosterModel>()
-        .toList(growable: false);
+    return _posters(response);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverRelatedSeries({
@@ -534,11 +505,7 @@ class SeerrService {
     final isOffline = ref.read(offlineStateProvider);
     if (isOffline) return [];
     final response = await _api.getTvSimilar(tmdbId, language: language);
-    final results = response.body?.results ?? const <SeerrDiscoverItem>[];
-    return results
-        .map(_posterFromDiscoverItem)
-        .whereType<SeerrDashboardPosterModel>()
-        .toList(growable: false);
+    return _posters(response);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverRecommendedMovies({
@@ -549,11 +516,7 @@ class SeerrService {
     if (isOffline) return [];
     final response =
         await _api.getMovieRecommendations(tmdbId, language: language);
-    final results = response.body?.results ?? const <SeerrDiscoverItem>[];
-    return results
-        .map(_posterFromDiscoverItem)
-        .whereType<SeerrDashboardPosterModel>()
-        .toList(growable: false);
+    return _posters(response);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverRecommendedSeries({
@@ -564,11 +527,7 @@ class SeerrService {
     if (isOffline) return [];
     final response =
         await _api.getTvRecommendations(tmdbId, language: language);
-    final results = response.body?.results ?? const <SeerrDiscoverItem>[];
-    return results
-        .map(_posterFromDiscoverItem)
-        .whereType<SeerrDashboardPosterModel>()
-        .toList(growable: false);
+    return _posters(response);
   }
 
   Future<Response<SeerrRequestsResponse>> myRequests({
@@ -615,7 +574,7 @@ class SeerrService {
         rootFolder: rootFolder,
         tags: tags?.isEmpty == true ? null : tags,
       ),
-    );
+    ).whenComplete(_invalidateTitles);
   }
 
   Future<Response<SeerrMediaRequest>> requestSeries({
@@ -640,24 +599,24 @@ class SeerrService {
         rootFolder: rootFolder,
         tags: tags?.isEmpty == true ? null : tags,
       ),
-    );
+    ).whenComplete(_invalidateTitles);
   }
 
   Future<Response<SeerrMediaRequest>> approveRequest({required int requestId}) {
-    return _api.approveRequest(requestId);
+    return _api.approveRequest(requestId).whenComplete(_invalidateTitles);
   }
 
   Future<Response<dynamic>> deleteRequest({required int requestId}) {
-    return _api.deleteRequest(requestId);
+    return _api.deleteRequest(requestId).whenComplete(_invalidateTitles);
   }
 
   Future<Response<dynamic>> deleteMedia({required int mediaId}) {
-    return _api.deleteMedia(mediaId);
+    return _api.deleteMedia(mediaId).whenComplete(_invalidateTitles);
   }
 
   Future<Response<dynamic>> deleteMediaFile(
       {required int mediaId, bool? is4k}) {
-    return _api.deleteMediaFile(mediaId, is4k: is4k);
+    return _api.deleteMediaFile(mediaId, is4k: is4k).whenComplete(_invalidateTitles);
   }
 
   Future<Response<SeerrMediaInfo>> updateMediaStatus({
@@ -665,7 +624,7 @@ class SeerrService {
     required String status,
     Map<String, dynamic>? body,
   }) {
-    return _api.updateMediaStatus(mediaId, status, body: body);
+    return _api.updateMediaStatus(mediaId, status, body: body).whenComplete(_invalidateTitles);
   }
 
   Future<List<SeerrDashboardPosterModel>> searchPosters(
@@ -674,15 +633,7 @@ class SeerrService {
 
     final response =
         await _api.search(query: query, page: page, language: language);
-    final results = response.body?.results ?? const <SeerrDiscoverItem>[];
-
-    final items = <SeerrDashboardPosterModel>[];
-    for (final result in results) {
-      final poster = _posterFromDiscoverItem(result);
-      if (poster == null) continue;
-      items.add(poster);
-    }
-    return items;
+    return _posters(response);
   }
 
   // New API methods for genres, watch providers, and certifications

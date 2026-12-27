@@ -13,9 +13,11 @@ part 'seerr_dashboard_provider.g.dart';
 @riverpod
 class SeerrDashboard extends _$SeerrDashboard {
   int _generation = 0;
+  Future<void>? _pending;
   @override
   SeerrDashboardModel build() {
     ref.watch(seerrApiProvider);
+    _pending = null;
     _generation++;
     ref.onDispose(() => _generation++);
     return const SeerrDashboardModel();
@@ -23,8 +25,16 @@ class SeerrDashboard extends _$SeerrDashboard {
 
   SeerrService get api => ref.read(seerrApiProvider);
 
-  Future<void> fetchDashboard() async {
-    final generation = _generation;
+  Future<void> fetchDashboard({bool refresh = false}) {
+    final active = _pending;
+    if (!refresh && active != null) return active;
+    final generation = ++_generation;
+    return _pending = _fetch(generation).whenComplete(() {
+      if (generation == _generation) _pending = null;
+    });
+  }
+
+  Future<void> _fetch(int generation) async {
     await ref.read(seerrUserProvider.notifier).refreshUser();
     if (generation != _generation) return;
     await Future.wait([
@@ -42,7 +52,7 @@ class SeerrDashboard extends _$SeerrDashboard {
     final generation = _generation;
     try {
       final user = ref.read(seerrUserProvider);
-      if (user != null && !user.canViewRecent) {
+      if (user?.canViewRecent != true) {
         state = state.copyWith(recentlyAdded: const []);
         return;
       }
@@ -58,6 +68,7 @@ class SeerrDashboard extends _$SeerrDashboard {
         return;
       }
 
+      if (generation != _generation) return;
       final media = response.body?.results ?? const <SeerrMedia>[];
       final posters = await _postersFrom(media, _posterForMedia);
       if (generation != _generation) return;
@@ -82,6 +93,7 @@ class SeerrDashboard extends _$SeerrDashboard {
         return;
       }
 
+      if (generation != _generation) return;
       final requests = response.body?.results ?? const [];
       final items = await _postersFrom(requests, _posterForRequest);
       if (generation != _generation) return;
@@ -110,24 +122,21 @@ class SeerrDashboard extends _$SeerrDashboard {
       () => api.discoverExpectedSeries(),
       (items) => state.copyWith(expectedSeries: items));
 
-  Future<SeerrDashboardPosterModel?> _posterForMedia(SeerrMedia media) async {
-    final tmdbId = media.tmdbId;
-    final tvdbId = media.tvdbId;
-    if (tmdbId == null && tvdbId == null) return null;
-    return api.fetchDashboardPosterFromIds(tmdbId: tmdbId, tvdbId: tvdbId);
+  Future<SeerrDashboardPosterModel?> _posterForMedia(SeerrMedia media) {
+    final tv = const {'tv', 'tvshow'}.contains(media.mediaType?.toLowerCase());
+    return api.fetchDashboardPosterFromIds(
+      tmdbId: media.tmdbId,
+      tvdbId: media.tvdbId,
+      mediaType: tv ? SeerrMediaType.tvshow : null,
+    );
   }
 
-  Future<SeerrDashboardPosterModel?> _posterForRequest(
-      SeerrMediaRequest request) async {
+  Future<SeerrDashboardPosterModel?> _posterForRequest(SeerrMediaRequest request) async {
     final media = request.media;
     if (media == null) return null;
-    final tmdbId = media.tmdbId;
-    final tvdbId = media.tvdbId;
-    if (tmdbId == null && tvdbId == null) return null;
-
-    final poster =
-        await api.fetchDashboardPosterFromIds(tmdbId: tmdbId, tvdbId: tvdbId);
-    if (poster == null) return null;
+    final generation = _generation;
+    final poster = await _posterForMedia(media);
+    if (poster == null || generation != _generation) return null;
 
     List<int>? requestedSeasons;
     if (poster.mediaInfo?.seasons != null) {
@@ -181,8 +190,14 @@ class SeerrDashboard extends _$SeerrDashboard {
     Iterable<T> items,
     Future<SeerrDashboardPosterModel?> Function(T item) mapper,
   ) async {
-    final futures = items.map((item) => mapper(item)).toList();
-    final results = await Future.wait(futures);
+    final results = await Future.wait(items.map((item) async {
+      try {
+        return await mapper(item);
+      } catch (_) {
+        // Keep the rest of the row when a title is unavailable.
+        return null;
+      }
+    }));
     return results
         .whereType<SeerrDashboardPosterModel>()
         .toList(growable: false);
@@ -190,6 +205,7 @@ class SeerrDashboard extends _$SeerrDashboard {
 
   void clear() {
     _generation++;
+    _pending = null;
     state = const SeerrDashboardModel();
   }
 }
