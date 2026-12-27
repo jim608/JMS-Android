@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
 import 'package:jms/models/items/chapters_model.dart';
 import 'package:jms/screens/video_player/components/video_player_chapters.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
@@ -33,7 +34,8 @@ void main() {
           child: RepaintBoundary(
             key: screen,
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: JmsLocalizations.localizationsDelegates,
+              locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
               supportedLocales: AppLocalizations.supportedLocales,
               builder: (_, child) => AdaptiveLayout(
                 data: const AdaptiveLayoutModel(
