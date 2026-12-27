@@ -138,7 +138,8 @@ class ViewingHistory {
           snapshot.add(item);
         }
         start += items.length;
-        if (total == null ? items.length < limit : start == total) break;
+        // Servers can cap the requested limit. Without a total only an empty page confirms the end.
+        if (total == null ? items.isEmpty : start == total) break;
         if (items.isEmpty) throw StateError('Missing viewing history page');
       }
     }

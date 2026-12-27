@@ -58,11 +58,12 @@ Map<String, Object?> video(String id, DateTime? date, {bool episode = false, int
   },
 };
 
-http.Response page(List<Map<String, Object?>> items, {int start = 0, int? total}) => http.Response(
-  jsonEncode({'Items': items, 'TotalRecordCount': total ?? items.length, 'StartIndex': start}),
-  200,
-  headers: {'content-type': 'application/json; charset=utf-8'},
-);
+http.Response page(List<Map<String, Object?>> items, {int start = 0, int? total, bool includeTotal = true}) =>
+    http.Response(
+      jsonEncode({'Items': items, if (includeTotal) 'TotalRecordCount': total ?? items.length, 'StartIndex': start}),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
 
 typedef Handler = Future<http.Response> Function(http.Request);
 ProviderContainer scope(Handler handler, {bool offline = false, SharedPreferences? prefs}) {
@@ -149,6 +150,49 @@ void main() {
     expect(year.genres, {'Drama': 8900, 'Sci-Fi': 7200});
     expect(year.titles, {'film': 7200, '海邊': 1700});
   });
+
+  test('short pages without totals advance by the returned count until each filter is empty', () async {
+    final shared = video('shared', night, duration: 100);
+    final played = [shared, video('film', night, duration: 200), video('old', previous, duration: 300)];
+    final resumable = [shared, video('partial', night, position: 40), video('last', night, position: 50)];
+    final starts = <String, List<int>>{};
+    final container = scope((request) async {
+      final q = request.url.queryParameters;
+      final filter = q['filters']!;
+      final start = int.parse(q['startIndex']!);
+      (starts[filter] ??= []).add(start);
+      final rows = filter == 'IsPlayed' ? played : resumable;
+      return page(rows.skip(start).take(2).toList(), start: start, includeTotal: false);
+    });
+    final history = (await read(container))!;
+    expect(history.items, 5);
+    expect(history.years[2025]!.total, 300);
+    expect(history.years[2026]!.total, 390);
+    expect(starts, {
+      'IsPlayed': [0, 2, 3],
+      'IsResumable': [0, 2, 3],
+    });
+  });
+
+  for (final scenario in ['duplicate', 'wrong offset', 'access denied']) {
+    test('a short page without a total cannot hide a later $scenario', () async {
+      final starts = <int>[];
+      final container = scope((request) async {
+        final q = request.url.queryParameters;
+        if (q['filters'] != 'IsPlayed') return page([]);
+        final start = int.parse(q['startIndex']!);
+        starts.add(start);
+        if (start == 0) return page([video('first', night)], includeTotal: false);
+        return switch (scenario) {
+          'duplicate' => page([video('first', night)], start: 1, includeTotal: false),
+          'wrong offset' => page([video('other', night)], includeTotal: false),
+          _ => http.Response('private error', 403),
+        };
+      });
+      await expectLater(read(container), throwsStateError);
+      expect(starts, [0, 1]);
+    });
+  }
 
   test('newest dated entry wins and unavailable parent cannot erase a partial play', () async {
     final container = scope((request) async {
