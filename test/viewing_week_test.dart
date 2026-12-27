@@ -1,0 +1,218 @@
+import 'package:chopper/chopper.dart' show Response;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart' show offlineStateProvider;
+import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/viewing_activity_provider.dart';
+import 'package:jms/services/viewing_activity.dart';
+import 'package:jms/widgets/shared/viewing_week.dart';
+
+class _Api extends JellyApi {
+  @override
+  JellyService build() => _Episodes();
+}
+
+class _Episodes implements JellyService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName != #showsSeriesIdEpisodesGet ||
+        invocation.namedArguments[#seriesId] != 'a' ||
+        invocation.namedArguments[#enableUserData] != true ||
+        invocation.namedArguments[#enableImages] != false ||
+        invocation.namedArguments[#allowOfflineFallback] != false) {
+      throw StateError('Expected a scoped, lightweight online episode request');
+    }
+    return Future.value(
+      Response(
+        http.Response('', 200),
+        dto.BaseItemDtoQueryResult(
+          items: [
+            dto.BaseItemDto(
+              id: 'e1',
+              seriesId: 'a',
+              seriesName: 'Winter',
+              locationType: dto.LocationType.filesystem,
+              indexNumber: 1,
+              premiereDate: DateTime.utc(2026, 12, 28),
+              runTimeTicks: 1000,
+              userData: const dto.UserItemDataDto(playbackPositionTicks: 386),
+            ),
+            dto.BaseItemDto(
+              id: 'e2',
+              seriesId: 'a',
+              seriesName: 'Winter',
+              locationType: dto.LocationType.filesystem,
+              indexNumber: 2,
+              premiereDate: DateTime.utc(2026, 12, 28),
+              userData: const dto.UserItemDataDto(played: true, playedPercentage: 100),
+            ),
+            dto.BaseItemDto(
+              id: 'e3',
+              seriesId: 'a',
+              seriesName: 'Winter',
+              locationType: dto.LocationType.virtual,
+              indexNumber: 3,
+              premiereDate: DateTime.utc(2027, 1, 3),
+              airTime: '8:35 PM',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late ProviderContainer container;
+  late SeriesTracker tracker;
+  final now = DateTime(2026, 12, 30, 12);
+  final opened = <String>[];
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final store = FollowStore(prefs, 'follow');
+    await store.toggle('a');
+    container = ProviderContainer(
+      overrides: [
+        jellyApiProvider.overrideWith(_Api.new),
+        offlineStateProvider.overrideWithValue(false),
+        seriesTrackerProvider.overrideWith((ref) => SeriesTracker(ref, store)),
+      ],
+    );
+    addTearDown(container.dispose);
+    tracker = container.read(seriesTrackerProvider)!;
+    opened.clear();
+  });
+
+  test('date-only server values stay on their calendar day, explicit times remain distinct', () {
+    final day = DateTime.utc(2026, 12, 31);
+    for (final air in [null, '', '25:15', '10:71', '00:00 pm', 'no date']) {
+      expect(FollowEpisode.broadcast(day, air), (date: DateTime(2026, 12, 31), timed: false));
+    }
+    expect(FollowEpisode.broadcast(null, '10:30'), (date: null, timed: false));
+    expect(FollowEpisode.broadcast(day, '12:00 AM'), (date: DateTime(2026, 12, 31), timed: true));
+    expect(FollowEpisode.broadcast(day, '12:05 PM'), (date: DateTime(2026, 12, 31, 12, 5), timed: true));
+    expect(FollowEpisode.broadcast(day, '22:15:00'), (date: DateTime(2026, 12, 31, 22, 15), timed: true));
+    final instant = DateTime.utc(2026, 12, 31, 23, 50);
+    expect(FollowEpisode.broadcast(instant, null), (date: instant.toLocal(), timed: true));
+  });
+
+  test('tracker reads progress, played and virtual episode air time from the same response', () async {
+    await tracker.refresh(all: true);
+    expect(tracker.failures, isEmpty);
+    final episodes = tracker.calendars['a']!.entries;
+    expect(episodes.first.progress, closeTo(38.6, .01));
+    expect(episodes.first.hasAirTime, isFalse);
+    expect(episodes[1].played, isTrue);
+    expect(episodes.last.available, isFalse);
+    expect(episodes.last.hasAirTime, isTrue);
+    expect(episodes.last.date, DateTime(2027, 1, 3, 20, 35));
+  });
+
+  Future<void> mount(WidgetTester tester, {double width = 288, bool zh = false, bool loading = false}) async {
+    tester.view.physicalSize = Size(width, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tracker.names['a'] = 'Winter';
+    tracker.calendars['a'] = FollowCalendar([
+      FollowEpisode('a', '4', 1, 4, 4, DateTime(2027, 1, 3, 21), false, 'Finale', hasAirTime: true),
+      FollowEpisode('a', '2', 1, 2, 3, DateTime(2026, 12, 30), true, 'Double bill', progress: 53.8),
+      FollowEpisode('a', '1', 1, 1, 1, DateTime(2026, 12, 28), true, 'Pilot', played: true),
+      FollowEpisode('a', '5', 2, 1, 1, DateTime(2027, 1, 4), false, 'Next season'),
+      const FollowEpisode('a', 'none', 2, 2, 2, null, false, 'Undated'),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: zh ? const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant') : const Locale('en'),
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ViewingWeek(tracker: tracker, now: now, loading: loading, onOpen: opened.add),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!loading) await tester.pumpAndSettle();
+  }
+
+  testWidgets('compact agenda groups the week, filters a day and opens only available episode IDs', (tester) async {
+    await mount(tester);
+    expect(find.text('2026/12/28 – 2027/1/3'), findsOneWidget);
+    expect(find.text('Watched'), findsOneWidget);
+    expect(find.text('53% watched'), findsOneWidget);
+    expect(find.text('2 eps'), findsOneWidget);
+    expect(find.text('S1 · E2–3'), findsOneWidget);
+    expect(find.text('Next season'), findsNothing);
+    expect(find.text('Undated'), findsNothing);
+    expect(find.text('9:00 PM'), findsOneWidget);
+    expect(find.text('12:00 AM'), findsNothing);
+    await tester.tap(find.text('Today'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilot'), findsNothing);
+    await tester.tap(find.text('Double bill'));
+    await tester.tap(find.text('Sun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finale'));
+    expect(opened, ['2', 'a']);
+    await tester.tap(find.text('Thu'));
+    await tester.pumpAndSettle();
+    expect(find.text('No episodes scheduled on this day'), findsOneWidget);
+    await tester.tap(find.text('Show full week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilot'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('previous, next and this week move across the year without assigning phantom times', (tester) async {
+    await mount(tester, width: 236);
+    await tester.tap(find.byTooltip('Next week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Next season'), findsOneWidget);
+    expect(find.text('Upcoming'), findsOneWidget);
+    expect(find.text('12:00 AM'), findsNothing);
+    await tester.tap(find.byTooltip('Back to this week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilot'), findsOneWidget);
+    await tester.tap(find.byTooltip('Previous week'));
+    await tester.pumpAndSettle();
+    expect(find.text('No episodes scheduled this week'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a missing response does not look like an empty schedule', (tester) async {
+    await tracker.store.toggle('offline');
+    await mount(tester);
+    await tester.tap(find.byTooltip('Previous week'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('schedule may be incomplete'), findsOneWidget);
+    expect(find.text('No episodes scheduled this week'), findsNothing);
+  });
+
+  testWidgets('desktop places Monday through Sunday in separate columns in Traditional Chinese', (tester) async {
+    await mount(tester, width: 1080, zh: true);
+    expect(find.text('已觀看'), findsOneWidget);
+    expect(find.text('看到 53%'), findsOneWidget);
+    expect(find.text('今天'), findsOneWidget);
+    final monday = tester.getTopLeft(find.text('Pilot'));
+    final sunday = tester.getTopLeft(find.text('Finale'));
+    expect(monday.dx, lessThan(144));
+    expect(sunday.dx, greaterThan(900));
+    expect(monday.dy, sunday.dy);
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -127,12 +127,38 @@ class ViewingActivity {
 }
 
 class FollowEpisode {
-  const FollowEpisode(this.series, this.id, this.season, this.number, this.end, this.date, this.available, this.label);
+  const FollowEpisode(this.series, this.id, this.season, this.number, this.end, this.date, this.available, this.label,
+      {this.played = false, this.progress = 0, this.hasAirTime = false});
   final String series, id, label;
   final int season, number, end;
   final DateTime? date;
-  final bool available;
-  String get code => 'S$season · E$number';
+  final bool available, played, hasAirTime;
+  final double progress;
+  int get episodeCount => end > number ? end - number + 1 : 1;
+  String get code => end > number ? 'S$season · E$number–$end' : 'S$season · E$number';
+
+  // Jellyfin also sends a date alone as midnight UTC. Keep that calendar
+  // day in every time zone, without claiming that midnight is an air time.
+  static ({DateTime? date, bool timed}) broadcast(DateTime? premiere, String? airTime) {
+    if (premiere == null) return (date: null, timed: false);
+    if (premiere.hour != 0 || premiere.minute != 0 || premiere.second != 0) {
+      return (date: premiere.toLocal(), timed: true);
+    }
+    final day = DateTime(premiere.year, premiere.month, premiere.day);
+    final clock = _clock.firstMatch(airTime?.trim().toLowerCase() ?? '');
+    if (clock == null) return (date: day, timed: false);
+    var hour = int.parse(clock[1]!);
+    final period = clock[3];
+    if (period != null) {
+      if (hour < 1 || hour > 12) return (date: day, timed: false);
+      hour = hour % 12 + (period == 'pm' ? 12 : 0);
+    } else if (hour > 23) {
+      return (date: day, timed: false);
+    }
+    return (date: DateTime(day.year, day.month, day.day, hour, int.parse(clock[2]!)), timed: true);
+  }
+
+  static final _clock = RegExp(r'^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?\s*(am|pm)?$');
 }
 
 typedef EpisodeGap = ({int season, int first, int last});
@@ -160,7 +186,13 @@ class FollowCalendar {
     final start = DateTime(firstDay.year, firstDay.month, firstDay.day);
     final end = DateTime(start.year, start.month, start.day + 7);
     return entries.where((e) => e.date != null && !e.date!.isBefore(start) && e.date!.isBefore(end)).toList()
-      ..sort((a, b) => a.date!.compareTo(b.date!));
+      ..sort((a, b) {
+        final time = a.date!.compareTo(b.date!);
+        if (time != 0) return time;
+        final series = a.series.compareTo(b.series);
+        if (series != 0) return series;
+        return a.season != b.season ? a.season.compareTo(b.season) : a.number.compareTo(b.number);
+      });
   }
 
   /// Show explicit past missing episodes and interior numbering gaps. Never

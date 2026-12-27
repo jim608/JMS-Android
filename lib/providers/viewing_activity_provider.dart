@@ -204,6 +204,7 @@ class SeriesTracker {
       final response = await ref.read(jellyApiProvider).showsSeriesIdEpisodesGet(
         seriesId: series,
         enableImages: false,
+        enableUserData: true,
         allowOfflineFallback: false,
       );
       if (!current()) return 0;
@@ -224,6 +225,10 @@ class SeriesTracker {
         }
         final item = EpisodeModel.fromBaseDto(dto, null);
         if (item.seriesName?.isNotEmpty == true) name = item.seriesName;
+        final broadcast = FollowEpisode.broadcast(item.dateAired, dto.airTime);
+        final ticks = dto.runTimeTicks ?? 0;
+        final progress = dto.userData?.playedPercentage ??
+            (ticks > 0 ? item.userData.playbackPositionTicks * 100 / ticks : 0.0);
         entries.add(
           FollowEpisode(
             series,
@@ -231,9 +236,12 @@ class SeriesTracker {
             item.season,
             item.episode,
             item.episodeEnd ?? item.episode,
-            item.dateAired?.toLocal(),
+            broadcast.date,
             item.status == EpisodeStatus.available,
             item.name,
+            hasAirTime: broadcast.timed,
+            played: item.userData.played,
+            progress: progress.isFinite ? progress.clamp(0.0, 100.0) : 0.0,
           ),
         );
       }
