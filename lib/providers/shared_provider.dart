@@ -109,22 +109,29 @@ class SharedHelper {
 
   const SharedHelper({this.ref, required this.sharedPreferences});
 
-  Future<bool?> addAccount(AccountModel account) async {
-    final newAccount = account.copyWith(
-      lastUsed: DateTime.now(),
-    );
+  Future<bool?> addAccount(AccountModel account) => _saveAccount(account, insert: true);
 
-    List<AccountModel> accounts = getAccounts().toList();
-    if (accounts.any((element) => element.sameIdentity(newAccount))) {
-      accounts = accounts.map((e) => e.sameIdentity(newAccount) ? newAccount : e).toList();
-    } else {
-      accounts = [
-        ...accounts,
-        newAccount,
-      ];
+  Future<void> updateAccountInfo(AccountModel account) async {
+    await _saveAccount(account, insert: false);
+  }
+
+  Future<bool?> _saveAccount(AccountModel account, {required bool insert}) async {
+    // SharedPreferences updates its in-memory list on set. Keep the read and
+    // write together so a queued snapshot cannot overwrite a newer login.
+    final accounts = getAccounts();
+    final updated = account.copyWith(lastUsed: DateTime.now());
+    var found = false;
+    for (var i = 0; i < accounts.length; i++) {
+      if (accounts[i].sameIdentity(account)) {
+        accounts[i] = updated;
+        found = true;
+      }
     }
-
-    return await saveAccounts(accounts);
+    if (!found) {
+      if (!insert) return null;
+      accounts.add(updated);
+    }
+    return saveAccounts(accounts);
   }
 
   Future<bool?> removeAccount(AccountModel? account) async {
@@ -298,21 +305,6 @@ class SharedHelper {
   set bookViewSettings(BookViewerSettingsModel settings) {
     sharedPreferences.setString(
         SharedKeys._bookViewSettingsKey, settings.toJson());
-  }
-
-  Future<void> updateAccountInfo(AccountModel account) async {
-    final accounts = getAccounts();
-    await Future.microtask(() async {
-      await saveAccounts(accounts.map((e) {
-        if (e.sameIdentity(account)) {
-          return account.copyWith(
-            lastUsed: DateTime.now(),
-          );
-        } else {
-          return e;
-        }
-      }).toList());
-    });
   }
 
   LastSeenNotificationsModel get lastSeenNotifications => _read(SharedKeys.lastSeenNotificationsKey,
