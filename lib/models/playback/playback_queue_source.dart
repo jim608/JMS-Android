@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/audio_model.dart';
+import 'package:jms/models/library_search/library_media_pages.dart';
 import 'package:jms/models/library_search/library_search_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/service_provider.dart';
-import 'package:jms/util/map_bool_helper.dart';
 
 typedef ProviderReader = T Function<T>(ProviderListenable<T> provider);
 
@@ -237,7 +237,7 @@ class LibraryMusicQueueSource extends PlaybackQueueSource {
   final bool? recursive;
   final bool shuffle;
 
-  const LibraryMusicQueueSource({
+  LibraryMusicQueueSource({
     required this.libraryState,
     required this.parentId,
     required this.recursive,
@@ -250,48 +250,11 @@ class LibraryMusicQueueSource extends PlaybackQueueSource {
 
   @override
   Future<List<ItemBaseModel>> fetchQueue(ProviderReader read, {int? limit, int? startIndex}) async {
-    final filters = libraryState.filters;
-    final searchTerm = libraryState.filters.searchQuery.isNotEmpty ? libraryState.filters.searchQuery : null;
-
-    List<AudioModel> items = [];
-
-    await Future.forEach(
-      parentId,
-      (element) async {
-        final newItems = await read(jellyApiProvider).itemsGet(
-          parentId: element,
-          searchTerm: searchTerm,
-          genres: filters.genres.included,
-          tags: filters.tags.included,
-          recursive: recursive,
-          officialRatings: filters.officialRatings.included,
-          years: filters.years.included,
-          isMissing: false,
-          limit: limit ?? this.limit,
-          startIndex: startIndex,
-          collapseBoxSetItems: false,
-          studioIds: filters.studios.included.map((e) => e.id).toList(),
-          sortBy: shuffle ? [ItemSortBy.random] : filters.sortingOption.toSortBy,
-          sortOrder: [filters.sortOrder.sortOrder],
-          fields: [
-            ItemFields.primaryimageaspectratio,
-            ItemFields.mediasources,
-            ItemFields.mediastreams,
-            ItemFields.parentid,
-            ItemFields.overview,
-          ],
-          filters: [
-            ...filters.itemFilters.included,
-            if (filters.favourites == true) ItemFilter.isfavorite,
-          ],
-          includeItemTypes: [BaseItemKind.audio],
-          enableImages: true,
-          enableUserData: true,
-          imageTypeLimit: 1,
-        );
-        items = [...items, ...newItems.body?.items.whereType<AudioModel>().toList() ?? []];
-      },
-    );
-    return items.whereType<AudioModel>().toList();
+    final result = await _pages.fetch(() => read(jellyApiProvider), startIndex ?? 0, limit ?? this.limit);
+    return result.items;
   }
+
+  late final _pages = LibraryMediaPages<AudioModel>(
+    libraryState.filters, parentId, recursive, BaseItemKind.audio, shuffle,
+  );
 }
