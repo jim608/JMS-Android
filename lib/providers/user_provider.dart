@@ -52,7 +52,7 @@ class User extends _$User {
         : entry != null
             ? account
             : migrateJmsSeerrSource(account);
-    state = migrated?.copyWith(lastUsed: DateTime.now());
+    _replaceAccount(migrated?.copyWith(lastUsed: DateTime.now()));
     if (migrated != null) {
       ref.read(sharedUtilityProvider).updateAccountInfo(migrated);
     }
@@ -70,131 +70,159 @@ class User extends _$User {
     return true;
   }
 
-  Future<Response<AccountModel>?> updateInformation() async {
-    if (state == null) return null;
-    try {
-      var response = await api.usersMeGet();
-      var quickConnectStatus = await api.quickConnectEnabled();
-      var systemConfiguration = await api.systemConfigurationGet();
-
-      final customConfig = await api.getCustomConfig();
-
-      var imageUrl = ref
-          .read(imageUtilityProvider)
-          .getUserImageUrl(response.body?.id ?? "");
-
-      final user = response.body;
-      if (user == null) return null;
-
-      if (response.isSuccessful && response.body != null) {
-        userState = state?.copyWith(
-          name: user.name ?? state?.name ?? "",
-          policy: user.policy,
-          avatar: imageUrl,
-          serverConfiguration: systemConfiguration.body,
-          userConfiguration: user.configuration,
-          quickConnectState: quickConnectStatus.body ?? false,
-          latestItemsExcludes: user.configuration?.latestItemsExcludes ?? [],
-          userSettings: customConfig.body,
-          libraryFilters: customConfig.body?.libraryFilters ?? state?.libraryFilters ?? [],
-          hasConfiguredPassword: user.hasConfiguredPassword ?? false,
-          hasPassword: user.hasPassword ?? false,
-        );
-        return response.copyWith(body: state);
-      }
-    } catch (e) {
-      return null;
-    }
-    return null;
-  }
-
-  void setRememberAudioSelections() async {
-    final newUserConfiguration = await api.updateRememberAudioSelections();
-    if (newUserConfiguration != null) {
-      userState = state?.copyWith(userConfiguration: newUserConfiguration);
-    }
-  }
-
-  void setRememberSubtitleSelections() async {
-    final newUserConfiguration = await api.updateRememberSubtitleSelections();
-    if (newUserConfiguration != null) {
-      userState = state?.copyWith(userConfiguration: newUserConfiguration);
-    }
-  }
-
-  void updateSubtitleLanguagePreference(String? language) async {
-    final currentUserConfiguration = state?.userConfiguration;
-    if (currentUserConfiguration == null) return;
-
-    final normalizedLanguage = language?.trim().toLowerCase();
-    final updated = currentUserConfiguration.copyWithWrapped(
-      subtitleLanguagePreference: Wrapped<String?>.value(
-          (normalizedLanguage?.isEmpty ?? true) ? null : normalizedLanguage),
-    );
-    final newUserConfiguration = await api.updateUserConfiguration(updated);
-    if (newUserConfiguration != null) {
-      userState = state?.copyWith(userConfiguration: newUserConfiguration);
-    }
-  }
-
-  void updateSubtitleMode(enums.SubtitlePlaybackMode? mode) async {
-    final currentUserConfiguration = state?.userConfiguration;
-    if (currentUserConfiguration == null) return;
-
-    final updated = currentUserConfiguration.copyWith(subtitleMode: mode);
-    final newUserConfiguration = await api.updateUserConfiguration(updated);
-    if (newUserConfiguration != null) {
-      userState = state?.copyWith(userConfiguration: newUserConfiguration);
-    }
-  }
-
-  void setBackwardSpeed(int value) {
-    final userSettings = state?.userSettings
-        ?.copyWith(skipBackDuration: Duration(seconds: value));
-    if (userSettings != null) {
-      updateCustomConfig(userSettings);
-    }
-  }
-
-  void setForwardSpeed(int value) {
-    final userSettings = state?.userSettings
-        ?.copyWith(skipForwardDuration: Duration(seconds: value));
-    if (userSettings != null) {
-      updateCustomConfig(userSettings);
-    }
-  }
-
+  int _session = 0;
+  int _configurationRevision = 0;
+  Future<Response<AccountModel>?>? _profile;
   Completer<Response<dynamic>>? _configCompleter;
-  (String, String, String)? _configAccount;
+  int _settingsRevision = 0;
+  bool _savingSettings = false;
   final debouncer = Debouncer(const Duration(seconds: 1));
 
-  (String, String, String)? _configIdentity(AccountModel? account) =>
-      account == null ? null : (account.id, account.credentials.serverId, account.credentials.url);
+  void _retireSession() {
+    _session++;
+    _profile = null;
+    _savingSettings = false;
+    debouncer.cancel();
+    _configCompleter?.completeError(StateError('User settings account changed'));
+    _configCompleter = null;
+  }
+
+  void _replaceAccount(AccountModel? account) {
+    if (state?.id != account?.id || state?.credentials != account?.credentials) _retireSession();
+    state = account;
+  }
+
+  bool _current(int session) => ref.mounted && session == _session;
+
+  Future<Response<AccountModel>?> updateInformation() {
+    final account = state;
+    if (account == null) return Future.value();
+    final session = _session;
+    return _profile ??= _refreshProfile(account, session).whenComplete(() {
+      if (_current(session)) _profile = null;
+    });
+  }
+
+  Future<Response<AccountModel>?> _refreshProfile(AccountModel account, int session) async {
+    final revision = _settingsRevision;
+    final editPending = _savingSettings;
+    final configuration = _configurationRevision;
+    try {
+      final response = await api.usersMeGet();
+      final user = response.body;
+      if (!_current(session) || !response.isSuccessful || user == null) return null;
+      final id = user.id;
+      String normalize(String value) => value.replaceAll('-', '').toLowerCase();
+      if (id == null || id.isEmpty || normalize(id) != normalize(account.id)) return null;
+
+      Future<T?> optional<T>(Future<Response<T>> Function() read, {bool useDecodedDefaults = false}) async {
+        try {
+          final result = await read();
+          return result.isSuccessful || useDecodedDefaults ? result.body : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      bool edited() => editPending || revision != _settingsRevision;
+      final (quickConnect, server, custom) = await (
+        optional(api.quickConnectEnabled),
+        optional(api.systemConfigurationGet),
+        // The preferences reader also decodes saved defaults for missing namespaces.
+        edited() ? Future<UserSettings?>.value() : optional(api.getCustomConfig, useDecodedDefaults: true),
+      ).wait;
+      if (!_current(session)) return null;
+      final current = state;
+      if (current == null) return null;
+      final settings = edited() ? null : custom;
+      final config = configuration == _configurationRevision ? user.configuration : current.userConfiguration;
+      userState = current.copyWith(
+        name: user.name ?? current.name,
+        policy: user.policy,
+        avatar: ref.read(imageUtilityProvider).getUserImageUrl(id),
+        serverConfiguration: server ?? current.serverConfiguration,
+        userConfiguration: config ?? current.userConfiguration,
+        quickConnectState: quickConnect ?? current.quickConnectState,
+        latestItemsExcludes: config?.latestItemsExcludes ?? current.latestItemsExcludes,
+        userSettings: settings ?? current.userSettings,
+        libraryFilters: settings?.libraryFilters ?? current.libraryFilters,
+        hasConfiguredPassword: user.hasConfiguredPassword ?? current.hasConfiguredPassword,
+        hasPassword: user.hasPassword ?? current.hasPassword,
+      );
+      return response.copyWith(body: state);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _applyConfiguration(Future<UserConfiguration?> change) async {
+    final session = _session;
+    final revision = ++_configurationRevision;
+    UserConfiguration? result;
+    try {
+      result = await change;
+    } catch (_) {
+      return;
+    }
+    if (result != null && _current(session) && revision == _configurationRevision) {
+      userState = state?.copyWith(userConfiguration: result);
+    }
+  }
+
+  void setRememberAudioSelections() => unawaited(_applyConfiguration(api.updateRememberAudioSelections()));
+  void setRememberSubtitleSelections() => unawaited(_applyConfiguration(api.updateRememberSubtitleSelections()));
+
+  void updateSubtitleLanguagePreference(String? language) {
+    final current = state?.userConfiguration;
+    if (current == null) return;
+    final normalized = language?.trim().toLowerCase();
+    final updated = current.copyWithWrapped(
+      subtitleLanguagePreference: Wrapped<String?>.value(normalized?.isNotEmpty == true ? normalized : null),
+    );
+    unawaited(_applyConfiguration(api.updateUserConfiguration(updated)));
+  }
+
+  void updateSubtitleMode(enums.SubtitlePlaybackMode? mode) {
+    final current = state?.userConfiguration;
+    if (current != null) {
+      unawaited(_applyConfiguration(api.updateUserConfiguration(current.copyWith(subtitleMode: mode))));
+    }
+  }
+
+  void setBackwardSpeed(int value) =>
+      _saveSettings(state?.userSettings?.copyWith(skipBackDuration: Duration(seconds: value)));
+
+  void setForwardSpeed(int value) =>
+      _saveSettings(state?.userSettings?.copyWith(skipForwardDuration: Duration(seconds: value)));
+
+  void _saveSettings(UserSettings? settings) {
+    if (settings == null || state == null) return;
+    final session = _session;
+    if (!identical(state?.userSettings, settings)) state = state?.copyWith(userSettings: settings);
+    if (_current(session)) {
+      unawaited(updateCustomConfig(settings).then<void>((_) {}, onError: (Object _, StackTrace _) {}));
+    }
+  }
 
   Future<Response<dynamic>> updateCustomConfig(UserSettings settings) async {
     final user = state;
     if (user == null) throw StateError('No account for user settings');
-    state = user.copyWith(userSettings: settings);
-
-    final identity = _configIdentity(user);
-    if (_configAccount != identity) {
-      _configCompleter?.completeError(StateError('User settings account changed'));
-      _configCompleter = null;
-    }
-    _configAccount = identity;
+    final session = _session;
+    final revision = ++_settingsRevision;
+    _savingSettings = true;
     final request = _configCompleter ??= Completer<Response<dynamic>>();
-
     debouncer.run(() async {
       _configCompleter = null;
       try {
-        if (_configIdentity(state) != identity) throw StateError('User settings account changed');
-        final response = await api.setCustomConfig(settings);
-        request.complete(response);
+        if (!_current(session)) throw StateError('User settings account changed');
+        request.complete(await api.setCustomConfig(settings));
       } catch (e, st) {
         request.completeError(e, st);
+      } finally {
+        if (_current(session) && revision == _settingsRevision) _savingSettings = false;
       }
     });
-
+    if (!identical(user.userSettings, settings)) state = user.copyWith(userSettings: settings);
     return request.future;
   }
 
@@ -255,7 +283,7 @@ class User extends _$User {
 
   void clear() => userState = null;
   void updateUser(AccountModel? user) => userState = user;
-  void loginUser(AccountModel? user) => state = user;
+  void loginUser(AccountModel? user) => _replaceAccount(user);
   void setAuthMethod(Authentication method) =>
       userState = state?.copyWith(authMethod: method);
 
@@ -402,19 +430,22 @@ class User extends _$User {
   }
 
   Future<void> logoutUser() async {
+    final session = _session;
     await ref.read(videoPlayerProvider).stop();
-    if (state == null) return;
+    if (!_current(session) || state == null) return;
     userState = null;
   }
 
   Future<void> forceLogoutUser(AccountModel account) async {
     userState = account;
+    final session = _session;
     await api.sessionsLogoutPost();
-    userState = null;
+    if (_current(session)) userState = null;
   }
 
   @override
   AccountModel? build() {
+    ref.onDispose(_retireSession);
     return null;
   }
 
@@ -423,9 +454,7 @@ class User extends _$User {
     if (user == null) return;
     final settings = server == null ? user.userSettings : (user.userSettings ?? UserSettings()).copyWith(libraryFilters: server);
     userState = user.copyWith(libraryFilters: local ?? user.libraryFilters, userSettings: settings);
-    if (server != null && settings != null) {
-      unawaited(updateCustomConfig(settings).then<void>((_) {}, onError: (Object _, StackTrace _) {}));
-    }
+    if (server != null) _saveSettings(settings);
   }
 
   void removeFilter(LibraryFiltersModel model) {
@@ -504,39 +533,21 @@ class User extends _$User {
     final updatedSortOrder = Map<FilterSortKey, List<String>>.from(currentSortOrder);
     updatedSortOrder[key] = newOrder;
 
-    final userSettings = state?.userSettings?.copyWith(filterSortOrder: updatedSortOrder);
-    if (userSettings != null) {
-      updateCustomConfig(userSettings);
-    }
+    _saveSettings(state?.userSettings?.copyWith(filterSortOrder: updatedSortOrder));
   }
 
   void setDashboardSorting(List<DashboardSorting> items) {
-    final currentSorting = state?.userSettings?.dashboardSorting ?? {};
-
-    final updatedSorting = <DashboardSorting, bool>{
-      for (final item in items) item: currentSorting[item] ?? true,
-    };
-
-    final newUserSettings = state?.userSettings?.copyWith(pDashboardSorting: updatedSorting);
-
-    if (newUserSettings != null) {
-      state = state?.copyWith(userSettings: newUserSettings);
-      updateCustomConfig(newUserSettings);
-    }
+    final settings = state?.userSettings;
+    final current = settings?.dashboardSorting ?? {};
+    _saveSettings(settings?.copyWith(pDashboardSorting: {for (final item in items) item: current[item] ?? true}));
   }
 
   void setDashboardEnabled(List<DashboardSorting> enabledItems) {
-    final currentSorting = state?.userSettings?.dashboardSorting ?? {};
-
-    final updatedSorting = <DashboardSorting, bool>{
-      for (final key in currentSorting.keys) key: enabledItems.contains(key),
-    };
-
-    final newUserSettings = state?.userSettings?.copyWith(pDashboardSorting: updatedSorting);
-
-    if (newUserSettings != null) {
-      state = state?.copyWith(userSettings: newUserSettings);
-      updateCustomConfig(newUserSettings);
-    }
+    final settings = state?.userSettings;
+    _saveSettings(
+      settings?.copyWith(
+        pDashboardSorting: {for (final key in settings.dashboardSorting.keys) key: enabledItems.contains(key)},
+      ),
+    );
   }
 }
