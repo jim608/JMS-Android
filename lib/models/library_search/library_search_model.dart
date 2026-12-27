@@ -1,13 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/library_filter_model.dart';
 import 'package:jms/models/view_model.dart';
-import 'package:jms/util/list_extensions.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/map_bool_helper.dart';
 
@@ -29,7 +27,15 @@ abstract class LibrarySearchModel with _$LibrarySearchModel {
   }) = _LibrarySearchModel;
 }
 
+extension LibraryEntryIdentity on ItemBaseModel {
+  // A playlist can contain multiple references to the same media item.
+  // Library entries still compare by item ID when no entry ID is supplied.
+  Object get libraryKey => playlistId?.isNotEmpty == true ? (id, playlistId) : id;
+}
+
 extension LibrarySearchModelX on LibrarySearchModel {
+  Set<Object> get selectedKeys =>
+      selectedPosters.isEmpty ? const <Object>{} : {for (final poster in selectedPosters) poster.libraryKey};
   bool get hasActiveFilters => filters.hasActiveFilters;
 
   int get totalItemCount {
@@ -66,84 +72,43 @@ extension LibrarySearchModelX on LibrarySearchModel {
 
   List<ItemBaseModel> get activePosters => selectedPosters.isNotEmpty ? selectedPosters : posters;
 
-  bool get showOpenMultiple {
-    if (totalItemCount == 0) return false;
-    if (selectedPosters.isNotEmpty) {
-      return selectedPosters.none(
-        (element) => !{
+  bool get showOpenMultiple =>
+      totalItemCount > 0 &&
+      selectedPosters.isNotEmpty &&
+      selectedPosters.every(
+        (item) => const {
           FladderItemType.folder,
           FladderItemType.photoAlbum,
           FladderItemType.musicAlbum,
           FladderItemType.musicArtist,
           FladderItemType.series,
           FladderItemType.season,
-        }.contains(element.type),
+        }.contains(item.type),
       );
-    }
-    return false;
+
+  bool _allows(Set<FladderItemType> types) {
+    if (totalItemCount == 0) return false;
+    final visible = activePosters;
+    if (visible.isNotEmpty) return visible.any((item) => types.contains(item.type));
+    final enabled = filters.types.included;
+    return enabled.isEmpty || enabled.any(types.contains);
   }
 
-  bool get showPlayButtons {
-    if (totalItemCount == 0) return false;
-    if (activePosters.isNotEmpty) {
-      return activePosters.any(
-        (element) => {...FladderItemType.playable, FladderItemType.folder}.contains(element.type),
-      );
-    }
-    return filters.types.included.isEmpty ||
-        filters.types.included.containsAny(
-          {...FladderItemType.playable, FladderItemType.folder},
-        );
-  }
-
-  bool get showGalleryButtons {
-    if (totalItemCount == 0) return false;
-    if (activePosters.isNotEmpty) {
-      return activePosters.any(
-        (element) =>
-            {...FladderItemType.galleryItem, FladderItemType.photoAlbum, FladderItemType.folder}.contains(element.type),
-      );
-    }
-    return filters.types.included.isEmpty ||
-        filters.types.included.containsAny(
-          {...FladderItemType.galleryItem, FladderItemType.photoAlbum, FladderItemType.folder},
-        );
-  }
-
-  bool get showMusicButtons {
-    if (totalItemCount == 0) return false;
-    if (activePosters.isNotEmpty) {
-      return activePosters.any(
-        (element) => {...FladderItemType.musicPlayable, FladderItemType.folder}.contains(element.type),
-      );
-    }
-    return filters.types.included.isEmpty ||
-        filters.types.included.containsAny(
-          {...FladderItemType.musicPlayable, FladderItemType.folder},
-        );
-  }
+  bool get showPlayButtons => _allows(const {...FladderItemType.playable, FladderItemType.folder});
+  bool get showGalleryButtons =>
+      _allows(const {...FladderItemType.galleryItem, FladderItemType.photoAlbum, FladderItemType.folder});
+  bool get showMusicButtons => _allows(const {...FladderItemType.musicPlayable, FladderItemType.folder});
 
   LibrarySearchModel resetLazyLoad() {
-    return copyWith(
-      selectedPosters: [],
-      lastIndices: const {},
-      libraryItemCounts: const {},
-    );
+    return copyWith(selectedPosters: [], lastIndices: const {}, libraryItemCounts: const {});
   }
 
   LibrarySearchModel fullReset() {
-    return copyWith(
-      posters: [],
-      selectedPosters: [],
-      lastIndices: const {},
-      libraryItemCounts: const {},
-    );
+    return copyWith(posters: [], selectedPosters: [], lastIndices: const {}, libraryItemCounts: const {});
   }
 
   LibrarySearchModel setFiltersToDefault() {
-    return copyWith(
-      filters: const LibraryFilterModel(),
-    );
+    return copyWith(filters: const LibraryFilterModel());
   }
 
   (int? min, int? max) get yearRange {
@@ -151,7 +116,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
     if (years.isEmpty) return (null, null);
     return (
       years.reduce((value, element) => value < element ? value : element),
-      years.reduce((value, element) => value > element ? value : element)
+      years.reduce((value, element) => value > element ? value : element),
     );
   }
 
@@ -160,7 +125,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
     if (years.isEmpty) return (DateTime.now().year - 100, DateTime.now().year + 10);
     return (
       years.reduce((value, element) => value < element ? value : element),
-      years.reduce((value, element) => value > element ? value : element)
+      years.reduce((value, element) => value > element ? value : element),
     );
   }
 

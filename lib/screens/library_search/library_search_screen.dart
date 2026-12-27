@@ -11,10 +11,8 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:jms/models/boxset_model.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/item_shared_models.dart';
-import 'package:jms/models/items/playlist_model.dart';
 import 'package:jms/models/library_filter_model.dart';
 import 'package:jms/models/library_search/library_search_model.dart';
 import 'package:jms/models/library_search/library_search_options.dart';
@@ -289,41 +287,22 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
     ];
 
     Future<void> playLibrary(bool shuffle) async {
-      if (librarySearchResults.showGalleryButtons &&
-          !librarySearchResults.showPlayButtons &&
-          !librarySearchResults.showMusicButtons) {
-        libraryProvider.viewGallery(context, ref, shuffle: shuffle);
-        return;
-      } else if (!librarySearchResults.showGalleryButtons &&
-          librarySearchResults.showPlayButtons &&
-          !librarySearchResults.showMusicButtons) {
-        libraryProvider.playLibraryItems(context, ref, shuffle: shuffle);
-        return;
-      } else if (!librarySearchResults.showGalleryButtons &&
-          !librarySearchResults.showPlayButtons &&
-          librarySearchResults.showMusicButtons) {
-        libraryProvider.playMusicItems(context, ref, shuffle: shuffle);
-        return;
-      }
-
+      final gallery = librarySearchResults.showGalleryButtons;
+      final videos = librarySearchResults.showPlayButtons;
+      final music = librarySearchResults.showMusicButtons;
+      if (gallery && !videos && !music) return libraryProvider.viewGallery(context, ref, shuffle: shuffle);
+      if (!gallery && videos && !music) return libraryProvider.playLibraryItems(context, ref, shuffle: shuffle);
+      if (!gallery && !videos && music) return libraryProvider.playMusicItems(context, ref, shuffle: shuffle);
       await showLibraryPlayOptions(
         context,
         context.localized.libraryShuffleAndPlayItems,
-        playVideos: librarySearchResults.showPlayButtons
-            ? () => libraryProvider.playLibraryItems(context, ref, shuffle: shuffle)
-            : null,
-        playMusic: librarySearchResults.showMusicButtons
-            ? () => libraryProvider.playMusicItems(context, ref, shuffle: shuffle)
-            : null,
-        viewGallery: librarySearchResults.showGalleryButtons
-            ? () => libraryProvider.viewGallery(context, ref, shuffle: shuffle)
-            : null,
+        playVideos: videos ? () => libraryProvider.playLibraryItems(context, ref, shuffle: shuffle) : null,
+        playMusic: music ? () => libraryProvider.playMusicItems(context, ref, shuffle: shuffle) : null,
+        viewGallery: gallery ? () => libraryProvider.viewGallery(context, ref, shuffle: shuffle) : null,
       );
     }
 
-    List<ItemAction> generateQuickActions(
-      bool inlinedPlayButtons,
-    ) {
+    List<ItemAction> generateQuickActions(bool inlinedPlayButtons) {
       final isSelectMode = librarySearchResults.selecteMode;
       final selectedCount = librarySearchResults.selectedPosters.length;
       void disableFilters(LibrarySearchModel librarySearchResults, LibrarySearchNotifier libraryProvider) {
@@ -344,7 +323,17 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
 
       final hasSelection = librarySearchResults.selectedPosters.isNotEmpty;
 
-      final selectedPostersId = librarySearchResults.selectedPosters.map((e) => e.id).toList();
+      ItemActionButton change(String label, IconData icon, Future<void> Function(bool) update, bool enable) =>
+          ItemActionButton(
+            action: hasSelection
+                ? () async {
+                    await update(enable);
+                    if (context.mounted) await context.refreshData();
+                  }
+                : null,
+            label: Text(label),
+            icon: Icon(icon),
+          );
 
       if (isSelectMode) {
         return [
@@ -353,10 +342,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
           if (librarySearchResults.showOpenMultiple)
             ItemActionButton(
               action: () {
-                LibrarySearchRoute(
-                  parentId: selectedPostersId,
-                  key: Key(selectedPostersId.join(',')),
-                ).push(context);
+                final selectedPostersId = librarySearchResults.selectedPosters.map((e) => e.id).toList();
+                LibrarySearchRoute(parentId: selectedPostersId, key: Key(selectedPostersId.join(','))).push(context);
               },
               label: Text(context.localized.openSelected),
               icon: const Icon(IconsaxPlusLinear.folder_open),
@@ -372,10 +359,9 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     label: Text(
                       selectedCount.toString(),
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelMedium
-                          ?.copyWith(color: Theme.of(context).colorScheme.onPrimary),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onPrimary),
                     ),
                     child: const Icon(IconsaxPlusLinear.category_2),
                   )
@@ -393,74 +379,31 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
             icon: const Icon(IconsaxPlusLinear.minus_square),
           ),
           ItemActionDivider(),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await libraryProvider.setSelectedAsFavorite(true);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.addAsFavorite),
-            icon: const Icon(IconsaxPlusLinear.heart_add),
+          change(
+            context.localized.addAsFavorite,
+            IconsaxPlusLinear.heart_add,
+            libraryProvider.setSelectedAsFavorite,
+            true,
           ),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await libraryProvider.setSelectedAsFavorite(false);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.removeAsFavorite),
-            icon: const Icon(IconsaxPlusLinear.heart_remove),
+          change(
+            context.localized.removeAsFavorite,
+            IconsaxPlusLinear.heart_remove,
+            libraryProvider.setSelectedAsFavorite,
+            false,
           ),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await libraryProvider.setSelectedAsWatched(true);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.markAsWatched),
-            icon: const Icon(IconsaxPlusLinear.eye),
+          change(context.localized.markAsWatched, IconsaxPlusLinear.eye, libraryProvider.setSelectedAsWatched, true),
+          change(
+            context.localized.markAsUnwatched,
+            IconsaxPlusLinear.eye_slash,
+            libraryProvider.setSelectedAsWatched,
+            false,
           ),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await libraryProvider.setSelectedAsWatched(false);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.markAsUnwatched),
-            icon: const Icon(IconsaxPlusLinear.eye_slash),
+          ?libraryRemovalAction(
+            context,
+            libraryProvider,
+            librarySearchResults.folderOverwrite.included.firstOrNull,
+            librarySearchResults.selectedPosters,
           ),
-          if (librarySearchResults.folderOverwrite.included.firstOrNull is BoxSetModel)
-            ItemActionButton(
-                action: hasSelection
-                    ? () async {
-                        await libraryProvider.removeSelectedFromCollection();
-                        if (context.mounted) context.refreshData();
-                      }
-                    : null,
-                label: Text(context.localized.removeFromCollection),
-                icon: Container(
-                  decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.onPrimary, borderRadius: BorderRadius.circular(6)),
-                  child: const Padding(
-                    padding: EdgeInsets.all(3.0),
-                    child: Icon(IconsaxPlusLinear.save_remove, size: 20),
-                  ),
-                )),
-          if (librarySearchResults.folderOverwrite.included.firstOrNull is PlaylistModel)
-            ItemActionButton(
-              action: hasSelection
-                  ? () async {
-                      await libraryProvider.removeSelectedFromPlaylist();
-                      if (context.mounted) context.refreshData();
-                    }
-                  : null,
-              label: Text(context.localized.removeFromPlaylist),
-              icon: const Icon(IconsaxPlusLinear.save_remove),
-            ),
           ItemActionButton(
             action: hasSelection
                 ? () async {
@@ -469,10 +412,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                   }
                 : null,
             label: Text(context.localized.addToCollection),
-            icon: const Icon(
-              IconsaxPlusLinear.save_add,
-              size: 20,
-            ),
+            icon: const Icon(IconsaxPlusLinear.save_add, size: 20),
           ),
           ItemActionButton(
             action: hasSelection
@@ -533,9 +473,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                 return libraryProvider.openRandom(context);
               },
               label: Text(context.localized.selectRandom),
-              icon: const Icon(
-                IconsaxPlusBold.slider_vertical,
-              ),
+              icon: const Icon(IconsaxPlusBold.slider_vertical),
             ),
         ];
       }

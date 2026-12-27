@@ -416,25 +416,22 @@ enum FladderItemType {
         _ => 0.55,
       };
 
-  static Set<FladderItemType> get playable => {
-        FladderItemType.series,
-        FladderItemType.episode,
-        FladderItemType.season,
-        FladderItemType.movie,
-        FladderItemType.musicVideo,
-        FladderItemType.tvchannel,
-      };
+  static const Set<FladderItemType> playable = {
+    FladderItemType.series,
+    FladderItemType.episode,
+    FladderItemType.season,
+    FladderItemType.movie,
+    FladderItemType.musicVideo,
+    FladderItemType.tvchannel,
+  };
 
-  static Set<FladderItemType> get musicPlayable => {
-        FladderItemType.audio,
-        FladderItemType.musicAlbum,
-        FladderItemType.musicArtist,
-      };
+  static const Set<FladderItemType> musicPlayable = {
+    FladderItemType.audio,
+    FladderItemType.musicAlbum,
+    FladderItemType.musicArtist,
+  };
 
-  static Set<FladderItemType> get galleryItem => {
-        FladderItemType.photo,
-        FladderItemType.video,
-      };
+  static const Set<FladderItemType> galleryItem = {FladderItemType.photo, FladderItemType.video};
 
   String label(AppLocalizations l10n, {int count = 1}) => switch (this) {
         FladderItemType.baseType => l10n.mediaTypeBase,

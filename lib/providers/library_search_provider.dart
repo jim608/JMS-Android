@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/boxset_model.dart';
 import 'package:jms/models/collection_types.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/folder_model.dart';
@@ -39,7 +40,7 @@ import 'package:jms/util/map_bool_helper.dart';
 
 final librarySearchProvider =
     StateNotifierProvider.family.autoDispose<LibrarySearchNotifier, LibrarySearchModel, Key>((ref, id) {
-  ref.watch(userProvider.select((user) => (user?.id, user?.credentials.serverId, user?.credentials.url)));
+  ref.watch(userProvider.select((user) => (user?.id, user?.credentials)));
   return LibrarySearchNotifier(ref);
 });
 
@@ -396,21 +397,14 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   void setFavourites(bool? value) => state = state.copyWith(filters: state.filters.copyWith(favourites: value));
   void toggleRecursive() =>
       state = state.copyWith(filters: state.filters.copyWith(recursive: state.filters.recursive == false));
-  void toggleType(FladderItemType type) =>
-      state = state.copyWith(filters: state.filters.copyWith(types: state.filters.types.toggleKey(type)));
+  void toggleType(FladderItemType type) => setTypes(state.filters.types.toggleKey(type));
   void toggleView(ViewModel view) => state = state.copyWith(views: state.views.toggleKey(view));
-  void toggleGenre(String genre) =>
-      state = state.copyWith(filters: state.filters.copyWith(genres: state.filters.genres.toggleKey(genre)));
-  void toggleStudio(Studio studio) =>
-      state = state.copyWith(filters: state.filters.copyWith(studios: state.filters.studios.toggleKey(studio)));
-  void toggleTag(String tag) =>
-      state = state.copyWith(filters: state.filters.copyWith(tags: state.filters.tags.toggleKey(tag)));
-  void toggleRatings(String officialRatings) => state = state.copyWith(
-      filters: state.filters.copyWith(officialRatings: state.filters.officialRatings.toggleKey(officialRatings)));
-  void toggleYears(int year) =>
-      state = state.copyWith(filters: state.filters.copyWith(years: state.filters.years.toggleKey(year)));
-  void toggleFilters(ItemFilter filter) =>
-      state = state.copyWith(filters: state.filters.copyWith(itemFilters: state.filters.itemFilters.toggleKey(filter)));
+  void toggleGenre(String genre) => setGenres(state.filters.genres.toggleKey(genre));
+  void toggleStudio(Studio studio) => setStudios(state.filters.studios.toggleKey(studio));
+  void toggleTag(String tag) => setTags(state.filters.tags.toggleKey(tag));
+  void toggleRatings(String rating) => setRatings(state.filters.officialRatings.toggleKey(rating));
+  void toggleYears(int year) => setYears(state.filters.years.toggleKey(year));
+  void toggleFilters(ItemFilter filter) => setFilters(state.filters.itemFilters.toggleKey(filter));
 
   void setViews(Map<ViewModel, bool> views) {
     loadedFilters = false;
@@ -443,15 +437,14 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     );
   }
 
-  void toggleSelectMode() =>
-      state = state.copyWith(selecteMode: !state.selecteMode, selectedPosters: []);
+  void toggleSelectMode() => state = state.copyWith(selecteMode: !state.selecteMode, selectedPosters: []);
 
   void toggleSelection(ItemBaseModel item) {
-    if (state.selectedPosters.contains(item)) {
-      state = state.copyWith(selectedPosters: state.selectedPosters.where((element) => element != item).toList());
-    } else {
-      state = state.copyWith(selectedPosters: [...state.selectedPosters, item]);
-    }
+    final selected = state.selectedPosters.toList();
+    final key = item.libraryKey;
+    selected.removeWhere((poster) => poster.libraryKey == key);
+    if (selected.length == state.selectedPosters.length) selected.add(item);
+    state = state.copyWith(selectedPosters: selected);
   }
 
   LibrarySearchModel selectAll(bool select) => state = state.copyWith(selectedPosters: select ? state.posters : []);
@@ -463,52 +456,41 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       _updateSelection(enabled, ref.read(userProvider.notifier).markAsPlayed);
 
   Future<void> _updateSelection(bool enabled, Future<Response<UserData>?> Function(bool, String) update) async {
-    final selected = state.selectedPosters;
+    final ids = {
+      for (final item in state.selectedPosters)
+        if (item.id.isNotEmpty) item.id,
+    };
     final changes = <String, UserData>{};
-    for (final item in selected) {
+    for (final id in ids) {
       if (!mounted) return;
-      final response = await update(enabled, item.id);
-      final data = response?.bodyOrThrow;
-      if (data != null) changes.putIfAbsent(item.id, () => data);
+      final data = (await update(enabled, id))?.bodyOrThrow;
+      if (data != null) changes[id] = data;
     }
     if (mounted) await updateMultiUserData(changes);
   }
 
-  Future<Response> removeSelectedFromCollection() async {
-    final response = await api.collectionsCollectionIdItemsDelete(
-        collectionId: state.folderOverwrite.included.firstOrNull?.id,
-        ids: state.selectedPosters.map((e) => e.id).toList());
-    if (response.isSuccessful) {
-      removeFromPosters([state.folderOverwrite.included.firstOrNull?.id].nonNulls.toList());
-    }
-    return response;
-  }
+  Future<Response?> removeSelectedFromCollection() => removeFromCollection(items: state.selectedPosters);
+  Future<Response?> removeSelectedFromPlaylist() => removeFromPlaylist(items: state.selectedPosters);
 
-  Future<Response> removeSelectedFromPlaylist() async {
-    final response = await api.playlistsPlaylistIdItemsDelete(
-        playlistId: state.folderOverwrite.included.firstOrNull?.id,
-        entryIds: state.selectedPosters.map((e) => e.playlistId).nonNulls.toList());
-    if (response.isSuccessful) {
-      removeFromPosters([state.folderOverwrite.included.firstOrNull?.id].nonNulls.toList());
-    }
-    return response;
-  }
+  Future<Response?> removeFromCollection({required List<ItemBaseModel> items}) => _remove(items, playlist: false);
+  Future<Response?> removeFromPlaylist({required List<ItemBaseModel> items}) => _remove(items, playlist: true);
 
-  Future<Response> removeFromCollection({required List<ItemBaseModel> items}) async {
-    final response = await api.collectionsCollectionIdItemsDelete(
-        collectionId: state.folderOverwrite.included.firstOrNull?.id, ids: items.map((e) => e.id).toList());
-    if (response.isSuccessful) {
-      removeFromPosters(items.map((e) => e.id).toList());
-    }
-    return response;
-  }
+  ItemBaseModel? get currentFolder => mounted ? state.folderOverwrite.included.firstOrNull : null;
 
-  Future<Response> removeFromPlaylist({required List<ItemBaseModel> items}) async {
-    final response = await api.playlistsPlaylistIdItemsDelete(
-        playlistId: state.folderOverwrite.included.firstOrNull?.id,
-        entryIds: items.map((e) => e.playlistId).nonNulls.toList());
-    if (response.isSuccessful) {
-      removeFromPosters(items.map((e) => e.id).toList());
+  Future<Response?> _remove(List<ItemBaseModel> items, {required bool playlist}) async {
+    final folder = currentFolder;
+    if (folder == null || folder.id.isEmpty || items.isEmpty) return null;
+    if (playlist ? folder is! PlaylistModel : folder is! BoxSetModel) return null;
+    String? target(ItemBaseModel item) => playlist ? item.playlistId : item.id;
+    final requested = items.map(target).toSet();
+    if (requested.contains(null) || requested.contains('')) return null;
+    final ids = requested.cast<String>().toList();
+    final generation = _refreshGeneration;
+    final response = playlist
+        ? await api.playlistsPlaylistIdItemsDelete(playlistId: folder.id, entryIds: ids)
+        : await api.collectionsCollectionIdItemsDelete(collectionId: folder.id, ids: ids);
+    if (response.isSuccessful && _isCurrent(generation) && currentFolder?.id == folder.id) {
+      _removeWhere((item) => requested.contains(target(item)));
     }
     return response;
   }
@@ -552,7 +534,14 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   void removeFromPosters(List<String> ids) {
     final removed = ids.toSet();
-    state = state.copyWith(posters: state.posters.where((item) => !removed.contains(item.id)).toList());
+    _removeWhere((item) => removed.contains(item.id));
+  }
+
+  void _removeWhere(bool Function(ItemBaseModel) remove) {
+    state = state.copyWith(
+      posters: state.posters.whereNot(remove).toList(),
+      selectedPosters: state.selectedPosters.whereNot(remove).toList(),
+    );
   }
 
   void updateItem(ItemBaseModel item) {

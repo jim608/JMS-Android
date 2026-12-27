@@ -22,6 +22,9 @@ Future<void> _openLibrary(
   required LibraryViewTypes view,
   double posterSize = 1,
   Size? viewport,
+  GroupBy grouping = GroupBy.none,
+  int count = 30,
+  List<double>? ratios,
 }) async {
   final handheld = view == LibraryViewTypes.grid;
   const key = ValueKey('library');
@@ -30,9 +33,15 @@ Future<void> _openLibrary(
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final items = List.generate(
-    30,
+    count,
     (i) => MovieModel.fromBaseDto(
-      dto.BaseItemDto(id: 'item-$i', name: '穿越海岸線的列車 $i', type: dto.BaseItemKind.movie, productionYear: 2026),
+      dto.BaseItemDto(
+        id: 'item-$i',
+        name: '穿越海岸線的列車 $i',
+        type: dto.BaseItemKind.movie,
+        primaryImageAspectRatio: ratios?[i % ratios.length],
+        productionYear: 2026 - i ~/ 70,
+      ),
       null,
     ),
   );
@@ -72,7 +81,7 @@ Future<void> _openLibrary(
           body: Padding(
             padding: EdgeInsets.fromLTRB(16, handheld ? 188 : 24, 16, 0),
             child: CustomScrollView(
-              slivers: [LibraryViews(key: key, items: items, groupByType: GroupBy.none, contentWidth: size.width - 32)],
+              slivers: [LibraryViews(key: key, items: items, groupByType: grouping, contentWidth: size.width - 32)],
             ),
           ),
         ),
@@ -95,6 +104,51 @@ void main() {
       expect(target.height, greaterThanOrEqualTo(48));
     });
   }
+
+  for (final zoom in [.5, 1, 1.5]) {
+    testWidgets('grouped masonry is lazy and scrolls both ways across headers at $zoom', (tester) async {
+      await _openLibrary(
+        tester,
+        view: LibraryViewTypes.masonry,
+        posterSize: zoom.toDouble(),
+        grouping: GroupBy.releaseDate,
+        count: 155,
+        viewport: const Size(390, 844),
+      );
+      expect(find.byKey(const Key('item-0')), findsOneWidget);
+      expect(find.byType(PosterImage).evaluate().length, lessThan(50));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('item-154')),
+        500,
+        maxScrolls: 110,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('item-154')).hitTestable(), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('item-0')),
+        -460,
+        maxScrolls: 130,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('item-0')).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+  testWidgets('masonry accepts missing or malformed server ratios and retains variable heights', (tester) async {
+    await _openLibrary(tester, view: LibraryViewTypes.masonry, count: 8, ratios: [.5, 1, 0, double.nan, -1, 1.75]);
+    final first = tester.getRect(find.byKey(const Key('item-0')));
+    final second = tester.getRect(find.byKey(const Key('item-1')));
+    expect(first.height, closeTo(2 * second.height, .1));
+    for (final i in [2, 3, 4]) {
+      final rect = tester.getRect(find.byKey(Key('item-$i')));
+      expect(rect.height, isPositive);
+      expect(rect.height.isFinite, isTrue);
+      expect(rect.overlaps(first) || rect.overlaps(second), isFalse);
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('masonry without artwork displays a single title at double text scale', (tester) async {
     await _openLibrary(tester, view: LibraryViewTypes.masonry);
