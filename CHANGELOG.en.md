@@ -1,3 +1,23 @@
+# JMS 0.12.1-jms.86
+
+## Added
+
+- Viewing stats now read watched and in-progress items from your Jellyfin account. Your 2026 year in review includes monthly hours, active days, top titles and genres. Save a recap card without titles or account details.
+- Following now shows a weekly schedule with posters, air times, availability and progress when the server supplies them.
+
+## Changed
+
+- Improved batch library actions, playback queue handling and offline queries. Unrelated updates trigger fewer home screen redraws.
+
+## Fixed
+
+- Softened the lower overlay during landscape playback, kept chapter scrolling inside its panel and fixed shrinking picture-in-picture video near the credits and during automatic episode changes.
+
+## Update notes
+
+- Viewing time is estimated from the last play date, runtime and resume position. Each item counts once. Replays can move an item to another year. Device time is listed separately.
+- The Android ARM64 prerelease uses version code 2097 and updates .85 or .84 in place.
+
 # JMS 0.12.1-jms.85
 
 ## Fixed
