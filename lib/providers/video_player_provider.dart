@@ -65,6 +65,21 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
   int? _acceptedRendererEpoch;
   int? _acceptedStopEpoch;
 
+  PlaybackAttemptRef? _choice;
+
+  /// Channel and queue preparation may finish out of order. Keep the current
+  /// movie valid until its replacement actually reaches loadPlaybackItem.
+  bool Function() reservePlaybackChoice(PlaybackAttemptRef choice) {
+    _choice = choice;
+    final previous = _currentPlaybackAttempt;
+    final stop = state.playbackStopEpoch;
+    return () =>
+        mounted &&
+        identical(_choice, choice) &&
+        (identical(_currentPlaybackAttempt, choice) ||
+            (identical(_currentPlaybackAttempt, previous) && state.playbackStopEpoch == stop));
+  }
+
   bool isPlaybackAttemptCurrent(PlaybackAttemptRef attempt) =>
       mounted &&
       identical(_currentPlaybackAttempt, attempt) &&
@@ -76,6 +91,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
   void _invalidatePlaybackAttempt() {
     _rendererEpoch++;
     _currentPlaybackAttempt = null;
+    _choice = null;
     _acceptedRendererEpoch = null;
     _acceptedStopEpoch = null;
   }

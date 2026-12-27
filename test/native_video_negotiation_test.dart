@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 
@@ -27,6 +29,11 @@ import 'support/playback_test_ref.dart';
 
 class _PausedPlayer extends Fake implements MediaControlsWrapper {
   var pauses = 0;
+  @override
+  int playbackStopEpoch = 0;
+  final opened = <String>[];
+  bool Function()? latest;
+  bool accept = true;
 
   @override
   bool get syncPlayActive => false;
@@ -45,10 +52,23 @@ class _PausedPlayerNotifier extends VideoPlayerNotifier {
     state = player;
   }
 
+  @override
+  Future<bool> loadPlaybackItem(
+    PlaybackModel model,
+    Duration startPosition, {
+    bool playWhenReady = true,
+    bool Function()? isCurrent,
+    PlaybackAttemptRef? diagnosticAttempt,
+  }) async {
+    final player = state as _PausedPlayer;
+    player.latest = isCurrent;
+    if (isCurrent?.call() == false || !player.accept) return false;
+    player.opened.add(model.item.id);
+    return true;
+  }
 }
 
-class _NoOfflineItem extends StateNotifier<SyncSettingsModel>
-    implements SyncNotifier {
+class _NoOfflineItem extends StateNotifier<SyncSettingsModel> implements SyncNotifier {
   _NoOfflineItem() : super(SyncSettingsModel());
 
   @override
@@ -82,7 +102,8 @@ class _TvModel extends Fake implements TvPlaybackModel {
 }
 
 class _RejectedPlaybackRequest extends PlaybackModelHelper {
-  const _RejectedPlaybackRequest({required super.ref});
+  const _RejectedPlaybackRequest({required super.ref, this.prepare});
+  final Future<PlaybackModel?> Function(ItemBaseModel)? prepare;
 
   @override
   Future<PlaybackModel?> createPlaybackModel(
@@ -95,8 +116,7 @@ class _RejectedPlaybackRequest extends PlaybackModelHelper {
     PlaybackType? forcedPlaybackType,
     Duration? startPosition,
     PlaybackAttemptRef? diagnosticAttempt,
-  }) async =>
-      null;
+  }) async => prepare?.call(item!);
 }
 
 ProfileCondition? rangeCondition(DeviceProfile profile) {
@@ -200,6 +220,85 @@ void main() {
     const source = MediaSourceInfo(supportsDirectPlay: false, supportsDirectStream: false);
     expect(nativeTvServerAllowsDirectPlayback(nativePlayer: false, liveTv: true, source: source), isTrue);
     expect(nativeTvServerAllowsDirectPlayback(nativePlayer: true, liveTv: false, source: source), isTrue);
+  });
+
+  group('manual playback preparation', () {
+    late _PausedPlayer player;
+    late ProviderContainer scope;
+    late _RejectedPlaybackRequest helper;
+    final pending = <String, Completer<PlaybackModel?>>{};
+    ChannelModel station(String id) => ChannelModel.fromBaseDto(BaseItemDto(id: id), null);
+    PlaybackModel ready(String id) => TvPlaybackModel(channel: station(id), item: station(id));
+
+    setUp(() {
+      player = _PausedPlayer();
+      scope = ProviderContainer.test(
+        overrides: [
+          videoPlayerProvider.overrideWith((ref) => _PausedPlayerNotifier(ref, player)),
+          syncProvider.overrideWith((ref) => _NoOfflineItem()),
+        ],
+      );
+      pending.clear();
+      helper = _RejectedPlaybackRequest(
+        ref: playbackTestRef(scope),
+        prepare: (item) {
+          final gate = Completer<PlaybackModel?>();
+          pending[item.id] = gate;
+          return gate.future;
+        },
+      );
+    });
+
+    for (final nextIsQueue in [false, true]) {
+      test('latest choice wins even when the earlier server answers last, queue=$nextIsQueue', () async {
+        final first = helper.loadTVChannel(station('a'));
+        final Future<void> last = nextIsQueue ? helper.loadNewVideo(station('b')) : helper.loadTVChannel(station('b'));
+        pending['b']!.complete(ready('b'));
+        await last;
+        pending['a']!.complete(ready('a'));
+        await first;
+        expect(player.opened, ['b']);
+      });
+    }
+
+    test('a cancelled selection never clears the next selection spinner', () async {
+      final first = helper.loadTVChannel(station('lost'));
+      final next = helper.loadTVChannel(station('fresh'));
+      pending['lost']!.complete(null);
+      await first;
+      expect(scope.read(mediaPlaybackProvider).buffering, isTrue);
+      pending['fresh']!.complete(ready('fresh'));
+      await next;
+      expect(player.opened, ['fresh']);
+    });
+
+    test('stop during preparation cannot reopen a channel', () async {
+      final job = helper.loadTVChannel(station('old'));
+      player.playbackStopEpoch++;
+      pending['old']!.complete(ready('old'));
+      await job;
+      expect(player.opened, isEmpty);
+    });
+
+    test('a new choice invalidates a tune already passed to the renderer', () async {
+      final job = helper.loadTVChannel(station('old'));
+      pending['old']!.complete(ready('old'));
+      await job;
+      final guard = player.latest;
+      final next = helper.loadTVChannel(station('fresh'));
+      pending['fresh']!.complete(ready('fresh'));
+      await next;
+      expect(guard?.call(), isFalse);
+      expect(player.latest?.call(), isTrue);
+    });
+
+    test('renderer rejection clears buffering for its own selection', () async {
+      player.accept = false;
+      final job = helper.loadTVChannel(station('rejected'));
+      pending['rejected']!.complete(ready('rejected'));
+      await job;
+      expect(scope.read(mediaPlaybackProvider).buffering, isFalse);
+    });
   });
 
   test('rejected TV request clears buffering without loading another player', () async {

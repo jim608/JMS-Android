@@ -258,23 +258,9 @@ class _GuideClock {
       return;
     }
 
-    final context = ref.read(localizationContextProvider);
-
-    var guideProgram = prog != null
-        ? GuideProgram(
-            id: prog.id,
-            channelId: channelWithPrograms.id,
-            name: prog.name,
-            startMs: prog.startDate.millisecondsSinceEpoch,
-            endMs: prog.endDate.millisecondsSinceEpoch,
-            overview: prog.overview,
-            primaryPoster: prog.images?.primary?.path,
-            subTitle: context != null ? prog.subLabel(context.localized) : null,
-          )
-        : null;
-
+    final labels = ref.read(localizationContextProvider)?.localized;
     final newGuide = TVGuideModel(
-      currentProgram: guideProgram,
+      currentProgram: prog?.toGuideProgram(channelWithPrograms.id, labels),
       channels: tempState.channels.map((e) {
         final isCurrentChannel = e.id == channelWithPrograms.id;
         return GuideChannel(
@@ -282,20 +268,7 @@ class _GuideClock {
           name: e.name,
           logoUrl: e.images?.primary?.path,
           programs: isCurrentChannel
-              ? channelWithPrograms.programs
-                    .map(
-                      (p) => GuideProgram(
-                        id: p.id,
-                        channelId: e.id,
-                        name: p.name,
-                        startMs: p.startDate.millisecondsSinceEpoch,
-                        endMs: p.endDate.millisecondsSinceEpoch,
-                        primaryPoster: p.images?.primary?.path,
-                        overview: p.overview,
-                        subTitle: context != null ? p.subLabel(context.localized) : null,
-                      ),
-                    )
-                    .toList()
+              ? [for (final program in channelWithPrograms.programs) program.toGuideProgram(e.id, labels)]
               : [],
           programsLoaded: isCurrentChannel,
         );

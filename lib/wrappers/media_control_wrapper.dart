@@ -22,7 +22,7 @@ import 'package:jms/models/playback/audio_url_resolver.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
-import 'package:jms/providers/api_provider.dart';
+import 'package:jms/models/live_tv_model.dart';
 import 'package:jms/providers/audio_lyrics_provider.dart';
 import 'package:jms/providers/diagnostics_provider.dart';
 import 'package:jms/providers/live_tv_provider.dart';
@@ -1476,41 +1476,47 @@ class MediaControlsWrapper extends BaseAudioHandler
     }
   }
 
+  Future<ChannelModel?> _guideChannel(String id) async {
+    if (id.isEmpty || !ref.mounted) return null;
+    final state = ref.read(liveTvProvider);
+    final listing = state.status == LiveTvStatus.loading
+        ? await ref.read(liveTvProvider.notifier).fetchDashboard()
+        : state;
+    return listing.channels.firstWhereOrNull((c) => c.id == id);
+  }
+
+  int _tune = 0;
+
   @override
   Future<void> loadProgram(GuideChannel selection) async {
-    final channelId = selection.channelId;
-    final model = await ref.read(liveTvProvider.notifier).fetchDashboard();
-    final channel = model.channels.firstWhereOrNull((c) => c.id == channelId);
-    if (channel != null) {
+    final ticket = ++_tune;
+    final stop = _playbackStopEpoch;
+    final generation = _videoLoadGeneration;
+    final channel = await _guideChannel(selection.channelId);
+    if (ref.mounted &&
+        channel != null &&
+        ticket == _tune &&
+        stop == _playbackStopEpoch &&
+        generation == _videoLoadGeneration &&
+        ref.read(liveTvProvider).channels.any((c) => identical(c, channel))) {
       await ref.read(playbackModelHelper).loadTVChannel(channel);
     }
   }
 
   @override
   Future<List<GuideProgram>> fetchProgramsForChannel(String channelId) async {
-    final channel = (await ref
-            .read(jellyApiProvider)
-            .usersUserIdItemsItemIdGet(itemId: channelId))
-        .body as ChannelModel;
-
-    final programs = await ref
-        .read(liveTvProvider.notifier)
-        .fetchProgramsForChannel(channel);
-
-    final context = ref.read(localizationContextProvider);
-
-    return programs
-        .map((p) => GuideProgram(
-              id: p.id,
-              channelId: channelId,
-              name: p.name,
-              startMs: p.startDate.millisecondsSinceEpoch,
-              endMs: p.endDate.millisecondsSinceEpoch,
-              primaryPoster: p.images?.primary?.path,
-              overview: p.overview,
-              subTitle: context != null ? p.subLabel(context.localized) : null,
-            ))
-        .toList();
+    final generation = _videoLoadGeneration;
+    final channel = await _guideChannel(channelId);
+    if (!ref.mounted ||
+        channel == null ||
+        generation != _videoLoadGeneration ||
+        !ref.read(liveTvProvider).channels.any((item) => identical(item, channel))) {
+      return [];
+    }
+    final programs = await ref.read(liveTvProvider.notifier).fetchPrograms(channel);
+    if (!ref.mounted || generation != _videoLoadGeneration) return [];
+    final labels = ref.read(localizationContextProvider)?.localized;
+    return [for (final program in programs) program.toGuideProgram(channelId, labels)];
   }
 
   Future<Uint8List?> takeScreenshot() {

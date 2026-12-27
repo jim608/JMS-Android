@@ -17,6 +17,8 @@ import 'package:jms/models/account_model.dart';
 import 'package:jms/models/items/channel_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/wrappers/media_control_wrapper.dart';
+import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/credentials_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/dashboard_provider.dart';
@@ -55,6 +57,13 @@ typedef _Request = ({List<String> ids, DateTime from, DateTime to});
 
 class _Service implements JellyService {
   int channelCount = 16;
+  int itemLookups = 0;
+  @override
+  Future<Response<ItemBaseModel>> usersUserIdItemsItemIdGet({String? itemId}) async {
+    itemLookups++;
+    return Response(http.Response('', 404), null);
+  }
+
   final channels = <int?>[];
   final guide = <_Request>[];
   Future<_Query> Function(_Request)? load;
@@ -151,6 +160,35 @@ ProviderContainer _libraryContainer(_Service api) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('native station requests reuse the visible guide and ignore removed channels', () async {
+    final api = _Service();
+    final scope = _libraryContainer(api);
+    final wrapper = MediaControlsWrapper(ref: scope.read(Provider<Ref>((ref) => ref)));
+    final guide = scope.read(liveTvProvider.notifier);
+    final list = await guide.fetchDashboard();
+    final program = (await guide.fetchPrograms(list.channels.first)).single;
+    final first = await wrapper.fetchProgramsForChannel('c0');
+    expect(first.single.channelId, 'c0');
+    expect(first.single.id, program.id);
+    expect(first.single.startMs, program.startDate.millisecondsSinceEpoch);
+    expect(first.single.endMs, program.endDate.millisecondsSinceEpoch);
+    expect(api.itemLookups, 0);
+    expect(api.guide, hasLength(1));
+    expect(await wrapper.fetchProgramsForChannel('deleted'), isEmpty);
+    expect(api.guide, hasLength(1));
+  });
+
+  test('native station queries share in-flight guide rows without duplicating metadata', () async {
+    final api = _Service();
+    final scope = _libraryContainer(api);
+    final wrapper = MediaControlsWrapper(ref: scope.read(Provider<Ref>((ref) => ref)));
+    final requests = await Future.wait(List.generate(10, (i) => wrapper.fetchProgramsForChannel('c${i % 5}')));
+    expect(requests.map((r) => r.single.channelId), List.generate(10, (i) => 'c${i % 5}'));
+    expect(api.itemLookups, 0);
+    expect(api.guide, hasLength(1));
+    expect(api.channels, hasLength(1));
+  });
 
   for (final restart in [false, true]) {
     testWidgets('late guide data cannot retune a replacement player, same channel: $restart', (tester) async {

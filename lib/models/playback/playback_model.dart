@@ -404,80 +404,58 @@ class PlaybackModelHelper {
     return streams;
   }
 
-  Future<PlaybackModel?> loadNewVideo(ItemBaseModel newItem) async {
-    if (ref.read(playBackModel)?.serverManagedQueue == true ||
-        ref.read(videoPlayerProvider).syncPlayActive) {
-      return null;
-    }
-    ref.read(videoPlayerProvider).pause();
-    ref
-        .read(mediaPlaybackProvider.notifier)
-        .update((state) => state.copyWith(buffering: true));
-    final currentModel = ref.read(playBackModel);
-    final newModel = await createPlaybackModel(
-      null,
-      newItem,
-      oldModel: currentModel,
-    );
-    if (!ref.mounted || !identical(ref.read(playBackModel), currentModel)) {
-      return null;
-    }
-    if (newModel == null) {
-      ref
-          .read(mediaPlaybackProvider.notifier)
-          .update((state) => state.copyWith(buffering: false));
-      return null;
-    }
-    final advancedQueue = currentModel?.playbackQueue
-        .advanceFromCurrentTo(currentModel.item.id, newItem.id);
-    final modelToLoad = advancedQueue != null
-        ? newModel.updatePlaybackQueue(advancedQueue)
-        : newModel;
-    ref
-        .read(videoPlayerProvider.notifier)
-        .loadPlaybackItem(modelToLoad, Duration.zero);
-    return modelToLoad;
-  }
+  Future<PlaybackModel?> loadNewVideo(ItemBaseModel newItem) => _select(newItem);
 
   Future<void> loadTVChannel(ChannelModel? channel) async {
-    if (channel == null) return;
+    if (channel != null) await _select(channel, live: true);
+  }
+
+  Future<PlaybackModel?> _select(ItemBaseModel item, {bool live = false}) async {
+    final old = ref.read(playBackModel);
+    if (old?.serverManagedQueue == true || ref.read(videoPlayerProvider).syncPlayActive) return null;
+    final session = captureReporting?.call();
+    final player = ref.read(videoPlayerProvider.notifier);
+    final attempt = PlaybackDiagnostics.instance.startAttempt();
+    final owns = player.reservePlaybackChoice(attempt);
+    bool current() => ref.mounted && owns() && session?.isCurrent != false;
+    void buffering(bool value) =>
+        ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(buffering: value));
+
     ref.read(videoPlayerProvider).pause();
-    ref
-        .read(mediaPlaybackProvider.notifier)
-        .update((state) => state.copyWith(buffering: true));
-    final currentModel = ref.read(playBackModel);
-
-    PlaybackModel? serverModel;
+    buffering(true);
+    var accepted = false;
     try {
-      serverModel = await createPlaybackModel(
+      final preparing = createPlaybackModel(
         null,
-        channel,
-        forcedPlaybackType: PlaybackType.tv,
-        oldModel: currentModel,
-      ).timeout(const Duration(seconds: 8), onTimeout: () {
-        return null;
-      });
-    } catch (e) {
-      serverModel = null;
+        item,
+        oldModel: old,
+        forcedPlaybackType: live ? PlaybackType.tv : null,
+        diagnosticAttempt: attempt,
+      );
+      PlaybackModel? model;
+      if (live) {
+        try {
+          model = await preparing.timeout(const Duration(seconds: 8), onTimeout: () => null);
+        } catch (_) {
+          // The local fallback is only valid while this selection still owns playback.
+        }
+        if (model == null && current()) {
+          final saved = await ref.read(syncProvider.notifier).getSyncedItem(item.id);
+          if (!current()) return null;
+          model = await _createOfflinePlaybackModel(item, null, saved, oldModel: old);
+        }
+      } else {
+        model = await preparing;
+        if (!current() || !identical(ref.read(playBackModel), old)) return null;
+        final queue = old?.playbackQueue.advanceFromCurrentTo(old.item.id, item.id);
+        if (queue != null) model = model?.updatePlaybackQueue(queue);
+      }
+      if (model == null || !current()) return null;
+      accepted = await player.loadPlaybackItem(model, Duration.zero, isCurrent: current, diagnosticAttempt: attempt);
+      return accepted && current() ? model : null;
+    } finally {
+      if (!accepted && current()) buffering(false);
     }
-
-    final newModel = serverModel ??
-        await _createOfflinePlaybackModel(
-          channel,
-          null,
-          await ref.read(syncProvider.notifier).getSyncedItem(channel.id),
-          oldModel: currentModel,
-        );
-
-    if (newModel == null) {
-      ref
-          .read(mediaPlaybackProvider.notifier)
-          .update((state) => state.copyWith(buffering: false));
-      return;
-    }
-    ref
-        .read(videoPlayerProvider.notifier)
-        .loadPlaybackItem(newModel, Duration.zero);
   }
 
   Future<SyncedItem?> _downloadedItemFor(ItemBaseModel item) async {
