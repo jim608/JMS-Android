@@ -104,7 +104,7 @@ class SettingsListTileEnum extends StatelessWidget {
         current: current,
         currentWidget: currentWidget,
         autoFocus: autoFocus,
-        itemBuilder: itemBuilder,
+        itemBuilder: (_) => itemList,
       ),
     );
   }

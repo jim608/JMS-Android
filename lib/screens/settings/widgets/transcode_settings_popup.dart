@@ -2,191 +2,59 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:jms/models/syncing/transcode_download_model.dart';
 import 'package:jms/screens/settings/settings_list_tile.dart';
-import 'package:jms/util/bitrate_helper.dart';
+import 'package:jms/screens/settings/widgets/transcode_editor.dart';
 import 'package:jms/util/localization_helper.dart';
-import 'package:jms/widgets/shared/item_actions.dart';
 
 Future<void> showTranscodeSettingsPopup({
   required BuildContext context,
   required TranscodeDownloadModel current,
-  required Function(TranscodeDownloadModel value) onChanged,
-  Function? onClosed,
-}) async {
-  await showDialog(
-    context: context,
-    builder: (context) {
-      return Dialog(
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: TranscodeSettingsPopup(
-            current: current,
-            onChanged: onChanged,
-            onClosed: onClosed,
-          ),
+  required ValueChanged<TranscodeDownloadModel> onChanged,
+  VoidCallback? onClosed,
+}) => showTranscodeEditor(context, TranscodeSettingsPopup(current: current, onChanged: onChanged, onClosed: onClosed));
+
+class TranscodeSettingsPopup extends TranscodeEditor<TranscodeDownloadModel> {
+  const TranscodeSettingsPopup({required super.current, required super.onChanged, super.onClosed, super.key});
+  @override
+  List<Widget> fields(BuildContext context, TranscodeDownloadModel draft, ValueChanged<TranscodeDownloadModel> change) {
+    final local = context.localized;
+    return [
+      SettingsListTile(
+        label: Text(local.enabled),
+        trailing: Switch(
+          value: draft.enabled,
+          onChanged: (value) => change(draft.copyWith(enabled: value)),
         ),
-      );
-    },
-  );
-}
-
-class TranscodeSettingsPopup extends StatefulWidget {
-  final TranscodeDownloadModel current;
-  final Function(TranscodeDownloadModel value) onChanged;
-  final Function? onClosed;
-  const TranscodeSettingsPopup({
-    required this.current,
-    required this.onChanged,
-    this.onClosed,
-    super.key,
-  });
-
-  @override
-  State<TranscodeSettingsPopup> createState() => _TranscodeSettingsPopupState();
-}
-
-class _TranscodeSettingsPopupState extends State<TranscodeSettingsPopup> {
-  late TranscodeDownloadModel currentModel = widget.current;
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 400),
-      child: Column(
-        spacing: 16,
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            context.localized.transcodeInfoTitle,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const Divider(),
-          SingleChildScrollView(
-            child: Column(
-              children: [
-                SettingsListTile(
-                  label: Text(context.localized.enabled),
-                  trailing: Switch(
-                    value: currentModel.enabled,
-                    onChanged: (value) {
-                      setState(() {
-                        currentModel = currentModel.copyWith(enabled: value);
-                      });
-                    },
-                  ),
-                ),
-                SettingsListTileEnum(
-                  label: Text(context.localized.bitrateLabel),
-                  current: currentModel.maxBitrate.label(context),
-                  itemBuilder: (context) {
-                    return Bitrate.values
-                        .where((element) => element != Bitrate.auto)
-                        .map((e) => ItemActionButton(
-                              label: Text(e.label(context)),
-                              action: () {
-                                setState(() {
-                                  currentModel = currentModel.copyWith(maxBitrate: e);
-                                });
-                              },
-                            ))
-                        .toList();
-                  },
-                ),
-                SettingsListTileEnum(
-                  label: Text(context.localized.resolutionLabel),
-                  current: currentModel.maxHeight.label,
-                  itemBuilder: (context) {
-                    return MaxHeight.values
-                        .map((e) => ItemActionButton(
-                              label: Text(e.label),
-                              action: () {
-                                setState(() {
-                                  currentModel = currentModel.copyWith(maxHeight: e);
-                                });
-                              },
-                            ))
-                        .toList();
-                  },
-                ),
-                SettingsListTileEnum(
-                  label: Text(context.localized.videoCodecLabel),
-                  current: currentModel.videoCodec.name,
-                  itemBuilder: (context) {
-                    return VideoCodec.values
-                        .map((e) => ItemActionButton(
-                              label: Text(e.name),
-                              action: () {
-                                setState(() {
-                                  currentModel = currentModel.copyWith(videoCodec: e);
-                                });
-                              },
-                            ))
-                        .toList();
-                  },
-                ),
-                SettingsListTileEnum(
-                  label: Text(context.localized.audioCodecLabel),
-                  current: currentModel.audioCodec.name,
-                  itemBuilder: (context) {
-                    return AudioCodec.values
-                        .map((e) => ItemActionButton(
-                              label: Text(e.name),
-                              action: () {
-                                setState(() {
-                                  currentModel = currentModel.copyWith(audioCodec: e);
-                                });
-                              },
-                            ))
-                        .toList();
-                  },
-                ),
-                SettingsListTileEnum(
-                  label: Text(context.localized.containerLabel),
-                  current: currentModel.container.name,
-                  itemBuilder: (context) {
-                    return VideoContainer.values
-                        .map((e) => ItemActionButton(
-                              label: Text(e.name),
-                              action: () {
-                                setState(() {
-                                  currentModel = currentModel.copyWith(container: e);
-                                });
-                              },
-                            ))
-                        .toList();
-                  },
-                ),
-              ],
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () {
-                  if (widget.onClosed != null) {
-                    widget.onClosed!();
-                  }
-                  Navigator.of(context).pop();
-                },
-                child: Text(
-                  context.localized.cancel,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: () {
-                  widget.onChanged(currentModel);
-                  Navigator.of(context).pop();
-                },
-                child: Text(context.localized.set),
-              ),
-            ],
-          )
-        ],
+        onTap: () => change(draft.copyWith(enabled: !draft.enabled)),
       ),
-    );
+      bitRate(context, draft.maxBitrate, (e) => change(draft.copyWith(maxBitrate: e))),
+      choice(
+        local.resolutionLabel,
+        draft.maxHeight,
+        MaxHeight.values,
+        (e) => e.label,
+        (e) => change(draft.copyWith(maxHeight: e)),
+      ),
+      choice(
+        local.videoCodecLabel,
+        draft.videoCodec,
+        VideoCodec.values,
+        (e) => e.name,
+        (e) => change(draft.copyWith(videoCodec: e)),
+      ),
+      choice(
+        local.audioCodecLabel,
+        draft.audioCodec,
+        AudioCodec.values,
+        (e) => e.name,
+        (e) => change(draft.copyWith(audioCodec: e)),
+      ),
+      choice(
+        local.containerLabel,
+        draft.container,
+        VideoContainer.values,
+        (e) => e.name,
+        (e) => change(draft.copyWith(container: e)),
+      ),
+    ];
   }
 }

@@ -5,12 +5,9 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/models/items/audio_model.dart';
 import 'package:jms/models/syncing/sync_item.dart';
-import 'package:jms/models/syncing/transcode_download_model.dart';
-import 'package:jms/models/syncing/transcode_music_download_model.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
-import 'package:jms/screens/settings/widgets/transcode_music_settings_popup.dart';
-import 'package:jms/screens/settings/widgets/transcode_settings_popup.dart';
+import 'package:jms/screens/syncing/widgets/download_options.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/shared/icon_button_await.dart';
 
@@ -20,61 +17,30 @@ class SyncFileButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(downloadSessionProvider);
+    bool current() => session.owns(ref, syncedItem.userId);
     final isAudioItem = syncedItem.itemModel is AudioModel;
-    final transcodeEnabled = ref.watch(clientSettingsProvider.select(
-      (value) => isAudioItem ? value.transcodeMusicDownloadModel.enabled : value.transcodeDownloadModel.enabled,
-    ));
+    final transcodeEnabled = ref.watch(
+      clientSettingsProvider.select(
+        (value) => isAudioItem ? value.transcodeMusicDownloadModel.enabled : value.transcodeDownloadModel.enabled,
+      ),
+    );
 
     return Tooltip(
       message: transcodeEnabled ? context.localized.downloadTranscoded : context.localized.downloadOriginal,
       child: IconButtonAwait(
-        onPressed: () async => await ref.read(syncProvider.notifier).syncSyncedItem(
-              syncedItem,
-            ),
-        onLongPress: () async {
-          TranscodeDownloadModel? transcodeModel;
-          TranscodeMusicDownloadModel? musicTranscodeModel;
-          bool cancelled = true;
-          if (isAudioItem) {
-            await showTranscodeMusicSettingsPopup(
-              context: context,
-              current: ref.read(clientSettingsProvider.select(
-                (value) => value.transcodeMusicDownloadModel.copyWith(enabled: true),
-              )),
-              onChanged: (value) {
-                musicTranscodeModel = value;
-                cancelled = false;
-              },
-              onClosed: () {
-                cancelled = true;
-              },
-            );
-          } else {
-            await showTranscodeSettingsPopup(
-              context: context,
-              current: ref
-                  .read(clientSettingsProvider.select((value) => value.transcodeDownloadModel.copyWith(enabled: true))),
-              onChanged: (value) {
-                transcodeModel = value;
-                cancelled = false;
-              },
-              onClosed: () {
-                cancelled = true;
-              },
-            );
-          }
-          if (cancelled) {
-            return;
-          }
-          await ref.read(syncProvider.notifier).syncSyncedItem(
-                syncedItem,
-                transcodeModel: transcodeModel,
-                musicTranscodeModel: musicTranscodeModel,
-              );
+        onPressed: () async {
+          if (current()) await ref.read(syncProvider.notifier).syncSyncedItem(syncedItem);
         },
-        icon: Icon(
-          transcodeEnabled ? IconsaxPlusLinear.cloud_change : IconsaxPlusLinear.import_3,
-        ),
+        onLongPress: () async {
+          if (!current()) return;
+          final options = await chooseDownloadOptions(context, ref, music: isAudioItem);
+          if (options == null || !current()) return;
+          await ref
+              .read(syncProvider.notifier)
+              .syncSyncedItem(syncedItem, transcodeModel: options.video, musicTranscodeModel: options.music);
+        },
+        icon: Icon(transcodeEnabled ? IconsaxPlusLinear.cloud_change : IconsaxPlusLinear.import_3),
       ),
     );
   }

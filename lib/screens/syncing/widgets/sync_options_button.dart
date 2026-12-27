@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -9,14 +7,9 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/models/items/audio_model.dart';
 import 'package:jms/models/syncing/sync_item.dart';
-import 'package:jms/models/syncing/transcode_download_model.dart';
-import 'package:jms/models/syncing/transcode_music_download_model.dart';
-import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/sync/background_download_provider.dart';
-import 'package:jms/providers/sync/sync_provider_helpers.dart';
 import 'package:jms/providers/sync_provider.dart';
-import 'package:jms/screens/settings/widgets/transcode_music_settings_popup.dart';
-import 'package:jms/screens/settings/widgets/transcode_settings_popup.dart';
+import 'package:jms/screens/syncing/widgets/download_options.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/refresh_state.dart';
 import 'package:jms/widgets/shared/filled_button_await.dart';
@@ -24,256 +17,156 @@ import 'package:jms/widgets/shared/filled_button_await.dart';
 class SyncOptionsButton extends ConsumerWidget {
   final SyncedItem syncedItem;
   final List<SyncedItem> children;
-  const SyncOptionsButton({
-    required this.syncedItem,
-    required this.children,
-    super.key,
-  });
+  const SyncOptionsButton({required this.syncedItem, required this.children, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return PopupMenuButton(
+    final session = ref.watch(downloadSessionProvider);
+    bool current() => session.owns(ref, syncedItem.userId);
+    return PopupMenuButton<void>(
       itemBuilder: (context) {
-        final unSyncedChildren = children.where((element) {
-          final hasDownload = ref.read(syncDownloadStatusProvider(element, []));
-          final canSync = element.itemModel?.syncAble == true || element.hasVideoFile;
-          return canSync && !element.videoFile.existsSync() &&
-              const {TaskStatus.notFound, TaskStatus.failed}.contains(hasDownload?.status);
-        }).toList();
-        final isAudioBatch =
-            unSyncedChildren.isNotEmpty && unSyncedChildren.every((element) => element.itemModel is AudioModel);
-
-        final syncedChildren =
-            children.where((element) => element.hasVideoFile && element.videoFile.existsSync()).toList();
-
-        final syncTasks = children
-            .map((element) {
-              final task = ref.read(syncDownloadStatusProvider(element, []));
-              if (task?.status != TaskStatus.notFound) {
-                return task;
-              } else {
-                return null;
-              }
-            })
-            .nonNulls
-            .toList();
-
-        final runningTasks = syncTasks.where((element) => element.status == TaskStatus.running).toList();
-        final enqueuedTasks = syncTasks.where((element) => element.status == TaskStatus.enqueued).toList();
-        final pausedTasks = syncTasks.where((element) => element.status == TaskStatus.paused).toList();
-        return <PopupMenuEntry>[
-          PopupMenuItem(
-            child: Row(
-              spacing: 12,
-              children: [
-                const Icon(IconsaxPlusLinear.arrow_right),
-                Flexible(child: Text(context.localized.showDetails)),
-              ],
-            ),
+        if (!current()) return [];
+        final pending = <SyncedItem>[];
+        final local = <SyncedItem>[];
+        final running = <DownloadTask>[];
+        final paused = <DownloadTask>[];
+        final active = <DownloadTask>[];
+        for (final item in children) {
+          if (item.userId != syncedItem.userId) continue;
+          // Read the filesystem just once per child and only when opening the menu.
+          if (item.videoFile.existsSync()) {
+            if (item.hasVideoFile) local.add(item);
+            continue;
+          }
+          final stream = ref.read(downloadTasksProvider(item.id));
+          if ((item.itemModel?.syncAble == true || item.hasVideoFile) &&
+              const {TaskStatus.notFound, TaskStatus.failed}.contains(stream.status)) {
+            pending.add(item);
+          }
+          final task = stream.task;
+          if (task == null) continue;
+          if (stream.status == TaskStatus.running) running.add(task);
+          if (stream.status == TaskStatus.paused) paused.add(task);
+          if (const {TaskStatus.running, TaskStatus.paused, TaskStatus.enqueued}.contains(stream.status)) {
+            active.add(task);
+          }
+        }
+        final text = context.localized;
+        PopupMenuItem<void> action(IconData icon, String label, VoidCallback? run, {Widget? trailing}) {
+          return PopupMenuItem<void>(
+            enabled: run != null,
             onTap: () {
-              syncedItem.itemModel?.navigateTo(context);
-              context.maybePop();
+              if (current()) run?.call();
             },
-          ),
-          PopupMenuItem(
             child: Row(
               spacing: 12,
               children: [
-                const Icon(IconsaxPlusLinear.refresh_2),
-                Flexible(child: Text(context.localized.refreshMetadata)),
+                Icon(icon),
+                Expanded(child: Text(label)),
+                if (trailing != null) trailing,
               ],
             ),
-            onTap: () => context.refreshData(),
-          ),
+          );
+        }
+
+        Future<void> confirm(List<SyncedItem> items, {bool delete = false, DownloadOptions? options}) async {
+          if (items.isEmpty || !current()) return;
+          final name = syncedItem.itemModel?.name ?? '';
+          await showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialog) => AlertDialog(
+              title: Text(delete ? text.syncDeleteAllItemsTitle(name) : text.syncAllItemsTitle(name)),
+              content: Text(
+                delete ? text.syncDeleteAllItemsDesc(name, items.length) : text.syncAllItemsDesc(name, items.length),
+              ),
+              scrollable: true,
+              actions: [
+                ElevatedButton(onPressed: () => Navigator.of(dialog).pop(), child: Text(text.cancel)),
+                FilledButtonAwait(
+                  style: delete
+                      ? FilledButton.styleFrom(
+                          backgroundColor: Theme.of(dialog).colorScheme.errorContainer,
+                          foregroundColor: Theme.of(dialog).colorScheme.onErrorContainer,
+                        )
+                      : null,
+                  onPressed: () async {
+                    if (!current()) {
+                      Navigator.of(dialog).pop();
+                      return;
+                    }
+                    final downloads = ref.read(syncProvider.notifier);
+                    if (delete) {
+                      await Future.wait(items.map((item) => downloads.deleteFullSyncFiles(item, null)));
+                      if (dialog.mounted && ModalRoute.isCurrentOf(dialog) == true) Navigator.of(dialog).pop();
+                    } else {
+                      Navigator.of(dialog).pop();
+                      await downloads.queueDownloads(
+                        items,
+                        transcodeModel: options?.video,
+                        musicTranscodeModel: options?.music,
+                      );
+                    }
+                  },
+                  child: Text(delete ? text.delete : text.sync),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return [
+          action(IconsaxPlusLinear.arrow_right, text.showDetails, () {
+            syncedItem.itemModel?.navigateTo(context);
+            context.maybePop();
+          }),
+          action(IconsaxPlusLinear.refresh_2, text.refreshMetadata, () => context.refreshData()),
           if (children.isNotEmpty) ...[
             const PopupMenuDivider(),
-            PopupMenuItem(
-              enabled: unSyncedChildren.isNotEmpty,
-              child: Row(
-                spacing: 12,
-                children: [
-                  const Icon(IconsaxPlusLinear.cloud_add),
-                  Expanded(child: Text(context.localized.syncAllFiles)),
-                  IconButton(
-                    onPressed: () async {
-                      TranscodeDownloadModel? transcodeModel;
-                      TranscodeMusicDownloadModel? musicTranscodeModel;
-                      bool cancelled = true;
-                      if (isAudioBatch) {
-                        await showTranscodeMusicSettingsPopup(
-                          context: context,
-                          current: ref.read(clientSettingsProvider.select(
-                            (value) => value.transcodeMusicDownloadModel.copyWith(enabled: true),
-                          )),
-                          onChanged: (value) {
-                            musicTranscodeModel = value;
-                            cancelled = false;
-                          },
-                          onClosed: () {
-                            cancelled = true;
-                          },
+            action(
+              IconsaxPlusLinear.cloud_add,
+              text.syncAllFiles,
+              pending.isEmpty ? null : () => confirm(pending),
+              trailing: IconButton(
+                tooltip: text.qualityOptionsTitle,
+                onPressed: pending.isEmpty
+                    ? null
+                    : () async {
+                        if (!current()) return;
+                        final options = await chooseDownloadOptions(
+                          context,
+                          ref,
+                          music: pending.every((item) => item.itemModel is AudioModel),
                         );
-                      } else {
-                        await showTranscodeSettingsPopup(
-                          context: context,
-                          current: ref.read(clientSettingsProvider
-                              .select((value) => value.transcodeDownloadModel.copyWith(enabled: true))),
-                          onChanged: (value) {
-                            transcodeModel = value;
-                            cancelled = false;
-                          },
-                          onClosed: () {
-                            cancelled = true;
-                          },
-                        );
-                      }
-                      if (cancelled) {
-                        return;
-                      }
-                      return _syncRemainingItems(
-                        context,
-                        syncedItem,
-                        unSyncedChildren,
-                        ref,
-                        transcodeModel: transcodeModel,
-                        musicTranscodeModel: musicTranscodeModel,
-                      );
-                    },
-                    icon: const Icon(
-                      Icons.more_vert_rounded,
-                    ),
-                  )
-                ],
+                        if (options != null) await confirm(pending, options: options);
+                      },
+                icon: const Icon(Icons.more_vert_rounded),
               ),
-              onTap: () async => _syncRemainingItems(context, syncedItem, unSyncedChildren, ref),
             ),
-            PopupMenuItem(
-              enabled: syncedChildren.isNotEmpty,
-              child: Row(
-                spacing: 12,
-                children: [
-                  const Icon(IconsaxPlusLinear.trash),
-                  Flexible(child: Text(context.localized.syncDeleteAll)),
-                ],
-              ),
-              onTap: () async => _deleteSyncedItems(context, syncedItem, syncedChildren, ref),
+            action(
+              IconsaxPlusLinear.trash,
+              text.syncDeleteAll,
+              local.isEmpty ? null : () => confirm(local, delete: true),
             ),
             const PopupMenuDivider(),
-            PopupMenuItem(
-              enabled: pausedTasks.isNotEmpty,
-              child: Row(
-                spacing: 12,
-                children: [
-                  const Icon(IconsaxPlusLinear.play),
-                  Flexible(child: Text(context.localized.syncResumeAll)),
-                ],
-              ),
-              onTap: () => ref
-                  .read(backgroundDownloaderProvider)
-                  .resumeAll(tasks: pausedTasks.map((e) => e.task).nonNulls.toList()),
+            action(
+              IconsaxPlusLinear.play,
+              text.syncResumeAll,
+              paused.isEmpty ? null : () => ref.read(backgroundDownloaderProvider).resumeAll(tasks: paused),
             ),
-            PopupMenuItem(
-              enabled: runningTasks.isNotEmpty,
-              child: Row(
-                spacing: 12,
-                children: [
-                  const Icon(IconsaxPlusLinear.pause),
-                  Flexible(child: Text(context.localized.syncPauseAll)),
-                ],
-              ),
-              onTap: () {
-                ref
-                    .read(backgroundDownloaderProvider)
-                    .pauseAll(tasks: runningTasks.map((e) => e.task).nonNulls.toList());
-              },
+            action(
+              IconsaxPlusLinear.pause,
+              text.syncPauseAll,
+              running.isEmpty ? null : () => ref.read(backgroundDownloaderProvider).pauseAll(tasks: running),
             ),
-            PopupMenuItem(
-              enabled: [...runningTasks, ...pausedTasks, ...enqueuedTasks].isNotEmpty,
-              child: Row(
-                spacing: 12,
-                children: [
-                  const Icon(IconsaxPlusLinear.stop),
-                  Flexible(child: Text(context.localized.syncStopAll)),
-                ],
-              ),
-              onTap: () {
-                ref.read(syncProvider.notifier).cancelSyncTasks(
-                    [...runningTasks, ...pausedTasks, ...enqueuedTasks].map((e) => e.task).nonNulls.toList());
-              },
+            action(
+              IconsaxPlusLinear.stop,
+              text.syncStopAll,
+              active.isEmpty ? null : () => ref.read(syncProvider.notifier).cancelSyncTasks(active),
             ),
-          ]
+          ],
         ];
       },
     );
   }
-}
-
-Future<dynamic> _deleteSyncedItems(
-    BuildContext context, SyncedItem syncedItem, List<SyncedItem> syncedChildren, WidgetRef ref) {
-  return showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => AlertDialog(
-      title: Text(context.localized.syncDeleteAllItemsTitle(syncedItem.itemModel?.name ?? "")),
-      content: Text(
-        context.localized.syncDeleteAllItemsDesc(syncedItem.itemModel?.name ?? "", syncedChildren.length),
-      ),
-      scrollable: true,
-      actions: [
-        ElevatedButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.localized.cancel)),
-        FilledButtonAwait(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.errorContainer,
-            foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
-            iconColor: Theme.of(context).colorScheme.onErrorContainer,
-          ),
-          onPressed: () async {
-            final deleteList = syncedChildren.map((e) => ref.read(syncProvider.notifier).deleteFullSyncFiles(e, null));
-            await Future.wait(deleteList);
-            Navigator.of(context).pop();
-          },
-          child: Text(
-            context.localized.delete,
-          ),
-        )
-      ],
-    ),
-  );
-}
-
-Future<dynamic> _syncRemainingItems(
-  BuildContext context,
-  SyncedItem syncedItem,
-  List<SyncedItem> unSyncedChildren,
-  WidgetRef ref, {
-  TranscodeDownloadModel? transcodeModel,
-  TranscodeMusicDownloadModel? musicTranscodeModel,
-}) {
-  return showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => AlertDialog(
-      title: Text(context.localized.syncAllItemsTitle(syncedItem.itemModel?.name ?? "")),
-      content: Text(
-        context.localized.syncAllItemsDesc(
-          syncedItem.itemModel?.name ?? "",
-          unSyncedChildren.length,
-        ),
-      ),
-      scrollable: true,
-      actions: [
-        ElevatedButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.localized.cancel)),
-        FilledButtonAwait(
-          onPressed: () async {
-            final downloads = ref.read(syncProvider.notifier);
-            Navigator.of(context).pop();
-            await downloads.queueDownloads(unSyncedChildren, transcodeModel: transcodeModel, musicTranscodeModel: musicTranscodeModel);
-          },
-          child: Text(
-            context.localized.sync,
-          ),
-        )
-      ],
-    ),
-  );
 }
