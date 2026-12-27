@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/chapters_model.dart';
 import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/models/items/images_models.dart';
@@ -76,27 +75,32 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  Future<List<SyncedItem>> getNestedChildrenRecursive(String rootId) async {
-    final currentUserId = userId;
-    final allChildren = <SyncedItem>[];
-    var currentLevelIds = {rootId};
-    final visited = {rootId};
-
-    while (currentLevelIds.isNotEmpty) {
-      final nextLevel = await managers.databaseItems
-          .filter((f) => f.parentId.isIn(currentLevelIds) & f.userId.equals(currentUserId))
+  // Each download has one parent. Query a level at a time across all roots,
+  // keeping the original breadth-first order and episode sorting per root.
+  Future<Map<String, List<SyncedItem>>> descendantsByRoot(Iterable<String> roots) async {
+    final account = userId;
+    var owners = {for (final id in roots) id: id};
+    final visited = owners.keys.toSet();
+    final result = {for (final id in owners.keys) id: <SyncedItem>[]};
+    while (owners.isNotEmpty) {
+      // Stay below the SQLite variable limit even with very large collections.
+      final rows = await (select(databaseItems)
+            ..where((t) => t.userId.equals(account) &
+                (owners.length <= 900 ? t.parentId.isIn(owners.keys) : t.parentId.isNotNull())))
           .get();
-
-      if (nextLevel.isEmpty) break;
-
-      final syncedItems = _orderSeriesChildren(
-        nextLevel.where((row) => visited.add(row.id)).map(databaseConverter).toList(),
-      );
-      allChildren.addAll(syncedItems);
-      currentLevelIds = syncedItems.map((e) => e.id).toSet();
+      if (account != userId) return {};
+      final level = <String, List<SyncedItem>>{};
+      final next = <String, String>{};
+      for (final row in rows) {
+        final root = owners[row.parentId];
+        if (root == null || !visited.add(row.id)) continue;
+        (level[root] ??= []).add(databaseConverter(row));
+        next[row.id] = root;
+      }
+      level.forEach((root, items) => result[root]!.addAll(_orderSeriesChildren(items)));
+      owners = next;
     }
-
-    return allChildren;
+    return result;
   }
 
   Selectable<DatabaseItem> _itemRow(String id) =>
@@ -202,41 +206,6 @@ class AppDatabase extends _$AppDatabase {
             _matchesDownload(row, item) &
             (model == null ? const Constant(true) : row.trickPlayModel.equalsNullable(previous))))
       .write(DatabaseItemsCompanion(trickPlayModel: Value(model == null ? null : jsonEncode(model.toJson()))));
-
-  Future<List<SyncedItem>> getNestedChildren(SyncedItem root) async {
-    final itemType = root.createItemModel(ref)?.type;
-
-    if (itemType == null) return [];
-
-    final int maxDepth = switch (itemType) {
-      FladderItemType.season => 1,
-      FladderItemType.series => 2,
-      FladderItemType.musicArtist => 2,
-      FladderItemType.musicAlbum => 1,
-      _ => 0,
-    };
-
-    final all = <SyncedItem>[];
-    List<SyncedItem> toProcess = [root];
-
-    if (maxDepth == 0) {
-      return [];
-    }
-
-    for (var i = 0; i < maxDepth; i++) {
-      final futures = toProcess.map((item) => getChildren(item.id));
-      final resultsList = await Future.wait(futures);
-
-      final children = resultsList.expand((r) => r).toList();
-
-      if (children.isEmpty) break;
-
-      all.addAll(children);
-      toProcess = children;
-    }
-
-    return all;
-  }
 
   Future<void> insertMultipleEntries(List<SyncedItem> items) async {
     await batch((batch) {

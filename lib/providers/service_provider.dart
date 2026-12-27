@@ -402,53 +402,22 @@ class JellyService {
     if (isOffline) {
       final firstIndex = startIndex != null && startIndex > 0 ? startIndex : 0;
       final keyword = searchTerm?.trim().toLowerCase() ?? '';
-      List<SyncedItem> syncedItems = [];
-
+      final downloads = ref.read(syncProvider.notifier);
+      final List<SyncedItem> syncedItems;
       if (ids != null && ids.isNotEmpty) {
-        final itemsWithId = await Future.wait(
-          ids.map((id) => ref.read(syncProvider.notifier).getSyncedItem(id)),
-        );
-
-        syncedItems = itemsWithId.nonNulls.toList().toList();
+        syncedItems = (await Future.wait(ids.map(downloads.getSyncedItem))).nonNulls.toList();
       } else if (parentId != null) {
-        final parentItems = await ref.read(syncProvider.notifier).getSyncedItem(parentId);
-
-        if (parentItems == null) {
-          return Response(
-            http.Response("", 202),
-            ServerQueryResult(
-              items: [],
-              totalRecordCount: 0,
-              startIndex: firstIndex,
-            ),
-          );
-        }
-
-        final children = await ref.read(syncProvider.notifier).getNestedChildren(parentItems);
-
-        syncedItems = [parentItems, ...children];
+        final parent = await downloads.getSyncedItem(parentId);
+        syncedItems = parent == null ? [] : await downloads.getNestedChildren(parent);
       } else {
-        final allItems = ref.read(syncProvider).items;
-
-        for (var item in allItems) {
-          final nestedChildren = await ref.read(syncProvider.notifier).getNestedChildren(item);
-          syncedItems.addAll(nestedChildren);
-        }
-
-        syncedItems.addAll(allItems);
+        syncedItems = await downloads.getOfflineLibrary(ref.read(syncProvider).items);
       }
 
-      if (syncedItems.isEmpty) {
-        return Response(
-          http.Response("", 202),
-          ServerQueryResult(
-            items: [],
-            totalRecordCount: 0,
-            startIndex: firstIndex,
-          ),
-        );
-      }
-
+      final excluded = excludeItemIds?.toSet();
+      final types = includeItemTypes?.toSet();
+      final shuffle = sortBy?.contains(ItemSortBy.random) == true;
+      final sort = !shuffle && sortBy?.isNotEmpty == true;
+      final metadata = <String, BaseItemDto?>{};
       final filteredItems = syncedItems.where((element) {
         final model = element.itemModel;
         if (model == null) return false;
@@ -463,29 +432,21 @@ class JellyService {
           return false;
         }
 
-        if (excludeItemIds != null && excludeItemIds.contains(element.id)) return false;
-
-        if (includeItemTypes != null && includeItemTypes.isNotEmpty) {
-          if (!includeItemTypes.contains(element.data?.type)) return false;
+        if (excluded?.contains(element.id) == true) return false;
+        if (isFavorite != null && model.userData.isFavourite != isFavorite) return false;
+        if (isPlayed != null && model.userData.played != isPlayed) return false;
+        // Reading data parses the local JSON and overlay from disk.
+        if (sort || types?.isNotEmpty == true) {
+          final data = element.data;
+          if (types != null && types.isNotEmpty && !types.contains(data?.type)) return false;
+          if (sort) metadata[element.id] = data;
         }
-
-        if (isFavorite != null) {
-          final isFav = model.userData.isFavourite;
-          if (isFav != isFavorite) return false;
-        }
-
-        if (isPlayed != null) {
-          final played = model.userData.played;
-          if (played != isPlayed) return false;
-        }
-
         return true;
       }).toList();
 
-      if (sortBy?.contains(ItemSortBy.random) == true) {
+      if (shuffle) {
         filteredItems.shuffle();
-      } else if (sortBy?.isNotEmpty == true) {
-        final metadata = {for (final item in filteredItems) item.id: item.data};
+      } else if (sort) {
         filteredItems.sort((a, b) {
           final order = _sortSyncedItems(metadata[a.id], metadata[b.id], sortBy, sortOrder);
           return order == 0 ? a.id.compareTo(b.id) : order;

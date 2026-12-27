@@ -118,7 +118,7 @@ class _Downloads extends StateNotifier<SyncSettingsModel> implements SyncNotifie
   _Downloads(List<SyncedItem> items) : super(SyncSettingsModel(items: items));
 
   @override
-  Future<List<SyncedItem>> getNestedChildren(SyncedItem? item) async => [];
+  Future<List<SyncedItem>> getOfflineLibrary(List<SyncedItem> items) async => items;
 
   @override
   dynamic noSuchMethod(Invocation call) => super.noSuchMethod(call);
@@ -233,6 +233,9 @@ void main() {
     expect(result.items.single.name, startsWith('Alpha'));
     expect(result.startIndex, 1);
     expect(result.totalRecordCount, 2);
+    final filtered = (await api.itemsGet(excludeItemIds: ['c', 'b', 'b'], isPlayed: false)).body!;
+    expect(filtered.items.map((entry) => entry.id), ['a']);
+    expect(filtered.totalRecordCount, 1);
     final empty = (await api.itemsGet(searchTerm: 'CHANGING KEYWORD')).body!;
     expect(empty.items, isEmpty);
     expect(empty.totalRecordCount, 0);

@@ -23,6 +23,7 @@ import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/item_shared_models.dart';
 import 'package:jms/models/items/media_segments_model.dart';
 import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/items/playlist_model.dart';
 import 'package:jms/models/items/season_model.dart';
 import 'package:jms/models/items/series_model.dart';
 import 'package:jms/models/items/trick_play_model.dart';
@@ -315,6 +316,61 @@ void main() {
     await item.dataFile.writeAsString('{"Id":"movie","Name":"Synthetic movie","Type":"Movie","MediaType":"Video"}');
     return downloadFixture;
   }
+
+  test('offline library keeps each tree in root order and excludes other users, stale roots and orphans', () async {
+    await prepareSync([]);
+    SyncedItem row(String id, [String? parent, String user = 'user']) =>
+        SyncedItem(id: id, userId: user, parentId: parent, path: path.join(directory.path, id));
+    final roots = [row('z'), row('a'), row('detached', null, 'other')];
+    await database.insertMultipleEntries([
+      ...roots,
+      row('s1', 'a'), row('e1', 's1'), row('e2', 's1'), row('album', 'z'), row('track', 'album'),
+      row('hidden', 'a', 'other'), row('orphan', 'unknown'), row('stale', 'detached'),
+    ]);
+    final expected = [
+      for (final root in roots.take(2)) ...await notifier.getNestedChildren(root),
+      ...roots.take(2),
+    ];
+    final result = await notifier.getOfflineLibrary(roots);
+    expect(result.map((e) => e.id), expected.map((e) => e.id));
+    expect(result.map((e) => e.id), ['album', 'track', 's1', 'e1', 'e2', 'z', 'a']);
+    expect(await notifier.getOfflineLibrary([]), isEmpty);
+  });
+
+  test('offline playlists keep overlay order, repeated songs and ordinary album membership', () async {
+    await prepareSync([]);
+    SyncedItem row(String id, [String? parent]) =>
+        SyncedItem(id: id, userId: 'user', parentId: parent, path: path.join(directory.path, id));
+    final playlist = row('playlist').copyWith(
+      itemModel: PlaylistModel.fromBaseDto(const BaseItemDto(id: 'playlist', type: BaseItemKind.playlist), null),
+    );
+    final album = row('album');
+    await playlist.directory.create();
+    await playlist.overlayFile.writeAsString(jsonEncode({
+      'playlistChildIds': ['b', 'a', 'b', 'missing'],
+    }));
+    final songs = [row('a', 'album'), row('b', 'album')];
+    for (final song in songs) {
+      await song.directory.create();
+      await song.dataFile.writeAsString(jsonEncode({'Id': song.id, 'Name': song.id, 'Type': 'Audio'}));
+    }
+    await database.insertMultipleEntries([album, ...songs, row('ignore', 'playlist')]);
+    final result = await notifier.getOfflineLibrary([playlist, album]);
+    expect(result.map((e) => e.id), ['b', 'a', 'b', 'a', 'b', 'playlist', 'album']);
+  });
+
+  test('bulk lookup handles more parents than a legacy SQLite parameter list', () async {
+    await prepareSync([]);
+    final roots = [for (var i = 0; i < 1200; i++) SyncedItem(id: 'p$i', userId: 'user')];
+    await database.insertMultipleEntries([
+      ...roots,
+      SyncedItem(id: 'first', userId: 'user', parentId: 'p0'),
+      SyncedItem(id: 'last', userId: 'user', parentId: 'p1199'),
+      SyncedItem(id: 'hidden', userId: 'other', parentId: 'p1'),
+    ]);
+    final result = await notifier.getOfflineLibrary(roots);
+    expect(result.map((e) => e.id), ['first', 'last', ...roots.map((r) => r.id)]);
+  });
 
   test('metadata preparation publishes no partial root before the caller commits', () async {
     await prepareSync([]);

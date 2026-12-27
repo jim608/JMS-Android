@@ -342,7 +342,26 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     if (item.itemModel?.type == FladderItemType.playlist) {
       return _getPlaylistChildrenFromOverlay(item);
     }
-    return _db.getNestedChildrenRecursive(item.id);
+    return (await _db.descendantsByRoot([item.id]))[item.id] ?? [];
+  }
+
+  Future<List<SyncedItem>> getOfflineLibrary(List<SyncedItem> items) async {
+    final epoch = _offlineAccountEpoch;
+    final user = _db.userId;
+    final roots = items.where((item) => item.userId == user).toList();
+    bool playlist(SyncedItem item) => item.itemModel?.type == FladderItemType.playlist;
+    final trees = await _db.descendantsByRoot(roots.where((item) => !playlist(item)).map((item) => item.id));
+    final result = <SyncedItem>[];
+    for (final root in roots) {
+      if (!mounted || epoch != _offlineAccountEpoch) return [];
+      if (playlist(root)) {
+        result.addAll(await _getPlaylistChildrenFromOverlay(root));
+      } else {
+        result.addAll(trees[root.id] ?? const []);
+      }
+    }
+    if (!mounted || epoch != _offlineAccountEpoch || _db.userId != user) return [];
+    return result..addAll(roots);
   }
 
   Future<List<SyncedItem>> getChildren(String parentId) => _db.getChildren(parentId);
