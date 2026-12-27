@@ -213,9 +213,16 @@ extension AudioQueueHandler on MediaControlsWrapper {
     return ref.read(playBackModel)?.playbackQueue.queue ?? const <ItemBaseModel>[];
   }
 
-  Future<void> addToTemporaryQueue(List<ItemBaseModel> items) async {
-    if (items.isEmpty) return;
-    await _updateQueueState((qs) => qs.addToNextUp(items));
+  Future<bool> addToTemporaryQueue(List<ItemBaseModel> items) async {
+    if (items.isEmpty) return false;
+    var added = false;
+    await _updateQueueState((queue) {
+      if (syncPlayActive || ref.read(playBackModel)?.serverManagedQueue == true) return queue;
+      final updated = queue.addToNextUp(items);
+      added = !identical(updated, queue);
+      return updated;
+    });
+    return added;
   }
 
   Future<void> clearTemporaryQueue() => _editDisplayedQueue((queue, _, _) => queue.clearNextUp());

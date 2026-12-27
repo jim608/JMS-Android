@@ -258,6 +258,9 @@ extension ArtistModelLatestTracksPlayback on ArtistModel? {
 }
 
 extension AudioModelListPlayback on List<AudioModel> {
+  Future<void> addToQueue(BuildContext context, WidgetRef ref) =>
+      _addToAudioQueue(context, ref, () async => this);
+
   Future<void> play(
     BuildContext context,
     WidgetRef ref, {
@@ -444,13 +447,16 @@ Future<void> _addToAudioQueue(
 ) async {
   if (!context.mounted || !ref.context.mounted) return;
   final session = ref.read(capturedPlaybackReportingProvider).capture();
+  final player = ref.read(videoPlayerProvider.notifier);
+  final ownsTarget = player.captureQueueTarget();
   bool current() => context.mounted && ref.context.mounted && session?.isCurrent != false;
+  if (!ownsTarget()) return;
   try {
     final queue = await fetch();
-    if (!current()) return;
+    if (!current() || !ownsTarget()) return;
     if (queue.isNotEmpty) {
-      await ref.read(videoPlayerProvider.notifier).addToTemporaryQueue(queue);
-      if (current()) {
+      final added = await player.addToTemporaryQueue(queue);
+      if (added && current()) {
         JmsSnack.show(context.localized.addedToQueue(queue.length), context: context);
       }
       return;

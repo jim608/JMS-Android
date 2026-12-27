@@ -14,7 +14,6 @@ import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/screens/details_screens/tracks_detail_screen.dart';
 import 'package:jms/screens/shared/detail_scaffold.dart';
-import 'package:jms/screens/shared/jms_notification_overlay.dart';
 import 'package:jms/screens/shared/media/components/poster_placeholder.dart';
 import 'package:jms/screens/shared/media/components/small_detail_widgets.dart';
 import 'package:jms/screens/shared/media/poster_row.dart';
@@ -288,15 +287,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                     onTrackArtistTap: (_) => current.parentBaseModel.navigateTo(detailsContext),
                     showAlbum: false,
                     onPlaySelected: (selected) => selected.play(detailsContext, ref),
-                    onAddToQueueSelected: (selected) async {
-                      await ref.read(videoPlayerProvider.notifier).addToTemporaryQueue(selected);
-                      if (detailsContext.mounted) {
-                        JmsSnack.show(
-                          detailsContext.localized.addedToQueue(selected.length),
-                          context: detailsContext,
-                        );
-                      }
-                    },
+                    onAddToQueueSelected: (selected) => selected.addToQueue(detailsContext, ref),
                     onTrackSecondaryTap: (track, details) {
                       track.showDetailsMenu(
                         context,

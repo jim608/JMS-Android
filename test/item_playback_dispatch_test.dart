@@ -144,7 +144,10 @@ class _Player extends VideoPlayerNotifier {
   }
 
   @override
-  Future<void> addToTemporaryQueue(List<ItemBaseModel> items) async => added.addAll(items.map((e) => e.id));
+  Future<bool> addToTemporaryQueue(List<ItemBaseModel> items) async {
+    added.addAll(items.map((e) => e.id));
+    return true;
+  }
 
   @override
   Future<bool> loadPlaybackItem(
@@ -295,34 +298,37 @@ void main() {
     expect(models.resumes, 0);
   });
 
-  for (final action in ['new tap', 'account ABA', 'leave', 'user stop', 'join room']) {
-    testWidgets('pending songs are revoked on $action', (tester) async {
-      await mount(tester);
-      service.tracks = [_song('old')];
-      final gate = service.gate = Completer<void>();
-      final work = album.play(context, ref);
-      await tester.pump();
-      switch (action) {
-        case 'new tap':
-          await [_song('new')].play(context, ref);
-        case 'account ABA':
-          (scope.read(userProvider.notifier) as _User).switchTwice();
-        case 'leave':
-          await tester.pumpWidget(const SizedBox.shrink());
-        case 'user stop':
-          await scope.read(videoPlayerProvider).stop(preserveSleepTimer: true);
-        case 'join room':
-          scope.read(playBackModel.notifier).state = _Media(
-            _song('room'),
-            () async => Duration.zero,
-            serverManagedQueue: true,
-          );
-      }
-      gate.complete();
-      await work;
-      expect(player.starts.map((entry) => entry.$2), action == 'new tap' ? ['new'] : isEmpty);
-      expect(models.calls, hasLength(action == 'new tap' ? 1 : 0));
-    });
+  for (final add in [false, true]) {
+    for (final action in ['new tap', 'account ABA', 'leave', 'user stop', 'join room']) {
+      testWidgets('pending ${add ? "queue additions" : "songs"} are revoked on $action', (tester) async {
+        await mount(tester);
+        service.tracks = [_song('old')];
+        final gate = service.gate = Completer<void>();
+        final work = add ? album.addToQueue(context, ref) : album.play(context, ref);
+        await tester.pump();
+        switch (action) {
+          case 'new tap':
+            await [_song('new')].play(context, ref);
+          case 'account ABA':
+            (scope.read(userProvider.notifier) as _User).switchTwice();
+          case 'leave':
+            await tester.pumpWidget(const SizedBox.shrink());
+          case 'user stop':
+            await scope.read(videoPlayerProvider).stop(preserveSleepTimer: true);
+          case 'join room':
+            scope.read(playBackModel.notifier).state = _Media(
+              _song('room'),
+              () async => Duration.zero,
+              serverManagedQueue: true,
+            );
+        }
+        gate.complete();
+        await work;
+        expect(player.added, isEmpty);
+        expect(player.starts.map((entry) => entry.$2), action == 'new tap' ? ['new'] : isEmpty);
+        expect(models.calls, hasLength(action == 'new tap' ? 1 : 0));
+      });
+    }
   }
 
   testWidgets('preparing or cancelling a choice keeps the previous paused track in place', (tester) async {
@@ -346,6 +352,13 @@ void main() {
     expect(scope.read(mediaPlaybackProvider), same(state));
   });
 
+  testWidgets('an unchanged queue accepts selected rows in order, including intentional repeats', (tester) async {
+    await mount(tester);
+    await [_song('a'), _song('b'), _song('a')].addToQueue(context, ref);
+    expect(player.added, ['a', 'b', 'a']);
+    expect(player.starts, isEmpty);
+  });
+
   testWidgets('a failed album lookup leaves the queue alone', (tester) async {
     await mount(tester);
     final gate = service.gate = Completer<void>();
@@ -356,17 +369,6 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(player.added, isEmpty);
     expect(player.starts, isEmpty);
-  });
-
-  testWidgets('a delayed add to queue cannot cross an account switch', (tester) async {
-    await mount(tester);
-    service.tracks = [_song('a')];
-    final gate = service.gate = Completer<void>();
-    final work = album.addToQueue(context, ref);
-    (scope.read(userProvider.notifier) as _User).switchTwice();
-    gate.complete();
-    await work;
-    expect(player.added, isEmpty);
   });
 
   for (final systemBack in [true, false]) {

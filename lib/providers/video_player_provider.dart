@@ -14,6 +14,7 @@ import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/diagnostics_provider.dart';
 import 'package:jms/providers/series_track_memory_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
@@ -671,14 +672,48 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     await state.reorderAudioQueueSection(section, oldIndex, newIndex);
   }
 
-  Future<void> addToTemporaryQueue(List<ItemBaseModel> items) async {
-    if (items.isEmpty) return;
-    if (ref.read(playBackModel) == null) {
-      final model = await ref.read(playbackModelHelper).createPlaybackModel(null, items.first, libraryQueue: items);
-      if (model != null) await loadAudioPlaybackItem(model, items, 0, Duration.zero);
-      return;
+  // Loading an album must not reserve playback or cancel an earlier append.
+  // A stop or a fresh selection retires the old destination even before a new
+  // player is ready. An empty queue can otherwise turn an append into a start.
+  bool Function() captureQueueTarget() {
+    final choice = _choice;
+    final stop = state.playbackStopEpoch;
+    final empty = ref.read(playBackModel) == null;
+    return () => mounted && identical(_choice, choice) && state.playbackStopEpoch == stop &&
+        (ref.read(playBackModel) == null) == empty && _canEditQueue;
+  }
+
+  bool get _canEditQueue => !state.syncPlayActive && ref.read(playBackModel)?.serverManagedQueue != true;
+
+  Future<bool> addToTemporaryQueue(List<ItemBaseModel> items) async {
+    if (items.isEmpty || !mounted || !_canEditQueue) return false;
+    if (ref.read(playBackModel) != null) return state.addToTemporaryQueue(items);
+
+    // Only an empty queue is a play request. Keep signed-out downloads valid,
+    // but revoke a pending start even if the user signs back into the same account.
+    final attempt = PlaybackDiagnostics.instance.startAttempt();
+    final owns = reservePlaybackChoice(attempt);
+    var sameAccount = true;
+    final account = ref.listen(userProvider, (previous, next) {
+      if (previous?.id != next?.id ||
+          previous?.credentials != next?.credentials ||
+          next?.policy?.isDisabled == true ||
+          next?.policy?.enableMediaPlayback == false) {
+        sameAccount = false;
+      }
+    });
+    bool current() => owns() && sameAccount && _canEditQueue;
+    try {
+      final queue = List<ItemBaseModel>.of(items);
+      final model = await ref.read(playbackModelHelper).createPlaybackModel(
+            null, queue.first, libraryQueue: queue, diagnosticAttempt: attempt);
+      // Check emptiness only at handoff: the loader publishes its own model
+      // before opening the renderer and still needs the live choice guard.
+      if (!current() || model == null || model.item.id != queue.first.id || ref.read(playBackModel) != null) return false;
+      return await loadAudioPlaybackItem(model, queue, 0, Duration.zero, isCurrent: current);
+    } finally {
+      account.close();
     }
-    await state.addToTemporaryQueue(items);
   }
 
   Future<void> clearTemporaryQueue() => state.clearTemporaryQueue();

@@ -9,10 +9,8 @@ import 'package:jms/models/playback/playback_queue_source.dart';
 import 'package:jms/providers/items/artist_details_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
-import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/details_screens/tracks_detail_screen.dart';
 import 'package:jms/screens/shared/detail_scaffold.dart';
-import 'package:jms/screens/shared/jms_notification_overlay.dart';
 import 'package:jms/screens/shared/media/poster_row.dart';
 import 'package:jms/screens/shared/media/track_list.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
@@ -166,15 +164,7 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
                             onTrackPlayTap: (track) => current.playLatestTracks(detailsContext, ref, startTrack: track),
                             onTrackArtistTap: (_) => current.parentBaseModel.navigateTo(detailsContext),
                             onPlaySelected: (selected) => selected.play(detailsContext, ref),
-                            onAddToQueueSelected: (selected) async {
-                              await ref.read(videoPlayerProvider.notifier).addToTemporaryQueue(selected);
-                              if (detailsContext.mounted) {
-                                JmsSnack.show(
-                                  detailsContext.localized.addedToQueue(selected.length),
-                                  context: detailsContext,
-                                );
-                              }
-                            },
+                            onAddToQueueSelected: (selected) => selected.addToQueue(detailsContext, ref),
                             onTrackSecondaryTap: (track, details) {
                               track.showDetailsMenu(
                                 context,
