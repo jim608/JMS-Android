@@ -285,7 +285,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
       final response = await ref.read(jellyApiProvider).usersUserIdItemsItemIdGet(itemId: id);
       if (!mounted || !_current(selection, tracker)) return;
       final item = response.body;
-      if (item != null && item.id == id) {
+      if (response.statusCode == 200 && item != null && item.id == id) {
         final navigator = Navigator.of(context);
         navigator.pop();
         await item.navigateTo(navigator.context);
@@ -343,6 +343,12 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
         ],
       );
     }
+    final names = <String>{};
+    final repeated = <String>{''};
+    for (final id in ids) {
+      final name = tracker.names[id]?.trim() ?? '';
+      if (!names.add(name)) repeated.add(name);
+    }
     return ViewingWeek(
       key: ObjectKey(tracker),
       tracker: tracker,
@@ -369,7 +375,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             ),
           ],
         ),
-        for (final id in ids) Builder(key: ValueKey(id), builder: (_) => _series(tracker, id, now)),
+        for (final id in ids) Builder(key: ValueKey(id), builder: (_) => _series(tracker, id, now, repeated)),
         Text(
           t(
             '依伺服器播出日期與集數判斷。在首頁開啟期間檢查新集。',
@@ -381,7 +387,47 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     );
   }
 
-  Widget _series(SeriesTracker tracker, String id, DateTime now) {
+  Future<void> _unfollow(SeriesTracker tracker, String id, String name, bool ambiguous) async {
+    if (_prompt != null || !identical(tracker, ref.read(seriesTrackerProvider)) || !tracker.store.ids.contains(id)) {
+      return;
+    }
+    final selection = _choose();
+    if (ambiguous) {
+      final remove = await _ask<bool>(
+        (c) => AlertDialog(
+          scrollable: true,
+          title: Text(t('取消追番？', 'Unfollow this series?')),
+          content: Text(
+            [
+              if (name.isNotEmpty) name,
+              'Jellyfin ID · $id',
+              t(
+                '請先核對影集。取消追番也會清除此影集的上架提醒。',
+                'Check the series before removing it. Its arrival alerts will also be cleared.',
+              ),
+            ].join('\n'),
+          ),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(t('保留追番', 'Keep following')),
+            ),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t('取消追番', 'Unfollow series'))),
+          ],
+        ),
+      );
+      if (remove != true || !_current(selection, tracker) || !tracker.store.ids.contains(id)) return;
+    }
+    await tracker.toggle(id, '');
+    if (mounted) setState(() {});
+  }
+
+  Widget _series(SeriesTracker tracker, String id, DateTime now, Set<String> repeated) {
+    final name = tracker.names[id]?.trim() ?? '';
+    final ambiguous = repeated.contains(name);
+    final label = name.isEmpty ? t('追蹤的影集', 'Followed series') : name;
+    final suffix = ambiguous && id.length > 12 ? '…${id.characters.takeLast(8)}' : id;
     final list = tracker.calendars[id];
     final gaps = tracker.failures.contains(id) ? <EpisodeGap>[] : list?.gaps(now) ?? <EpisodeGap>[];
     final arrivals = tracker.store.arrivals(id);
@@ -393,7 +439,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
       children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(tracker.names[id] ?? t('追蹤的影集', 'Followed series')),
+          title: Text(ambiguous ? '$label · $suffix' : label),
           subtitle: Text(
             [
               if (tracker.failures.contains(id)) t('暫時無法更新', 'Could not refresh'),
@@ -407,12 +453,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
           trailing: IconButton(
             tooltip: t('取消追番', 'Unfollow series'),
             icon: const Icon(Icons.notifications_off_outlined),
-            onPressed: () async {
-              if (!tracker.store.ids.contains(id)) return;
-              _choose();
-              await tracker.toggle(id, '');
-              if (mounted) setState(() {});
-            },
+            onPressed: () => _unfollow(tracker, id, name, ambiguous),
           ),
         ),
         if (gaps.isNotEmpty)

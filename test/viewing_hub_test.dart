@@ -23,7 +23,7 @@ void main() {
     late ProviderContainer scope;
     late _Lookup service;
 
-    Future<void> open(WidgetTester tester) async {
+    Future<void> open(WidgetTester tester, {Map<String, String> names = const {'A': 'Show A', 'B': 'Show B'}}) async {
       tester.view.physicalSize = const Size(1280, 980);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -39,7 +39,7 @@ void main() {
           viewingActivityProvider.overrideWith((ref) => ViewingActivity(prefs, 'log.${ref.watch(account)}')),
           seriesTrackerProvider.overrideWith(
             (ref) => _Demo(ref, FollowStore(prefs, ref.watch(account)))
-              ..names.addAll({'A': 'Show A', 'B': 'Show B'})
+              ..names.addAll(names)
               ..calendars['A'] = const FollowCalendar([
                 FollowEpisode('A', 'one', 1, 1, 1, null, true, 'Start'),
                 FollowEpisode('A', 'three', 1, 3, 3, null, true, 'End'),
@@ -79,6 +79,63 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
+
+    for (final title in ['', 'Remake']) {
+      testWidgets('unfollowing an ambiguous "$title" row needs an explicit choice for that series', (tester) async {
+        await open(tester, names: {'A': title, 'B': title});
+        final tracker = scope.read(seriesTrackerProvider)!;
+        final unfollow = find.byTooltip('Unfollow series').last;
+        await tester.ensureVisible(unfollow);
+        await tester.tap(unfollow);
+        await tester.pumpAndSettle();
+        expect(tracker.store.ids, ['A', 'B']);
+        expect(find.textContaining('Jellyfin ID · B'), findsOneWidget);
+        expect(find.text('Keep following'), findsOneWidget);
+        await press(tester, 'Keep following');
+        expect(tracker.store.ids, ['A', 'B']);
+        await tester.tap(unfollow);
+        await tester.pumpAndSettle();
+        await press(tester, 'Unfollow series');
+        expect(tracker.store.ids, ['A']);
+        expect(service.requests, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('changing account cancels an unidentified series confirmation', (tester) async {
+      await open(tester, names: const {});
+      final previous = scope.read(seriesTrackerProvider)!;
+      expect(find.textContaining('Followed series · A'), findsOneWidget);
+      expect(find.textContaining('Followed series · B'), findsOneWidget);
+      await tester.tap(find.byTooltip('Unfollow series').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Keep following'), findsOneWidget);
+      scope.read(account.notifier).state = 'two';
+      await tester.pumpAndSettle();
+      expect(find.text('Keep following'), findsNothing);
+      expect(previous.store.ids, ['A', 'B']);
+      expect(service.requests, isEmpty);
+    });
+
+    testWidgets('a single clearly named series can still be unfollowed directly', (tester) async {
+      await open(tester);
+      final tracker = scope.read(seriesTrackerProvider)!;
+      await tester.tap(find.byTooltip('Unfollow series').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Keep following'), findsNothing);
+      expect(tracker.store.ids, ['B']);
+      expect(service.requests, isEmpty);
+    });
+
+    testWidgets('a denied lookup with an item cannot open the episode', (tester) async {
+      await open(tester);
+      service.status = 403;
+      await press(tester, 'Show A');
+      service.gates.single.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, isEmpty);
+      expect(find.byType(ViewingHub), findsOneWidget);
+    });
 
     testWidgets('repeated taps share one lookup and open once', (tester) async {
       await open(tester);
@@ -362,6 +419,7 @@ class _Demo extends SeriesTracker {
 }
 
 class _Lookup extends Fake implements JellyService {
+  int status = 200;
   final requests = <String>[];
   final gates = <Completer<void>>[];
   final opened = <String>[];
@@ -372,7 +430,7 @@ class _Lookup extends Fake implements JellyService {
     gates.add(gate);
     requests.add(itemId!);
     await gate.future;
-    return Response(http.Response('', 200), _Item(itemId, opened));
+    return Response(http.Response('', status), _Item(itemId, opened));
   }
 }
 
