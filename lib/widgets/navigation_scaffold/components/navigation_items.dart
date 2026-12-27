@@ -143,12 +143,14 @@ class MusicLibraryItem {
 List<Widget> buildMusicDashboardNavItems(
   BuildContext context,
   List<ViewModel> views,
-  Map<PlaylistModel, bool?> playLists,
+  List<PlaylistModel> playLists,
   bool expanded,
   WidgetRef ref,
 ) {
   final musicItems = MusicLibraryItem.fromViews(context, views, expanded, ref);
   final usePostersForLibrary = ref.watch(clientSettingsProvider.select((value) => value.usePosterForLibrary));
+  final derivePosterColor = ref.watch(clientSettingsProvider.select((value) => value.dynamicPosterColors));
+  final surface = Theme.of(context).colorScheme.surface;
   return [
     ...musicItems.map(
       (item) => CombinedViewNavigationItem(
@@ -167,23 +169,22 @@ List<Widget> buildMusicDashboardNavItems(
         label: context.localized.mediaTypePlaylist(2),
         shouldExpand: expanded,
       ),
-    ...playLists.entries.map(
-      (entry) {
-        final derivePosterColor = ref.watch(clientSettingsProvider.select((value) => value.dynamicPosterColors));
-        final backgroundColor = derivePosterColor
-            ? entry.key.name.toColor.harmonizeWith(Theme.of(context).colorScheme.surface)
-            : Theme.of(context).colorScheme.surface;
+    ...playLists.map(
+      (playlist) {
+        final backgroundColor = derivePosterColor && usePostersForLibrary
+            ? playlist.name.toColor.harmonizeWith(surface)
+            : surface;
 
         return CombinedViewNavigationItem(
-          label: entry.key.name,
+          label: playlist.name,
           expandedSideBar: expanded,
           usePostersForLibrary: usePostersForLibrary,
           shouldExpand: expanded,
-          pathKey: entry.key.id,
+          pathKey: playlist.id,
           selectedIcon: Icon(FladderItemType.playlist.selectedicon),
           icon: Icon(FladderItemType.playlist.icon),
           customIcon: usePostersForLibrary
-              ? entry.key.iconWidget(
+              ? playlist.iconWidget(
                   context,
                   usePoster: usePostersForLibrary,
                   backgroundColor: backgroundColor,
@@ -191,7 +192,7 @@ List<Widget> buildMusicDashboardNavItems(
               : null,
           onTap: () {
             ref.read(libraryViewTypeProvider.notifier).state = LibraryViewTypes.list;
-            entry.key.navigateTo(context);
+            playlist.navigateTo(context);
           },
         );
       },
