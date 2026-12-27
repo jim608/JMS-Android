@@ -34,7 +34,7 @@ abstract class HomeSettingsModel with _$HomeSettingsModel {
 }
 
 T selectAvailableOrSmaller<T>(T value, Set<T> availableOptions, List<T> allOptions) {
-  if (availableOptions.contains(value)) {
+  if (availableOptions.isEmpty || availableOptions.contains(value)) {
     return value;
   }
 

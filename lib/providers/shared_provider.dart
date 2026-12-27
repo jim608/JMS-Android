@@ -66,10 +66,13 @@ class SharedUtility extends SharedHelper {
 
   // Loading an older or damaged preference must never overwrite the original
   // bytes with a fallback. Only an explicit edit should persist a new value.
-  Future<bool> loadSettings() async {
+  Future<bool> loadSettings({bool appearanceSeeded = false}) async {
     try {
-      final client = _ref.read(clientSettingsProvider.notifier).initialize(clientSettings);
-      _ref.read(homeSettingsProvider.notifier).initialize(homeSettings);
+      // Keep native TV and macOS bookmark initialization even when the first
+      // frame already loaded the saved appearance and layout.
+      final client = _ref.read(clientSettingsProvider.notifier).initialize(
+          appearanceSeeded ? _ref.read(clientSettingsProvider) : clientSettings);
+      if (!appearanceSeeded) _ref.read(homeSettingsProvider.notifier).initialize(homeSettings);
       _ref.read(videoPlayerSettingsProvider.notifier).initialize(videoPlayerSettings);
       _ref.read(subtitleSettingsProvider.notifier).initialize(subtitleSettings);
       _ref.read(bookViewerSettingsProvider.notifier).initialize(bookViewSettings);

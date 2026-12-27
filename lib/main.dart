@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/bootstrap/app_bootstrap.dart';
 import 'package:jms/bootstrap/platform/platform_app_wrapper.dart';
+import 'package:jms/bootstrap/startup_settings.dart';
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/util/locale_resolver.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
@@ -17,7 +18,6 @@ import 'package:jms/providers/crash_log_provider.dart';
 import 'package:jms/providers/diagnostics_provider.dart';
 import 'package:jms/providers/jms_entry_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
-import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/providers/update_provider.dart';
 import 'package:jms/routes/auto_router.dart';
@@ -42,8 +42,7 @@ void main(List<String> args) async {
       retry: (_, _) => null,
       overrides: [
         diagnosticSinkProvider.overrideWith((ref) => ref.watch(diagnosticsProvider.notifier)),
-        sharedPreferencesProvider
-            .overrideWith((ref) => bootstrap.sharedPreferences),
+        ...startupPreferences(bootstrap.sharedPreferences),
         applicationInfoProvider
             .overrideWith((ref) => bootstrap.applicationInfo),
         crashLogProvider.overrideWith((ref) => bootstrap.crashProvider),
@@ -96,6 +95,7 @@ class _JmsApp extends ConsumerWidget {
     final mouseDrag = ref.watch(
         clientSettingsProvider.select((value) => value.mouseDragSupport));
     final locale = ref.watch(clientSettingsProvider.select((value) => value.selectedLocale));
+    final leanBack = ref.watch(argumentsStateProvider.select((value) => value.leanBackMode));
     const scrollBehaviour = MaterialScrollBehavior();
 
     return AdaptiveColor(
@@ -129,7 +129,7 @@ class _JmsApp extends ConsumerWidget {
                 ),
                 currentLocale: language,
               ),
-              enable: ref.read(argumentsStateProvider).leanBackMode,
+              enable: leanBack,
             ),
           ),
           debugShowCheckedModeBanner: false,
@@ -152,8 +152,8 @@ class _JmsApp extends ConsumerWidget {
               DiagnosticNavigationObserver(ref.read(diagnosticsProvider)),
               PopupBackGestureObserver(),
               ControllerFocusObserver(
-                  enabled: () =>
-                      AdaptiveLayout.of(context).controllerMode),
+                  enabled: () => context.mounted &&
+                      context.getInheritedWidgetOfExactType<AdaptiveLayout>()?.data.controllerMode == true),
             ],
           ),
         );

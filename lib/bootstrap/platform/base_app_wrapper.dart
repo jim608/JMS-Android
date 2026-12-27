@@ -84,7 +84,9 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       _updateDiscordBrowsing();
-      _settingsReady.complete(ref.read(sharedUtilityProvider).loadSettings().then<void>((_) {}));
+      final seeded = ref.read(startupAppearanceSeededProvider);
+      final settings = ref.read(sharedUtilityProvider).loadSettings(appearanceSeeded: seeded);
+      _settingsReady.complete(settings.then<void>((_) {}));
       await platformInit();
       if (!mounted) return;
       _platformReady = true;
@@ -239,7 +241,8 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(viewingActivityProvider);
+    // Keep recording across account changes without rebuilding the router.
+    ref.listen(viewingActivityProvider, (_, _) {});
     // Keep sync listeners active without rebuilding the app on every status update.
     ref.watch(continuityProvider.notifier);
     return StartupSettings(
