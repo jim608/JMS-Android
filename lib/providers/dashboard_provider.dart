@@ -20,7 +20,6 @@ import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/views_provider.dart';
-import 'package:jms/util/list_extensions.dart';
 
 final dashboardProvider = StateNotifierProvider<DashboardNotifier, HomeModel>((ref) {
   return DashboardNotifier(ref);
@@ -62,19 +61,25 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
         if (!event.isForUser(ref.read(userProvider)?.id)) return;
         final userData = event.userDataByItemId;
         requests.invalidate(userData.keys);
-        _updateDashboardItems(
-          (item) => userData[item.id] == null ? item : item.copyWith(userData: userData[item.id]!),
-        );
+        _updateDashboardItems((item) {
+          final data = userData[item.id];
+          return data == null ? item : item.copyWith(userData: data);
+        });
         _userDataTimer?.cancel();
         _userDataTimer = Timer(const Duration(seconds: 1), () {
           refreshNextUpAndResume();
           _refreshPinnedFilters((filter) => filter.usesUserData);
         });
       case JellyfinLibraryChanged():
-        _removeDashboardItems(event.removedIds);
-        final loadedIds = _dashboardItems().map((item) => item.id).toSet();
-        for (final id in event.updatedIds.intersection(loadedIds)) {
-          unawaited(_fetchChangedItem(id));
+        if (event.removedIds.isNotEmpty) {
+          requests.invalidate(event.removedIds);
+          _updateDashboardItems((item) => event.removedIds.contains(item.id) ? null : item);
+        }
+        if (event.updatedIds.isNotEmpty) {
+          final loaded = _dashboardItems().map((item) => item.id).where(event.updatedIds.contains).toSet();
+          for (final id in event.updatedIds.where(loaded.contains)) {
+            unawaited(_fetchChangedItem(id));
+          }
         }
         if (event.addedIds.isNotEmpty) {
           if (state.loadedSections.contains(DashboardSorting.recentlyAdded)) {
@@ -88,48 +93,37 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
     }
   }
 
-  List<ItemBaseModel> _dashboardItems() => [
-        ...state.resumeVideo,
-        ...state.resumeAudio,
-        ...state.resumeBooks,
-        ...state.activePrograms,
-        ...state.nextUp,
-        ...state.dashboardFilters.expand((filter) => filter.items),
-        ...ref.read(viewsProvider).dashboardViews.expand((view) => view.recentlyAdded),
-      ];
-
-  void _updateDashboardItems(ItemBaseModel Function(ItemBaseModel) update) {
-    List<ItemBaseModel> updateList(List<ItemBaseModel> items) => items.map(update).toList();
-
-    state = state.copyWith(
-      resumeVideo: updateList(state.resumeVideo),
-      resumeAudio: updateList(state.resumeAudio),
-      resumeBooks: updateList(state.resumeBooks),
-      activePrograms: updateList(state.activePrograms),
-      nextUp: updateList(state.nextUp),
-      dashboardFilters: state.dashboardFilters
-          .map((filter) => DashboardFilterModel(filter: filter.filter, items: updateList(filter.items)))
-          .toList(),
-    );
-    ref.read(viewsProvider.notifier).updateRecentlyAddedItems(update);
+  Iterable<ItemBaseModel> _dashboardItems() sync* {
+    yield* state.resumeVideo;
+    yield* state.resumeAudio;
+    yield* state.resumeBooks;
+    yield* state.activePrograms;
+    yield* state.nextUp;
+    yield* state.dashboardFilters.expand((filter) => filter.items);
+    yield* ref.read(viewsProvider).dashboardViews.expand((view) => view.recentlyAdded);
   }
 
-  void _removeDashboardItems(Set<String> ids) {
-    if (ids.isEmpty) return;
-    requests.invalidate(ids);
-    List<ItemBaseModel> removeFrom(List<ItemBaseModel> items) => items.where((item) => !ids.contains(item.id)).toList();
-
-    state = state.copyWith(
-      resumeVideo: removeFrom(state.resumeVideo),
-      resumeAudio: removeFrom(state.resumeAudio),
-      resumeBooks: removeFrom(state.resumeBooks),
-      activePrograms: removeFrom(state.activePrograms),
-      nextUp: removeFrom(state.nextUp),
-      dashboardFilters: state.dashboardFilters
-          .map((filter) => DashboardFilterModel(filter: filter.filter, items: removeFrom(filter.items)))
-          .toList(),
-    );
-    ref.read(viewsProvider.notifier).removeRecentlyAddedItems(ids);
+  void _updateDashboardItems(ItemBaseModel? Function(ItemBaseModel) update) {
+    final video = patchDashboardRow(state.resumeVideo, update);
+    final audio = patchDashboardRow(state.resumeAudio, update);
+    final books = patchDashboardRow(state.resumeBooks, update);
+    final programs = patchDashboardRow(state.activePrograms, update);
+    final next = patchDashboardRow(state.nextUp, update);
+    final filters = patchDashboardRow(state.dashboardFilters, (filter) {
+      final items = patchDashboardRow(filter.items, update);
+      return items == null ? filter : DashboardFilterModel(filter: filter.filter, items: items);
+    });
+    if (video != null || audio != null || books != null || programs != null || next != null || filters != null) {
+      state = state.copyWith(
+        resumeVideo: video,
+        resumeAudio: audio,
+        resumeBooks: books,
+        activePrograms: programs,
+        nextUp: next,
+        dashboardFilters: filters,
+      );
+    }
+    ref.read(viewsProvider.notifier).updateRecentlyAddedItems((view) => patchDashboardRow(view.recentlyAdded, update));
   }
 
   Future<void> refreshItem(String id) async {
@@ -158,7 +152,8 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
     final sorting = ref.read(userProvider)?.userSettings?.dashboardSorting ?? DashboardSorting.defaultSorting;
     return {
       if (ref.read(homeSettingsProvider).homeBanner != HomeBanner.hide) DashboardSorting.nextUp,
-      for (final entry in sorting.entries) if (entry.value) entry.key,
+      for (final entry in sorting.entries)
+        if (entry.value) entry.key,
     };
   }
 
@@ -227,7 +222,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
     state = state.copyWith(loading: true);
     try {
       if (!_isCurrentRefresh(generation)) return;
-      final channels = _viewTypes.contains(CollectionType.livetv) ? await _readLiveTV(generation) : const <ChannelModel>[];
+      final channels = _hasLiveTV ? await _readLiveTV(generation) : const <ChannelModel>[];
       if (channels == null || !_isCurrentRefresh(generation)) return;
       final refreshed = await _readNextUp(generation);
       if (refreshed != null && _isCurrentRefresh(generation)) {
@@ -238,20 +233,20 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
     }
   }
 
-  List<CollectionType?> get _viewTypes =>
-      ref.read(viewsProvider.select((value) => value.dashboardViews)).map((e) => e.collectionType).toSet().toList();
+  bool get _hasLiveTV =>
+      ref.read(viewsProvider).dashboardViews.any((view) => view.collectionType == CollectionType.livetv);
 
   static const _limit = 16;
 
-  static final _imagesToFetch = {
+  static const _imagesToFetch = [
     ImageType.logo,
     ImageType.thumb,
     ImageType.primary,
     ImageType.backdrop,
     ImageType.banner,
-  }.toList();
+  ];
 
-  static final _fieldsToFetch = {
+  static const _fieldsToFetch = [
     ItemFields.parentid,
     ItemFields.mediastreams,
     ItemFields.mediasources,
@@ -260,7 +255,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
     ItemFields.primaryimageaspectratio,
     ItemFields.overview,
     ItemFields.airtime,
-  }.toList();
+  ];
 
   Future<void> refreshLiveTV() async {
     if (!mounted || state.loading || !state.loadedSections.contains(DashboardSorting.liveTV)) return;
@@ -279,22 +274,15 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
   }
 
   Future<List<ChannelModel>?> _readLiveTV(int generation) async {
-    if (!_viewTypes.contains(CollectionType.livetv)) return [];
+    if (!_hasLiveTV) return [];
     final response = await api.liveTvChannelsGet(limit: _limit);
     if (!_isCurrentRefresh(generation)) return null;
     final channels = response.body?.items?.map((e) => ChannelModel.fromBaseDto(e, ref)).toList() ?? <ChannelModel>[];
 
-    return Future.wait(
-      channels.map(
-        (e) async {
-          final programs = await ref.read(liveTvProvider.notifier).fetchProgramsForChannel(e);
-          return e.copyChannelWith(
-            programs: programs,
-          );
-        },
-      ),
-    );
-
+    return Future.wait(channels.map((channel) async {
+      final programs = await ref.read(liveTvProvider.notifier).fetchProgramsForChannel(channel);
+      return channel.copyChannelWith(programs: programs);
+    }));
   }
 
   Future<List<ItemBaseModel>?> _fetchResume(MediaType mediaType, int generation) async {
@@ -320,11 +308,11 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
   }
 
   Future<HomeModel?> _readNextUp(int generation) async {
-    final viewTypes = _viewTypes;
+    final viewTypes = {for (final view in ref.read(viewsProvider).dashboardViews) view.collectionType};
 
     // Fetched together and applied in one update so the banner and rows don't pop in one by one
     final [resumeVideo, resumeAudio, resumeBooks] = await Future.wait<List<ItemBaseModel>?>([
-      viewTypes.containsAny([CollectionType.movies, CollectionType.tvshows])
+      viewTypes.contains(CollectionType.movies) || viewTypes.contains(CollectionType.tvshows)
           ? _fetchResume(MediaType.video, generation)
           : Future.value(null),
       viewTypes.contains(CollectionType.music) ? _fetchResume(MediaType.audio, generation) : Future.value(null),
@@ -342,12 +330,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> {
     );
     if (!_isCurrentRefresh(generation)) return null;
 
-    final next = nextResponse.body?.items
-            ?.map(
-              (e) => ItemBaseModel.fromBaseDto(e, ref),
-            )
-            .toList() ??
-        [];
+    final next = nextResponse.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
 
     final rewatches = await ref.read(rewatchProvider.notifier).fetch(api, fields: _fieldsToFetch);
     if (!_isCurrentRefresh(generation)) return null;

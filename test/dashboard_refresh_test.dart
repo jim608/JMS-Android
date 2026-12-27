@@ -4,11 +4,14 @@ import 'package:chopper/chopper.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/home_model.dart';
 import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/library_filters_model.dart';
+import 'package:jms/models/settings/home_settings_model.dart';
 import 'package:jms/models/view_model.dart';
 import 'package:jms/models/views_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/dashboard_provider.dart';
 import 'package:jms/providers/jellyfin_websocket_provider.dart';
+import 'package:jms/providers/pending_items_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/views_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,23 +50,23 @@ class _Api extends JellyApi {
 
 class _Views extends ViewsNotifier {
   _Views(super.ref) {
-    state = ViewsModel(dashboardViews: [
-      ViewModel(
-        name: 'Synthetic movies',
-        id: 'movies',
-        serverId: 'synthetic-server',
-        dateCreated: DateTime.utc(2026),
-        canDelete: false,
-        canDownload: false,
-        parentId: '',
-        collectionType: CollectionType.movies,
-        playAccess: PlayAccess.full,
-        recentlyAdded: const [],
-        imageData: null,
-        childCount: 0,
-        path: null,
-      ),
-    ]);
+    final movies = ViewModel(
+      name: 'Synthetic movies',
+      id: 'movies',
+      serverId: 'synthetic-server',
+      dateCreated: DateTime.utc(2026),
+      canDelete: false,
+      canDownload: false,
+      parentId: '',
+      collectionType: CollectionType.movies,
+      playAccess: PlayAccess.full,
+      recentlyAdded: [_item('first'), _item('old-video'), _item('last')],
+      imageData: null,
+      childCount: 0,
+      path: null,
+    );
+    final hidden = movies.copyWith(id: 'hidden', playAccess: PlayAccess.none, recentlyAdded: [_item('hidden-item')]);
+    state = ViewsModel(views: [hidden, movies], dashboardViews: [movies]);
   }
 }
 
@@ -87,23 +90,114 @@ void main() {
   late _PendingService service;
   late ProviderContainer container;
   late HomeModel initial;
+  late StreamController<JellyfinWebSocketEvent> events;
 
   setUp(() {
     service = _PendingService();
+    events = StreamController.broadcast(sync: true);
+    addTearDown(events.close);
     initial = HomeModel(
       resumeVideo: [_item('old-video')],
       resumeAudio: [_item('old-audio')],
       resumeBooks: [_item('old-book')],
       activePrograms: [_item('old-program')],
       nextUp: [_item('old-next')],
+      dashboardFilters: [
+        DashboardFilterModel(
+          filter: LibraryFiltersModel(id: 'saved', name: 'Saved', isFavourite: false),
+          items: [_item('first'), _item('old-video'), _item('old-video'), _item('last')],
+        ),
+      ],
     );
     container = ProviderContainer(overrides: [
       jellyApiProvider.overrideWith(() => _Api(service)),
-      jellyfinWebSocketProvider.overrideWith((_) => const Stream.empty()),
+      jellyfinWebSocketProvider.overrideWith((_) => events.stream),
       viewsProvider.overrideWith((ref) => _Views(ref)),
       dashboardProvider.overrideWith((ref) => _SeededDashboard(ref, initial)),
     ]);
     addTearDown(container.dispose);
+  });
+
+  test('unrelated changes and progress from another user publish no dashboard or library rows', () async {
+    var writes = 0;
+    container.listen(viewsProvider, (_, _) => writes++);
+    container.listen(dashboardProvider, (_, _) => writes++);
+    events.add(JellyfinUserDataChanged(userId: 'other', items: const [UserItemDataDto(itemId: 'old-video')]));
+    events.add(JellyfinUserDataChanged(userId: null, items: const [UserItemDataDto(itemId: 'unknown')]));
+    events.add(JellyfinLibraryChanged(addedIds: {}, updatedIds: {'unknown'}, removedIds: {'other'}));
+    await _nextTurn();
+    expect(writes, 0);
+    expect(container.read(dashboardProvider), same(initial));
+  });
+
+  test('only visible updates are requested once, in event order, after applying removals', () async {
+    final requested = <String>[];
+    container.listen(dashboardProvider, (_, _) {});
+    container.listen(pendingItemsProvider, (_, ids) => requested.addAll(ids));
+    final views = container.read(viewsProvider);
+    events.add(JellyfinLibraryChanged(
+      addedIds: {},
+      updatedIds: {'hidden-item', 'old-next', 'last', 'old-video', 'unknown'},
+      removedIds: {'old-next'},
+    ));
+    await _nextTurn();
+    expect(requested, ['last', 'old-video']);
+    expect(container.read(dashboardProvider).nextUp, isEmpty);
+    expect(container.read(viewsProvider), same(views));
+  });
+
+  test('removing from a hidden library retains access and leaves visible views untouched', () async {
+    container.listen(dashboardProvider, (_, _) {});
+    final views = container.read(viewsProvider);
+    events.add(JellyfinLibraryChanged(addedIds: {}, updatedIds: {}, removedIds: {'hidden-item'}));
+    await _nextTurn();
+    final remaining = container.read(viewsProvider);
+    expect(remaining.views.first.recentlyAdded, isEmpty);
+    expect(remaining.views.first.playAccess, PlayAccess.none);
+    expect(remaining.dashboardViews, same(views.dashboardViews));
+    expect(container.read(dashboardProvider), same(initial));
+  });
+
+  test('progress and removal touch only matching rows, retaining duplicates, order and exclusions', () async {
+    container.listen(dashboardProvider, (_, _) {});
+    final views = container.read(viewsProvider);
+    events
+        .add(JellyfinUserDataChanged(userId: null, items: const [UserItemDataDto(itemId: 'old-video', played: true)]));
+    await _nextTurn();
+    final updated = container.read(dashboardProvider);
+    expect(updated.resumeVideo.single.userData.played, isTrue);
+    expect(updated.resumeAudio, same(initial.resumeAudio));
+    expect(updated.dashboardFilters.single.items.map((item) => item.userData.played), [false, true, true, false]);
+    final recents = container.read(viewsProvider);
+    expect(recents.views.first, same(views.views.first));
+    expect(recents.views.last, same(recents.dashboardViews.single));
+    expect(recents.dashboardViews.single.recentlyAdded[1].userData.played, isTrue);
+    expect(recents.views.last.recentlyAdded[1].userData.played, isTrue);
+
+    events.add(JellyfinLibraryChanged(addedIds: {}, updatedIds: {}, removedIds: {'old-video', 'old-program'}));
+    await _nextTurn();
+    final removed = container.read(dashboardProvider);
+    expect(removed.resumeVideo, isEmpty);
+    expect(removed.activePrograms, isEmpty);
+    expect(removed.resumeBooks, same(initial.resumeBooks));
+    expect(removed.nextUp, same(initial.nextUp));
+    expect(removed.dashboardFilters.single.items.map((item) => item.id), ['first', 'last']);
+    final remaining = container.read(viewsProvider);
+    expect(remaining.views.first, same(views.views.first));
+    expect(remaining.dashboardViews.single.recentlyAdded.map((item) => item.id), ['first', 'last']);
+    expect(remaining.views.last.recentlyAdded.map((item) => item.id), ['first', 'last']);
+  });
+
+  testWidgets('progress outside the current rows still schedules the debounced resume refresh', (tester) async {
+    initial = initial.copyWith(loadedSections: {DashboardSorting.nextUp});
+    container.listen(dashboardProvider, (_, _) {});
+    events.add(JellyfinUserDataChanged(userId: null, items: const [UserItemDataDto(itemId: 'started')]));
+    await tester.pump();
+    expect(service.resumes, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(service.resumes, hasLength(1));
+    service.resumes.single.completeError(StateError('synthetic failure'));
+    await tester.pump();
   });
 
   test('late-stage failure releases loading, preserves every old row and allows retry', () async {

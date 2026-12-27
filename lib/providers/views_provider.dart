@@ -33,6 +33,20 @@ final viewsProvider = StateNotifierProvider<ViewsNotifier, ViewsModel>((ref) {
   return ViewsNotifier(ref);
 });
 
+/// A null replacement removes an entry. Return null when the whole row is unchanged.
+List<T>? patchDashboardRow<T extends Object>(List<T> row, T? Function(T) update) {
+  List<T>? result;
+  for (var i = 0; i < row.length; i++) {
+    final item = row[i];
+    final next = update(item);
+    // Models can compare equal by ID even after their progress changes.
+    if (result == null && identical(item, next)) continue;
+    result ??= <T>[...row.take(i)];
+    if (next != null) result.add(next);
+  }
+  return result;
+}
+
 class ViewsNotifier extends StateNotifier<ViewsModel> {
   ViewsNotifier(this.ref) : super(ViewsModel());
 
@@ -58,14 +72,19 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
       final previousViews = {for (final view in state.views) view.id: view};
       final newList = response.body?.items
               ?.map((e) => ViewModel.fromBodyDto(e, ref))
-              .where((element) => showAllCollections ? true : enableCollectionTypes.contains(element.collectionType))
+              .where((view) => showAllCollections || enableCollectionTypes.contains(view.collectionType))
               .map((e) => e.copyWith(recentlyAdded: previousViews[e.id]?.recentlyAdded))
               .toList() ??
           [];
 
       if (!mounted || generation != _generation) return null;
+      final ordered = _applyLibraryOrdering(newList);
+      final hidden = ref.read(userProvider)?.latestItemsExcludes.toSet();
       state = state.copyWith(
-          views: _applyLibraryOrdering(newList), dashboardViews: _dashboardViews(newList), loading: false);
+        views: ordered,
+        dashboardViews: hidden == null ? [] : ordered.where((view) => !hidden.contains(view.id)).toList(),
+        loading: false,
+      );
       return state;
     } catch (e) {
       if (!mounted || generation != _generation) return null;
@@ -89,13 +108,7 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
       batch = null;
       recentlyAdded.removeWhere((id, _) => !current(id));
       if (recentlyAdded.isEmpty) return;
-      ViewModel withRecents(ViewModel view) =>
-          recentlyAdded.containsKey(view.id) ? view.copyWith(recentlyAdded: recentlyAdded[view.id]) : view;
-
-      state = state.copyWith(
-        views: state.views.map(withRecents).toList(),
-        dashboardViews: state.dashboardViews.map(withRecents).toList(),
-      );
+      updateRecentlyAddedItems((view) => recentlyAdded[view.id]);
       recentlyAdded.clear();
     }
 
@@ -137,28 +150,19 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
     publish();
   }
 
-  void updateRecentlyAddedItems(ItemBaseModel Function(ItemBaseModel) update) {
-    ViewModel updateView(ViewModel view) => view.copyWith(recentlyAdded: view.recentlyAdded.map(update).toList());
-
-    state = state.copyWith(
-      views: state.views.map(updateView).toList(),
-      dashboardViews: state.dashboardViews.map(updateView).toList(),
-    );
+  void updateRecentlyAddedItems(List<ItemBaseModel>? Function(ViewModel) update) {
+    // A library shared by both lists should only be processed once.
+    final cache = Map<ViewModel, ViewModel>.identity();
+    ViewModel apply(ViewModel view) => cache.putIfAbsent(view, () {
+          final items = update(view);
+          return items == null ? view : view.copyWith(recentlyAdded: items);
+        });
+    final views = patchDashboardRow(state.views, apply);
+    final dashboardViews = patchDashboardRow(state.dashboardViews, apply);
+    if (views != null || dashboardViews != null) {
+      state = state.copyWith(views: views, dashboardViews: dashboardViews);
+    }
   }
-
-  void removeRecentlyAddedItems(Set<String> ids) {
-    if (ids.isEmpty) return;
-    ViewModel removeFromView(ViewModel view) =>
-        view.copyWith(recentlyAdded: view.recentlyAdded.where((item) => !ids.contains(item.id)).toList());
-
-    state = state.copyWith(
-      views: state.views.map(removeFromView).toList(),
-      dashboardViews: state.dashboardViews.map(removeFromView).toList(),
-    );
-  }
-
-  List<ViewModel> _dashboardViews(List<ViewModel> views) => _applyLibraryOrdering(
-      views.where((element) => !(ref.read(userProvider)?.latestItemsExcludes.contains(element.id) ?? true)).toList());
 
   List<ViewModel> _applyLibraryOrdering(List<ViewModel> views) {
     final orderedViews = ref.read(userProvider)?.userConfiguration?.orderedViews ?? [];
