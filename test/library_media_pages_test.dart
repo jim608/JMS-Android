@@ -29,6 +29,8 @@ class _Server extends Fake implements JellyService {
   bool fail = false, missingCount = false, ignoresOffset = false;
   int? cap;
   int countReads = 0;
+  bool separateCount = false, echoOffset = false, overlap = false, playlist = false;
+  int? defaultLimit;
   Completer<void>? gate;
   List<String> get ids => [for (int i = 0; i < sizes.length; i++) '$i'];
   T read<T>(Object _) => this as T;
@@ -51,17 +53,26 @@ class _Server extends Fake implements JellyService {
       if (fail) return Response(http.Response('', 403), null);
       final p = int.parse(args[#parentId] as String? ?? '0');
       final limit = args[#limit] as int;
-      final from = ignoresOffset ? 0 : (args[#startIndex] as int? ?? 0);
+      final offset = args[#startIndex] as int? ?? 0;
+      final from = ignoresOffset ? 0 : (overlap && offset > 0 ? offset - 1 : offset);
       if (limit == 0) countReads++;
-      final to = min(sizes[p], from + min(limit, cap ?? limit));
+      final to = min(sizes[p], from + (limit == 0 ? (defaultLimit ?? 0) : min(limit, cap ?? limit)));
       final items = <ItemBaseModel>[];
       for (int j = from; j < to; j++) {
-        final dto = BaseItemDto(id: '$p/$j', name: 'Item $p-$j');
+        final dto = BaseItemDto(
+          id: playlist ? 'song' : '$p/$j',
+          name: 'Item $p-$j',
+          playlistItemId: playlist ? 'entry-$j' : null,
+        );
         items.add(music ? AudioModel.fromBaseDto(dto, null) : PhotoModel.fromBaseDto(dto, null));
       }
       return Response(
         http.Response('', 200),
-        ServerQueryResult(startIndex: from, totalRecordCount: missingCount ? null : sizes[p], items: items),
+        ServerQueryResult(
+          startIndex: echoOffset ? offset : from,
+          totalRecordCount: missingCount || (separateCount && limit != 0) ? null : sizes[p],
+          items: items,
+        ),
       );
     } finally {
       pending--;
@@ -315,6 +326,99 @@ void main() {
         expect(result.map((v) => v.id), ['0/4', '0/5', '0/6']);
         expect(fake.calls, hasLength(1));
       });
+      test('first page across 20 sources reads counts and content together, including the partial round', () async {
+        final fake = _Server(List.filled(20, 45), music: music);
+        final tracks = fake.tracks(103);
+        final photos = fake.photos(103);
+        Future<List<ItemBaseModel>> fetch(int start) async => music
+            ? await tracks.fetchQueue(fake.read, startIndex: start)
+            : (await photos.fetchPhotos(fake.read, startIndex: start)).items;
+        expect((await fetch(0)).map((v) => v.id), _rounds(fake.sizes).take(103));
+        expect(fake.calls, hasLength(20));
+        expect(fake.calls.map((q) => q[#limit]), [for (var i = 0; i < 20; i++) i < 3 ? 6 : 5]);
+        expect(fake.calls.every((q) => q[#enableTotalRecordCount] == true), isTrue);
+        expect((await fetch(103)).map((v) => v.id), _rounds(fake.sizes).skip(103).take(103));
+        expect(fake.calls, hasLength(40));
+        expect(fake.calls.skip(20).every((q) => q[#enableTotalRecordCount] == false), isTrue);
+        expect(fake.peak, lessThanOrEqualTo(6));
+      });
+      test('a small source and a capped server only request missing rows from the first page', () async {
+        final fake = _Server([0, 2, 10, 17], music: music)..cap = 2;
+        final page = music
+            ? await fake.tracks(14).fetchQueue(fake.read)
+            : (await fake.photos(14).fetchPhotos(fake.read)).items;
+        expect(page.map((v) => v.id), _rounds(fake.sizes).take(14));
+        expect(fake.calls, hasLength(8));
+        for (final p in ['2', '3']) {
+          expect(fake.calls.where((q) => q[#parentId] == p).map((q) => q[#startIndex]), [0, 2, 4]);
+        }
+      });
+      test('older servers can return totals separately without repeating the content request', () async {
+        final fake = _Server([18, 20], music: music)..separateCount = true;
+        final page = music
+            ? await fake.tracks(7).fetchQueue(fake.read)
+            : (await fake.photos(7).fetchPhotos(fake.read)).items;
+        expect(page.map((v) => v.id), _rounds(fake.sizes).take(7));
+        expect(fake.calls, hasLength(4));
+        expect(fake.countReads, 2);
+      });
+      test('an unreported multi-library total is never inferred from a partial first page', () async {
+        final fake = _Server([100, 80], music: music)..missingCount = true;
+        final photos = fake.photos(10);
+        final tracks = fake.tracks(10);
+        Future<Object> fetch() async =>
+            music ? await tracks.fetchQueue(fake.read) : await photos.fetchPhotos(fake.read);
+        await expectLater(fetch(), throwsStateError);
+        fake.missingCount = false;
+        await fetch();
+      });
+      test('an echoed offset cannot hide a repeated first slice after a small source runs dry', () async {
+        final fake = _Server([0, 5], music: music)
+          ..ignoresOffset = true
+          ..echoOffset = true;
+        final photos = fake.photos(5);
+        final tracks = fake.tracks(5);
+        Future<List<ItemBaseModel>> fetch() async =>
+            music ? await tracks.fetchQueue(fake.read) : (await photos.fetchPhotos(fake.read)).items;
+        await expectLater(fetch(), throwsStateError);
+        fake.ignoresOffset = false;
+        expect((await fetch()).map((e) => e.id), _rounds(fake.sizes));
+      });
+      test('an overlapping row at a page boundary is rejected even when the server echoes the new index', () async {
+        final fake = _Server([9], music: music)
+          ..cap = 3
+          ..overlap = true
+          ..echoOffset = true;
+        final photos = fake.photos(8);
+        final tracks = fake.tracks(8);
+        Future<Object> fetch() async =>
+            music ? await tracks.fetchQueue(fake.read) : await photos.fetchPhotos(fake.read);
+        await expectLater(fetch(), throwsStateError);
+      });
+      test('a default-sized count response with more items cannot silently truncate two libraries', () async {
+        final fake = _Server([8, 8], music: music)
+          ..missingCount = true
+          ..defaultLimit = 3;
+        final photos = fake.photos(5);
+        final tracks = fake.tracks(5);
+        Future<List<ItemBaseModel>> fetch() async =>
+            music ? await tracks.fetchQueue(fake.read) : (await photos.fetchPhotos(fake.read)).items;
+        await expectLater(fetch(), throwsStateError);
+        fake.defaultLimit = 10;
+        expect((await fetch()).map((v) => v.id), _rounds(fake.sizes).take(5));
+      });
+      test('a capped continuation cannot reuse the first rows from the combined count query', () async {
+        final fake = _Server([10, 10], music: music)
+          ..cap = 2
+          ..ignoresOffset = true;
+        final photos = fake.photos(8);
+        final tracks = fake.tracks(8);
+        Future<Object> fetch() async =>
+            music ? await tracks.fetchQueue(fake.read) : await photos.fetchPhotos(fake.read);
+        await expectLater(fetch(), throwsStateError);
+        fake.ignoresOffset = false;
+        await fetch();
+      });
       test('many libraries have bounded parallelism with no blind fetch after failure', () async {
         final fake = _Server(List.filled(19, 5), music: music);
         final tracks = fake.tracks(19);
@@ -343,6 +447,13 @@ void main() {
       });
     });
   }
+  test('valid occurrences of the same track are kept across server caps when their playlist keys differ', () async {
+    final fake = _Server([7], music: true)
+      ..cap = 2
+      ..playlist = true;
+    final rows = await fake.tracks(7).fetchQueue(fake.read);
+    expect(rows.map((v) => v.playlistId), [for (int j = 0; j < 7; j++) 'entry-$j']);
+  });
   test('deep sparse offsets preserve exact totals and adjust to a different page size', () async {
     final fake = _Server([8, 0, 1100000, 1, 2], music: true);
     final tracks = fake.tracks(100);

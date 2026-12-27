@@ -19,7 +19,8 @@ class LibraryMediaPages<T extends ItemBaseModel> {
   final bool? recursive;
   final BaseItemKind kind;
   final bool shuffle;
-  final _slots = RequestLimiter(6);
+  static const _parallelism = 6;
+  final _slots = RequestLimiter(_parallelism);
   late final _criteria = (
     genres: filters.genres.included,
     tags: filters.tags.included,
@@ -57,7 +58,7 @@ class LibraryMediaPages<T extends ItemBaseModel> {
     final random = shuffle || filters.sortingOption == SortingOptions.random;
     final direct = parents.length == 1 && !random;
     var failed = false;
-    Future<ServerQueryResult> request(int parent, int offset, int size) => _slots.run(() async {
+    Future<ServerQueryResult> request(int parent, int offset, int size, {bool count = false}) async {
       if (failed) throw StateError('Library page cancelled');
       try {
         final response = await api().itemsGet(
@@ -71,7 +72,7 @@ class LibraryMediaPages<T extends ItemBaseModel> {
           isMissing: false,
           limit: size,
           startIndex: offset,
-          enableTotalRecordCount: size == 0 || (direct && _counts == null && kind == BaseItemKind.photo),
+          enableTotalRecordCount: count || size == 0 || (direct && _counts == null && kind == BaseItemKind.photo),
           collapseBoxSetItems: false,
           studioIds: _criteria.studios,
           sortBy: _criteria.order,
@@ -90,17 +91,37 @@ class LibraryMediaPages<T extends ItemBaseModel> {
       }
       failed = true;
       throw StateError('Library page unavailable');
-    });
+    }
+
+    // Keep at most one worker per slot, even for hundreds of sources.
+    Future<void> parallel(int length, Future<void> Function(int) job) async {
+      if (length == 1) return _slots.run(() => job(0));
+      var next = 0;
+      Future<void> worker() async {
+        while (!failed && next < length) {
+          try {
+            await job(next++);
+          } catch (_) {
+            failed = true;
+            rethrow;
+          }
+        }
+      }
+
+      await Future.wait([for (var i = 0; i < min(_parallelism, length); i++) _slots.run(worker)]);
+    }
 
     // A proxy may cap Limit below the requested window. Advance by the
     // actual rows returned and keep each continuation under the same limiter.
-    Future<List<T>> rows(int parent, int offset, int size) async {
+    Future<List<T>> rows(int parent, int offset, int size, [ServerQueryResult? head]) async {
       final items = <T>[];
+      Set<(String, String?)>? seen;
       var known = _counts?[parent];
       do {
         final cursor = offset + items.length;
         final remaining = size - items.length;
-        final page = await request(parent, cursor, remaining);
+        final page = head ?? await request(parent, cursor, remaining);
+        head = null;
         final values = page.items;
         if (values.isEmpty || size == 0) {
           if (direct) {
@@ -113,13 +134,23 @@ class LibraryMediaPages<T extends ItemBaseModel> {
           }
           break;
         }
-        if (((page.startIndex ?? 0) > 0 && page.startIndex != cursor) ||
-            (items.isNotEmpty && values.first.id == items.first.id && page.startIndex != cursor)) {
+        if ((page.startIndex ?? 0) > 0 && page.startIndex != cursor) {
+          _counts = null;
           throw StateError('Library page did not advance');
         }
-        final before = items.length;
-        items.addAll(values.take(remaining).whereType<T>());
-        if (items.length - before != min(values.length, remaining)) throw StateError('Unexpected library media');
+        // Even a correct cursor can overlap after a concurrent insertion.
+        // Check within this source only, preserving distinct playlist entries.
+        if (items.isNotEmpty) seen ??= {for (final item in items) (item.id, item.playlistId)};
+        final n = min(values.length, remaining);
+        for (var j = 0; j < n; j++) {
+          final item = values[j];
+          if (item is! T) throw StateError('Unexpected library media');
+          if (seen != null && !seen.add((item.id, item.playlistId))) {
+            _counts = null;
+            throw StateError('Library changed while loading');
+          }
+          items.add(item);
+        }
         if (direct) {
           final end = offset + items.length;
           if (known == null || known < end) {
@@ -139,19 +170,41 @@ class LibraryMediaPages<T extends ItemBaseModel> {
     }
 
     if (direct) {
-      final items = await rows(0, start, limit);
+      final items = await _slots.run(() => rows(0, start, limit));
       final total = _counts?.single ?? (start + items.length + (limit > 0 && items.length == limit ? 1 : 0));
       return (items: items, totalCount: total);
     }
 
-    _counts ??= await Future.wait(
-      List.generate(parents.length, (i) async {
-        final page = await request(i, 0, 0);
-        final total = page.totalRecordCount ?? (page.items.isNotEmpty ? page.items.length : null);
-        if (total == null || total < 0) throw StateError('Unknown library size');
-        return total;
-      }),
-    );
+    // Each source contributes at least its share of the first round, unless
+    // it runs out. Reuse these rows with the count, then fetch only gaps.
+    final heads = _counts == null && start == 0 && !random && limit >= parents.length
+        ? List<ServerQueryResult?>.filled(parents.length, null)
+        : null;
+    if (_counts == null) {
+      final totals = List<int>.filled(parents.length, 0);
+      await parallel(parents.length, (i) async {
+        final size = heads == null ? 0 : limit ~/ parents.length + (i < limit % parents.length ? 1 : 0);
+        final page = await request(i, 0, size, count: true);
+        // Preserve the count-only path when a server omits totals on content queries.
+        final counts = size > 0 && page.totalRecordCount == null ? await request(i, 0, 0) : page;
+        var total = counts.totalRecordCount;
+        if (total == null && counts.items.isNotEmpty) {
+          // Limit=0 can mean all rows or a server-default page. Verify the
+          // end before trusting a page length as an exact library count.
+          final length = counts.items.length;
+          final probe = await request(i, length, 1, count: true);
+          total = probe.totalRecordCount ?? (probe.items.isEmpty ? length : null);
+          if (total != null && total < length + probe.items.length) throw StateError('Invalid library size');
+        }
+        if (total == null || total < 0 || (size > 0 && total < page.items.length)) {
+          failed = true;
+          throw StateError('Unknown library size');
+        }
+        if (heads != null) heads[i] = page;
+        totals[i] = total;
+      });
+      _counts = totals;
+    }
     final counts = _counts!;
     final total = counts.fold(0, (n, v) => n + v);
     if (start >= total || limit == 0) return (items: <T>[], totalCount: total);
@@ -160,13 +213,14 @@ class LibraryMediaPages<T extends ItemBaseModel> {
       final plan = _PagePlan(counts, offset, length);
       final pages = List<List<T>?>.filled(counts.length, null);
       Future<void> fill(int i) async {
-        pages[i] = await rows(i, plan.starts[i], plan.lengths[i]);
+        pages[i] = await rows(i, plan.starts[i], plan.lengths[i], heads?[i]);
       }
 
-      await Future.wait([
+      final sources = [
         for (int i = 0; i < counts.length; i++)
-          if (plan.lengths[i] > 0) fill(i),
-      ]);
+          if (plan.lengths[i] > 0) i,
+      ];
+      await parallel(sources.length, (j) => fill(sources[j]));
       final cursors = List.filled(counts.length, 0);
       final result = <T>[];
       for (final source in plan.order) {
