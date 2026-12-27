@@ -68,6 +68,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   bool loadedFilters = false;
   bool wasInitialized = false;
   int _refreshGeneration = 0;
+  int? _singleStart;
   final _librarySlots = RequestLimiter(6);
   LibrarySearchModel? _requestedSearch;
   List<String>? _savedFilterIds;
@@ -161,52 +162,79 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
     final folders = state.folderOverwrite;
     final views = state.views.included;
-    if (folders.isEmpty && views.isEmpty) {
-      if (!_canSearchAll) {
-        state = state.copyWith(posters: []);
-      } else {
-        final start = newLastIndices[_globalSearchPage] ?? 0;
-        final random = state.filters.sortingOption == SortingOptions.random;
-        final response = await _loadLibrary(
-          recursive: true,
-          limit: pageSize > 0 ? pageSize : 500,
-          startIndex: start,
-          enableTotalRecordCount: true,
-          // A fresh server-side shuffle for each offset can repeat or omit items.
-          sortBy: random ? [ItemSortBy.sortname, ItemSortBy.datecreated] : null,
-        );
-        if (!isCurrent() || response == null) return;
-        final items = random ? response.items.shuffled() : response.items;
-        recordPage(_globalSearchPage, response);
-        state = state.copyWith(
-          posters: isEmpty ? items : [...state.posters, ...items],
-          lastIndices: newLastIndices,
-          libraryItemCounts: newLibraryItemCounts,
-        );
-      }
+    final global = folders.isEmpty && views.isEmpty;
+    if (global && !_canSearchAll) {
+      state = state.copyWith(posters: []);
       return;
     }
 
     // Folder paging uses the number of configured folders, even if some are disabled.
-    final count = folders.isNotEmpty ? folders.length : views.length;
+    final selectedFolders = folders.included;
+    final count = global ? 1 : (folders.isNotEmpty ? folders.length : views.length);
+    final singleSource = folders.isNotEmpty ? selectedFolders.length == 1 : views.length <= 1;
     final size = pageSize;
-    final limit = size <= 0 ? 0 : (size ~/ count).clamp(1, size);
+    final limit = size <= 0 ? (global ? 500 : 0) : (size ~/ count).clamp(1, size);
+    // A fresh server shuffle at each offset can repeat or omit items.
+    final random = limit > 0 && state.filters.sortingOption == SortingOptions.random;
+    final order = random ? const [ItemSortBy.sortname, ItemSortBy.datecreated] : null;
+    if (isEmpty) _singleStart = null;
+
     Future<ServerQueryResult?> load(String id, [ViewModel? view]) => _librarySlots.run(() async {
       if (!isCurrent()) return null;
       final start = newLastIndices[id];
-      final total = newLibraryItemCounts[id];
+      var total = newLibraryItemCounts[id];
       if (total != null && start != null && total <= start) return null;
 
-      final result = await _loadLibrary(id: id, viewModel: view, startIndex: start, limit: limit);
+      // A page of one cannot be shuffled locally. Choose one circular starting
+      // point, only for that setting. Servers without totals still page in order.
+      final parent = global ? null : id;
+      if (random && size == 1 && singleSource && start == null) {
+        try {
+          final info = await queryLibraryItems(
+            api,
+            state.filters,
+            parentId: parent,
+            recursive: global ? true : null,
+            sortBy: order,
+            countOnly: true,
+          );
+          total = info?.totalRecordCount;
+        } catch (_) {
+          // Counting is optional. Older servers may reject a zero-length query.
+        }
+        if (!isCurrent()) return null;
+        if (total != null && total > 0) {
+          _singleStart = Random().nextInt(total);
+          newLibraryItemCounts[id] = total;
+        }
+      }
+      final origin = _singleStart;
+      final rotate = origin != null && total != null && total > 0;
+      final index = start ?? 0;
+      final result = await _loadLibrary(
+        id: parent,
+        viewModel: view,
+        recursive: global ? true : null,
+        startIndex: rotate ? (origin + index) % total : (global ? index : start),
+        limit: rotate ? limit.clamp(1, total - index) : limit,
+        enableTotalRecordCount: global ? true : null,
+        sortBy: order,
+      );
       if (result != null) recordPage(id, result, paged: limit > 0);
       return result;
     });
 
-    final results = await Future.wait(
-      folders.isNotEmpty ? folders.included.map((folder) => load(folder.id)) : views.map((view) => load(view.id, view)),
-    );
-    if (!isCurrent()) return;
+    final results = await Future.wait([
+      if (global)
+        load(_globalSearchPage)
+      else if (folders.isNotEmpty)
+        for (final folder in selectedFolders) load(folder.id)
+      else
+        for (final view in views) load(view.id, view),
+    ]);
+    if (!isCurrent() || global && results.single == null) return;
     final posters = _mergePages(results, count);
+    if (random && count == 1) posters.shuffle();
     state = state.copyWith(
       posters: isEmpty ? posters : [...state.posters, ...posters],
       lastIndices: newLastIndices,
@@ -933,6 +961,7 @@ Future<ServerQueryResult?> queryLibraryItems(
   List<ItemSortBy>? sortBy,
   String? searchTerm,
   bool includeChildCount = false,
+  bool countOnly = false,
 }) async {
   final searchString = searchTerm ?? (filters.searchQuery.isNotEmpty ? filters.searchQuery : null);
   final response = await api.itemsGet(
@@ -944,25 +973,29 @@ Future<ServerQueryResult?> queryLibraryItems(
     officialRatings: filters.officialRatings.included,
     years: filters.years.included,
     isMissing: false,
-    limit: (limit ?? 0) > 0 ? limit : null,
+    limit: countOnly ? 0 : ((limit ?? 0) > 0 ? limit : null),
     startIndex: (limit ?? 0) > 0 ? startIndex : null,
-    enableTotalRecordCount: enableTotalRecordCount,
+    enableTotalRecordCount: countOnly ? true : enableTotalRecordCount,
+    enableImages: countOnly ? false : null,
+    enableUserData: countOnly ? false : null,
     collapseBoxSetItems: false,
     studioIds: filters.studios.included.map((e) => e.id).toList(),
     sortBy: sortBy ?? (shuffle == true ? [ItemSortBy.random] : filters.sortingOption.toSortBy),
     sortOrder: [filters.sortOrder.sortOrder],
-    fields: {
-      ItemFields.genres,
-      ItemFields.parentid,
-      ItemFields.tags,
-      ItemFields.datecreated,
-      ItemFields.datelastmediaadded,
-      ItemFields.overview,
-      ItemFields.originaltitle,
-      ItemFields.customrating,
-      ItemFields.primaryimageaspectratio,
-      if (includeChildCount) ItemFields.childcount,
-    }.toList(),
+    fields: countOnly
+        ? const []
+        : {
+            ItemFields.genres,
+            ItemFields.parentid,
+            ItemFields.tags,
+            ItemFields.datecreated,
+            ItemFields.datelastmediaadded,
+            ItemFields.overview,
+            ItemFields.originaltitle,
+            ItemFields.customrating,
+            ItemFields.primaryimageaspectratio,
+            if (includeChildCount) ItemFields.childcount,
+          }.toList(),
     isFavorite: filters.favourites,
     filters: filters.itemFilters.included,
     includeItemTypes: filters.types.included.map((e) => e.dtoKind).expand((e) => e).toList(),

@@ -18,6 +18,7 @@ import 'package:jms/providers/jellyfin_websocket_provider.dart';
 import 'package:jms/providers/library_screen_provider.dart';
 import 'package:jms/providers/library_search_provider.dart';
 import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/views_provider.dart';
@@ -197,6 +198,146 @@ void main() {
     api.complete(0, 'old', 1);
     await older;
     expect(container.read(provider).posters.single.id, 'new');
+  });
+
+  (LibrarySearchNotifier, LibrarySearchModel Function()) randomBrowse(_Service api, int size) {
+    final container = _libraryContainer(api);
+    final provider = librarySearchProvider(_search);
+    container.listen(provider, (_, _) {});
+    final search = container.read(provider.notifier);
+    final client = container.read(clientSettingsProvider);
+    container.read(clientSettingsProvider.notifier).applyRestoredSettings(client.copyWith(libraryPageSize: size));
+    search.setSortBy(SortingOptions.random);
+    return (search, () => container.read(provider));
+  }
+
+  for (final folder in [false, true]) {
+    test('Random visits every item once and preserves prior pages, folder=$folder', () async {
+      final api = _Service();
+      final (search, read) = randomBrowse(api, 2);
+      if (folder) {
+        search.setFolderOverwrite({_movie('folder'): true});
+      } else {
+        search.setViews(await search.loadViews(['movies']));
+      }
+
+      final first = search.loadMore();
+      api.requests.single.complete(_ok(ServerQueryResult(items: [_movie('a'), _movie('b')], totalRecordCount: 4)));
+      await first;
+      final visible = read().posters.toList();
+      final second = search.loadMore();
+      // A server allowed to reshuffle can return CDAB at offset two, repeating AB.
+      final repeated = api.sortFields.last?.contains(ItemSortBy.random) ?? false;
+      api.requests.last.complete(
+        _ok(
+          ServerQueryResult(
+            items: repeated ? [_movie('a'), _movie('b')] : [_movie('c'), _movie('d')],
+            totalRecordCount: 4,
+          ),
+        ),
+      );
+      await second;
+      await search.loadMore();
+      final state = read();
+      expect(state.posters.map((item) => item.id), unorderedEquals(['a', 'b', 'c', 'd']));
+      expect(state.posters.take(2), orderedEquals(visible));
+      expect(state.allDoneFetching, isTrue);
+      expect(api.queries.map((query) => query.offset), [null, 2]);
+      expect(api.queries.map((query) => query.limit), [2, 2]);
+      expect(api.sortFields, everyElement(isNot(contains(ItemSortBy.random))));
+    });
+  }
+
+  test('Random with a one-item page rotates once and wraps without repeating the first entry', () async {
+    final api = _Service();
+    final (search, read) = randomBrowse(api, 1);
+    search.setFolderOverwrite({_movie('folder'): true});
+
+    final first = search.loadMore();
+    expect(api.queries.single.limit, 0);
+    api.requests.single.complete(_ok(ServerQueryResult(items: [], totalRecordCount: 4)));
+    await _nextTurn();
+    for (var i = 0; i < 4; i++) {
+      final pending = i == 0 ? first : search.loadMore();
+      expect(api.queries.last.limit, 1);
+      api.complete(i + 1, 'item-${api.queries.last.offset}', 4);
+      await pending;
+    }
+    await search.loadMore();
+    expect(api.queries, hasLength(5));
+    expect(api.sortFields, everyElement(isNot(contains(ItemSortBy.random))));
+    expect(read().posters.map((item) => item.id), unorderedEquals(['item-0', 'item-1', 'item-2', 'item-3']));
+  });
+
+  test('a changed sort discards the pending Random count before requesting any media', () async {
+    final api = _Service();
+    final (search, read) = randomBrowse(api, 1);
+    search.setFolderOverwrite({_movie('folder'): true});
+
+    final first = search.loadMore();
+    expect(api.queries.single.limit, 0);
+    search.setSortBy(SortingOptions.sortName);
+    api.requests.single.complete(_ok(ServerQueryResult(items: [], totalRecordCount: 5)));
+    await first;
+    expect(api.queries, hasLength(1));
+    expect(read().posters, isEmpty);
+  });
+
+  test('Random skips disabled folders even when only one item fits and the server omits totals', () async {
+    final api = _Service();
+    final (search, read) = randomBrowse(api, 1);
+    search.setFolderOverwrite({_movie('a'): true, _movie('b'): false});
+
+    final first = search.loadMore();
+    expect(api.queries.single.limit, 0);
+    api.requests.single.complete(_ok(ServerQueryResult(items: [])));
+    await _nextTurn();
+    api.complete(1, 'one', null);
+    await first;
+    final more = search.loadMore();
+    api.complete(2, 'two', null);
+    await more;
+    final end = search.loadMore();
+    api.requests.last.complete(_ok(ServerQueryResult(items: [])));
+    await end;
+    expect(api.queries.map((q) => q.limit), [0, 1, 1, 1]);
+    expect(api.queries.skip(1).map((q) => q.offset), [null, 1, 2]);
+    expect(read().posters.map((item) => item.id), ['one', 'two']);
+    expect(read().allDoneFetching, isTrue);
+  });
+
+  test('Random keeps separate offsets across unequal libraries with no per-source count probes', () async {
+    final api = _Service();
+    final (search, read) = randomBrowse(api, 2);
+    search.setViews(await search.loadViews(['movies', 'shows']));
+
+    final first = search.loadMore();
+    api.complete(1, 'show', 1);
+    api.complete(0, 'movie-1', 2);
+    await first;
+    final more = search.loadMore();
+    api.complete(2, 'movie-2', 2);
+    await more;
+    await search.loadMore();
+    expect(api.queries.map((q) => q.limit), [1, 1, 1]);
+    expect(api.queries.map((q) => q.offset), [null, null, 1]);
+    expect(api.sortFields, everyElement(isNot(contains(ItemSortBy.random))));
+    expect(read().posters.map((item) => item.id), unorderedEquals(['movie-1', 'movie-2', 'show']));
+  });
+
+  test('an unpaged random library still delegates its single shuffle to the server', () async {
+    final api = _Service();
+    final (search, read) = randomBrowse(api, 0);
+    search.setViews(await search.loadViews(['movies']));
+
+    final first = search.loadMore();
+    expect(api.queries.single.limit, isNull);
+    expect(api.sortFields.single?.first, ItemSortBy.random);
+    api.requests.single.complete(_ok(ServerQueryResult(items: [_movie('b'), _movie('a')])));
+    await first;
+    await search.loadMore();
+    expect(api.queries, hasLength(1));
+    expect(read().posters.map((item) => item.id), ['b', 'a']);
   });
 
   test('global Random advances through stable server pages and keeps every item', () async {
