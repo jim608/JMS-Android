@@ -199,6 +199,69 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final width in [320.0, 390.0]) {
+    testWidgets('the week range offers seven large day targets without hiding the overview at $width', (tester) async {
+      // Allow for the hub insets on either side of the seven compact day tiles.
+      await mount(tester, width: width - 40, zh: true);
+      for (final day in ['28', '29', '30', '31', '1', '2', '3']) {
+        expect(find.text(day).hitTestable(), findsOneWidget);
+      }
+      final range = find.byTooltip('選擇日期');
+      expect(range, findsOneWidget);
+      expect(tester.getSize(range).shortestSide, greaterThanOrEqualTo(48));
+      await tester.tap(range);
+      await tester.pumpAndSettle();
+      final days = find.byType(PopupMenuItem<int>);
+      expect(days, findsNWidgets(7));
+      for (var i = 0; i < 7; i++) {
+        expect(tester.getSize(days.at(i)).shortestSide, greaterThanOrEqualTo(48));
+      }
+      await tester.tap(days.last);
+      await tester.pumpAndSettle();
+      expect(find.text('今天'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.text('Pilot'), findsNothing);
+      expect(find.text('Finale'), findsOneWidget);
+      await tester.tap(find.text('繼續看 · 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('沒有符合的集數'), findsOneWidget);
+      await tester.tap(find.text('顯示整週'));
+      await tester.pumpAndSettle();
+      expect(find.text('Double bill'), findsOneWidget);
+      expect(find.text('Pilot'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('keyboard selection from the week range restores focus and keeps day shortcuts', (tester) async {
+    await mount(tester, width: 320);
+    final range = find.text('2026/12/28 – 2027/1/3');
+    final focus = Focus.of(tester.element(range));
+    focus.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    final days = find.byType(PopupMenuItem<int>);
+    expect(days, findsNWidgets(7));
+    final monday = find.descendant(of: days.first, matching: find.byType(Text)).first;
+    Focus.of(tester.element(monday)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('No episodes scheduled on this day'), findsOneWidget);
+    expect(focus.hasPrimaryFocus, isTrue);
+    await tester.tap(find.text('Today'));
+    await tester.pumpAndSettle();
+    expect(find.text('Double bill'), findsOneWidget);
+    expect(find.text('Finale'), findsNothing);
+    await tester.tap(find.byTooltip('Back to this week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Finale'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('previous, next and this week move across the year without assigning phantom times', (tester) async {
     await mount(tester, width: 236);
     await tester.tap(find.byTooltip('Next week'));

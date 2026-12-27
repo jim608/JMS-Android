@@ -58,9 +58,13 @@ class _ViewingWeekState extends State<ViewingWeek> {
     _selected = null;
   });
 
-  Widget _navigation(DateTime first, DateTime last) {
+  void _toggleDay(int i) => setState(() => _selected = _selected == i ? null : i);
+
+  Widget _navigation(List<DateTime> days, bool wide) {
+    final first = days.first, last = days.last;
     final end = first.year == last.year ? '' : '${last.year}/';
     final range = '${first.year}/${first.month}/${first.day} – $end${last.month}/${last.day}';
+    final title = Text(range, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium);
     return Row(
       children: [
         IconButton(
@@ -69,7 +73,29 @@ class _ViewingWeekState extends State<ViewingWeek> {
           icon: const Icon(Icons.chevron_left),
         ),
         Expanded(
-          child: Text(range, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+          // The seven compact tiles can be narrower than a touch target on a phone.
+          child: wide
+              ? title
+              : PopupMenuButton<int>(
+                  key: ValueKey(first),
+                  tooltip: t('選擇日期', 'Choose date'),
+                  initialValue: _selected,
+                  onSelected: _toggleDay,
+                  itemBuilder: (context) => [
+                    for (final (i, date) in days.indexed)
+                      PopupMenuItem<int>(value: i, child: Text(MaterialLocalizations.of(context).formatFullDate(date))),
+                  ],
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(child: title),
+                        const Icon(Icons.arrow_drop_down, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
         ),
         IconButton(tooltip: t('下一週', 'Next week'), onPressed: () => _move(7), icon: const Icon(Icons.chevron_right)),
         IconButton(
@@ -98,6 +124,7 @@ class _ViewingWeekState extends State<ViewingWeek> {
         : colors.onSurface;
     final countLabel = count == 0 ? '–' : t('$count 集', count == 1 ? '1 ep' : '$count eps');
     final fullDate = MaterialLocalizations.of(context).formatFullDate(date);
+    final heading = today ? '$label $fullDate' : fullDate;
     final day = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -105,7 +132,13 @@ class _ViewingWeekState extends State<ViewingWeek> {
           child: Text(label, style: theme.textTheme.labelMedium?.copyWith(color: foreground)),
         ),
         FittedBox(
-          child: Text('${date.day}', style: theme.textTheme.titleMedium?.copyWith(color: foreground)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) Icon(Icons.check, size: 14, color: foreground),
+              Text('${date.day}', style: theme.textTheme.titleMedium?.copyWith(color: foreground)),
+            ],
+          ),
         ),
         FittedBox(
           child: Text(
@@ -125,7 +158,7 @@ class _ViewingWeekState extends State<ViewingWeek> {
     return Semantics(
       selected: selected,
       button: !wide,
-      label: t('$fullDate，$count 集', '$fullDate, $count scheduled'),
+      label: t('$heading，$count 集', '$heading, $count scheduled'),
       child: Material(
         color: selected
             ? colors.primary
@@ -138,7 +171,7 @@ class _ViewingWeekState extends State<ViewingWeek> {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: wide ? null : () => setState(() => _selected = selected ? null : i),
+          onTap: wide ? null : () => _toggleDay(i),
           child: ExcludeSemantics(
             child: Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2), child: day),
           ),
@@ -303,13 +336,13 @@ class _ViewingWeekState extends State<ViewingWeek> {
             if (inline && filters != null)
               Row(
                 children: [
-                  Expanded(child: _navigation(first, days.last)),
+                  Expanded(child: _navigation(days, wide)),
                   const SizedBox(width: 12),
                   Flexible(child: filters),
                 ],
               )
             else ...[
-              _navigation(first, days.last),
+              _navigation(days, wide),
               if (filters != null) filters,
             ],
             const SizedBox(height: 4),

@@ -249,10 +249,15 @@ class _ViewingTrendsState extends State<ViewingTrends> {
         Text(
           isDay
               ? t(
-                  '每欄從週一到週日，顏色越亮代表看得越久。點日期可跳至指定日。',
-                  'Monday to Sunday in each column. Stronger color means more time. Select the date to jump.',
+                  '每欄從週一到週日，顏色越亮代表看得越久。點箭頭間的日期可跳至指定日。',
+                  'Each column runs Monday to Sunday. Brighter means more time. '
+                      'Select the date between the arrows to choose a day.',
                 )
-              : t('高度代表預估時長。點圖選區間，點日曆選日期。', 'Height shows estimated time. Select a period for details.'),
+              : t(
+                  '長條高度代表預估時長。點長條查看該區間，點箭頭間的日期可切換到指定日。',
+                  'Bar height shows estimated time. Select a bar for details '
+                      'or the date between the arrows to choose a day.',
+                ),
           style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
         ),
       ],

@@ -769,6 +769,25 @@ void main() {
   });
 
   for (final locale in [const Locale('en'), const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')]) {
+    testWidgets('trend guidance identifies the date button that returns to a single day in $locale', (tester) async {
+      await openRecap(tester, locale: locale);
+      final zh = locale.languageCode == 'zh';
+      final daily = find.widgetWithText(ChoiceChip, zh ? '每日' : 'Daily');
+      for (final period in zh ? ['每週', '每月'] : ['Weekly', 'Monthly']) {
+        await press(tester, find.text(period));
+        expect(find.textContaining(zh ? '箭頭間' : 'between the arrows'), findsOneWidget);
+        final jump = find.byTooltip(zh ? '選擇日期' : 'Choose date');
+        final date = find.descendant(of: jump, matching: find.byType(Text)).first;
+        await press(tester, date);
+        final picker = find.byType(DatePickerDialog);
+        expect(tester.widget<DatePickerDialog>(picker).initialDate, DateTime(2024, 2, 29));
+        final local = MaterialLocalizations.of(tester.element(picker));
+        await press(tester, find.text(local.okButtonLabel));
+        expect(tester.widget<ChoiceChip>(daily).selected, isTrue);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a short landscape screen shows the full recap on the first frame in $locale', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(844, 390);
