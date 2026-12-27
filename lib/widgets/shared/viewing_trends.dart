@@ -116,6 +116,9 @@ class _ViewingTrendsState extends State<ViewingTrends> {
     final local = MaterialLocalizations.of(context);
     String dateOf(ViewingPeriod point) => switch (_scale) {
       ViewingScale.day => local.formatMediumDate(point.start),
+      ViewingScale.week
+          when point.start.year == point.end.year && Localizations.localeOf(context).languageCode == 'zh' =>
+        '${local.formatShortDate(point.start)} – ${point.end.month}月${point.end.day}日',
       ViewingScale.week => '${local.formatShortDate(point.start)} – ${local.formatShortDate(point.end)}',
       ViewingScale.month => local.formatMonthYear(point.start),
     };
@@ -249,7 +252,7 @@ class _ViewingTrendsState extends State<ViewingTrends> {
                   '每欄從週一到週日，顏色越亮代表看得越久。點日期可跳至指定日。',
                   'Monday to Sunday in each column. Stronger color means more time. Select the date to jump.',
                 )
-              : t('高度代表預估觀看時間。點圖選區間，點日期選單日。', 'Height shows estimated time. Select a period for details.'),
+              : t('高度代表預估時長。點圖選區間，點日曆選日期。', 'Height shows estimated time. Select a period for details.'),
           style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
         ),
       ],

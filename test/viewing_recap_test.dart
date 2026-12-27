@@ -114,6 +114,8 @@ void main() {
     expect(find.text('2 小時 16 分'), findsOneWidget);
     await _tap(tester, find.text('展開年度回顧'));
     expect(find.textContaining('星期日'), findsOneWidget);
+    expect(find.text('已標為看完 · 4 項'), findsOneWidget);
+    expect(find.text('觀看時間最長的類型'), findsOneWidget);
     expect(find.text('Last Train'), findsOneWidget);
     await tester.pumpWidget(_app(_summary(year: 2025), zh: true));
     await tester.pumpAndSettle();

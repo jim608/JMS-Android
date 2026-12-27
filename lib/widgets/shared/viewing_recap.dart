@@ -138,19 +138,36 @@ class _ViewingRecapState extends State<ViewingRecap> {
   Widget _overview(bool havePlays, {required bool wide}) {
     final days = data.activeDays;
     final year = data.year;
+    final compact = !wide && havePlays && MediaQuery.sizeOf(context).height <= 720;
+    final (gap, inset, footer) = compact
+        ? (6.0, 12.0, 8.0)
+        : wide
+        ? (10.0, 16.0, 10.0)
+        : (18.0, 18.0, 14.0);
+    const brand = Text(
+      'JMS',
+      style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.w800, color: _mint),
+    );
+    final heading = Text(
+      t('$year 年度回顧', '$year in review'),
+      style: TextStyle(fontSize: compact ? 20 : 23, fontWeight: FontWeight.w700, height: 1.15),
+    );
     final summary = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'JMS',
-          style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.w800, color: _mint),
-        ),
-        SizedBox(height: wide ? 5 : 14),
-        Text(
-          t('$year 年度回顧', '$year in review'),
-          style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, height: 1.15),
-        ),
-        SizedBox(height: wide ? 10 : 18),
+        if (compact)
+          Wrap(
+            spacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [brand, heading],
+          )
+        else ...[
+          brand,
+          SizedBox(height: wide ? 5 : 14),
+          heading,
+        ],
+        SizedBox(height: gap),
         if (!havePlays)
           Text(t('這一年還沒有觀看紀錄。', 'No viewing history for this year yet.'))
         else ...[
@@ -161,19 +178,19 @@ class _ViewingRecapState extends State<ViewingRecap> {
               fit: BoxFit.scaleDown,
               child: Text(
                 duration(data.total),
-                style: const TextStyle(fontWeight: FontWeight.w800, height: 1.2, fontSize: 38),
+                style: TextStyle(fontWeight: FontWeight.w800, height: 1.2, fontSize: compact ? 32 : 38),
               ),
             ),
           ),
-          SizedBox(height: wide ? 6 : 12),
+          SizedBox(height: wide || compact ? 6 : 12),
           Text(t('有 $days 天留下觀看足跡', days == 1 ? '1 day with a play' : '$days days with a play')),
         ],
       ],
     );
     final breakdown = Column(
       children: [
-        if (data.total > 0) ...[if (!wide) const SizedBox(height: 12), _months()],
-        SizedBox(height: wide ? 10 : 18),
+        if (data.total > 0) ...[if (!wide) SizedBox(height: compact ? 6 : 12), _months(compact ? 38 : 58)],
+        SizedBox(height: gap),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -193,7 +210,7 @@ class _ViewingRecapState extends State<ViewingRecap> {
           child: DefaultTextStyle(
             style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Colors.white),
             child: Padding(
-              padding: EdgeInsets.all(wide ? 16 : 18),
+              padding: EdgeInsets.all(inset),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -210,7 +227,7 @@ class _ViewingRecapState extends State<ViewingRecap> {
                     if (havePlays) breakdown,
                   ],
                   if (havePlays) ...[
-                    SizedBox(height: wide ? 10 : 14),
+                    SizedBox(height: footer),
                     Text(
                       t('依 Jellyfin 各項目的最後播放紀錄估算', 'Estimated from the last play of each item in Jellyfin'),
                       style: const TextStyle(color: Color(0xffbbc8de), fontSize: 12),
@@ -258,7 +275,7 @@ class _ViewingRecapState extends State<ViewingRecap> {
     ][i],
   );
 
-  Widget _months() {
+  Widget _months(double height) {
     final peak = data.months.reduce(math.max);
     final recorded = {for (final day in data.days.keys) day.month};
     String value(int i, int seconds) =>
@@ -276,10 +293,10 @@ class _ViewingRecapState extends State<ViewingRecap> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    SizedBox(height: 58 - 58 * seconds / peak),
+                    SizedBox(height: height - height * seconds / peak),
                     Container(
                       margin: const EdgeInsets.symmetric(horizontal: 2),
-                      height: 3 + 58 * seconds / peak,
+                      height: 3 + height * seconds / peak,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(6),
                         color: seconds == peak
@@ -329,11 +346,11 @@ class _ViewingRecapState extends State<ViewingRecap> {
             Text('${t('觀影時間最長的月份', 'Peak month')} · ${_month(month)} · ${duration(data.months[month])}'),
           if (data.weekdays[weekday] > 0) Text('${t('最常觀影的日子', 'Peak day')} · $day'),
           if (data.hours[hour] > 0) Text('${t('熱門時段', 'Peak hour')} · $from:00 – $to:00'),
-          Text('${t('已標為看完', 'Marked as played')} · ${data.completed}'),
+          Text(t('已標為看完 · ${data.completed} 項', 'Marked as played · ${data.completed}')),
         ],
       ),
       ..._ranking(t('觀看時間最長的作品', 'Most watched titles'), data.titles),
-      ..._ranking(t('最常看的類型', 'Top genres'), data.genres),
+      ..._ranking(t('觀看時間最長的類型', 'Top genres'), data.genres),
       if (widget.history case final history?) ...[
         const Divider(height: 36),
         RecapSection(

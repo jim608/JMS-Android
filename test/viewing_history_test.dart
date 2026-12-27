@@ -730,6 +730,44 @@ void main() {
     return container.read(userProvider.notifier) as _User;
   }
 
+  for (final size in [const Size(320, 568), const Size(320, 640), const Size(390, 640)]) {
+    testWidgets('a small portrait shows the recap actions without a blind scroll at $size', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await openRecap(
+        tester,
+        locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+        expand: false,
+      );
+      final recap = find.byType(ViewingRecap);
+      final viewport = tester.getRect(find.ancestor(of: recap, matching: find.byType(SingleChildScrollView)).first);
+      for (final label in ['展開年度回顧', '儲存回顧卡']) {
+        final button = find.text(label);
+        expect(tester.getRect(button).bottom, lessThanOrEqualTo(viewport.bottom), reason: '$label $viewport');
+        expect(button.hitTestable(), findsOneWidget);
+      }
+      await tester.tap(find.text('展開年度回顧'));
+      await tester.pumpAndSettle();
+      expect(find.text('觀影節奏'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the same year is shown once in the Chinese week label even across months', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    await openRecap(
+      tester,
+      locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      rows: [video('monday', DateTime(2026, 3, 30))],
+    );
+    await press(tester, find.text('每週'));
+    expect(find.text('2026年3月30日 – 4月5日'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final locale in [const Locale('en'), const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')]) {
     testWidgets('a short landscape screen shows the full recap on the first frame in $locale', (tester) async {
       tester.view.devicePixelRatio = 1;

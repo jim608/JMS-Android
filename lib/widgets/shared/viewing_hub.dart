@@ -621,7 +621,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
         ],
       ),
       const SizedBox(height: 18),
-      if (data.genres.isNotEmpty) Text(t('最常看的類型', 'Top genres'), style: Theme.of(context).textTheme.titleMedium),
+      if (data.genres.isNotEmpty) Text(t('觀看時間最長的類型', 'Top genres'), style: Theme.of(context).textTheme.titleMedium),
       for (final genre in data.topGenres)
         ListTile(dense: true, title: Text(genre), subtitle: Text(duration(data.genres[genre]!))),
       SwitchListTile(
