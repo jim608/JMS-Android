@@ -88,7 +88,7 @@ class AppDatabase extends _$AppDatabase {
             ..where((t) => t.userId.equals(account) &
                 (owners.length <= 900 ? t.parentId.isIn(owners.keys) : t.parentId.isNotNull())))
           .get();
-      if (account != userId) return {};
+      if (!ref.mounted || account != userId) return {};
       final level = <String, List<SyncedItem>>{};
       final next = <String, String>{};
       for (final row in rows) {

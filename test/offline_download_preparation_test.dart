@@ -359,6 +359,15 @@ void main() {
     expect(result.map((e) => e.id), ['b', 'a', 'b', 'a', 'b', 'playlist', 'album']);
   });
 
+  test('a closed provider cannot publish the result of an in-flight database read', () async {
+    await prepareSync([]);
+    await database.insertItem(item.copyWith(parentId: 'root'));
+    final pending = database.descendantsByRoot(['root']);
+    container.dispose();
+    expect(ref.mounted, isFalse);
+    expect(await pending, isEmpty);
+  });
+
   test('bulk lookup handles more parents than a legacy SQLite parameter list', () async {
     await prepareSync([]);
     final roots = [for (var i = 0; i < 1200; i++) SyncedItem(id: 'p$i', userId: 'user')];
