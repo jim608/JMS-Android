@@ -12,23 +12,10 @@ import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/shared/item_actions.dart';
+import 'package:jms/widgets/shared/panel_entry_key.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 
 typedef QueueSectionReorderCallback = Future<void> Function(AudioQueueSection section, int oldIndex, int newIndex);
-
-// SliverReorderableList keys its own elements by index. Carry the tile's focus
-// across those elements, scoped to this panel and playlist occurrence.
-class _PlaylistTileKey extends GlobalObjectKey {
-  const _PlaylistTileKey(super.value, this.entry);
-
-  final (AudioQueueSection, String, Object) entry;
-
-  @override
-  bool operator ==(Object other) => other is _PlaylistTileKey && identical(value, other.value) && entry == other.entry;
-
-  @override
-  int get hashCode => Object.hash(identityHashCode(value), entry);
-}
 
 class PlaybackQueuePanel extends ConsumerWidget {
   const PlaybackQueuePanel({
@@ -133,7 +120,7 @@ class PlaybackQueuePanel extends ConsumerWidget {
       if (!video && section != null) {
         final token = queue?.ownsQueue == true || entry == null || entry.isEmpty ? ObjectKey(item) : entry;
         final id = (section, item.id, token);
-        if ((keyedRows[id] ??= index) == index) focusKey = _PlaylistTileKey(context, id);
+        if ((keyedRows[id] ??= index) == index) focusKey = PanelEntryKey(context, id);
       }
       return Semantics(
         key: ValueKey((section, index, item.id)),

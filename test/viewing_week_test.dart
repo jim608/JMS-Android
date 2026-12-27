@@ -1,4 +1,5 @@
 import 'package:chopper/chopper.dart' show Response;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -244,6 +245,51 @@ void main() {
     expect(find.text('Upcoming'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final width in [390.0, 1280.0]) {
+    testWidgets('incremental schedule refresh keeps focus on the selected episode at $width', (tester) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> update(int count) async {
+        tracker.calendars['a'] = FollowCalendar([
+          if (count > 1) FollowEpisode('a', 'early', 1, 1, 1, DateTime(2026, 12, 28, 18), true, 'Early'),
+          if (count > 0) FollowEpisode('a', 'late', 1, 2, 2, DateTime(2026, 12, 28, 21), true, 'Late'),
+        ]);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: Scaffold(
+                body: ViewingWeek(tracker: tracker, now: now, loading: false, onOpen: opened.add),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await update(1);
+      final focus = Focus.of(tester.element(find.text('Late')));
+      focus.requestFocus();
+      await tester.pumpAndSettle();
+      expect(focus.hasPrimaryFocus, isTrue);
+      await update(2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(opened, ['late']);
+      expect(Focus.of(tester.element(find.text('Late'))).hasPrimaryFocus, isTrue);
+      await update(1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(opened, ['late', 'late']);
+      await update(0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(opened, ['late', 'late']);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a long agenda builds visible cards and keeps the last playable', (tester) async {
     await mount(tester, width: 390);

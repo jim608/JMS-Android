@@ -7,6 +7,7 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/viewing_activity_provider.dart';
 import 'package:jms/services/viewing_activity.dart';
 import 'package:jms/util/jms_image.dart';
+import 'package:jms/widgets/shared/panel_entry_key.dart';
 
 class ViewingWeek extends StatefulWidget {
   const ViewingWeek({
@@ -217,6 +218,7 @@ class _ViewingWeekState extends State<ViewingWeek> {
         : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 5), info]);
     final poster = _Poster(series: e.series);
     return Padding(
+      key: wide ? PanelEntryKey(this, (widget.tracker, e.series, e.id)) : null,
       padding: const EdgeInsets.only(top: 8),
       child: Material(
         color: colors.surfaceContainerLow,
@@ -340,7 +342,7 @@ class _ViewingWeekState extends State<ViewingWeek> {
                   ),
                   for (final e in groups[i])
                     Builder(
-                      key: ValueKey((e.series, e.id)),
+                      key: ValueKey((tracker, e.series, e.id)),
                       builder: (_) => _episode(e, false, horizontal: inline),
                     ),
                 ],
