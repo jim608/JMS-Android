@@ -1,4 +1,5 @@
-import 'package:chopper/chopper.dart';
+import 'dart:math';
+
 import 'package:flutter_riverpod/misc.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
@@ -128,39 +129,34 @@ class ArtistCatalogQueueSource extends PlaybackQueueSource {
 }
 
 class PlaylistAudioQueueSource extends PlaybackQueueSource {
-  final String playlistId;
+  PlaylistAudioQueueSource({required this.playlistId, required super.limit, required this.shuffle});
 
-  const PlaylistAudioQueueSource({required this.playlistId, required super.limit, required this.shuffle});
+  final String playlistId;
+  final bool shuffle;
+  late final _seed = Random().nextInt(0x7fffffff);
+  int? _total, _rotation;
+  // The playlist endpoint counts photos and videos as rows. The audio player
+  // asks for the next track number. Remember the last successful translation.
+  var _cursor = (row: 0, track: 0);
 
   @override
   bool get supportsRefill => true;
 
-  final bool shuffle;
-
   @override
   Future<List<ItemBaseModel>> fetchQueue(ProviderReader read, {int? limit, int? startIndex}) async {
-    Response<ServerQueryResult>? response;
-    if (shuffle) {
-      response = await read(jellyApiProvider).itemsGet(
-        parentId: playlistId,
-        includeItemTypes: [BaseItemKind.audio],
-        recursive: true,
-        sortBy: [ItemSortBy.random],
-        sortOrder: [SortOrder.ascending],
-        enableTotalRecordCount: false,
-        collapseBoxSetItems: false,
-        startIndex: startIndex,
-        limit: limit ?? this.limit,
-      );
-    } else {
-      response = await read(jellyApiProvider).playlistsPlaylistIdItemsGet(
+    final start = startIndex ?? 0;
+    final length = limit ?? this.limit;
+    if (start < 0 || length <= 0) return [];
+
+    Future<ServerQueryResult> page(int offset, int size) async {
+      final response = await read(jellyApiProvider).playlistsPlaylistIdItemsGet(
         playlistId: playlistId,
-        startIndex: startIndex,
-        limit: limit ?? this.limit,
+        startIndex: offset,
+        limit: size,
         enableUserData: true,
         enableImages: true,
         imageTypeLimit: 1,
-        fields: [
+        fields: const [
           ItemFields.primaryimageaspectratio,
           ItemFields.mediasources,
           ItemFields.mediastreams,
@@ -168,9 +164,57 @@ class PlaylistAudioQueueSource extends PlaybackQueueSource {
           ItemFields.overview,
         ],
       );
+      final result = response.body;
+      if (!response.isSuccessful ||
+          result == null ||
+          ((result.startIndex ?? 0) > 0 && result.startIndex != offset && result.items.isNotEmpty)) {
+        throw StateError('Playlist page unavailable');
+      }
+      return result;
     }
 
-    return response.body?.items.whereType<AudioModel>().toList() ?? [];
+    var (row: row, track: track) = start >= _cursor.track ? _cursor : (row: 0, track: 0);
+    var total = _total;
+    if (shuffle && _rotation == null) {
+      final count = await page(0, 1);
+      if (count.items.isEmpty) return [];
+      if ((count.totalRecordCount ?? 0) > 0) total = count.totalRecordCount;
+      _total = total;
+      _rotation = total != null && total > 0 ? _seed % total : 0;
+    }
+    final rotation = _rotation ?? 0;
+    (String?, String, int, String?, String)? previous;
+    final tracks = <AudioModel>[];
+    while (tracks.length < length && (total == null || row < total)) {
+      final offset = total == null ? row : (rotation + row) % total;
+      // After encountering non-audio rows, avoid one network trip per picture.
+      var size = min(100, max(row > track ? 32 : 1, start + length - track));
+      if (total != null) size = min(size, min(total - row, total - offset));
+      final result = await page(offset, size);
+      if ((result.totalRecordCount ?? 0) > 0) total ??= result.totalRecordCount;
+      if (result.items.isEmpty) break;
+      if (total == null) {
+        // A non-paging response with no declared size must not loop forever.
+        final first = result.items.first, last = result.items.last;
+        final edges = (first.playlistId, first.id, result.items.length, last.playlistId, last.id);
+        if (edges == previous && result.startIndex != offset) throw StateError('Playlist did not advance');
+        previous = edges;
+      }
+      for (final item in result.items.take(size)) {
+        row++;
+        if (item is! AudioModel) continue;
+        if (track >= start) tracks.add(item);
+        track++;
+        if (tracks.length == length) break;
+      }
+      if (total == null && result.items.length < size) total = row;
+    }
+    if (track >= _cursor.track) {
+      _cursor = (row: row, track: track);
+      _total = total;
+    }
+    if (shuffle) tracks.shuffle(Random(_seed + start));
+    return tracks;
   }
 }
 

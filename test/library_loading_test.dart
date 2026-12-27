@@ -122,6 +122,12 @@ class _Downloads extends StateNotifier<SyncSettingsModel> implements SyncNotifie
   Future<List<SyncedItem>> getOfflineLibrary(List<SyncedItem> items) async => items;
 
   @override
+  Future<SyncedItem?> getSyncedItem(String? id) async => state.items.first.id == id ? state.items.first : null;
+
+  @override
+  Future<List<SyncedItem>> getNestedChildren(SyncedItem? item) async => item == null ? [] : state.items.skip(1).toList();
+
+  @override
   dynamic noSuchMethod(Invocation call) => super.noSuchMethod(call);
 }
 
@@ -213,6 +219,33 @@ void main() {
     expect(api.sortFields, List.filled(2, [ItemSortBy.sortname, ItemSortBy.datecreated]));
     expect(api.queries.map((query) => query.offset), [0, 2]);
     expect(container.read(provider).posters.map((item) => item.id), unorderedEquals(['a', 'b', 'c', 'd']));
+  });
+
+  test('offline playlist paging counts only usable entries and respects the requested slice', () async {
+    final items = [
+      SyncedItem(id: 'p', userId: 'u', itemModel: _movie('p')),
+      SyncedItem(id: 'a', userId: 'u', itemModel: _movie('a')),
+      SyncedItem(id: 'damaged', userId: 'u'),
+      SyncedItem(id: 'b', userId: 'u', itemModel: _movie('b')),
+      SyncedItem(id: 'c', userId: 'u', itemModel: _movie('c')),
+    ];
+    final container = ProviderContainer(
+      overrides: [
+        offlineStateProvider.overrideWithValue(true),
+        syncProvider.overrideWith((_) => _Downloads(items)),
+        jellyApiProvider.overrideWith(() => _Api((ref) => JellyService(ref, FakeJellyfinOpenApi()))),
+      ],
+    );
+    addTearDown(container.dispose);
+    final service = container.read(jellyApiProvider);
+    final page = await service.playlistsPlaylistIdItemsGet(playlistId: 'p', limit: 1, startIndex: 1);
+    expect(page.body!.items.map((v) => v.id), ['b']);
+    expect(page.body!.totalRecordCount, 3);
+    expect(page.body!.startIndex, 1);
+    expect((await service.playlistsPlaylistIdItemsGet(playlistId: 'p', startIndex: 3, limit: 1)).body!.items, isEmpty);
+    expect((await service.playlistsPlaylistIdItemsGet(playlistId: 'p', limit: 0)).body!.items, isEmpty);
+    expect((await service.playlistsPlaylistIdItemsGet(playlistId: 'p')).body!.items.map((v) => v.id), ['a', 'b', 'c']);
+    expect((await service.playlistsPlaylistIdItemsGet(playlistId: 'other')).body!.items, isEmpty);
   });
 
   test('offline search matches the keyword, then slices the results with the full filtered total', () async {

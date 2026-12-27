@@ -74,7 +74,119 @@ List<String> _rounds(List<int> sizes) => [
       if (i < sizes[p]) '$p/$i',
 ];
 
+class _PlaylistServer extends Fake implements JellyService {
+  _PlaylistServer(this.content);
+  final List<ItemBaseModel> content;
+  final calls = <(int, int)>[];
+  bool fail = false, missingCount = false, ignoresOffset = false;
+  T read<T>(Object _) => this as T;
+  @override
+  dynamic noSuchMethod(Invocation call) {
+    if (call.memberName != #playlistsPlaylistIdItemsGet) return super.noSuchMethod(call);
+    final args = call.namedArguments;
+    final start = args[#startIndex] as int? ?? 0;
+    final limit = args[#limit] as int;
+    calls.add((start, limit));
+    if (calls.length > 10) throw StateError('runaway');
+    final data = ServerQueryResult(
+      items: content.skip(ignoresOffset ? 0 : start).take(limit).toList(),
+      totalRecordCount: missingCount ? null : content.length,
+      startIndex: ignoresOffset ? 0 : start,
+    );
+    return Future.value(Response<ServerQueryResult>(http.Response('', fail ? 403 : 200), fail ? null : data));
+  }
+}
+
+AudioModel _entry(int i) => AudioModel.fromBaseDto(BaseItemDto(id: 'song-${i % 2}', playlistItemId: 'entry-$i'), null);
+PhotoModel _image(int i) => PhotoModel.fromBaseDto(BaseItemDto(id: 'photo-$i'), null);
+
 void main() {
+  test('mixed playlist pages count raw offsets, preserve distinct entries and skip leading pictures', () async {
+    final fake = _PlaylistServer([
+      for (int i = 0; i < 8; i++) _image(i),
+      _entry(1),
+      _entry(2),
+      _image(8),
+      _entry(3),
+      _entry(4),
+      _image(9),
+      _entry(5),
+    ]);
+    final source = PlaylistAudioQueueSource(playlistId: 'p', limit: 4, shuffle: false);
+    final result = <ItemBaseModel>[];
+    for (int i = 0; i < 8; i++) {
+      final entries = await source.fetchQueue(fake.read, startIndex: result.length);
+      if (entries.isEmpty) break;
+      expect(entries.length, lessThanOrEqualTo(4));
+      result.addAll(entries);
+    }
+    expect(result.map((entry) => entry.playlistId), ['entry-1', 'entry-2', 'entry-3', 'entry-4', 'entry-5']);
+    expect(fake.calls.length, lessThanOrEqualTo(6));
+    expect(fake.calls.map((call) => call.$2), everyElement(inInclusiveRange(1, 100)));
+    expect((await source.fetchQueue(fake.read, startIndex: 1, limit: 2)).map((v) => v.playlistId), [
+      'entry-2',
+      'entry-3',
+    ]);
+  });
+
+  test('access denial during a playlist refill can retry from the same position', () async {
+    final fake = _PlaylistServer([_entry(1), _image(1), _entry(2), _entry(3), _entry(4)]);
+    final source = PlaylistAudioQueueSource(playlistId: 'p', limit: 2, shuffle: false);
+    expect((await source.fetchQueue(fake.read, startIndex: 0)).map((e) => e.playlistId), ['entry-1', 'entry-2']);
+    fake.fail = true;
+    await expectLater(source.fetchQueue(fake.read, startIndex: 2), throwsStateError);
+    fake.fail = false;
+    expect((await source.fetchQueue(fake.read, startIndex: 2)).map((e) => e.playlistId), ['entry-3', 'entry-4']);
+    expect((await source.fetchQueue(fake.read, startIndex: 2)).map((e) => e.playlistId), ['entry-3', 'entry-4']);
+  });
+
+  test('an audio-only playlist needs one request per page without a separate count', () async {
+    final fake = _PlaylistServer(List.generate(9, _entry));
+    final source = PlaylistAudioQueueSource(playlistId: 'p', limit: 5, shuffle: false);
+    for (int i = 0; i < 2; i++) {
+      final rows = await source.fetchQueue(fake.read, startIndex: i * 5);
+      expect(rows.map((e) => e.playlistId), fake.content.skip(i * 5).take(5).map((e) => e.playlistId));
+    }
+    expect(fake.calls, [(0, 5), (5, 4)]);
+  });
+
+  test('a server ignoring offsets cannot cause an endless loop on a mixed list', () async {
+    final fake = _PlaylistServer(List.generate(34, _image))
+      ..missingCount = true
+      ..ignoresOffset = true;
+    final source = PlaylistAudioQueueSource(playlistId: 'p', limit: 4, shuffle: false);
+    await expectLater(source.fetchQueue(fake.read), throwsStateError);
+    expect(fake.calls.length, lessThanOrEqualTo(3));
+  });
+  test('a playlist can omit the count without requiring another preflight for every page', () async {
+    final fake = _PlaylistServer(List.generate(12, _entry))..missingCount = true;
+    final source = PlaylistAudioQueueSource(playlistId: 'p', limit: 4, shuffle: true);
+    final songs = <String?>[];
+    for (int i = 0; i < 3; i++) {
+      final media = await source.fetchQueue(fake.read, startIndex: i * 4);
+      songs.addAll(media.map((row) => row.playlistId));
+    }
+    expect(songs, unorderedEquals(fake.content.map((row) => row.playlistId)));
+    expect(fake.calls.length, lessThanOrEqualTo(4));
+  });
+
+  test('shuffled playlist pages retain every occurrence including the same track twice', () async {
+    final fake = _PlaylistServer([
+      for (int i = 0; i < 18; i++)
+        if (i % 3 == 0) _image(i) else _entry(i),
+    ]);
+    final source = PlaylistAudioQueueSource(playlistId: 'p', limit: 5, shuffle: true);
+    final result = <String?>[];
+    for (int i = 0; i < 4; i++) {
+      final page = await source.fetchQueue(fake.read, startIndex: result.length);
+      if (page.isEmpty) break;
+      expect(page.length, lessThanOrEqualTo(5));
+      result.addAll(page.map((item) => item.playlistId));
+    }
+    expect(result, unorderedEquals(fake.content.whereType<AudioModel>().map((v) => v.playlistId)));
+    expect(fake.calls.length, lessThanOrEqualTo(8));
+  });
+
   for (final music in [false, true]) {
     group(music ? 'music' : 'photos', () {
       test('unequal libraries use a global page size and resume in the middle of a round', () async {

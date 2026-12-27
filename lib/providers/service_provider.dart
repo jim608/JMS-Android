@@ -1423,15 +1423,24 @@ class JellyService {
   }) async {
     final isOffline = ref.read(offlineStateProvider);
     if (isOffline) {
-      final syncedItem = await ref.read(syncProvider.notifier).getSyncedItem(playlistId);
-      final nestedItems = await ref.read(syncProvider.notifier).getNestedChildren(syncedItem);
+      final downloads = ref.read(syncProvider.notifier);
+      final playlist = await downloads.getSyncedItem(playlistId);
+      bool current() => ref.mounted && identical(downloads, ref.read(syncProvider.notifier));
+      if (playlist == null || !current()) {
+        return Response(http.Response("", 202), ServerQueryResult(items: [], totalRecordCount: 0, startIndex: 0));
+      }
+      final children = await downloads.getNestedChildren(playlist);
+      final items = current() ? children.map((row) => row.itemModel).nonNulls.toList() : <ItemBaseModel>[];
+      final offset = (startIndex ?? 0).clamp(0, items.length);
+      final remaining = items.skip(offset);
       return Response(
-          http.Response("", 202),
-          ServerQueryResult(
-            items: nestedItems.map((e) => e.itemModel).nonNulls.toList(),
-            totalRecordCount: nestedItems.length,
-            startIndex: 0,
-          ));
+        http.Response("", 202),
+        ServerQueryResult(
+          items: (limit == null ? remaining : remaining.take(limit < 0 ? 0 : limit)).toList(),
+          totalRecordCount: items.length,
+          startIndex: offset,
+        ),
+      );
     }
 
     final response = await api.playlistsPlaylistIdItemsGet(
