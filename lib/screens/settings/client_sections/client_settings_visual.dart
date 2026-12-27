@@ -57,41 +57,29 @@ List<Widget> buildClientSettingsVisual(
           ];
         },
       ),
-      SettingsListTile(
+      SettingsListTileCheckbox(
         label: Text(context.localized.settingsBlurredPlaceholderTitle),
         subLabel: Text(context.localized.settingsBlurredPlaceholderDesc),
-        onTap: () => ref.read(clientSettingsProvider.notifier).setBlurPlaceholders(!clientSettings.blurPlaceHolders),
-        trailing: Switch(
-          value: clientSettings.blurPlaceHolders,
-          onChanged: (value) => ref.read(clientSettingsProvider.notifier).setBlurPlaceholders(value),
-        ),
+        value: clientSettings.blurPlaceHolders,
+        onChanged: (value) => ref.read(clientSettingsProvider.notifier).setBlurPlaceholders(value == true),
       ),
-      SettingsListTile(
+      SettingsListTileCheckbox(
         label: Text(context.localized.settingsBlurEffectsTitle),
         subLabel: Text(context.localized.settingsBlurEffectsDesc),
-        onTap: () => ref.read(clientSettingsProvider.notifier).setBlurEffects(!clientSettings.enableBlurEffects),
-        trailing: Switch(
-          value: clientSettings.enableBlurEffects,
-          onChanged: (value) => ref.read(clientSettingsProvider.notifier).setBlurEffects(value),
-        ),
+        value: clientSettings.enableBlurEffects,
+        onChanged: (value) => ref.read(clientSettingsProvider.notifier).setBlurEffects(value == true),
       ),
-      SettingsListTile(
+      SettingsListTileCheckbox(
         label: Text(context.localized.settingsBlurEpisodesTitle),
         subLabel: Text(context.localized.settingsBlurEpisodesDesc),
-        onTap: () => ref.read(clientSettingsProvider.notifier).setBlurEpisodes(!clientSettings.blurUpcomingEpisodes),
-        trailing: Switch(
-          value: clientSettings.blurUpcomingEpisodes,
-          onChanged: (value) => ref.read(clientSettingsProvider.notifier).setBlurEpisodes(value),
-        ),
+        value: clientSettings.blurUpcomingEpisodes,
+        onChanged: (value) => ref.read(clientSettingsProvider.notifier).setBlurEpisodes(value == true),
       ),
-      SettingsListTile(
+      SettingsListTileCheckbox(
         label: Text(context.localized.settingsEnableOsMediaControls),
         subLabel: Text(context.localized.settingsEnableOsMediaControlsDesc),
-        onTap: () => ref.read(clientSettingsProvider.notifier).setMediaKeys(!clientSettings.enableMediaKeys),
-        trailing: Switch(
-          value: clientSettings.enableMediaKeys,
-          onChanged: (value) => ref.read(clientSettingsProvider.notifier).setMediaKeys(value),
-        ),
+        value: clientSettings.enableMediaKeys,
+        onChanged: (value) => ref.read(clientSettingsProvider.notifier).setMediaKeys(value == true),
       ),
       if (AdaptiveLayout.viewSizeOf(context) == ViewSize.television)
         SettingsListTile(
@@ -117,17 +105,12 @@ List<Widget> buildClientSettingsVisual(
             )
             .toList(),
       ),
-      SettingsListTile(
+      SettingsListTileCheckbox(
         label: Text(context.localized.usePostersForLibraryIconsTitle),
         subLabel: Text(context.localized.usePostersForLibraryIconsDesc),
-        onTap: () => ref
-            .read(clientSettingsProvider.notifier)
-            .update((cb) => cb.copyWith(usePosterForLibrary: !clientSettings.usePosterForLibrary)),
-        trailing: Switch(
-          value: clientSettings.usePosterForLibrary,
-          onChanged: (value) =>
-              ref.read(clientSettingsProvider.notifier).update((cb) => cb.copyWith(usePosterForLibrary: value)),
-        ),
+        value: clientSettings.usePosterForLibrary,
+        onChanged: (value) =>
+            ref.read(clientSettingsProvider.notifier).update((cb) => cb.copyWith(usePosterForLibrary: value == true)),
       ),
       SettingsListTile(
         label: Text(context.localized.settingsNextUpCutoffDays),

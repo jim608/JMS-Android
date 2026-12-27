@@ -103,34 +103,23 @@ List<Widget> buildClientSettingsTheme(BuildContext context, WidgetRef ref) {
         );
       },
     ),
-    SettingsListTile(
+    SettingsListTileCheckbox(
       label: Text(context.localized.amoledBlack),
       subLabel: Text(clientSettings.amoledBlack ? context.localized.enabled : context.localized.disabled),
-      onTap: () => ref.read(clientSettingsProvider.notifier).setAmoledBlack(!clientSettings.amoledBlack),
-      trailing: Switch(
-        value: clientSettings.amoledBlack,
-        onChanged: (value) => ref.read(clientSettingsProvider.notifier).setAmoledBlack(value),
-      ),
+      value: clientSettings.amoledBlack,
+      onChanged: (value) => ref.read(clientSettingsProvider.notifier).setAmoledBlack(value),
     ),
-    SettingsListTile(
+    SettingsListTileCheckbox(
       label: Text(context.localized.itemColorsTitle),
       subLabel: Text(context.localized.itemColorsDesc),
-      onTap: () =>
-          ref.read(clientSettingsProvider.notifier).setDerivedColorsFromItem(!clientSettings.deriveColorsFromItem),
-      trailing: Switch(
-        value: clientSettings.deriveColorsFromItem,
-        onChanged: (value) => ref.read(clientSettingsProvider.notifier).setDerivedColorsFromItem(value),
-      ),
+      value: clientSettings.deriveColorsFromItem,
+      onChanged: (value) => ref.read(clientSettingsProvider.notifier).setDerivedColorsFromItem(value),
     ),
-    SettingsListTile(
+    SettingsListTileCheckbox(
       label: Text(context.localized.posterColorsTitle),
       subLabel: Text(context.localized.posterColorsDesc),
-      onTap: () =>
-          ref.read(clientSettingsProvider.notifier).setDynamicPosterColors(!clientSettings.dynamicPosterColors),
-      trailing: Switch(
-        value: clientSettings.dynamicPosterColors,
-        onChanged: (value) => ref.read(clientSettingsProvider.notifier).setDynamicPosterColors(value),
-      ),
+      value: clientSettings.dynamicPosterColors,
+      onChanged: (value) => ref.read(clientSettingsProvider.notifier).setDynamicPosterColors(value),
     ),
   ]);
 }

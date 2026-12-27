@@ -86,14 +86,11 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
             if (!AdaptiveLayout.of(context).isDesktop && !kIsWeb)
               Column(
                 children: [
-                  SettingsListTile(
+                  SettingsListTileCheckbox(
                     label: Text(context.localized.videoScalingFillScreenTitle),
                     subLabel: Text(context.localized.videoScalingFillScreenDesc),
-                    onTap: () => provider.setFillScreen(!videoSettings.fillScreen),
-                    trailing: Switch(
-                      value: videoSettings.fillScreen,
-                      onChanged: (value) => provider.setFillScreen(value),
-                    ),
+                    value: videoSettings.fillScreen,
+                    onChanged: provider.setFillScreen,
                   ),
                   AnimatedFadeSize(
                     child: videoSettings.fillScreen
@@ -106,14 +103,11 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                 ],
               ),
             if (pipPlatformSupported)
-              SettingsListTile(
+              SettingsListTileCheckbox(
                 label: Text(context.localized.pictureInPictureAutoTitle),
                 subLabel: Text(context.localized.pictureInPictureSubtitle),
-                onTap: () => provider.setEnablePictureInPicture(!videoSettings.enablePictureInPicture),
-                trailing: Switch(
-                  value: videoSettings.enablePictureInPicture,
-                  onChanged: (value) => provider.setEnablePictureInPicture(value),
-                ),
+                value: videoSettings.enablePictureInPicture,
+                onChanged: (value) => provider.setEnablePictureInPicture(value == true),
               ),
             SettingsListTileEnum(
               label: Text(context.localized.videoScaling),
@@ -277,44 +271,32 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
           SettingsLabelDivider(label: context.localized.gestures),
           [
             if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.touch) ...[
-              SettingsListTile(
+              SettingsListTileCheckbox(
                 label: Text(context.localized.enableDoubleTapSeekTitle),
                 subLabel: Text(context.localized.enableDoubleTapSeekDesc),
-                onTap: () => provider.setEnableDoubleTapSeek(!videoSettings.enableDoubleTapSeek),
-                trailing: Switch(
-                  value: videoSettings.enableDoubleTapSeek,
-                  onChanged: (value) => provider.setEnableDoubleTapSeek(value),
-                ),
+                value: videoSettings.enableDoubleTapSeek,
+                onChanged: (value) => provider.setEnableDoubleTapSeek(value == true),
               ),
-              SettingsListTile(
+              SettingsListTileCheckbox(
                 label: Text(context.localized.enableEdgeGesturesTitle),
                 subLabel: Text(context.localized.enableEdgeGesturesDesc),
-                onTap: () => provider.setEnableEdgeGestures(!videoSettings.enableEdgeGestures),
-                trailing: Switch(
-                  value: videoSettings.enableEdgeGestures,
-                  onChanged: (value) => provider.setEnableEdgeGestures(value),
-                ),
+                value: videoSettings.enableEdgeGestures,
+                onChanged: (value) => provider.setEnableEdgeGestures(value == true),
               ),
               if (ref.watch(playbackOrientationProvider).isAndroidPhone)
                 const PhonePlayerTools(settingsOnly: true),
-              SettingsListTile(
+              SettingsListTileCheckbox(
                 label: Text(context.localized.reverseEdgeGesturesTitle),
                 subLabel: Text(context.localized.reverseEdgeGesturesDesc),
-                onTap: () => provider.setReverseEdgeGestures(!videoSettings.reverseEdgeGestures),
-                trailing: Switch(
-                  value: videoSettings.reverseEdgeGestures,
-                  onChanged: (value) => provider.setReverseEdgeGestures(value),
-                ),
+                value: videoSettings.reverseEdgeGestures,
+                onChanged: (value) => provider.setReverseEdgeGestures(value == true),
               ),
             ],
-            SettingsListTile(
+            SettingsListTileCheckbox(
               label: Text(context.localized.enableSpeedBoostTitle),
               subLabel: Text(context.localized.enableSpeedBoostDesc),
-              onTap: () => provider.setEnableSpeedBoost(!videoSettings.enableSpeedBoost),
-              trailing: Switch(
-                value: videoSettings.enableSpeedBoost,
-                onChanged: (value) => provider.setEnableSpeedBoost(value),
-              ),
+              value: videoSettings.enableSpeedBoost,
+              onChanged: (value) => provider.setEnableSpeedBoost(value == true),
             ),
             if (videoSettings.enableSpeedBoost)
               Padding(
@@ -362,15 +344,15 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
           context,
           SettingsLabelDivider(label: context.localized.playbackTrackSelection),
           [
-            SettingsListTile(
+            SettingsListTileCheckbox(
               label: Text(zh ? '依影集記住音軌與字幕' : 'Remember tracks by series'),
               subLabel: Text(memory.failed
                   ? (zh ? '無法儲存影集偏好，請重試。' : 'Could not save series preferences. Please try again.')
                   : (zh
                       ? '在此裝置上記住播放時手動選擇的音軌、字幕組和語言。支援時也記住雙字幕與偏移。單檔偏移優先，無痕模式暫停記憶。'
                       : 'Save manual audio, subtitle group and language choices on this device, including dual subtitles and timing where supported. File timing takes priority. Paused in private mode.')),
-              onTap: () => tracks.setEnabled(!memory.enabled),
-              trailing: Switch(value: memory.enabled, onChanged: tracks.setEnabled),
+              value: memory.enabled,
+              onChanged: (value) => tracks.setEnabled(value == true),
             ),
             if (memory.count > 0)
               SettingsListTile(
@@ -484,46 +466,34 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
             ...[
               if (currentPlayer == PlayerOptions.libMPV) SettingsLabelDivider(label: context.localized.video(1)),
               if (currentPlayer == PlayerOptions.libMPV) ...[
-                SettingsListTile(
+                SettingsListTileCheckbox(
                   label: Text(context.localized.settingsPlayerVideoHWAccelTitle),
                   subLabel: Text(context.localized.settingsPlayerVideoHWAccelDesc),
-                  onTap: () => provider.setHardwareAccel(!videoSettings.hardwareAccel),
-                  trailing: Switch(
-                    value: videoSettings.hardwareAccel,
-                    onChanged: (value) => provider.setHardwareAccel(value),
-                  ),
+                  value: videoSettings.hardwareAccel,
+                  onChanged: provider.setHardwareAccel,
                 ),
                 if (!kIsWeb)
-                  SettingsListTile(
+                  SettingsListTileCheckbox(
                     label: Text(context.localized.settingsPlayerNativeLibassAccelTitle),
                     subLabel: Text(
                         '${context.localized.settingsPlayerNativeLibassAccelDesc}\n${context.localized.jmsPlainSubtitleHelp}'),
-                    onTap: () => provider.setUseLibass(!videoSettings.useLibass),
-                    trailing: Switch(
-                      value: videoSettings.useLibass,
-                      onChanged: (value) => provider.setUseLibass(value),
-                    ),
+                    value: videoSettings.useLibass,
+                    onChanged: provider.setUseLibass,
                   ),
               ],
               if (currentPlayer == PlayerOptions.nativePlayer)
-                SettingsListTile(
+                SettingsListTileCheckbox(
                   label: Text(context.localized.mediaTunnelingTitle),
                   subLabel: Text(context.localized.mediaTunnelingDesc),
-                  onTap: () => provider.setMediaTunneling(!videoSettings.enableTunneling),
-                  trailing: Switch(
-                    value: videoSettings.enableTunneling,
-                    onChanged: (value) => provider.setMediaTunneling(value),
-                  ),
+                  value: videoSettings.enableTunneling,
+                  onChanged: provider.setMediaTunneling,
                 ),
               if (currentPlayer == PlayerOptions.nativePlayer)
-                SettingsListTile(
+                SettingsListTileCheckbox(
                   label: Text(context.localized.refreshRateSwitchingTitle),
                   subLabel: Text(context.localized.refreshRateSwitchingDesc),
-                  onTap: () => provider.setRefreshRateSwitching(!videoSettings.refreshRateSwitching),
-                  trailing: Switch(
-                    value: videoSettings.refreshRateSwitching,
-                    onChanged: (value) => provider.setRefreshRateSwitching(value),
-                  ),
+                  value: videoSettings.refreshRateSwitching,
+                  onChanged: (value) => provider.setRefreshRateSwitching(value == true),
                 ),
               if (ref.read(argumentsStateProvider).leanBackMode)
                 SettingsListTileEnum(
@@ -552,14 +522,11 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                 },
               ),
               if (currentPlayer == PlayerOptions.libMPV)
-                SettingsListTile(
+                SettingsListTileCheckbox(
                   label: Text(context.localized.settingsPlayerPlayPauseFadeTitle),
                   subLabel: Text(context.localized.settingsPlayerPlayPauseFadeDesc),
-                  onTap: () => provider.setEnablePlayPauseFade(!videoSettings.enablePlayPauseFade),
-                  trailing: Switch(
-                    value: videoSettings.enablePlayPauseFade,
-                    onChanged: (value) => provider.setEnablePlayPauseFade(value),
-                  ),
+                  value: videoSettings.enablePlayPauseFade,
+                  onChanged: (value) => provider.setEnablePlayPauseFade(value == true),
                 ),
               if (currentPlayer == PlayerOptions.libMPV)
                 SettingsListTile(
@@ -605,14 +572,11 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                 ],
               ),
               if (currentPlayer == PlayerOptions.libMPV) SettingsLabelDivider(label: context.localized.audio(1)),
-              SettingsListTile(
+              SettingsListTileCheckbox(
                 label: Text(context.localized.playerSettingsReplayGainTitle),
                 subLabel: Text(context.localized.playerSettingsReplayGainDesc),
-                onTap: () => provider.setEnableReplayGain(!videoSettings.enableReplayGain),
-                trailing: Switch(
-                  value: videoSettings.enableReplayGain,
-                  onChanged: (value) => provider.setEnableReplayGain(value),
-                ),
+                value: videoSettings.enableReplayGain,
+                onChanged: (value) => provider.setEnableReplayGain(value == true),
               ),
               if (videoSettings.enableReplayGain)
                 SettingsListTileEnum(
@@ -629,14 +593,11 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                       .toList(),
                 ),
               if (currentPlayer == PlayerOptions.libMPV && crossfadeSupported)
-                SettingsListTile(
+                SettingsListTileCheckbox(
                   label: Text(context.localized.settingsPlayerCrossfadeTitle),
                   subLabel: Text(context.localized.settingsPlayerCrossfadeDesc),
-                  onTap: () => provider.setEnableCrossfade(!videoSettings.enableCrossfade),
-                  trailing: Switch(
-                    value: videoSettings.enableCrossfade,
-                    onChanged: (value) => provider.setEnableCrossfade(value),
-                  ),
+                  value: videoSettings.enableCrossfade,
+                  onChanged: (value) => provider.setEnableCrossfade(value == true),
                 ),
               if (currentPlayer == PlayerOptions.libMPV && crossfadeSupported && videoSettings.enableCrossfade)
                 Padding(

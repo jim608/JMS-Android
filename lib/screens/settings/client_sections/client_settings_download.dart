@@ -33,16 +33,13 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref) {
         context,
         SettingsLabelDivider(label: context.localized.downloadsTitle),
         [
-          SettingsListTile(
+          SettingsListTileCheckbox(
             label: Text(zh ? '智慧離線下載' : 'Smart downloads'),
             subLabel: Text(zh
                 ? '看完一集就下載下一集，沿用下載與網路設定。離線時等連線後再下載。無痕模式會暫停。'
                 : 'Download the next episode after watching. Uses your download and network settings, waits for a connection and pauses in private mode.'),
-            onTap: currentFolder == null ? null : () => options.configure(enabled: !smart.enabled),
-            trailing: Switch(
-              value: smart.enabled,
-              onChanged: currentFolder == null ? null : (value) => options.configure(enabled: value),
-            ),
+            value: smart.enabled,
+            onChanged: currentFolder == null ? null : (value) => options.configure(enabled: value),
           ),
           if (smart.enabled) ...[
             SettingsListTile(
@@ -66,13 +63,13 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref) {
                 onChanged: (value) => options.configure(capGiB: value),
               ),
             ),
-            SettingsListTile(
+            SettingsListTileCheckbox(
               label: Text(zh ? '清除已看完的自動下載影片' : 'Remove watched smart downloads'),
               subLabel: Text(zh
                   ? '下一集下載成功後，才移除上一集的影片檔。手動下載的影片會保留。'
                   : 'Remove the previous video only after the next download succeeds. Keep manual downloads.'),
-              onTap: () => options.configure(cleanup: !smart.cleanup),
-              trailing: Switch(value: smart.cleanup, onChanged: (value) => options.configure(cleanup: value)),
+              value: smart.cleanup,
+              onChanged: (value) => options.configure(cleanup: value),
             ),
           ],
           if (AdaptiveLayout.of(context).isDesktop) ...[
@@ -132,14 +129,11 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref) {
             ),
           ],
           OfflineStorageTile(folder: currentFolder),
-          SettingsListTile(
+          SettingsListTileCheckbox(
             label: Text(context.localized.clientSettingsRequireWifiTitle),
             subLabel: Text(context.localized.clientSettingsRequireWifiDesc),
-            onTap: () => ref.read(clientSettingsProvider.notifier).setRequireWifi(!clientSettings.requireWifi),
-            trailing: Switch(
-              value: clientSettings.requireWifi,
-              onChanged: (value) => ref.read(clientSettingsProvider.notifier).setRequireWifi(value),
-            ),
+            value: clientSettings.requireWifi,
+            onChanged: (value) => ref.read(clientSettingsProvider.notifier).setRequireWifi(value == true),
           ),
           SettingsListTile(
             label: Text('${context.localized.video(1)} · ${context.localized.qualityOptionsTitle}'),
