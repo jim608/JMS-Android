@@ -8,6 +8,9 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' show UserPolicy;
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
 import 'package:jms/models/account_model.dart';
 import 'package:jms/models/credentials_model.dart';
 import 'package:jms/providers/api_provider.dart';
@@ -461,6 +464,129 @@ void main() {
     expect(calls, 6);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 2));
+  });
+
+  Future<void> press(WidgetTester tester, Finder target) async {
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  Future<_User> openRecap(
+    WidgetTester tester, {
+    List<Map<String, Object?>>? rows,
+    Locale locale = const Locale('en'),
+    double scale = 1,
+  }) async {
+    SharedPreferences.setMockInitialValues({});
+    final container = scope(
+      (request) async => page(
+        request.url.queryParameters['filters'] == 'IsPlayed' && request.url.path.contains('/one/')
+            ? rows ?? [video('leap', DateTime(2024, 2, 29)), video('march', DateTime(2024, 3, 1), duration: 1800)]
+            : [],
+      ),
+      prefs: await SharedPreferences.getInstance(),
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: const Scaffold(body: ViewingHub()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final zh = locale.languageCode == 'zh';
+    await press(tester, find.text(zh ? '觀看統計' : 'Viewing stats'));
+    await press(tester, find.text(zh ? '展開年度回顧' : 'Show highlights'));
+    return container.read(userProvider.notifier) as _User;
+  }
+
+  for (final change in ['account', 'private', 'logout', 'permission', 'server']) {
+    testWidgets('the private peak date leaves with its source on $change', (tester) async {
+      final user = await openRecap(tester);
+      await press(tester, find.byTooltip('Choose date'));
+      final picker = find.byType(DatePickerDialog);
+      expect(tester.widget<DatePickerDialog>(picker).initialDate, DateTime(2024, 2, 29));
+      if (change == 'logout') {
+        unawaited(
+          showDialog<void>(
+            context: tester.element(picker),
+            builder: (_) => const AlertDialog(title: Text('Other dialog')),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+      user.switchTo(switch (change) {
+        'account' => _account.copyWith(id: 'two'),
+        'private' => _account.copyWith(incognitoMode: true),
+        'server' => _account.copyWith(credentials: _account.credentials.copyWith(serverId: 'different')),
+        'permission' => _account.copyWith(
+          policy: const UserPolicy(
+            enableMediaPlayback: false,
+            authenticationProviderId: 'stub',
+            passwordResetProviderId: 'stub',
+          ),
+        ),
+        _ => null,
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog, skipOffstage: false), findsNothing);
+      if (change == 'logout') expect(find.text('Other dialog'), findsOneWidget);
+      expect(find.byType(ViewingHub), findsOneWidget);
+    });
+  }
+
+  testWidgets('the calendar accepts typed dates using the active Material locale', (tester) async {
+    await openRecap(
+      tester,
+      locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    );
+    await press(tester, find.byTooltip('選擇日期'));
+    final at = tester.element(find.byType(DatePickerDialog));
+    expect(Localizations.localeOf(at).languageCode, 'zh');
+    final local = MaterialLocalizations.of(at);
+    await press(tester, find.byTooltip(local.inputDateModeButtonLabel));
+    await tester.enterText(find.byType(TextField), local.formatCompactDate(DateTime(2024, 3, 1)));
+    await press(tester, find.text(local.okButtonLabel));
+    expect(find.text('30 分鐘 · 1 項'), findsOneWidget);
+  });
+
+  testWidgets('missing runtime remains unknown in the lifetime total', (tester) async {
+    await openRecap(tester, rows: [video('untimed', night, duration: 0)]);
+    expect(find.text('Time unknown'), findsOneWidget);
+    expect(find.textContaining('· Time unknown'), findsOneWidget);
+    expect(find.textContaining('0 min estimated'), findsNothing);
+  });
+
+  testWidgets('a month with no usable time and a month with no records have different labels', (tester) async {
+    await openRecap(tester, rows: [video('unknown', night, duration: 0), video('known', DateTime(2026, 2, 2))]);
+    await press(tester, find.text('Monthly'));
+    await press(tester, find.byTooltip('Previous period'));
+    expect(find.text('Time unknown · 1 item'), findsOneWidget);
+    expect(find.byTooltip('January · Time unknown'), findsOneWidget);
+    expect(find.byTooltip('February · 2 h 0 min'), findsOneWidget);
+    expect(find.byTooltip('March · No records'), findsOneWidget);
+  });
+
+  testWidgets('the source and actions fit at 200% text size on a narrow phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await openRecap(tester, scale: 2);
+    await press(tester, find.text('On device'));
+    expect(tester.getSize(find.text('Jellyfin')).height, lessThan(60));
+    await press(tester, find.text('Year in review'));
+    expect(find.byType(ViewingRecap), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('weekly and monthly zoom preserve the selected date, including leap day', (tester) async {

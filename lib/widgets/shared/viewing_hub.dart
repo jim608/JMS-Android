@@ -459,15 +459,25 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     final small = Theme.of(context).textTheme.bodySmall;
     void toggle() => setState(() => _local = !_local);
     return [
-      Row(
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(child: Text('Jellyfin', style: Theme.of(context).textTheme.titleMedium)),
-          if (hasRemote)
-            TextButton(onPressed: toggle, child: Text(local ? t('返回年度回顧', 'Year in review') : t('本機紀錄', 'On device'))),
-          IconButton(
-            tooltip: t('重新讀取 Jellyfin 紀錄', 'Refresh Jellyfin history'),
-            onPressed: state.isLoading ? null : () => ref.invalidate(viewingHistoryProvider),
-            icon: const Icon(Icons.refresh),
+          Text('Jellyfin', style: Theme.of(context).textTheme.titleMedium),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (hasRemote)
+                TextButton(
+                  onPressed: toggle,
+                  child: Text(local ? t('返回年度回顧', 'Year in review') : t('本機紀錄', 'On device')),
+                ),
+              IconButton(
+                tooltip: t('重新讀取 Jellyfin 紀錄', 'Refresh Jellyfin history'),
+                onPressed: state.isLoading ? null : () => ref.invalidate(viewingHistoryProvider),
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
           ),
         ],
       ),

@@ -40,7 +40,8 @@ class _ViewingRecapState extends State<ViewingRecap> {
   }
 
   String duration(int seconds) {
-    if (seconds > 0 && seconds < 60) return t('不到 1 分鐘', '< 1 min');
+    if (seconds == 0) return t('時長未知', 'Time unknown');
+    if (seconds < 60) return t('不到 1 分鐘', '< 1 min');
     final h = seconds ~/ 3600, m = seconds ~/ 60 % 60;
     if (h == 0) return t('$m 分鐘', '$m min');
     return t('$h 小時 $m 分', '$h h $m min');
@@ -160,7 +161,7 @@ class _ViewingRecapState extends State<ViewingRecap> {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          data.total > 0 ? duration(data.total) : t('時長未知', 'Time unknown'),
+                          duration(data.total),
                           style: const TextStyle(fontWeight: FontWeight.w800, height: 1.2, fontSize: 38),
                         ),
                       ),
@@ -227,6 +228,9 @@ class _ViewingRecapState extends State<ViewingRecap> {
 
   Widget _months() {
     final peak = data.months.reduce(math.max);
+    final recorded = {for (final day in data.days.keys) day.month};
+    String value(int i, int seconds) =>
+        seconds > 0 || recorded.contains(i + 1) ? duration(seconds) : t('沒有紀錄', 'No records');
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -234,7 +238,7 @@ class _ViewingRecapState extends State<ViewingRecap> {
           Expanded(
             child: Tooltip(
               triggerMode: TooltipTriggerMode.tap,
-              message: '${_month(i)} · ${duration(seconds)}',
+              message: '${_month(i)} · ${value(i, seconds)}',
               child: ColoredBox(
                 color: Colors.transparent,
                 child: Column(
@@ -267,6 +271,13 @@ class _ViewingRecapState extends State<ViewingRecap> {
     );
   }
 
+  String _lifetime(ViewingHistory history) {
+    final count = history.items, total = history.total;
+    final items = t('$count 項有日期的影片', count == 1 ? '1 dated item' : '$count dated items');
+    final time = duration(total);
+    return '$items · ${total == 0 ? time : t('預估 $time', '$time estimated')}';
+  }
+
   List<Widget> _highlights() {
     int peak(List<int> values) => values.indexOf(values.reduce(math.max));
     final month = peak(data.months), weekday = peak(data.weekdays), hour = peak(data.hours);
@@ -290,12 +301,7 @@ class _ViewingRecapState extends State<ViewingRecap> {
         const Divider(height: 36),
         Text(t('所有年份的紀錄', 'Across all years'), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 6),
-        Text(
-          t(
-            '${history.items} 項有日期的影片 · 預估 ${duration(history.total)}',
-            '${history.items} dated items · ${duration(history.total)} estimated',
-          ),
-        ),
+        Text(_lifetime(history)),
         if (history.estimatedReplays case final repeats?)
           Text(
             t(

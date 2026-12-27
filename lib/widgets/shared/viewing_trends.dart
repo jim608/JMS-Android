@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ class ViewingTrends extends StatefulWidget {
 }
 
 class _ViewingTrendsState extends State<ViewingTrends> {
+  DialogRoute<DateTime>? _picker;
   ViewingScale _scale = ViewingScale.day;
   late List<ViewingPeriod> _points;
   late DateTime _anchor;
@@ -31,7 +33,26 @@ class _ViewingTrendsState extends State<ViewingTrends> {
   @override
   void didUpdateWidget(ViewingTrends oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.summary != oldWidget.summary) _reset();
+    if (widget.summary != oldWidget.summary) {
+      _dismissPicker();
+      _reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _dismissPicker();
+    super.dispose();
+  }
+
+  void _dismissPicker() {
+    final dialog = _picker;
+    if (dialog == null) return;
+    _picker = null;
+    // The selected date can disclose the previous account's busiest day.
+    scheduleMicrotask(() {
+      if (dialog.isActive) dialog.navigator?.removeRoute(dialog);
+    });
   }
 
   void _reset() {
@@ -58,16 +79,26 @@ class _ViewingTrendsState extends State<ViewingTrends> {
   }
 
   Future<void> _jump() async {
-    final snapshot = widget.summary;
-    final picked = await showDatePicker(
+    if (_picker != null) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final year = widget.summary.year;
+    final picker = DatePickerDialog(initialDate: _anchor, firstDate: DateTime(year), lastDate: DateTime(year, 12, 31));
+    final locale = DatePickerTheme.of(context).locale;
+    final child = locale == null ? picker : Localizations.override(context: context, locale: locale, child: picker);
+    final dialog = DialogRoute<DateTime>(
       context: context,
-      initialDate: _anchor,
-      firstDate: DateTime(snapshot.year),
-      lastDate: DateTime(snapshot.year, 12, 31),
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      builder: (_) => child,
     );
-    if (!mounted || picked == null || widget.summary != snapshot) return;
-    _zoom(ViewingScale.day);
-    _select(DateTime.utc(picked.year, picked.month, picked.day).difference(_points.first.start).inDays);
+    _picker = dialog;
+    try {
+      final picked = await navigator.push(dialog);
+      if (!mounted || picked == null || _picker != dialog) return;
+      _zoom(ViewingScale.day);
+      _select(DateTime.utc(picked.year, picked.month, picked.day).difference(_points.first.start).inDays);
+    } finally {
+      if (_picker == dialog) _picker = null;
+    }
   }
 
   void _select(int index) {
