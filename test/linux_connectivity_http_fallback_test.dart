@@ -36,6 +36,7 @@ class FixtureUser extends User {
   AccountModel? build() => fixtureAccount();
 
   void replace(String url) => state = fixtureAccount(url);
+  void signIn(AccountModel account) => state = account;
   void signOut() => state = null;
 }
 

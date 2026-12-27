@@ -38,13 +38,7 @@ final serverUrlProvider = StateProvider<String?>((ref) {
 class JellyApi extends _$JellyApi {
   @override
   JellyService build() {
-    final api = JellyfinOpenApi.create(
-      interceptors: [
-        JellyRequest(ref),
-        JellyResponse(ref),
-        HttpLoggingInterceptor(level: Level.basic),
-      ],
-    );
+    final api = JellyfinOpenApi.create(interceptors: JellyRequest.forSession(ref));
     ref.onDispose(api.client.dispose);
     return JellyService(ref, api);
   }
@@ -89,37 +83,57 @@ bool _isConnectionError(Object e) {
 }
 
 class JellyRequest implements Interceptor {
-  JellyRequest(this.ref);
+  JellyRequest._(this.ref, this._active);
 
   final Ref ref;
+  final bool Function() _active;
+
+  static List<Interceptor> forSession(Ref ref) {
+    // Chopper snapshots the interceptor list synchronously, then awaits query
+    // conversion. Rotate the request guard even for A -> B -> A in one event.
+    var generation = 0;
+    JellyRequest guard(int origin) => JellyRequest._(ref, () => generation == origin);
+    final stages = <Interceptor>[guard(generation), JellyResponse(ref), HttpLoggingInterceptor(level: Level.basic)];
+    void retire() => stages.first = guard(++generation);
+
+    ref.listen(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) => retire());
+    ref.listen(authProvider.select((auth) => auth.serverLoginModel?.tempCredentials), (_, _) {
+      if (ref.read(userProvider) == null) retire();
+    });
+    return stages;
+  }
+
+  void _checkSession([String? url]) {
+    if (!_active() || !ref.mounted || (url != null && ref.read(serverUrlProvider) != url)) {
+      throw StateError('Jellyfin request session changed');
+    }
+  }
 
   @override
   FutureOr<Response<BodyType>> intercept<BodyType>(Chain<BodyType> chain) async {
+    _checkSession();
     final connectivityNotifier = ref.read(connectivityStatusProvider.notifier);
-    await connectivityNotifier.waitForProbe();
     final serverUrl = ref.read(serverUrlProvider);
 
     if (serverUrl == null || serverUrl.isEmpty) {
       throw const HttpException('No server URL provided');
     }
 
-    // Use current logged in user otherwise use the authProvider
     final loginModel = ref.read(userProvider)?.credentials ?? ref.read(authProvider).serverLoginModel?.tempCredentials;
     if (loginModel == null) {
       throw UnimplementedError();
     }
 
-    final headers = loginModel.header(ref);
+    await connectivityNotifier.waitForProbe();
+    _checkSession(serverUrl);
+    final request = applyHeaders(chain.request.copyWith(baseUri: Uri.parse(serverUrl)), loginModel.header(ref));
     final generation = connectivityNotifier.requestGeneration;
 
     for (var attempt = 0; attempt <= _maxRetries; attempt++) {
+      _checkSession(serverUrl);
       try {
-        final response = await chain.proceed(
-          applyHeaders(
-            chain.request.copyWith(baseUri: Uri.parse(serverUrl)),
-            headers,
-          ),
-        );
+        final response = await chain.proceed(request);
+        _checkSession(serverUrl);
         final body = response.body;
         if (body is BaseItemDtoQueryResult &&
             body.totalRecordCount != null &&
@@ -131,6 +145,7 @@ class JellyRequest implements Interceptor {
         unawaited(connectivityNotifier.checkConnectivityThrottled());
         return response;
       } catch (e) {
+        _checkSession(serverUrl);
         if (!_isConnectionError(e) || attempt == _maxRetries) {
           unawaited(connectivityNotifier.checkConnectivity(immediate: true));
           rethrow;

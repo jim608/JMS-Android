@@ -60,7 +60,7 @@ Future<void> _exercise(
       );
       final client = Provider((ref) {
         final api = JellyfinOpenApi.create(
-          interceptors: [JellyRequest(ref), JellyResponse(ref)],
+          interceptors: JellyRequest.forSession(ref),
           httpClient: MockClient((request) async {
             expect(request.url.path, endsWith('/UserViews'));
             expect(request.headers['authorization'], contains('Token="$token"'));
@@ -259,7 +259,11 @@ void main() {
           }
           await waitForProbe(container);
           pending.complete(_views());
-          await request;
+          if (reason == 'switch account' || reason == 'sign out') {
+            await expectLater(request, throwsStateError);
+          } else {
+            await request;
+          }
           await pumpEvents();
           expect(container.read(connectivityStatusProvider), ConnectionState.offline);
         },
