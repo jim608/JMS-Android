@@ -34,6 +34,15 @@ import 'package:jms/services/syncplay/syncplay_recovery.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 import 'package:jms/util/application_info.dart';
 
+/// Older servers may omit playback flags. An explicit denial always wins.
+SyncPlayUserAccessType? effectiveSyncPlayAccess(AccountModel? account) {
+  final policy = account?.policy;
+  if (policy?.isDisabled == true || policy?.enableMediaPlayback == false) {
+    return SyncPlayUserAccessType.none;
+  }
+  return policy?.syncPlayAccess;
+}
+
 final syncPlayProvider =
     StateNotifierProvider<SyncPlayNotifier, SyncPlayViewState>((ref) {
   return SyncPlayNotifier(ref);
@@ -77,14 +86,13 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
     implements SyncPlayPlayerCommands {
   SyncPlayNotifier(this.ref) : super(const SyncPlayViewState()) {
     _accountSubscription = ref.listen(userProvider, (previous, next) {
-      if (!_sameLogin(previous, next)) {
-        _backgroundLeaveResult = null;
+      final sameLogin = _sameLogin(previous, next);
+      if (!sameLogin) _backgroundLeaveResult = null;
+      if (!sameLogin || effectiveSyncPlayAccess(previous) != effectiveSyncPlayAccess(next)) {
+        // A late permission refresh must not restore access revoked meanwhile.
         _permissionOperation++;
         _permissionChecking = false;
         _permissionFailed = false;
-      }
-      if (!_sameLogin(previous, next) ||
-          previous?.policy?.syncPlayAccess != next?.policy?.syncPlayAccess) {
         _detach();
       }
     });
@@ -266,23 +274,14 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
       a?.id == b?.id && a?.credentials == b?.credentials;
 
   bool get permissionChecking => _permissionChecking;
-  bool get permissionKnown =>
-      !_permissionChecking &&
-      !_permissionFailed &&
-      ref.read(userProvider)?.policy?.syncPlayAccess != null;
-
-  bool get canJoin =>
-      permissionKnown &&
-      switch (ref.read(userProvider)?.policy?.syncPlayAccess) {
-        SyncPlayUserAccessType.createandjoingroups ||
-        SyncPlayUserAccessType.joingroups =>
-          true,
-        _ => false,
-      };
-  bool get canCreate =>
-      permissionKnown &&
-      ref.read(userProvider)?.policy?.syncPlayAccess ==
-          SyncPlayUserAccessType.createandjoingroups;
+  SyncPlayUserAccessType? get _access =>
+      _permissionChecking || _permissionFailed ? null : effectiveSyncPlayAccess(ref.read(userProvider));
+  bool get permissionKnown => _access != null;
+  bool get canJoin => switch (_access) {
+    SyncPlayUserAccessType.createandjoingroups || SyncPlayUserAccessType.joingroups => true,
+    _ => false,
+  };
+  bool get canCreate => _access == SyncPlayUserAccessType.createandjoingroups;
 
   /// Explicit dialog-open refresh; opening the panel never creates a socket.
   Future<void> refreshPermission() async {
@@ -316,7 +315,8 @@ class SyncPlayNotifier extends StateNotifier<SyncPlayViewState>
       };
       final response =
           await api.usersMeGet().timeout(const Duration(seconds: 10));
-      if (!current()) return;
+      // A newer account policy may still map to the same SyncPlay access.
+      if (!current() || account.policy != ref.read(userProvider)?.policy) return;
       final user = response.body;
       if (!response.isSuccessful ||
           user?.id != account.id ||

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,7 +55,21 @@ EpisodeModel _episode({bool available = true}) => EpisodeModel.fromBaseDto(
   null,
 );
 
+class _ObservedDevice extends RemoteTarget {
+  _ObservedDevice(int i)
+    : super(id: 'session-$i', deviceId: 'device-$i', name: 'Screen $i', userId: 'owner', canOpenItem: true);
+  int comparisons = 0;
+
+  @override
+  bool sameEndpoint(RemoteTarget other) {
+    comparisons++;
+    return super.sameEndpoint(other);
+  }
+}
+
 class _User extends User {
+  void rotate() => state = state!.copyWith(credentials: state!.credentials.copyWith(token: 'different-fixture'));
+
   @override
   AccountModel build() => AccountModel(
     name: 'Owner',
@@ -74,6 +89,10 @@ class _Controls extends RemoteControlNotifier {
   _Controls(super.ref, List<RemoteTarget> targets) {
     state = RemoteControlViewState(controller: RemoteControlState(targets: targets));
   }
+  void rotate() => (ref.read(userProvider.notifier) as _User).rotate();
+
+  void reorder(List<RemoteTarget> targets) => state = state.copyWith(controller: RemoteControlState(targets: targets));
+
   final sent = <(RemoteTarget, String, Duration)>[];
   final commands = <RemoteAction>[];
   @override
@@ -148,6 +167,88 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  for (final size in [2, 120]) {
+    testWidgets('keyboard focus remains on the visible device when $size sessions reorder', (tester) async {
+      final devices = List.generate(size, _ObservedDevice.new);
+      final controls = await _mount(tester, _movie, devices);
+      await _tap(tester, find.byTooltip('Play on another device'));
+      final first = find.text('Screen 0');
+      Focus.of(tester.element(first)).requestFocus();
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(first)).hasFocus, isTrue);
+      controls.reorder(devices.reversed.toList());
+      await tester.pumpAndSettle();
+      expect(first.hitTestable(), findsOneWidget);
+      expect(Focus.of(tester.element(first)).hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Play from start'));
+      expect(controls.sent.single, (devices.first, 'movie', Duration.zero));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('removed and newly available sessions update without reusing a stale action', (tester) async {
+    final devices = List.generate(3, _ObservedDevice.new);
+    final controls = await _mount(tester, _movie, devices.take(2).toList());
+    await _tap(tester, find.byTooltip('Play on another device'));
+    await _tap(tester, find.text('Screen 0'));
+    controls.reorder([devices.last, devices[1]]);
+    await tester.pumpAndSettle();
+    expect(find.text('Screen 0'), findsNothing);
+    expect(find.text('Play from start'), findsNothing);
+    expect(tester.getTopLeft(find.text('Screen 1')).dy, lessThan(tester.getTopLeft(find.text('Screen 2')).dy));
+    await _tap(tester, find.text('Screen 2'));
+    await _tap(tester, find.text('Play from start'));
+    expect(controls.sent.single, (devices.last, 'movie', Duration.zero));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('same-frame duplicate taps open a single replacement prompt', (tester) async {
+    final controls = await _mount(tester, _movie, [_playing('other')]);
+    await _tap(tester, find.byTooltip('Play on another device'));
+    await _tap(tester, find.text('Living room'));
+    final start = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Play from start')).onPressed!;
+    start();
+    start();
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Cancel'));
+    expect(find.text('Confirm playback'), findsNothing);
+    expect(controls.sent, isEmpty);
+  });
+
+  testWidgets('switching credentials closes the device picker and its replacement confirmation', (tester) async {
+    final controls = await _mount(tester, _movie, [_playing('other')]);
+    await _tap(tester, find.byTooltip('Play on another device'));
+    await _tap(tester, find.text('Living room'));
+    await _tap(tester, find.text('Play from start'));
+    expect(find.text('Confirm playback'), findsOneWidget);
+    controls.rotate();
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm playback'), findsNothing);
+    expect(find.byType(RemoteControlDialog), findsNothing);
+    expect(find.byTooltip('Play on another device'), findsOneWidget);
+    expect(controls.sent, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('large device pickers compare names linearly and build only nearby devices', (tester) async {
+    final devices = List.generate(120, _ObservedDevice.new);
+    final controls = await _mount(tester, _movie, devices);
+    await _tap(tester, find.byTooltip('Play on another device'));
+    final comparisons = devices.fold<int>(0, (n, d) => n + d.comparisons);
+    final tiles = find.byType(ListTile).evaluate().length;
+    debugPrint('REMOTE_PICKER devices=${devices.length} comparisons=$comparisons tiles=$tiles');
+    expect(comparisons, lessThanOrEqualTo(3 * devices.length));
+    expect(tiles, lessThan(24));
+    await tester.scrollUntilVisible(find.text('Screen 119'), 320, scrollable: find.byType(Scrollable).first);
+    await _tap(tester, find.text('Screen 119'));
+    expect(find.text('Play from start').hitTestable(), findsOneWidget);
+    await _tap(tester, find.text('Play from start'));
+    expect(controls.sent.single, (devices.last, 'movie', Duration.zero));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('same-name devices show the same code in the picker and replacement confirmation', (tester) async {
     final selected = _playing('old-item');
     const other = RemoteTarget(

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:jms/services/remote_control/remote_control_controller.dart';
 import 'package:jms/services/remote_control/remote_control_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,9 @@ RemoteTarget target(
         {String id = 'tesla',
         String source = 'source-one',
         String occurrence = 'one',
+        bool canOpen = false,
+        bool settings = false,
+        bool subtitles = true,
         bool paused = false,
         int subtitle = -1,
         int position = 0,
@@ -26,6 +30,9 @@ RemoteTarget target(
           playbackId: 'jms-remote-$occurrence'),
       positionTicks: position,
       durationTicks: 6000000000,
+      canOpenItem: canOpen,
+      supportsSettings: settings,
+      supportsSubtitles: subtitles,
       paused: paused,
       canSeek: true,
       subtitleIndex: subtitle,
@@ -85,6 +92,32 @@ class FakeApi
   }
 }
 
+class _LaunchApi extends FakeApi implements RemoteItemApi {
+  int opens = 0;
+  @override
+  Future<void> openItem(RemoteTarget target, String itemId, Duration position) async {
+    opens++;
+  }
+}
+
+class _OptionsApi extends FakeApi implements RemoteSettingsApi {
+  final reads = <Completer<RemoteSettings?>>[];
+  int metadata = 0;
+
+  @override
+  Future<RemoteSettings?> readSettings(RemoteTarget target) {
+    final gate = Completer<RemoteSettings?>();
+    reads.add(gate);
+    return gate.future;
+  }
+
+  @override
+  Future<({List<RemoteSubtitle> audio, List<RemoteSubtitle> subtitles})> tracks(RemoteTarget target) async {
+    metadata++;
+    return (audio: const <RemoteSubtitle>[], subtitles: const <RemoteSubtitle>[]);
+  }
+}
+
 Future<RemoteControlController> selected(FakeApi api,
     {Duration confirmationTimeout = const Duration(seconds: 6),
     bool Function()? current}) async {
@@ -99,6 +132,193 @@ Future<RemoteControlController> selected(FakeApi api,
 }
 
 void main() {
+  test('a poll started before pause cannot consume its fresh confirmation', () async {
+    final api = FakeApi();
+    final controller = await selected(api);
+    addTearDown(controller.close);
+    final earlier = api.pendingDiscovery = Completer<List<RemoteTarget>>();
+    final refresh = controller.refresh();
+    await flush();
+    await controller.dispatch(const RemoteAction.pause());
+    final paused = target(paused: true, report: clock);
+    api.pendingDiscovery = null;
+    api.targets = [paused];
+    earlier.complete([paused]);
+    await refresh;
+    expect(controller.state.status, RemoteCommandStatus.accepted);
+    await flush();
+    expect(controller.state.status, RemoteCommandStatus.confirmed);
+    expect(api.actions, [const RemoteAction.pause()]);
+    expect(api.discoveries, 3);
+  });
+
+  test('opening an item after a poll uses one new report and never resends', () async {
+    final api = _LaunchApi()..targets = [target(canOpen: true)];
+    final controller = await selected(api);
+    addTearDown(controller.close);
+    final earlier = api.pendingDiscovery = Completer<List<RemoteTarget>>();
+    final refresh = controller.refresh();
+    await flush();
+    final open = controller.openItem(controller.state.target!, 'item', Duration.zero);
+    await flush();
+    expect(controller.state.status, RemoteCommandStatus.accepted);
+    api.pendingDiscovery = null;
+    api.targets = [target(canOpen: true, occurrence: 'new', report: clock)];
+    earlier.complete([]);
+    await refresh;
+    await open;
+    expect(controller.state.status, RemoteCommandStatus.confirmed);
+    expect(controller.state.target?.binding?.playbackId, 'jms-remote-new');
+    expect(api.opens, 1);
+    expect(api.discoveries, 3);
+  });
+
+  test('reselecting a device cancels any queued confirmation read', () async {
+    final api = FakeApi()..targets = [target(), target(id: 'other')];
+    final controller = await selected(api);
+    addTearDown(controller.close);
+    final earlier = api.pendingDiscovery = Completer<List<RemoteTarget>>();
+    final refresh = controller.refresh();
+    await flush();
+    await controller.dispatch(const RemoteAction.pause());
+    await controller.select(api.targets.last);
+    api.pendingDiscovery = null;
+    earlier.complete([]);
+    await refresh;
+    await flush();
+    expect(controller.state.target?.id, 'other');
+    expect(controller.state.status, RemoteCommandStatus.idle);
+    expect(api.discoveries, 2);
+    expect(api.actions, [const RemoteAction.pause()]);
+  });
+
+  test('rapid queued controls need only one follow-up device read', () async {
+    final api = FakeApi()..hold = true;
+    final controller = await selected(api);
+    addTearDown(controller.close);
+    final controls = [controller.dispatch(const RemoteAction.pause())];
+    await flush();
+    for (var i = 0; i < 12; i++) {
+      controls.add(controller.dispatch(RemoteAction.seek(Duration(seconds: i))));
+      controls.add(controller.dispatch(RemoteAction.subtitle(i)));
+      controls.add(controller.dispatch(const RemoteAction.play()));
+    }
+    for (var i = 0; i < 4; i++) {
+      api.gates[i].complete();
+      await flush();
+    }
+    await Future.wait(controls);
+    expect(api.actions, const [
+      RemoteAction.pause(),
+      RemoteAction.seek(Duration(seconds: 11)),
+      RemoteAction.subtitle(11),
+      RemoteAction.play(),
+    ]);
+    expect(api.discoveries, 2);
+  });
+
+  test('closing before a scheduled read starts does not query the old session', () async {
+    final api = FakeApi();
+    final controller = RemoteControlController(api: api);
+    final pending = controller.refresh();
+    await controller.close();
+    await pending;
+    expect(api.discoveries, 0);
+  });
+
+  test('an in-flight settings challenge cannot swallow a new subtitle confirmation', () async {
+    final api = _OptionsApi()..targets = [target(settings: true)];
+    final controller = await selected(api);
+    addTearDown(controller.close);
+    api.targets = [target(settings: true, subtitle: 8, report: clock)];
+    await controller.dispatch(const RemoteAction.subtitle(8));
+    await flush();
+    expect(api.reads, hasLength(1));
+    api.reads.first.complete(const RemoteSettings(subtitleIndex: -1));
+    await flush();
+    expect(controller.state.status, RemoteCommandStatus.accepted);
+    expect(api.reads, hasLength(2));
+    api.reads.last.complete(const RemoteSettings(subtitleIndex: 8));
+    await flush();
+    expect(controller.state.status, RemoteCommandStatus.confirmed);
+    expect(controller.state.target?.subtitleIndex, 8);
+    expect(api.actions, [const RemoteAction.subtitle(8)]);
+  });
+
+  test('settings-only devices do not fetch unusable track metadata', () async {
+    final api = _OptionsApi()..targets = [target(settings: true, subtitles: false)];
+    final controller = await selected(api);
+    addTearDown(controller.close);
+    api.reads.single.complete(const RemoteSettings());
+    await flush();
+    expect(controller.state.target?.settingsVerified, isTrue);
+    expect(api.metadata, 0);
+  });
+
+  test('only explicit refresh shows a progress indicator and polls publish a single result', () {
+    fakeAsync((time) {
+      final api = FakeApi();
+      final controller = RemoteControlController(api: api);
+      final loading = <bool>[];
+      controller.states.listen((s) => loading.add(s.refreshing));
+      unawaited(controller.start());
+      time.flushMicrotasks();
+      expect(loading, contains(true));
+      expect(loading.last, isFalse);
+      loading.clear();
+      time.elapse(const Duration(seconds: 20));
+      expect(api.discoveries, 11);
+      expect(loading, List.filled(10, false));
+      loading.clear();
+      unawaited(controller.refresh());
+      time.flushMicrotasks();
+      expect(loading.first, isTrue);
+      expect(loading.last, isFalse);
+      unawaited(controller.close());
+      time.flushMicrotasks();
+    });
+  });
+
+  test('switching targets queues only the newest settings challenge on the shared socket', () async {
+    final api = _OptionsApi()
+      ..targets = [target(settings: true), target(settings: true, id: 'second'), target(settings: true, id: 'third')];
+    final controller = await selected(api);
+    addTearDown(controller.close);
+    await controller.select(api.targets[1]);
+    await controller.select(api.targets[2]);
+    expect(api.reads, hasLength(1));
+    api.reads.first.complete(const RemoteSettings(subtitleIndex: 4));
+    await flush();
+    expect(api.reads, hasLength(2));
+    expect(controller.state.target?.subtitleIndex, -1);
+    api.reads.last.complete(const RemoteSettings(subtitleIndex: 8));
+    await flush();
+    expect(controller.state.target?.id, 'third');
+    expect(controller.state.target?.subtitleIndex, 8);
+  });
+
+  test('delayed track metadata never clears or replaces a newer command failure', () async {
+    for (final staleError in [false, true]) {
+      final api = FakeApi()
+        ..pendingSubtitles = Completer<List<RemoteSubtitle>>()
+        ..sendFailure = const RemoteControlFailure(RemoteFailureCode.denied);
+      final controller = RemoteControlController(api: api);
+      addTearDown(controller.close);
+      await controller.refresh();
+      final select = controller.select(api.targets.first);
+      await controller.dispatch(const RemoteAction.pause());
+      if (staleError) {
+        api.pendingSubtitles!.completeError(StateError('metadata'));
+      } else {
+        api.pendingSubtitles!.complete([]);
+      }
+      await select;
+      expect(controller.state.status, RemoteCommandStatus.failed);
+      expect(controller.state.failure?.code, RemoteFailureCode.denied);
+      expect(api.actions, [const RemoteAction.pause()]);
+    }
+  });
+
   test('204 acceptance needs a newer playback report with the requested state',
       () async {
     final api = FakeApi();

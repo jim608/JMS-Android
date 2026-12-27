@@ -1177,6 +1177,57 @@ void main() {
     expect(server.sockets, isEmpty);
   });
 
+  test('revoking media playback detaches a pending room even when sync access stays unchanged', () async {
+    final server = _Server()..newGate = Completer<void>();
+    await server.start();
+    final scope = _Scope(server, preferences);
+    addTearDown(() async {
+      scope.dispose();
+      await server.close();
+    });
+    final creating = scope.notifier.createRoom();
+    await server.newStarted.future;
+    final user = scope.container.read(userProvider.notifier) as _User;
+    user.replace(scope.account.copyWith(policy: scope.account.policy!.copyWith(enableMediaPlayback: false)));
+    server.newGate!.complete();
+    await creating;
+    expect(scope.notifier.canJoinFromHome, isFalse);
+    expect(scope.notifier.canCreate, isFalse);
+    expect(scope.notifier.permissionKnown, isTrue);
+    expect(scope.notifier.active, isFalse);
+    expect(scope.wrapper.syncPlayCommands, isNull);
+    expect(scope.video.loaded, isEmpty);
+    expect(server.requests.where((item) => item == 'SetNewQueue'), isEmpty);
+    await _until(() => server.closedSockets == 1, 'revoked room socket closed');
+  });
+
+  for (final previousAccess in [
+    jellyfin.SyncPlayUserAccessType.createandjoingroups,
+    jellyfin.SyncPlayUserAccessType.none,
+  ]) {
+    test('a delayed permission read cannot re-enable a newly disabled account after $previousAccess', () async {
+      final server = _Server()..policyGate = Completer<void>();
+      final scope = await homeScope(server);
+      final user = scope.container.read(userProvider.notifier) as _User;
+      final account = scope.account.copyWith(policy: scope.account.policy!.copyWith(syncPlayAccess: previousAccess));
+      user.replace(account);
+      final refreshing = scope.notifier.refreshPermission();
+      await server.policyStarted.future;
+      user.replace(account.copyWith(policy: account.policy!.copyWith(isDisabled: true)));
+      server.policyGate!.complete();
+      await refreshing;
+      expect(scope.notifier.permissionChecking, isFalse);
+      expect(scope.container.read(userProvider)!.policy!.isDisabled, isTrue);
+      expect(scope.notifier.permissionKnown, isTrue);
+      expect(scope.notifier.canJoinFromHome, isFalse);
+      expect(scope.notifier.canCreate, isFalse);
+      expect(scope.notifier.beginHomeJoin('123456'), isNull);
+      expect(scope.notifier.beginHomeCreate(_media), isNull);
+      expect(server.requests, ['Me']);
+      expect(server.sockets, isEmpty);
+    });
+  }
+
   test(
       'server None is a known denial and cannot reuse the earlier allowed policy',
       () async {

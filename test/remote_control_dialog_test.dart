@@ -4,6 +4,7 @@ import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/remote_control/remote_control_models.dart';
 import 'package:jms/services/remote_control/remote_receiver.dart';
+import 'package:jms/util/bitrate_helper.dart';
 import 'package:jms/widgets/shared/remote_control_entry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,6 +70,7 @@ RemoteControlState _state(
 
 class _User extends User {
   _User(this.signedIn);
+  void logout() => state = null;
   final bool signedIn;
   @override
   AccountModel? build() => signedIn ? _account : null;
@@ -188,6 +190,74 @@ Future<void> _open(WidgetTester tester, _Fixture fixture) async {
 }
 
 void main() {
+  testWidgets('signing out while quality is open does not leave a stale popup', (tester) async {
+    final target = _target().withSettings(
+      const RemoteSettings(quality: Bitrate.b8Mbps, options: [Bitrate.b8Mbps, Bitrate.b10Mbps]),
+    );
+    final fixture = _Fixture(initial: _state(target: target));
+    await _open(tester, fixture);
+    final field = find.byWidgetPredicate((widget) => widget is DropdownButtonFormField<Bitrate>);
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    (fixture.container.read(userProvider.notifier) as _User).logout();
+    await tester.pumpAndSettle();
+    expect(find.byType(RemoteControlDialog), findsNothing);
+    expect(fixture.controls.actions, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('account changes leave unrelated routes above the controller untouched', (tester) async {
+    final fixture = _Fixture();
+    await _open(tester, fixture);
+    final navigator = Navigator.of(tester.element(_deviceField));
+    final dialog = showDialog<void>(
+      context: tester.element(_deviceField),
+      builder: (_) => const AlertDialog(title: Text('Independent dialog')),
+    );
+    await tester.pumpAndSettle();
+    (fixture.container.read(userProvider.notifier) as _User).logout();
+    await tester.pumpAndSettle();
+    expect(find.text('Independent dialog'), findsOneWidget);
+    expect(find.byType(RemoteControlDialog), findsNothing);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await dialog;
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('signing out closes the controller even while a device popup is open', (tester) async {
+    final fixture = _Fixture();
+    await _open(tester, fixture);
+    await tester.tap(_deviceField);
+    await tester.pumpAndSettle();
+    (fixture.container.read(userProvider.notifier) as _User).logout();
+    await tester.pumpAndSettle();
+    expect(find.byType(RemoteControlDialog), findsNothing);
+    expect(find.text('Living room'), findsNothing);
+    expect(fixture.controls.selected, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final size in const [Size(320, 640), Size(844, 390)]) {
+    testWidgets('large text feedback stays reachable at $size', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final fixture = _Fixture(initial: _state(status: RemoteCommandStatus.unknown));
+      await _open(tester, fixture);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(_playButton);
+      await tester.pumpAndSettle();
+      expect(_playButton.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('same-name receivers remain distinguishable by their local codes', (tester) async {
     final first = _target(id: 'first', name: 'Bedroom');
     final second = _target(id: 'second', name: 'Bedroom');

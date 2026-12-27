@@ -12,6 +12,7 @@ import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/remote_control/remote_control_models.dart';
 import 'package:jms/services/remote_control/remote_receiver.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:jms/widgets/shared/selectable_icon_button.dart';
@@ -166,31 +167,66 @@ class RemoteControlDialog extends ConsumerStatefulWidget {
 }
 
 class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
-  // Two receivers can have the same Jellyfin display name. Match names
-  // independently of display order and keep the endpoint as the selection.
-  static String? _code(RemoteTarget device, Iterable<RemoteTarget> devices) {
-    final name = device.name.trim().toLowerCase();
-    return devices.any((other) =>
-            !other.sameEndpoint(device) && other.name.trim().toLowerCase() == name)
-        ? device.deviceCode
-        : null;
+  // A device code is informational. Selection always uses the full endpoint.
+  static String _name(RemoteTarget device) => device.name.trim().toLowerCase();
+
+  static Set<String> _duplicates(List<RemoteTarget> devices) {
+    final first = <String, RemoteTarget>{};
+    final duplicates = <String>{};
+    for (final device in devices) {
+      final name = _name(device);
+      final previous = first[name];
+      if (previous == null) {
+        first[name] = device;
+      } else if (!device.sameEndpoint(previous)) {
+        duplicates.add(name);
+      }
+    }
+    return duplicates;
   }
 
-  static Widget _deviceName(RemoteTarget device, Iterable<RemoteTarget> devices) {
-    final code = _code(device, devices);
+  static Widget _deviceName(RemoteTarget device, Set<String> duplicates) {
+    final code = duplicates.contains(_name(device)) ? device.deviceCode : null;
     final label = Text(device.name, maxLines: 1, overflow: TextOverflow.ellipsis);
     if (code == null) return label;
-    // Keep the distinguishing code visible even if the name is very long.
-    return Row(children: [
-      Expanded(child: label),
-      const SizedBox(width: 8),
-      Flexible(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(code, textDirection: TextDirection.ltr),
+    return Row(
+      children: [
+        Expanded(child: label),
+        const SizedBox(width: 8),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(code, textDirection: TextDirection.ltr),
+          ),
         ),
+      ],
+    );
+  }
+
+  Widget _panel(Widget content, String? status) {
+    final height = MediaQuery.sizeOf(context).height;
+    return SizedBox(
+      width: 440,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(child: content),
+          if (status != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: height * .2),
+                child: SingleChildScrollView(
+                  key: ValueKey(status),
+                  primary: false,
+                  child: Semantics(liveRegion: true, child: Text(status)),
+                ),
+              ),
+            ),
+        ],
       ),
-    ]);
+    );
   }
 
   late final RemoteControlNotifier controls;
@@ -200,12 +236,22 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
   double? _seekSeconds;
   bool _seeking = false;
   int? _desiredSubtitle;
+  final _actionKey = GlobalKey();
   RemoteTarget? _chosen;
   RemoteTarget? _requested;
   bool _handoff = false;
   RemotePlaybackSnapshot? _sending;
   bool _unconfirmed = false;
   bool _verifying = false;
+  bool _expired = false;
+  bool get _compact => MediaQuery.textScalerOf(context).scale(16) > 20 || MediaQuery.sizeOf(context).height < 480;
+
+  Widget _heading(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+  );
+
+  DialogRoute<bool>? _replacement;
 
   Future<void> _finishTransfer(RemotePlaybackSnapshot start, RemoteTarget destination) async {
     var ok = false;
@@ -215,10 +261,10 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
       final elapsed = Stopwatch()..start();
       for (var i = 0; elapsed.elapsed < const Duration(seconds: 12); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
-        if (!mounted) return;
+        if (!mounted || _expired) return;
         if (i % 3 == 2) {
           await controls.refresh().timeout(const Duration(seconds: 3));
-          if (!mounted) return;
+          if (!mounted || _expired) return;
         }
         final state = ref.read(remoteControlProvider).controller;
         final current = state.target;
@@ -248,7 +294,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
     super.initState();
     controls = ref.read(remoteControlProvider.notifier);
     Future.microtask(() {
-      if (mounted) unawaited(controls.startController());
+      if (mounted && !_expired) unawaited(controls.startController());
     });
   }
 
@@ -264,31 +310,33 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
   }
 
   Future<void> _open(RemoteTarget device, Duration position) async {
+    if (!mounted || _expired || _replacement != null || _requested != null) return;
     final item = widget.item!;
     if (device.canControl) {
       final strings = RemoteControlStrings(context);
       final title = item.windowTitle(context.localized);
-      final code = _code(device, ref.read(remoteControlProvider).controller.targets);
-      final name = code == null ? device.name : '${device.name} · $code';
-      final confirmed = await showDialog<bool>(
+      final names = _duplicates(ref.read(remoteControlProvider).controller.targets);
+      final name = names.contains(_name(device)) ? '${device.name} · ${device.deviceCode}' : device.name;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final route = _replacement = DialogRoute<bool>(
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
           title: Text(strings.text('取代目前的播放？', 'Replace current playback?')),
-          content: Text(strings.text(
-              '$name 正在播放影片。要改播《$title》嗎？',
-              '$name is playing a video. Switch to “$title”?')),
+          content: Text(strings.text('$name 正在播放影片。要改播《$title》嗎？', '$name is playing a video. Switch to “$title”?')),
           actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(strings.text('取消', 'Cancel'))),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(strings.text('取消', 'Cancel'))),
             FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(strings.text('確認播放', 'Confirm playback'))),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(strings.text('確認播放', 'Confirm playback')),
+            ),
           ],
         ),
       );
-      if (!mounted || confirmed != true) return;
+      final confirmed = await navigator.push(route);
+      _replacement = null;
+      if (!mounted || _expired || confirmed != true) return;
     }
     final state = ref.read(remoteControlProvider).controller;
     if (state.openingItemId != null || !_available(state, device)) return;
@@ -310,97 +358,161 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
   }
 
   bool _available(RemoteControlState state, RemoteTarget device) =>
-      state.targets.any((d) =>
-          d.canOpenItem && d.sameEndpoint(device) && d.binding == device.binding);
+      state.targets.any((d) => d.canOpenItem && d.sameEndpoint(device) && d.binding == device.binding);
+
+  void _choose(RemoteTarget device) {
+    setState(() => _chosen = device);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final button = _actionKey.currentContext;
+      if (button == null || !mounted || _expired || _chosen != device) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          button,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          duration: InterfaceMotion.of(button, quick: true),
+        ),
+      );
+    });
+  }
+
+  // Keep connected devices in place during polling. New sessions are appended.
+  final _pickerDevices = <Key, RemoteTarget>{};
+
+  static Key _endpoint(RemoteTarget device) => ValueKey((device.id, device.deviceId, device.userId, device.serverId));
 
   Widget _picker(ItemBaseModel item, RemoteControlState state, String? status) {
     final strings = RemoteControlStrings(context);
-    final devices = state.targets.where((d) => d.canOpenItem);
+    final available = <Key, RemoteTarget>{for (final d in state.targets) if (d.canOpenItem) _endpoint(d): d};
+    _pickerDevices
+      ..removeWhere((key, _) => !available.containsKey(key))
+      ..addAll(available);
+    final devices = _pickerDevices.values.toList(growable: false);
+    final duplicates = _duplicates(state.targets);
     final chosen = _chosen;
     final waiting = state.openingItemId != null;
     final position = item.userData.playBackPosition;
     final duration = item.overview.runTime;
-    final canResume = position > Duration.zero &&
-        (duration == null || position < duration);
+    final canResume = position > Duration.zero && (duration == null || position < duration);
     final time = _time(position.inSeconds.toDouble());
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      scrollable: true,
-      title: Text(strings.playElsewhere),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(item.windowTitle(context.localized),
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 16),
-            if (state.refreshing) const LinearProgressIndicator(),
-            if (devices.isEmpty && !state.refreshing) ...[
-              Text(strings.text('此帳號沒有可開播的裝置。',
-                  'No devices on this account can start playback.')),
-              const SizedBox(height: 8),
-              Text(strings.setup),
-            ] else if (devices.isNotEmpty)
-              Text(strings.choose),
-            for (final device in devices)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.connected_tv),
-                title: _deviceName(device, state.targets),
-                subtitle: Text(device.canControl
-                    ? strings.text('播放中', 'Playing')
-                    : strings.text('待機中', 'Idle')),
-                selected: chosen?.sameEndpoint(device) == true,
-                trailing: chosen?.sameEndpoint(device) == true
-                    ? const Icon(Icons.check)
-                    : null,
-                onTap: waiting ? null : () => setState(() => _chosen = device),
+    final stale = chosen != null && !_available(state, chosen);
+
+    Widget row(RemoteTarget device) {
+      final selected = chosen?.sameEndpoint(device) == true;
+      return Column(
+        key: _endpoint(device),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.connected_tv),
+            title: _deviceName(device, duplicates),
+            subtitle: Text(device.canControl ? strings.text('播放中', 'Playing') : strings.text('待機中', 'Idle')),
+            selected: selected,
+            trailing: selected ? const Icon(Icons.check) : null,
+            onTap: waiting ? null : () => _choose(device),
+          ),
+          if (selected && !waiting && !stale)
+            if (widget.transfer)
+              FilledButton.icon(
+                key: _actionKey,
+                icon: const Icon(Icons.cast_connected),
+                onPressed: () => unawaited(_open(device, Duration.zero)),
+                label: Text(strings.text('從目前進度接力播放', 'Transfer current playback')),
+              )
+            else ...[
+              if (canResume)
+                FilledButton(
+                  onPressed: () => unawaited(_open(device, position)),
+                  child: Text(strings.text('從 $time 繼續播放', 'Resume at $time')),
+                ),
+              FilledButton.tonal(
+                key: _actionKey,
+                onPressed: () => unawaited(_open(device, Duration.zero)),
+                child: Text(strings.text('從頭播放', 'Play from start')),
               ),
-            if (chosen != null && !waiting)
-              if (!_available(state, chosen))
-                Text(strings.failure(
-                    const RemoteControlFailure(RemoteFailureCode.stale)))
-              else ...[
-                if (widget.transfer)
-                  FilledButton.icon(
-                    icon: const Icon(Icons.cast_connected),
-                    onPressed: () => unawaited(_open(chosen, Duration.zero)),
-                    label: Text(strings.text('從目前進度接力播放', 'Transfer current playback')),
-                  )
-                else ...[
-                if (canResume)
-                  FilledButton(
-                      onPressed: () => unawaited(_open(chosen, position)),
-                      child: Text(strings.text('從 $time 繼續播放', 'Resume at $time'))),
-                FilledButton.tonal(
-                    onPressed: () => unawaited(_open(chosen, Duration.zero)),
-                    child: Text(strings.text('從頭播放', 'Play from start'))),
-                ],
-              ],
-            if (widget.transfer && !waiting)
-              TextButton(onPressed: () => setState(() => _handoff = true),
-                child: Text(strings.text('只開啟遙控器', 'Remote controls only'))),
-            if (status != null)
-              Semantics(liveRegion: true, child: Text(status)),
+            ],
+          if (selected && !waiting && !stale) const SizedBox(height: 8),
+        ],
+      );
+    }
+
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (_compact)
+              Semantics(
+                header: true,
+                child: Text(strings.playElsewhere, style: Theme.of(context).textTheme.titleMedium),
+              ),
+            Text(
+              item.windowTitle(context.localized),
+              style: _compact ? Theme.of(context).textTheme.bodyMedium : Theme.of(context).textTheme.titleMedium,
+            ),
           ],
         ),
-      ),
+        SizedBox(height: _compact ? 8 : 16),
+        if (state.refreshing) const LinearProgressIndicator(),
+        if (devices.isEmpty && !state.refreshing) ...[
+          Text(strings.text('此帳號沒有可開播的裝置。', 'No devices on this account can start playback.')),
+          const SizedBox(height: 8),
+          Text(strings.setup),
+        ] else if (devices.isNotEmpty)
+          Text(strings.choose),
+        if (stale && !waiting) Text(strings.failure(const RemoteControlFailure(RemoteFailureCode.stale))),
+        if (widget.transfer && !waiting)
+          TextButton(
+            onPressed: () => setState(() => _handoff = true),
+            child: Text(strings.text('只開啟遙控器', 'Remote controls only')),
+          ),
+      ],
+    );
+
+    final positions = <Key, int>{for (final (i, key) in _pickerDevices.keys.indexed) key: i + 1};
+    final list = ListView.builder(
+      padding: EdgeInsets.zero,
+      shrinkWrap: true,
+      itemCount: devices.length + 1,
+      findChildIndexCallback: (key) => positions[key],
+      itemBuilder: (_, i) => i == 0 ? header : row(devices[i - 1]),
+    );
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      title: _compact ? null : Text(strings.playElsewhere),
+      content: _panel(list, status),
       actions: [
         IconButton(
-            tooltip: strings.refresh,
-            onPressed: waiting ? null : () => unawaited(controls.refresh()),
-            icon: const Icon(Icons.refresh)),
-        TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(strings.text('關閉', 'Close'))),
+          tooltip: strings.refresh,
+          onPressed: waiting ? null : () => unawaited(controls.refresh()),
+          icon: const Icon(Icons.refresh),
+        ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(strings.text('關閉', 'Close'))),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(userProvider, (previous, next) {
+      if (_expired ||
+          (previous?.id == next?.id &&
+              previous?.credentials == next?.credentials &&
+              next?.policy?.isDisabled != true &&
+              next?.policy?.enableMediaPlayback != false)) {
+        return;
+      }
+      _expired = true;
+      final picker = ModalRoute.of(context);
+      scheduleMicrotask(() {
+        for (final route in [_replacement, picker]) {
+          if (route != null && route.isActive) route.navigator?.removeRoute(route);
+        }
+      });
+    });
+    if (_expired) return const SizedBox.shrink();
     final view = ref.watch(remoteControlProvider);
     final state = view.controller;
     final target = state.target;
@@ -486,11 +598,13 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
       return _picker(item, state,
           !_unconfirmed && state.status == RemoteCommandStatus.confirmed ? null : commandStatus);
     }
+    final duplicates = _duplicates(state.targets);
     final scrollableControls = SingleChildScrollView(
               child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                if (_compact) _heading(strings.title),
                 SwitchListTile.adaptive(
                     autofocus: true,
                     contentPadding: EdgeInsets.zero,
@@ -520,7 +634,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                     items: state.targets
                         .map((device) => DropdownMenuItem(
                             value: device.id,
-                            child: _deviceName(device, state.targets)))
+                            child: _deviceName(device, duplicates)))
                         .toList(),
                     onChanged: (id) => unawaited(controls.selectTarget(
                         state.targets.where((device) => device.id == id).firstOrNull)),
@@ -628,35 +742,31 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
               ]));
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      title: Row(children: [
-        const Icon(Icons.settings_remote_outlined),
-        const SizedBox(width: 10),
-        Expanded(child: Text(strings.title))
-      ]),
+      title: _compact
+          ? null
+          : Row(
+              children: [
+                const Icon(Icons.settings_remote_outlined),
+                const SizedBox(width: 10),
+                Expanded(child: Text(strings.title)),
+              ],
+            ),
       contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Flexible(child: scrollableControls),
-            if (commandStatus != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: Semantics(liveRegion: true, child: Text(commandStatus)),
-              ),
-          ],
-        ),
-      ),
+      content: _panel(scrollableControls, commandStatus),
       actions: [
-        TextButton.icon(
+        if (_compact)
+          IconButton(
+            tooltip: strings.refresh,
             onPressed: () => unawaited(controls.refresh()),
             icon: const Icon(Icons.refresh),
-            label: Text(strings.refresh)),
-        TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(strings.close))
+          )
+        else
+          TextButton.icon(
+            onPressed: () => unawaited(controls.refresh()),
+            icon: const Icon(Icons.refresh),
+            label: Text(strings.refresh),
+          ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(strings.close)),
       ],
     );
   }

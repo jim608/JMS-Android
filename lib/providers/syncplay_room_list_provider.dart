@@ -53,7 +53,7 @@ final syncPlayRoomListProvider =
               : (
                   id: user.id,
                   credentials: user.credentials,
-                  access: user.policy?.syncPlayAccess,
+                  access: effectiveSyncPlayAccess(user),
                 ),
         ),
       );

@@ -208,6 +208,35 @@ void main() {
     },
   );
 
+  test('revoking playback invalidates the room list even if sync permission is unchanged', () async {
+    var requests = 0;
+    final container = ProviderContainer(
+      overrides: [
+        userProvider.overrideWith(() => _User(_account)),
+        jellyfinPrivateClientFactoryProvider.overrideWithValue(
+          () => MockClient((_) async {
+            requests++;
+            return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+          }),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final subscription = container.listen(syncPlayRoomListProvider, (_, _) {});
+    addTearDown(subscription.close);
+    expect(await container.read(syncPlayRoomListProvider.future), isEmpty);
+    final user = container.read(userProvider.notifier) as _User;
+    user.replace(_account.copyWith(policy: _account.policy!.copyWith(enableMediaPlayback: false)));
+    await expectLater(
+      container.read(syncPlayRoomListProvider.future),
+      throwsA(isA<SyncPlayFailure>().having((error) => error.code, 'code', SyncPlayFailureCode.denied)),
+    );
+    expect(requests, 1);
+    user.replace(_account);
+    expect(await container.read(syncPlayRoomListProvider.future), isEmpty);
+    expect(requests, 2);
+  });
+
   testWidgets(
     'one tap pins the selected group and a retry never falls back to only the code',
     (tester) async {

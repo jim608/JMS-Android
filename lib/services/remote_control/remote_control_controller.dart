@@ -102,7 +102,7 @@ class RemoteControlController {
 
   Future<void> start() async {
     if (!_current) return;
-    _poll ??= Timer.periodic(pollInterval, (_) => unawaited(refresh()));
+    _poll ??= Timer.periodic(pollInterval, (_) => unawaited(_discover()));
     await refresh();
   }
 
@@ -110,6 +110,7 @@ class RemoteControlController {
     _generation++;
     _openingItemId = null;
     _openAfterRead = null;
+    _nextSettingsRead = null;
     _openStarted = null;
     if (_api case RemoteControlCancellation cancellation) {
       cancellation.invalidatePending();
@@ -161,63 +162,70 @@ class RemoteControlController {
   }
 
   Future<void> _loadTracks(RemoteTarget target, int generation) async {
-    if (!target.supportsSubtitles &&
-        !target.supportsAudio &&
-        !target.supportsSettings) {
-      return;
-    }
     final api = _api;
     if (target.supportsSettings) {
       unawaited(_readSettings(target, generation, _readSerial));
     }
+    if (!target.supportsSubtitles && !target.supportsAudio) return;
     try {
-      if (api is RemoteSettingsApi) {
-        final options = await (api as RemoteSettingsApi).tracks(target);
-        if (_sameScope(generation, target)) {
-          _emit(
-            subtitles: target.supportsSubtitles ? options.subtitles : const [],
-            audioTracks: target.supportsAudio ? options.audio : const [],
-            failure: null,
-          );
-        }
-      } else {
-        final options = await api.subtitles(target);
-        if (_sameScope(generation, target)) {
-          _emit(subtitles: options, failure: null);
-        }
-      }
-    } catch (error) {
+      final options = api is RemoteSettingsApi
+          ? await (api as RemoteSettingsApi).tracks(target)
+          : (
+              audio: const <RemoteSubtitle>[],
+              subtitles: await api.subtitles(target),
+            );
       if (_sameScope(generation, target)) {
         _emit(
-          subtitles: const [],
-          audioTracks: const [],
-          failure: _safeFailure(error),
+          subtitles: target.supportsSubtitles ? options.subtitles : const [],
+          audioTracks: target.supportsAudio ? options.audio : const [],
         );
+      }
+    } catch (error) {
+      // Track lookup can finish after an unrelated command was rejected.
+      if (_sameScope(generation, target) && _state.failure == null) {
+        _emit(failure: _safeFailure(error));
       }
     }
   }
 
-  int? _readingGeneration;
+  (int, int)? _readingSettings;
+  int? _nextSettingsRead;
   Future<void> _readSettings(
     RemoteTarget target,
     int generation,
     int readSerial,
   ) async {
     final api = _api;
-    if (api is! RemoteSettingsApi || _readingGeneration == generation) return;
+    if (api is! RemoteSettingsApi) return;
+    // The transport has one settings challenge slot. Keep only the newest
+    // selection or the first read that can actually confirm a pending action.
+    if (_readingSettings case (final active, final serial)) {
+      final waiting = _awaiting;
+      if (active != generation ||
+          (waiting != null &&
+              serial <= waiting.readSerial &&
+              readSerial > waiting.readSerial)) {
+        _nextSettingsRead = readSerial;
+      }
+      return;
+    }
+    bool relevant() =>
+        _nextSettingsRead == null &&
+        _sameScope(generation, target) &&
+        _state.target!.supportsSettings;
     void clearSettings() {
       // A slow challenge can finish after a newer progress poll.
-      if (!_sameScope(generation, target)) return;
+      if (!relevant()) return;
       final latest = _state.targets.where(
         (entry) => entry.samePlayback(target),
       );
       if (latest.length == 1) _emit(target: latest.single);
     }
 
-    _readingGeneration = generation;
+    _readingSettings = (generation, readSerial);
     try {
       final settings = await (api as RemoteSettingsApi).readSettings(target);
-      if (!_sameScope(generation, target)) return;
+      if (!relevant()) return;
       if (settings == null) {
         clearSettings();
         return;
@@ -229,7 +237,17 @@ class RemoteControlController {
       // Loss of a settings reply does not revoke basic playback control.
       clearSettings();
     } finally {
-      if (_readingGeneration == generation) _readingGeneration = null;
+      _readingSettings = null;
+      final next = _nextSettingsRead;
+      _nextSettingsRead = null;
+      final current = _state.target;
+      if (_current &&
+          next != null &&
+          current != null &&
+          current.canControl &&
+          current.supportsSettings) {
+        unawaited(_readSettings(current, _generation, next));
+      }
     }
   }
 
@@ -289,23 +307,40 @@ class RemoteControlController {
       if (!_current || generation != _generation) return;
       _openAfterRead = _readSerial;
       _emit(status: RemoteCommandStatus.accepted);
-      await refresh();
+      await _observeAcceptance(generation, _readSerial);
     } catch (error) {
       fail(_safeFailure(error));
     }
   }
 
-  Future<void> refresh() {
+  Future<void> refresh() => _discover(manual: true);
+
+  // A discovery already under way cannot confirm a subsequent command.
+  // Wait for it to settle and start one fresh read if no newer poll won.
+  Future<void> _observeAcceptance(int generation, int serial) async {
+    final active = _refreshing;
+    if (active != null) await active;
+    if (_current &&
+        generation == _generation &&
+        serial == _readSerial &&
+        (_awaiting?.readSerial == serial || _openAfterRead == serial)) {
+      await _discover();
+    }
+  }
+
+  Future<void> _discover({bool manual = false}) {
     if (!_current) return Future.value();
-    return _refreshing ??= Future<void>.microtask(
+    final request = _refreshing ??= Future<void>.microtask(
       _refresh,
     ).whenComplete(() => _refreshing = null);
+    if (manual && !_state.refreshing) _emit(refreshing: true);
+    return request;
   }
 
   Future<void> _refresh() async {
+    if (!_current) return;
     final generation = _generation;
     final readSerial = ++_readSerial;
-    _emit(refreshing: true);
     try {
       final targets = await _api.discover();
       if (!_current || generation != _generation) return;
@@ -421,7 +456,7 @@ class RemoteControlController {
         _emit(failure: failure);
       }
     } finally {
-      if (_current) _emit(refreshing: false);
+      if (_state.refreshing) _emit(refreshing: false);
     }
   }
 
@@ -557,7 +592,11 @@ class RemoteControlController {
             );
           }
         });
-        unawaited(refresh());
+        // Intermediate intents are superseded by the next command. The
+        // transport still performs its own preflight for every mutation.
+        if (_pending.isEmpty) {
+          unawaited(_observeAcceptance(intent.generation, waiting.readSerial));
+        }
       } catch (error) {
         if (!_sameScope(intent.generation, intent.target)) continue;
         final failure = _safeFailure(error);
