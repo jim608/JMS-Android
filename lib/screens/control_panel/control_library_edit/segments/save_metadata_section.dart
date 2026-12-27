@@ -10,7 +10,9 @@ import 'package:jms/widgets/shared/sortable_item_list.dart';
 class SaveMetadataSection extends ConsumerWidget {
   final LibraryOptions? currentOptions;
 
-  const SaveMetadataSection({required this.currentOptions, super.key});
+  final List<String> names;
+
+  const SaveMetadataSection({required this.currentOptions, required this.names, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,11 +24,10 @@ class SaveMetadataSection extends ConsumerWidget {
           context,
           context.localized.saveMetadata,
           SortableItemList<String>(
-            items: currentOptions?.localMetadataReaderOrder ?? [],
-            included: currentOptions?.metadataSavers,
+            items: names,
+            included: currentOptions?.metadataSavers ?? const [],
             itemBuilder: (item) => Text(item),
             onIncludeChange: (items) => editor.update((current) => current.copyWith(metadataSavers: items)),
-            onReorder: (items) {},
           ),
         ),
       ],

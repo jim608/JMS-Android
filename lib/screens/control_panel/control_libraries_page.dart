@@ -42,6 +42,7 @@ class ControlLibrariesPage extends ConsumerWidget {
 
     final currentOptions = selectedFolder?.libraryOptions;
     final availableOptions = libraries.availableOptions;
+    final saverNames = libraries.metadataSaverNames;
 
     final isNewFolder = libraries.newVirtualFolder != null;
 
@@ -56,23 +57,12 @@ class ControlLibrariesPage extends ConsumerWidget {
                 onPressed: () {
                   provider.createNewLibrary();
                 },
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    const Icon(IconsaxPlusLinear.add),
-                    Text(context.localized.create),
-                  ],
-                ),
+                child: Row(spacing: 8, children: [const Icon(IconsaxPlusLinear.add), Text(context.localized.create)]),
               )
             else ...[
               FilledButtonAwait.tonal(
                 onPressed: () => provider.fetchInfo(clearSelected: true),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(context.localized.cancel),
-                  ],
-                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [Text(context.localized.cancel)]),
               ),
               FilledButtonAwait(
                 onPressed: libraries.isSaveAble
@@ -107,7 +97,7 @@ class ControlLibrariesPage extends ConsumerWidget {
               onSelected: (view) async {
                 final selected = await provider.selectLibrary(view);
                 if (context.mounted && selected == false) {
-                  JmsSnack.show(context.localized.somethingWentWrong,context:context);
+                  JmsSnack.show(context.localized.somethingWentWrong, context: context);
                 }
               },
               enableImageCache: false,
@@ -118,11 +108,7 @@ class ControlLibrariesPage extends ConsumerWidget {
                   icon: const Icon(IconsaxPlusLinear.gallery_edit),
                   action: () async {
                     if (!provider.ownsView(view)) return;
-                    await showEditItemPopup(
-                      context,
-                      view.id,
-                      options: {MetaEditOptions.primary},
-                    );
+                    await showEditItemPopup(context, view.id, options: {MetaEditOptions.primary});
                   },
                 ),
                 ItemActionButton(
@@ -131,16 +117,18 @@ class ControlLibrariesPage extends ConsumerWidget {
                   action: () async {
                     if (!provider.ownsView(view)) return;
                     await showDialog<void>(
-                      context:context,
-                      builder:(context)=>AlertDialog(
-                        scrollable:true,
-                        title:Text(context.localized.jmsLibraryPaths('deleteTitle')),
-                        content:Text(context.localized.jmsLibraryPaths('deleteHelp')),
-                        actions:[TextButton(
-                          autofocus:true,
-                          onPressed:()=>Navigator.of(context).pop(),
-                          child:Text(MaterialLocalizations.of(context).closeButtonLabel),
-                        )],
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        scrollable: true,
+                        title: Text(context.localized.jmsLibraryPaths('deleteTitle')),
+                        content: Text(context.localized.jmsLibraryPaths('deleteHelp')),
+                        actions: [
+                          TextButton(
+                            autofocus: true,
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -150,35 +138,23 @@ class ControlLibrariesPage extends ConsumerWidget {
             if (selectedFolder == null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 32),
-                child: Center(
-                  child: Text(context.localized.noLibrarySelected),
-                ),
+                child: Center(child: Text(context.localized.noLibrarySelected)),
               )
             else
               ...[
-                if (isNewFolder)
-                  NewLibrarySection(
-                    selectedFolder: selectedFolder,
-                  ),
+                if (isNewFolder) NewLibrarySection(selectedFolder: selectedFolder),
                 LocationEditorSection(selectedFolder: selectedFolder),
                 if (collectionType != null) ...[
-                  BasicOptionsSection(
-                    selectedFolder: selectedFolder,
-                    currentOptions: currentOptions,
-                  ),
+                  BasicOptionsSection(selectedFolder: selectedFolder, currentOptions: currentOptions),
                   MetadataSection(
                     currentOptions: currentOptions,
                     cultures: libraries.cultures,
                     countries: libraries.countries,
                   ),
-                  if (currentOptions?.localMetadataReaderOrder?.isEmpty == false)
-                    SaveMetadataSection(currentOptions: currentOptions),
+                  if (saverNames.isNotEmpty) SaveMetadataSection(currentOptions: currentOptions, names: saverNames),
                   FetchersSection(currentOptions: currentOptions),
                   if (collectionType.videos == true) ...[
-                    SegmentProvidersSection(
-                      currentOptions: currentOptions,
-                      availableOptions: availableOptions,
-                    ),
+                    SegmentProvidersSection(currentOptions: currentOptions, availableOptions: availableOptions),
                     TrickplaySection(currentOptions: currentOptions),
                     ChapterImagesSection(currentOptions: currentOptions),
                   ],

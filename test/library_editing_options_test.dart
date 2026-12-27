@@ -336,7 +336,7 @@ void main() {
   }
 
   testWidgets('metadata menu and local saver changes compose on the same options', (tester) async {
-    final initial = _initial.copyWith(localMetadataReaderOrder: ['Local', 'Archive'], metadataSavers: ['Local']);
+    final initial = _initial.copyWith(localMetadataReaderOrder: ['Reader only'], metadataSavers: ['Local']);
     final editor = await _open(
       tester,
       (folder) => Column(
@@ -352,7 +352,7 @@ void main() {
               CountryInfo(displayName: 'Japan', twoLetterISORegionName: 'JP'),
             ],
           ),
-          SaveMetadataSection(currentOptions: folder.libraryOptions),
+          SaveMetadataSection(currentOptions: folder.libraryOptions, names: const ['Local', 'Archive']),
         ],
       ),
       options: initial,
@@ -376,6 +376,7 @@ void main() {
     );
     expect(_lists(tester).single.items, ['Local', 'Archive']);
     expect(_lists(tester).single.included, ['Archive']);
+    expect(_lists(tester).single.onReorder, isNull);
   });
 
   testWidgets('a stale reorder stays retired when returning to the same folder', (tester) async {

@@ -260,7 +260,7 @@ class ControlLibraries extends _$ControlLibraries {
           subtitleFetcherOrder: availableOptions.subtitleFetchers?.map((e) => e.name).nonNulls.toList(),
           localMetadataReaderOrder: availableOptions.metadataReaders?.map((e) => e.name).nonNulls.toList(),
           metadataSavers: [
-            ...?availableOptions.metadataReaders?.where((e) => e.defaultEnabled == false).map((e) => e.name).nonNulls,
+            ...?availableOptions.metadataSavers?.where((e) => e.defaultEnabled == true).map((e) => e.name).nonNulls,
           ],
           disabledLocalMetadataReaders: [
             ...?availableOptions.metadataReaders?.where((e) => e.defaultEnabled == false).map((e) => e.name).nonNulls,
@@ -312,11 +312,10 @@ abstract class ControlLibrariesModel with _$ControlLibrariesModel {
     if (typeLoad != LibraryTypeLoad.ready) return false;
     if (newVirtualFolder != null) {
       final locations = newVirtualFolder?.locations;
-      final collectionType = newVirtualFolder?.collectionType;
       if (locations == null || locations.isEmpty) {
         return false;
       }
-      if (collectionType == null) {
+      if (currentCollectionType == null) {
         return false;
       }
       if (newVirtualFolder?.name?.trim().isNotEmpty != true) {
@@ -330,28 +329,24 @@ abstract class ControlLibrariesModel with _$ControlLibrariesModel {
     return true;
   }
 
-  CollectionType? get currentCollectionType => typeLoad == LibraryTypeLoad.ready
-      ? _fromCollectionOptions(newVirtualFolder?.collectionType) ?? selectedLibrary?.collectionType
-      : null;
+  List<String> get metadataSaverNames => <String>{
+    ...?availableOptions?.metadataSavers?.map((saver) => saver.name).nonNulls,
+    ...?activeFolder?.libraryOptions?.metadataSavers,
+  }.where((name) => name.trim().isNotEmpty).toList();
 
-  CollectionType? _fromCollectionOptions(CollectionTypeOptions? options) {
-    switch (options) {
-      case CollectionTypeOptions.movies:
-        return CollectionType.movies;
-      case CollectionTypeOptions.tvshows:
-        return CollectionType.tvshows;
-      case CollectionTypeOptions.music:
-        return CollectionType.music;
-      case CollectionTypeOptions.homevideos:
-        return CollectionType.homevideos;
-      case CollectionTypeOptions.boxsets:
-        return CollectionType.boxsets;
-      case CollectionTypeOptions.books:
-        return CollectionType.books;
-      case CollectionTypeOptions.mixed:
-        return CollectionType.folders;
-      default:
-        return null;
-    }
+  CollectionType? get currentCollectionType {
+    if (typeLoad != LibraryTypeLoad.ready) return null;
+    if (newVirtualFolder == null) return selectedLibrary?.collectionType;
+    return switch (newVirtualFolder?.collectionType) {
+      CollectionTypeOptions.movies => CollectionType.movies,
+      CollectionTypeOptions.tvshows => CollectionType.tvshows,
+      CollectionTypeOptions.music => CollectionType.music,
+      CollectionTypeOptions.musicvideos => CollectionType.musicvideos,
+      CollectionTypeOptions.homevideos => CollectionType.homevideos,
+      CollectionTypeOptions.boxsets => CollectionType.boxsets,
+      CollectionTypeOptions.books => CollectionType.books,
+      CollectionTypeOptions.mixed => CollectionType.folders,
+      CollectionTypeOptions.swaggerGeneratedUnknown || null => null,
+    };
   }
 }

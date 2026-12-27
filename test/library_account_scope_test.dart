@@ -36,6 +36,7 @@ class _Service extends Fake implements JellyService {
   Completer<void>? listGate, optionsGate, culturesGate, createGate;
   Completer<void>? pathGate;
   int driveCalls = 0;
+  LibraryOptionsResultDto available = const LibraryOptionsResultDto();
   String parent = '/media';
   bool reject = false;
   String responseType = 'application/json';
@@ -87,7 +88,7 @@ class _Service extends Fake implements JellyService {
   }) async {
     options++;
     await optionsGate?.future;
-    return ok(const LibraryOptionsResultDto());
+    return ok(available);
   }
 
   @override
@@ -359,6 +360,64 @@ void main() {
       expect(current().newVirtualFolder!.collectionType, CollectionTypeOptions.music);
     });
   }
+
+  test('every offered new library type exposes its matching settings after loading', () async {
+    await control.createNewLibrary();
+    expect(current().currentCollectionType, isNull);
+    for (final option in CollectionTypeOptions.values) {
+      if (option == CollectionTypeOptions.swaggerGeneratedUnknown) continue;
+      await control.updateNewLibraryType(option);
+      expect(current().typeLoad, LibraryTypeLoad.ready);
+      expect(current().newVirtualFolder?.collectionType, option);
+      expect(
+        current().currentCollectionType?.value,
+        option == CollectionTypeOptions.mixed ? 'folders' : option.value,
+        reason: 'Show settings for ${option.name}',
+      );
+    }
+  });
+
+  test('unrecognized content cannot silently create a mixed library', () async {
+    await control.createNewLibrary();
+    await control.updateNewFolder(
+      current().newVirtualFolder!.copyWith(
+        name: 'New',
+        collectionType: CollectionTypeOptions.swaggerGeneratedUnknown,
+        locations: ['fictional'],
+      ),
+    );
+    final draft = current().newVirtualFolder!;
+    expect(current().isSaveAble, isFalse);
+    await control.commitLibraryOptions(null, draft.libraryOptions);
+    expect(service.creates, 0);
+  });
+
+  test('new libraries enable only default savers and keep disabled readers separate', () async {
+    service.available = const LibraryOptionsResultDto(
+      metadataSavers: [
+        LibraryOptionInfoDto(name: 'Enabled writer', defaultEnabled: true),
+        LibraryOptionInfoDto(name: 'Optional writer', defaultEnabled: false),
+        LibraryOptionInfoDto(name: 'Undecided writer'),
+      ],
+      metadataReaders: [
+        LibraryOptionInfoDto(name: 'Enabled reader', defaultEnabled: true),
+        LibraryOptionInfoDto(name: 'Disabled reader', defaultEnabled: false),
+      ],
+    );
+    await control.createNewLibrary();
+    await control.updateNewLibraryType(CollectionTypeOptions.movies);
+    final options = current().activeFolder!.libraryOptions!;
+    expect(options.localMetadataReaderOrder, ['Enabled reader', 'Disabled reader']);
+    expect(options.disabledLocalMetadataReaders, ['Disabled reader']);
+    expect(options.metadataSavers, ['Enabled writer']);
+    expect(current().metadataSaverNames, ['Enabled writer', 'Optional writer', 'Undecided writer']);
+    await control.updateNewFolder(
+      current().activeFolder!.copyWith(
+        libraryOptions: options.copyWith(metadataSavers: ['Optional writer', 'Older writer']),
+      ),
+    );
+    expect(current().metadataSaverNames, ['Enabled writer', 'Optional writer', 'Undecided writer', 'Older writer']);
+  });
 
   test('slow type response cannot overwrite the new folder type', () async {
     await control.createNewLibrary();
