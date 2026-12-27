@@ -57,6 +57,12 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
 
     final currentEpisode = rewatchEpisode(ref,details) ?? details?.nextUp;
 
+    void refreshAfterPlayback() {
+      if (mounted && ref.read(providerId)?.id == details?.id) {
+        ref.read(providerId.notifier).fetchDetails(widget.item);
+      }
+    }
+
     return DetailScaffold(
       label: details?.name ?? "",
       item: details,
@@ -94,7 +100,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                             ref,
                             startPosition: restart ? Duration.zero : null,
                           );
-                          ref.read(providerId.notifier).fetchDetails(widget.item);
+                          refreshAfterPlayback();
                         },
                         onLongPressed: (restart) async {
                           await currentEpisode.play(
@@ -103,7 +109,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                             showPlaybackOption: true,
                             startPosition: restart ? Duration.zero : null,
                           );
-                          ref.read(providerId.notifier).fetchDetails(widget.item);
+                          refreshAfterPlayback();
                         },
                       )
                     : null,
@@ -171,10 +177,10 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     ? MediaStreamHelper(
                         mediaStream: currentEpisode!.mediaStreams,
                         onItemChanged: (changed) {
-                          final updateEpisode = currentEpisode.copyWith(
-                            mediaStreams: changed,
-                          );
-                          ref.read(providerId.notifier).updateEpisodeInfo(updateEpisode);
+                          if (!mounted || !identical(ref.read(providerId)?.availableEpisodes, details.availableEpisodes)) {
+                            return;
+                          }
+                          ref.read(providerId.notifier).updateEpisodeInfo(currentEpisode.copyWith(mediaStreams: changed));
                         },
                       )
                     : null,
@@ -205,16 +211,6 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                         AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? null : VerticalDirection.down,
                     label: context.localized.episode(details.availableEpisodes?.length ?? 2),
                     revealAlignment: 0.8,
-                    onEpisodeTap: (action, episode) async {
-                      action();
-                    },
-                    playEpisode: (episode) async {
-                      await episode.play(
-                        context,
-                        ref,
-                      );
-                      ref.read(providerId.notifier).fetchDetails(widget.item);
-                    },
                     episodes: details.availableEpisodes ?? [],
                   );
                 }),

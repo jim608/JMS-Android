@@ -119,9 +119,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                           showPlaybackOption: true,
                           startPosition: restart ? Duration.zero : null,
                         );
-                        ref
-                            .read(providerInstance.notifier)
-                            .fetchDetails(widget.item);
+                        if (mounted && ref.read(providerInstance)?.id == details.id) await _refreshDetails();
                       },
                       onPressed: (restart) async {
                         await details.play(
@@ -129,9 +127,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                           ref,
                           startPosition: restart ? Duration.zero : null,
                         );
-                        ref
-                            .read(providerInstance.notifier)
-                            .fetchDetails(widget.item);
+                        if (mounted && ref.read(providerInstance)?.id == details.id) await _refreshDetails();
                       },
                     ),
                     centerButtons: Wrap(
@@ -207,9 +203,10 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                         ? MediaStreamHelper(
                             mediaStream: details.mediaStreams,
                             onItemChanged: (changed) {
-                              ref
-                                  .read(providerInstance.notifier)
-                                  .setMediaStreamHelper(changed);
+                              if (!mounted || !identical(ref.read(providerInstance)?.mediaStreams, details.mediaStreams)) {
+                                return;
+                              }
+                              ref.read(providerInstance.notifier).setMediaStreamHelper(changed);
                             },
                           )
                         : null,

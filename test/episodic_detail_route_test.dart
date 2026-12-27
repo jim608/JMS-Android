@@ -15,6 +15,7 @@ import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/routes/nested_details_screen.dart';
 import 'package:jms/screens/details_screens/components/overview_header.dart';
+import 'package:jms/screens/shared/media/episode_posters.dart';
 import 'package:jms/screens/shared/media/components/media_header.dart';
 import 'package:jms/screens/shared/media/components/media_play_button.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
@@ -76,7 +77,11 @@ final _series = SeriesModel(
 
 class _FakeEpisode extends EpisodeDetailsProvider {
   _FakeEpisode(super.ref) {
-    state = EpisodeDetailModel(series: _series, episode: _episode);
+    state = EpisodeDetailModel(
+      series: _series,
+      episode: _episode,
+      episodes: [_episode, _episode.copyWith(id: 'next', name: '第二集', episode: 2)],
+    );
   }
   @override
   Future<Response?> fetchDetails(ItemBaseModel item) async => null;
@@ -169,8 +174,18 @@ void main() {
 
         expect(find.byType(ErrorWidget), findsNothing);
         expect(find.text(item.overview.summary, findRichText: true), findsOneWidget);
+        final streams = tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper!;
+        final selected = streams.mediaStream.copyWith(defaultSubStreamIndex: 7);
+        streams.onItemChanged!(selected);
+        await tester.pumpAndSettle();
+        expect(tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper?.mediaStream, same(selected));
+        streams.onItemChanged!(streams.mediaStream);
+        await tester.pumpAndSettle();
+        expect(tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper?.mediaStream, same(selected));
+        expect(tester.widget<EpisodePosters>(find.byType(EpisodePosters)).selectedEpisode?.id, _episode.id);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
+        expect(() => streams.onItemChanged!(streams.mediaStream), returnsNormally);
       });
     }
   }

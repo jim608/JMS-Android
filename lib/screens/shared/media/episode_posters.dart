@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/models/items/episode_model.dart';
@@ -14,7 +13,6 @@ import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
-import 'package:jms/util/list_padding.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/refresh_state.dart';
 import 'package:jms/widgets/shared/enum_selection.dart';
@@ -29,7 +27,6 @@ class EpisodePosters extends ConsumerStatefulWidget {
   final List<SeasonModel> seasons;
   final String? label;
   final VerticalDirection? titleActionsPosition;
-  final ValueChanged<EpisodeModel> playEpisode;
   final EdgeInsets contentPadding;
   final EpisodeModel? selectedEpisode;
   final Function(VoidCallback action, EpisodeModel episodeModel)? onEpisodeTap;
@@ -39,7 +36,6 @@ class EpisodePosters extends ConsumerStatefulWidget {
     this.label,
     this.titleActionsPosition = VerticalDirection.up,
     required this.contentPadding,
-    required this.playEpisode,
     required this.episodes,
     this.seasons = const [],
     this.onEpisodeTap,
@@ -54,15 +50,25 @@ class EpisodePosters extends ConsumerStatefulWidget {
 }
 
 class _EpisodePosterState extends ConsumerState<EpisodePosters> {
-  late int? selectedSeason = widget.episodes.nextUp?.season;
-
+  late Map<int, List<EpisodeModel>> _bySeason = widget.episodes.episodesBySeason;
+  late int? _season = _initialSeason();
   final FocusNode seasonFocusNode = FocusNode();
 
-  List<EpisodeModel> get episodes {
-    if (selectedSeason == null) {
-      return widget.episodes;
-    } else {
-      return widget.episodes.where((element) => element.season == selectedSeason).toList();
+  int? _initialSeason() {
+    final selected = widget.selectedEpisode;
+    if (selected != null && _bySeason[selected.season]?.any((e) => e.id == selected.id) == true) return selected.season;
+    return widget.episodes.nextUp?.season;
+  }
+
+  @override
+  void didUpdateWidget(covariant EpisodePosters oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.episodes, widget.episodes)) {
+      _bySeason = widget.episodes.episodesBySeason;
+      if (oldWidget.episodes.firstOrNull?.parentId != widget.episodes.firstOrNull?.parentId ||
+          (_season != null && !_bySeason.containsKey(_season))) {
+        _season = _initialSeason();
+      }
     }
   }
 
@@ -74,85 +80,67 @@ class _EpisodePosterState extends ConsumerState<EpisodePosters> {
 
   @override
   Widget build(BuildContext context) {
-    final indexOfCurrent = (episodes.nextUp != null ? episodes.indexOf(episodes.nextUp!) : 0).clamp(0, episodes.length);
-    final episodesBySeason = widget.episodes.episodesBySeason;
+    final episodes = _bySeason[_season] ?? widget.episodes;
+    if (episodes.isEmpty) return const SizedBox.shrink();
+    final selected = widget.selectedEpisode;
+    final selectedIndex = selected == null ? -1 : episodes.indexWhere((e) => e.id == selected.id);
+    final next = episodes.nextUp;
+    final indexOfCurrent = next == null ? 0 : episodes.indexOf(next);
     final allPlayed = episodes.allPlayed;
-
     final isDPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
+    final names = {for (final season in widget.seasons.reversed) season.season: season.name};
+    String label(int? key) {
+      if (key == null) return context.localized.all;
+      final name = names[key];
+      return name != null && name.isNotEmpty ? name : "${context.localized.season(1)} $key";
+    }
 
-    final constructSeasonNames = <int, String>{
-      for (final entry in episodesBySeason.entries)
-        entry.key: () {
-          if (widget.seasons.isNotEmpty) {
-            final season = widget.seasons.firstWhereOrNull((element) => element.season == entry.key);
-            if (season != null) {
-              return season.name;
-            }
-          }
-          return "${context.localized.season(1)} ${entry.key}";
-        }()
-    };
-
-    final hasSeasons = episodesBySeason.isNotEmpty && episodesBySeason.length > 1;
+    final hasSeasons = _bySeason.length > 1;
+    List<ItemActionButton> choices() => [
+      for (final key in <int?>[null, ..._bySeason.keys])
+        ItemActionButton(
+          selected: _season == key,
+          label: Text(label(key)),
+          action: () {
+            if (mounted && (key == null || _bySeason.containsKey(key))) setState(() => _season = key);
+          },
+        ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       spacing: 16,
       children: [
-        HorizontalList(
+        HorizontalList<EpisodeModel>(
+          key: ValueKey((episodes.first.parentId, _season)),
           label: widget.label,
           titleActionsPosition: widget.titleActionsPosition,
           revealAlignment: widget.revealAlignment,
           onFocused: (index) {
-            widget.onFocused?.call(episodes[index]);
+            if (index >= 0 && index < episodes.length) widget.onFocused?.call(episodes[index]);
           },
           titleActions: [
-            if (!isDPad && hasSeasons) ...{
-              const SizedBox(width: 16),
-              EnumBox(
-                current: selectedSeason != null
-                    ? constructSeasonNames[selectedSeason!] ?? "${context.localized.season(1)} ${selectedSeason!}"
-                    : context.localized.all,
-                itemBuilder: (context) => [
-                  ItemActionButton(
-                    label: Text(context.localized.all),
-                    action: () => setState(() => selectedSeason = null),
-                  ),
-                  ...episodesBySeason.entries.map(
-                    (e) => ItemActionButton(
-                      label: Text(constructSeasonNames[e.key] ?? "${context.localized.season(1)} ${e.key}"),
-                      action: () {
-                        setState(() => selectedSeason = e.key);
-                      },
-                    ),
-                  )
-                ],
-              )
-            }
+            if (!isDPad && hasSeasons) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 2,
+                child: EnumBox(current: label(_season), itemBuilder: (_) => choices()),
+              ),
+            ],
           ],
           contentPadding: widget.contentPadding,
-          startIndex: indexOfCurrent,
+          startIndex: selectedIndex < 0 ? indexOfCurrent : selectedIndex,
           items: episodes,
           itemBuilder: (context, index) {
             final episode = episodes[index];
             final tag = UniqueKey();
+            void open() => episode.navigateTo(context, tag: tag);
             return EpisodePoster(
               episode: episode,
               heroTag: tag,
-              blur: allPlayed ? false : indexOfCurrent < index,
-              onTap: widget.onEpisodeTap != null
-                  ? () {
-                      widget.onEpisodeTap?.call(
-                        () {
-                          episode.navigateTo(context, tag: tag);
-                        },
-                        episode,
-                      );
-                    }
-                  : () {
-                      episode.navigateTo(context, tag: tag);
-                    },
+              blur: !allPlayed && indexOfCurrent < index,
+              onTap: widget.onEpisodeTap == null ? open : () => widget.onEpisodeTap?.call(open, episode),
               onLongPress: () async {
                 await showBottomSheetPill(
                   context: context,
@@ -165,57 +153,20 @@ class _EpisodePosterState extends ConsumerState<EpisodePosters> {
                     );
                   },
                 );
-                context.refreshData();
+                if (context.mounted) context.refreshData();
               },
               actions: episode.generateActions(context, ref),
-              isCurrentEpisode: widget.selectedEpisode == episode,
+              isCurrentEpisode: selectedIndex == index,
             );
           },
         ),
         if (isDPad && hasSeasons)
           FocusRow(
             focusNode: seasonFocusNode,
-            child: Container(
+            child: SingleChildScrollView(
               padding: widget.contentPadding,
-              height: 40,
-              child: Row(
-                spacing: 8,
-                children: [
-                  Flexible(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Builder(builder: (context) {
-                        return Row(
-                          children: [
-                            ItemActionButton(
-                              selected: selectedSeason == null,
-                              label: Text(context.localized.all),
-                              action: () => setState(() => selectedSeason = null),
-                            ),
-                            ...episodesBySeason.entries.map(
-                              (e) => ItemActionButton(
-                                selected: selectedSeason == e.key,
-                                label: Text(constructSeasonNames[e.key] ?? "${context.localized.season(1)} ${e.key}"),
-                                action: () {
-                                  setState(() => selectedSeason = e.key);
-                                },
-                              ),
-                            ),
-                          ]
-                              .groupButtons(
-                                context,
-                                useIcons: true,
-                                shouldPop: false,
-                              )
-                              .addInBetween(
-                                const SizedBox(width: 12),
-                              ),
-                        );
-                      }),
-                    ),
-                  ),
-                ],
-              ),
+              scrollDirection: Axis.horizontal,
+              child: Row(spacing: 12, children: choices().groupButtons(context, useIcons: true, shouldPop: false)),
             ),
           ),
       ],
@@ -249,10 +200,7 @@ class EpisodePoster extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    Widget placeHolder = Container(
-      height: double.infinity,
-      child: const Icon(Icons.local_movies_outlined),
-    );
+    Widget placeHolder = Container(height: double.infinity, child: const Icon(Icons.local_movies_outlined));
     bool episodeAvailable = episode.status == EpisodeStatus.available;
     final syncedDetails = ref.watch(syncedItemProvider(episode));
     return AspectRatio(
@@ -268,8 +216,12 @@ class EpisodePoster extends ConsumerWidget {
               onFocusChanged: onFocusChanged,
               onSecondaryTapDown: (details) async {
                 Offset localPosition = details.globalPosition;
-                RelativeRect position =
-                    RelativeRect.fromLTRB(localPosition.dx, localPosition.dy, localPosition.dx, localPosition.dy);
+                RelativeRect position = RelativeRect.fromLTRB(
+                  localPosition.dx,
+                  localPosition.dy,
+                  localPosition.dx,
+                  localPosition.dy,
+                );
                 await showMenu(context: context, position: position, items: actions.popupMenuItems(useIcons: true));
               },
               child: Hero(
@@ -285,8 +237,8 @@ class EpisodePoster extends ConsumerWidget {
                     blurOnly: !episodeAvailable
                         ? true
                         : ref.watch(clientSettingsProvider.select((value) => value.blurUpcomingEpisodes))
-                            ? blur
-                            : false,
+                        ? blur
+                        : false,
                   ),
                 ),
               ),
@@ -303,9 +255,7 @@ class EpisodePoster extends ConsumerWidget {
                           padding: const EdgeInsets.all(8.0),
                           child: Text(
                             episode.status.label(context.localized, episode.dateAired),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),
@@ -318,29 +268,22 @@ class EpisodePoster extends ConsumerWidget {
                     children: [
                       switch (syncedDetails) {
                         AsyncValue<SyncedItem?>(:final value) => Builder(
-                            builder: (context) {
-                              if (value == null) {
-                                return const SizedBox.shrink();
-                              }
-                              return StatusCard(
-                                child: SyncButton(item: episode, syncedItem: value),
-                              );
-                            },
-                          ),
+                          builder: (context) {
+                            if (value == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return StatusCard(
+                              child: SyncButton(item: episode, syncedItem: value),
+                            );
+                          },
+                        ),
                       },
                       if (episode.userData.isFavourite)
-                        const StatusCard(
-                          color: Colors.red,
-                          child: Icon(
-                            Icons.favorite_rounded,
-                          ),
-                        ),
+                        const StatusCard(color: Colors.red, child: Icon(Icons.favorite_rounded)),
                       if (episode.userData.played)
                         StatusCard(
                           color: Theme.of(context).colorScheme.primary,
-                          child: const Icon(
-                            Icons.check_rounded,
-                          ),
+                          child: const Icon(Icons.check_rounded),
                         ),
                     ],
                   ),
@@ -362,10 +305,7 @@ class EpisodePoster extends ConsumerWidget {
                       alignment: Alignment.bottomRight,
                       child: PopupMenuButton(
                         tooltip: context.localized.options,
-                        icon: const Icon(
-                          Icons.more_vert,
-                          color: Colors.white,
-                        ),
+                        icon: const Icon(Icons.more_vert, color: Colors.white),
                         itemBuilder: (context) => actions.popupMenuItems(useIcons: true),
                       ),
                     ),
@@ -383,21 +323,13 @@ class EpisodePoster extends ConsumerWidget {
                     child: Container(
                       height: 12,
                       width: 12,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
-                Flexible(
-                  child: Text(
-                    episode.episodeLabel(context.localized),
-                    maxLines: 1,
-                  ),
-                ),
+                Flexible(child: Text(episode.episodeLabel(context.localized), maxLines: 1)),
               ],
             ),
-          }
+          },
         ],
       ),
     );

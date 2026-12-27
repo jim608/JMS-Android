@@ -1,60 +1,51 @@
-import 'dart:developer';
-
 import 'package:chopper/chopper.dart';
-import 'package:jms/models/items/special_feature_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/models/items/season_model.dart';
-import 'package:jms/providers/api_provider.dart';
-import 'package:jms/providers/service_provider.dart';
-import 'package:logging/logging.dart' as logging;
+import 'package:jms/providers/items/detail_requests.dart';
 
-final seasonDetailsProvider =
-    StateNotifierProvider.autoDispose.family<SeasonDetailsNotifier, SeasonModel?, String>((ref, id) {
+final seasonDetailsProvider = StateNotifierProvider.autoDispose.family<SeasonDetailsNotifier, SeasonModel?, String>((
+  ref,
+  id,
+) {
   return SeasonDetailsNotifier(ref);
 });
 
 class SeasonDetailsNotifier extends StateNotifier<SeasonModel?> {
-  SeasonDetailsNotifier(this.ref) : super(null);
-
+  SeasonDetailsNotifier(this.ref) : super(null) {
+    _requests = DetailRequests(ref, () => state = null);
+  }
   final Ref ref;
+  late final DetailRequests _requests;
 
-  late final JellyService api = ref.read(jellyApiProvider);
-
-  Future<Response?> fetchDetails(String seasonId) async {
-    SeasonModel? newState;
-
-    final season = await api.usersUserIdItemsItemIdGet(itemId: seasonId);
-    if (season.body != null) newState = season.bodyOrThrow as SeasonModel;
-
-    final episodes = await api.showsSeriesIdEpisodesGet(
-      seriesId: newState?.seriesId ?? "",
-      seasonId: newState?.id,
-      season: newState?.season,
-      fields: [
-        ItemFields.overview,
-        ItemFields.candelete,
-        ItemFields.candownload,
-        ItemFields.parentid,
-      ],
-    );
-
-    List<BaseItemDto> specialFeatures;
-    try {
-      specialFeatures = (await api.itemsItemIdSpecialFeaturesGet(itemId: seasonId)).body ?? [];
-    } on Exception catch (e, s) {
-      specialFeatures = [];
-      log("Failed to get special features for season id $seasonId due to $e",
-          level: logging.Level.WARNING.value, error: e, stackTrace: s);
+  Future<Response?> fetchDetails(String seasonId) => _requests.load(seasonId, (api, current) async {
+    final response = await api.usersUserIdItemsItemIdGet(itemId: seasonId);
+    final season = response.body;
+    if (!current() || season is! SeasonModel || season.id != seasonId || season.seriesId.isEmpty) return null;
+    Future<void> loadEpisodes() async {
+      final episodes = await detailOption(
+        () => api.showsSeriesIdEpisodesGet(
+          seriesId: season.seriesId,
+          seasonId: season.id,
+          season: season.season,
+          fields: const [ItemFields.overview, ItemFields.candelete, ItemFields.candownload, ItemFields.parentid],
+        ),
+      );
+      if (!current()) return;
+      state = season.copyWith(
+        episodes: episodes?.body == null
+            ? state?.episodes ?? season.episodes
+            : EpisodeModel.episodesFromDto(episodes?.body?.items, ref),
+        specialFeatures: state?.specialFeatures,
+      );
     }
 
-    newState = newState?.copyWith(
-        episodes: EpisodeModel.episodesFromDto(episodes.body?.items, ref).toList(),
-        specialFeatures: SpecialFeatureModel.specialFeaturesFromDto(specialFeatures, ref).toList());
-    state = newState;
-    return season;
-  }
+    final (_, features) = await (loadEpisodes(), detailFeatures(ref, api, seasonId, current)).wait;
+    if (!current()) return null;
+    state = state?.copyWith(specialFeatures: features);
+    return response;
+  });
 }

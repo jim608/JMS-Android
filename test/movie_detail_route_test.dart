@@ -183,9 +183,17 @@ void main() {
           expect(tester.getBottomLeft(find.byType(MediaPlayButton)).dy, lessThan(390));
         }
 
+        final streams = tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper!;
+        final selected = streams.mediaStream.copyWith(defaultAudioStreamIndex: 1);
+        streams.onItemChanged!(selected);
+        await tester.pumpAndSettle();
+        streams.onItemChanged!(streams.mediaStream);
+        await tester.pumpAndSettle();
+        expect(tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper?.mediaStream, same(selected));
         await tester.tap(find.byType(BackButtonIcon));
         await tester.pumpAndSettle();
         expect(find.text('Open movie'), findsOneWidget);
+        expect(() => streams.onItemChanged!(streams.mediaStream), returnsNormally);
       },
     );
   }

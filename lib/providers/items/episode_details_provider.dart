@@ -1,5 +1,4 @@
 import 'package:chopper/chopper.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
@@ -7,21 +6,16 @@ import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/models/items/item_shared_models.dart';
 import 'package:jms/models/items/series_model.dart';
-import 'package:jms/providers/api_provider.dart';
-import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/items/detail_requests.dart';
 import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 
 class EpisodeDetailModel {
   final SeriesModel? series;
   final List<EpisodeModel> episodes;
   final EpisodeModel? episode;
   final List<Person> guestActors;
-  EpisodeDetailModel({
-    this.series,
-    this.episodes = const [],
-    this.episode,
-    this.guestActors = const [],
-  });
+  EpisodeDetailModel({this.series, this.episodes = const [], this.episode, this.guestActors = const []});
 
   EpisodeDetailModel copyWith({
     SeriesModel? series,
@@ -38,62 +32,86 @@ class EpisodeDetailModel {
   }
 }
 
-final episodeDetailsProvider =
-    StateNotifierProvider.autoDispose.family<EpisodeDetailsProvider, EpisodeDetailModel, String>((ref, id) {
-  return EpisodeDetailsProvider(ref);
-});
+final episodeDetailsProvider = StateNotifierProvider.autoDispose
+    .family<EpisodeDetailsProvider, EpisodeDetailModel, String>((ref, id) {
+      return EpisodeDetailsProvider(ref);
+    });
 
 class EpisodeDetailsProvider extends StateNotifier<EpisodeDetailModel> {
-  EpisodeDetailsProvider(this.ref) : super(EpisodeDetailModel());
-
+  EpisodeDetailsProvider(this.ref) : super(EpisodeDetailModel()) {
+    _requests = DetailRequests(ref, () => state = EpisodeDetailModel());
+  }
   final Ref ref;
+  late final DetailRequests _requests;
 
-  late final JellyService api = ref.read(jellyApiProvider);
-
-  Future<Response?> fetchDetails(ItemBaseModel item) async {
-    try {
-      final seriesResponse = await api.usersUserIdItemsItemIdGet(itemId: item.parentBaseModel.id);
-      if (seriesResponse.body == null) return null;
-      final episodes = await api.showsSeriesIdEpisodesGet(seriesId: item.parentBaseModel.id);
-
-      if (episodes.body == null) return null;
-
-      final episode = (await api.usersUserIdItemsItemIdGet(itemId: item.id)).bodyOrThrow as EpisodeModel;
-
-      state = state.copyWith(
-        series: seriesResponse.bodyOrThrow as SeriesModel,
-        episodes: EpisodeModel.episodesFromDto(episodes.bodyOrThrow.items, ref),
-        episode: episode,
-      );
-
-      return seriesResponse;
-    } catch (e) {
-      _tryToCreateOfflineState(item);
+  Future<Response?> fetchDetails(ItemBaseModel item) => _requests.load(item.id, (api, current) async {
+    final streams = state.episode?.mediaStreams;
+    final response = await detailOption(() => api.usersUserIdItemsItemIdGet(itemId: item.id));
+    if (!current()) return null;
+    final fetched = response?.body;
+    if (fetched is! EpisodeModel || fetched.id != item.id) {
+      await _loadOffline(item.id, current);
       return null;
     }
-  }
-
-  Future<void> _tryToCreateOfflineState(ItemBaseModel item) async {
-    final syncNotifier = ref.read(syncProvider.notifier);
-    final episodeModel = (await syncNotifier.getSyncedItem(item.id))?.itemModel as EpisodeModel?;
-    if (episodeModel == null) return;
-    final seriesSyncedItem = await syncNotifier.getSyncedItem(episodeModel.parentBaseModel.id);
-    if (seriesSyncedItem == null) return;
-    final seriesModel = seriesSyncedItem.itemModel as SeriesModel?;
-    if (seriesModel == null) return;
-    final episodes = (await syncNotifier.getNestedChildren(seriesSyncedItem))
-        .map((e) => e.itemModel)
-        .whereType<EpisodeModel>()
-        .toList();
-    state = state.copyWith(
-      series: seriesModel,
-      episode: episodes.firstWhereOrNull((element) => element.id == item.id),
-      episodes: episodes,
+    final episode = state.episode;
+    final selected = episode != null && episode.id == fetched.id && !identical(streams, episode.mediaStreams)
+        ? fetched.copyWith(mediaStreams: episode.mediaStreams)
+        : fetched;
+    final parent = selected.parentBaseModel;
+    state = EpisodeDetailModel(
+      episode: selected,
+      series: state.series?.id == parent.id ? state.series : parent,
+      episodes: state.series?.id == parent.id && episode?.season == selected.season ? state.episodes : const [],
     );
-    return;
+    if (!current() || parent.id.isEmpty) return response;
+    final (series, siblings) = await (
+      detailOption(() => api.usersUserIdItemsItemIdGet(itemId: parent.id)),
+      detailOption(() => api.showsSeriesIdEpisodesGet(seriesId: parent.id, season: selected.season)),
+    ).wait;
+    if (!current()) return null;
+    final show = series?.body;
+    final items = siblings?.body?.items;
+    state = state.copyWith(
+      series: show is SeriesModel && show.id == parent.id ? show : null,
+      episodes: items == null
+          ? null
+          : EpisodeModel.episodesFromDto(items, ref)
+                .where((row) => row.season == selected.season && (row.parentId == null || row.parentId == parent.id))
+                .toList(),
+    );
+    return response;
+  });
+
+  Future<void> _loadOffline(String id, bool Function() current) async {
+    final userId = ref.read(userProvider)?.id;
+    if (userId == null || userId.isEmpty) return;
+    final sync = ref.read(syncProvider.notifier);
+    final local = await sync.getSyncedItem(id);
+    final episode = local?.itemModel;
+    if (!current() || local?.userId != userId || episode is! EpisodeModel || episode.id != id) return;
+    final parent = episode.parentBaseModel;
+    state = EpisodeDetailModel(episode: episode, series: parent);
+    if (!current() || parent.id.isEmpty) return;
+    final container = await sync.getSyncedItem(parent.id);
+    final series = container?.itemModel;
+    if (!current() || container?.userId != userId || series is! SeriesModel || series.id != parent.id) return;
+    final entries = await sync.getNestedChildren(container);
+    if (!current()) return;
+    state = state.copyWith(
+      series: series,
+      episodes: entries
+          .where((row) => row.userId == userId)
+          .map((row) => row.itemModel)
+          .whereType<EpisodeModel>()
+          .where((row) => row.season == episode.season && row.parentId == series.id)
+          .toList(),
+    );
   }
 
   void updateEpisode(EpisodeModel episode) {
-    state = state.copyWith(episode: episode);
+    final current = state.episode;
+    if (current != null && current.id == episode.id) {
+      state = state.copyWith(episode: current.copyWith(mediaStreams: episode.mediaStreams));
+    }
   }
 }

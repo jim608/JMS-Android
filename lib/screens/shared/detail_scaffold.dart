@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
+import 'package:sliver_tools/sliver_tools.dart' show SliverStack;
 
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/images_models.dart';
@@ -38,6 +39,7 @@ class DetailScaffold extends ConsumerStatefulWidget {
   final Color? backgroundColor;
   final ImagesData? backDrops;
   final List<Widget> Function(BuildContext context, EdgeInsets padding) content;
+  final List<Widget> Function(BuildContext context, EdgeInsets padding)? trailingSlivers;
   final Future<void> Function()? onRefresh;
   final bool posterFillsContent;
   final Color? dominantColor;
@@ -49,6 +51,7 @@ class DetailScaffold extends ConsumerStatefulWidget {
     this.actions,
     this.backgroundColor,
     required this.content,
+    this.trailingSlivers,
     this.backDrops,
     this.onRefresh,
     this.posterFillsContent = false,
@@ -114,9 +117,12 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
     final immersiveArt = darkCinematic && !widget.posterFillsContent;
     final artHeight = immersiveArt ? size.height * (wideCinematic ? .9 : .68) : size.height;
     final minHeight = 450.0.clamp(0, size.height).toDouble();
-    final maxHeight = size.height - 10;
+    final maxHeight = (size.height - 10).clamp(2.0, double.infinity).toDouble();
     final sideBarPadding = AdaptiveLayout.of(context).sideBarWidth;
     final topBarPadding = AdaptiveLayout.of(context).topBarHeight;
+    final backdropLimit = (maxHeight.clamp(minHeight, 2500) - 20 - topBarPadding)
+        .clamp(0.0, maxHeight)
+        .toDouble();
     final directionalSidePadding =
         EdgeInsetsDirectional.only(start: sideBarPadding);
     final horizontalPadding = wideCinematic || darkCinematic ? JmsCinematicStyle.contentInset(size.width) : 16.0;
@@ -133,6 +139,50 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
         .add(directionalSidePadding.resolve(Directionality.of(context)))
         .add(EdgeInsets.only(top: topBarPadding))
         .add(EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12));
+
+    Widget viewport(BuildContext context, ScrollController controller, {required List<Widget> artwork}) {
+      final content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: widget.content(context, contentPadding),
+      );
+      final slivers = widget.trailingSlivers;
+      if (slivers != null) {
+        // The background and the lazily built episode rows share the same viewport.
+        return FocusScope(
+          autofocus: true,
+          child: CustomScrollView(
+            controller: controller,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverStack(
+                children: [
+                  SliverToBoxAdapter(child: Stack(children: artwork)),
+                  SliverMainAxisGroup(
+                    slivers: [SliverToBoxAdapter(child: content), ...slivers(context, contentPadding)],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      }
+      return SingleChildScrollView(
+        controller: controller,
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Stack(
+          children: [
+            ...artwork,
+            FocusScope(
+              autofocus: true,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: size.height, maxWidth: size.width),
+                child: content,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     Widget buildContent(BuildContext context) => PullToRefresh(
         onRefresh: () async {
@@ -154,11 +204,11 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
             children: [
               JmsScrollControllerScope(
                 controller: widget.scrollController,
-                builder: (context, controller) => SingleChildScrollView(
-                  controller: controller,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: Stack(
-                    children: [
+                builder: (context, controller) {
+                  return viewport(
+                    context,
+                    controller,
+                    artwork: [
                       SizedBox(
                         height: immersiveArt ? artHeight : maxHeight,
                         width: size.width,
@@ -179,9 +229,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
                                   minWidth: double.infinity,
-                                  minHeight: minHeight - 22,
-                                  maxHeight: maxHeight.clamp(minHeight, 2500) -
-                                      (20 + topBarPadding),
+                                  minHeight: (minHeight - 22).clamp(0.0, backdropLimit).toDouble(),
+                                  maxHeight: backdropLimit,
                                 ),
                                 child: FadeEdges(
                                   leftFade:
@@ -282,22 +331,9 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                         width: size.width,
                         color: widget.backgroundColor,
                       ),
-                      FocusScope(
-                        autofocus: true,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: size.height,
-                            maxWidth: size.width,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: widget.content(context, contentPadding),
-                          ),
-                        ),
-                      ),
                     ],
-                  ),
-                ),
+                  );
+                },
               ),
               //Top row buttons
               if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)

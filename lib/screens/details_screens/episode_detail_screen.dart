@@ -60,6 +60,12 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
     final actors = details.episode?.overview.people ?? [];
     final backdropImages = details.episode?.images ?? details.series?.images;
 
+    void refreshAfterPlayback() {
+      if (mounted && ref.read(providerInstance).episode?.id == episodeDetails?.id) {
+        ref.read(providerInstance.notifier).fetchDetails(widget.item);
+      }
+    }
+
     return DetailScaffold(
       label: widget.item.name,
       windowTitle: widget.item.windowTitle(context.localized),
@@ -97,7 +103,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                             ref,
                             startPosition: restart ? Duration.zero : null,
                           );
-                          ref.read(providerInstance.notifier).fetchDetails(widget.item);
+                          refreshAfterPlayback();
                         },
                         onLongPressed: (restart) async {
                           await details.episode.play(
@@ -106,7 +112,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                             showPlaybackOption: true,
                             startPosition: restart ? Duration.zero : null,
                           );
-                          ref.read(providerInstance.notifier).fetchDetails(widget.item);
+                          refreshAfterPlayback();
                         },
                       )
                     : null,
@@ -190,10 +196,10 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                     ? MediaStreamHelper(
                         mediaStream: details.episode!.mediaStreams,
                         onItemChanged: (changed) {
-                          final updateEpisode = details.episode!.copyWith(
-                            mediaStreams: changed,
-                          );
-                          ref.read(providerInstance.notifier).updateEpisode(updateEpisode);
+                          if (!mounted || !identical(ref.read(providerInstance).episode?.mediaStreams, episodeDetails.mediaStreams)) {
+                            return;
+                          }
+                          ref.read(providerInstance.notifier).updateEpisode(episodeDetails.copyWith(mediaStreams: changed));
                         },
                       )
                     : null,
@@ -209,7 +215,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                   contentPadding: padding,
                   onPressed: (chapter) async {
                     await details.episode?.play(detailsContext, ref, startPosition: chapter.startPosition);
-                    ref.read(providerInstance.notifier).fetchDetails(widget.item);
+                    refreshAfterPlayback();
                   },
                 ),
               if (actors.mainCast.isNotEmpty == true)
@@ -235,11 +241,8 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                       action();
                     }
                   },
-                  playEpisode: (episode) => episode.play(
-                    detailsContext,
-                    ref,
-                  ),
-                  episodes: details.episodes.where((element) => element.season == episodeDetails.season).toList(),
+                  selectedEpisode: episodeDetails,
+                  episodes: details.episodes,
                 ),
               if (details.series?.overview.externalUrls?.isNotEmpty == true)
                 Padding(

@@ -1,103 +1,52 @@
-import 'dart:developer';
-
 import 'package:chopper/chopper.dart';
-import 'package:logging/logging.dart' as logging;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/items/movie_model.dart';
-import 'package:jms/models/items/special_feature_model.dart';
-import 'package:jms/models/seerr/seerr_dashboard_model.dart';
-import 'package:jms/providers/api_provider.dart';
-import 'package:jms/providers/related_provider.dart';
-import 'package:jms/providers/seerr_api_provider.dart';
-import 'package:jms/providers/service_provider.dart';
-import 'package:jms/providers/user_provider.dart';
-import 'package:jms/seerr/seerr_models.dart';
-import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
+import 'package:jms/providers/items/detail_requests.dart';
 
 part 'movies_details_provider.g.dart';
 
 @riverpod
 class MovieDetails extends _$MovieDetails {
-  late final JellyService api = ref.read(jellyApiProvider);
+  late DetailRequests _requests;
 
   @override
-  MovieModel? build(String arg) => null;
+  MovieModel? build(String arg) {
+    _requests = DetailRequests(ref, () => state = null);
+    return null;
+  }
 
   @override
   bool updateShouldNotify(MovieModel? previous, MovieModel? next) => !identical(previous, next);
 
-  Future<Response?> fetchDetails(ItemBaseModel item) async {
-    try {
-      if (item is MovieModel) {
-        state = state ?? item;
-      }
-      MovieModel? newState;
-      final response = await api.usersUserIdItemsItemIdGet(itemId: item.id);
-      if (!ref.mounted || response.body == null) return null;
-      newState = (response.bodyOrThrow as MovieModel).copyWith(
-        related: state?.related ?? const [],
-        seerrRelated: state?.seerrRelated ?? const [],
-        seerrRecommended: state?.seerrRecommended ?? const [],
-      );
-
-      state = newState;
-
-      List<BaseItemDto> specialFeatures;
-      try {
-        specialFeatures = (await api.itemsItemIdSpecialFeaturesGet(itemId: item.id)).body ?? [];
-      } on Exception catch (e, s) {
-        specialFeatures = [];
-        log("Failed to get special features for movie id ${item.id} due to $e",
-            level: logging.Level.WARNING.value, error: e, stackTrace: s);
-      }
-
-      final related = await ref.read(relatedUtilityProvider).relatedContent(item.id);
-      final List<SpecialFeatureModel> specialFeatureModel =
-          SpecialFeatureModel.specialFeaturesFromDto(specialFeatures, ref).toList();
-
-      List<SeerrDashboardPosterModel> seerrRelated = const [];
-      List<SeerrDashboardPosterModel> seerrRecommended = const [];
-
-      String? seerrUrl;
-
-      final seerrCreds = ref.read(userProvider)?.seerrCredentials;
-      if (seerrCreds?.isConfigured == true) {
-        final tmdbId = newState.tmdbId;
-        if (tmdbId != null) {
-          final seerr = ref.read(seerrApiProvider);
-          seerrRelated = await seerr.discoverRelatedMovies(tmdbId: tmdbId);
-          seerrRecommended = await seerr.discoverRecommendedMovies(tmdbId: tmdbId);
-          final seerrPoster = await seerr.fetchDashboardPosterFromIds(
-            tmdbId: tmdbId,
-            mediaType: SeerrMediaType.movie,
-          );
-          final status = seerrPoster?.mediaInfo?.mediaStatus;
-          if (status != SeerrMediaStatus.unknown) {
-            final seerrServerUrl = ref.read(userProvider.select((value) => value?.seerrCredentials?.serverUrl));
-            seerrUrl = '${seerrServerUrl}movie/$tmdbId';
-          }
-        }
-      }
-
-      if (!ref.mounted) return null;
-      state = newState.copyWith(
-          related: related.body,
-          seerrRelated: seerrRelated,
-          seerrRecommended: seerrRecommended,
-          overview: state?.overview.copyWith(
-            seerrUrl: seerrUrl,
-          ),
-          specialFeatures: specialFeatureModel);
-      return null;
-    } catch (e) {
-      return null;
-    }
-  }
+  Future<Response?> fetchDetails(ItemBaseModel item) => _requests.load(item.id, (api, current) async {
+    if (state == null && item is MovieModel) state = item;
+    if (!current()) return null;
+    final streams = state?.mediaStreams;
+    final response = await api.usersUserIdItemsItemIdGet(itemId: item.id);
+    final movie = response.body;
+    if (!current() || movie is! MovieModel || movie.id != item.id) return null;
+    state = movie.copyWith(
+      mediaStreams: identical(streams, state?.mediaStreams) ? movie.mediaStreams : state!.mediaStreams,
+      related: state?.related ?? const [],
+      specialFeatures: state?.specialFeatures,
+      seerrRelated: state?.seerrRelated ?? const [],
+      seerrRecommended: state?.seerrRecommended ?? const [],
+    );
+    if (!current()) return null;
+    final extras = await detailExtras(ref, api, movie, current);
+    if (!current() || extras == null) return null;
+    state = state?.copyWith(
+      related: extras.related,
+      specialFeatures: extras.features,
+      seerrRelated: extras.similar,
+      seerrRecommended: extras.recommended,
+      overview: state!.overview.copyWith(seerrUrl: extras.url),
+    );
+    return response;
+  });
 
   void setMediaStreamHelper(MediaStreamsModel changed) {
     state = state?.copyWith(mediaStreams: changed);
