@@ -7,6 +7,7 @@ import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/account_model.dart';
 import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/items/audio_model.dart';
 import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/items/overview_model.dart';
@@ -159,8 +160,9 @@ void main() {
       MediaStreamsModel? streams,
       List<ItemBaseModel> queue = const [],
       _Api? api,
+      ItemBaseModel? selected,
     }) {
-      final item = _Item('movie');
+      final item = selected ?? _Item('movie');
       final info = PlaybackInfoResponse(playSessionId: playSession);
       final selectedStreams = streams ?? _streams();
       final capture = PlaybackReportingCapture(
@@ -223,6 +225,55 @@ void main() {
       expect(next.localItemsInQueue.map((item) => item.id), ['movie', 'new']);
       expect(next.isServerTranscoded, transcode);
     });
+
+    for (final keyed in [true, false]) {
+      test('$label reports the selected repeated track, keyed=$keyed', () async {
+        final api = _Api();
+        AudioModel song(String id, String row) => AudioModel.fromBaseDto(
+          BaseItemDto(id: id, type: BaseItemKind.audio, playlistItemId: keyed ? row : null),
+          null,
+        );
+        final first = song('movie', 'one');
+        final selected = keyed ? song('movie', 'three') : first;
+        final queue = PlaybackQueueState.fromQueue(
+          [first, song('other', 'two'), selected],
+          initialItemId: selected.id,
+          initialIndex: 2,
+          initialPlaylistId: selected.playlistId,
+        );
+        final model = create(api: api, selected: selected).updatePlaybackQueue(queue);
+        final session = playbackTestRef();
+        await model.playbackStarted(Duration.zero, session);
+        await model.updatePlaybackPosition(const Duration(seconds: 1), true, session);
+        await model.playbackStopped(const Duration(seconds: 2), null, session);
+        expect(queue.currentIndex(selected.id), 2);
+        for (final report in [
+          api.starts.single.nowPlayingQueue!,
+          api.progressReports.single.nowPlayingQueue!,
+          api.stops.single.nowPlayingQueue!,
+        ]) {
+          expect(report.map((row) => row.id), ['movie', 'other', 'movie']);
+          expect(report.map((row) => row.playlistItemId), [
+            'playlistItem0',
+            'playlistItem1',
+            'jms-remote-occurrence-one',
+          ]);
+        }
+      });
+    }
+
+    for (final mainId in ['main', 'movie']) {
+      test('$label keeps a temporary item separate from the main row ($mainId)', () {
+        final model = create().updatePlaybackQueue(
+          PlaybackQueueState.fromQueue([_Item(mainId)], initialItemId: mainId)
+              .addToNextUp([_Item('movie')])
+              .advanceFromCurrentTo(mainId, 'movie'),
+        );
+        final report = model.localItemsInQueue;
+        expect(report.map((row) => row.id), ['movie', mainId]);
+        expect(report.map((row) => row.playlistItemId), ['jms-remote-occurrence-one', 'playlistItem0']);
+      });
+    }
 
     test('$label caller-owned queue changes remain visible without mutating earlier reports', () {
       final input = <ItemBaseModel>[_Item('first')];

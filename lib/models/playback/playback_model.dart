@@ -276,7 +276,8 @@ class PlaybackModel {
       playbackQueue.ownsQueue && queue.length <= 8192 ? _reportQueue : _buildQueue();
 
   List<QueueItem> _buildQueue() {
-    final currentIndex = queue.indexWhere((entry) => entry.id == item.id);
+    // A temporary track is outside the main queue even if its song is also there.
+    final currentIndex = playbackQueue.playingFromNextUp ? -1 : playbackQueue.currentIndex(item.id);
     final entries = queue
         .mapIndexed(
           (index, entry) => QueueItem(
