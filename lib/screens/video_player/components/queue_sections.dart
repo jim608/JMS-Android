@@ -21,7 +21,7 @@ typedef QueueSectionReorderCallback = Future<void> Function(AudioQueueSection se
 class _PlaylistTileKey extends GlobalObjectKey {
   const _PlaylistTileKey(super.value, this.entry);
 
-  final (AudioQueueSection, String, String) entry;
+  final (AudioQueueSection, String, Object) entry;
 
   @override
   bool operator ==(Object other) => other is _PlaylistTileKey && identical(value, other.value) && entry == other.entry;
@@ -67,7 +67,7 @@ class PlaybackQueuePanel extends ConsumerWidget {
 
     // A manual queue can contain the very same playlist entry twice. Only
     // key the first built copy of each entry without scanning offscreen rows.
-    final keyedRows = <(AudioQueueSection, String, String), int>{};
+    final keyedRows = <(AudioQueueSection, String, Object), int>{};
 
     bool current() {
       if (!context.mounted) return false;
@@ -130,8 +130,9 @@ class PlaybackQueuePanel extends ConsumerWidget {
 
       final entry = item.playlistId;
       Key? focusKey;
-      if (!video && section != null && entry != null && entry.isNotEmpty) {
-        final id = (section, item.id, entry);
+      if (!video && section != null) {
+        final token = queue?.ownsQueue == true || entry == null || entry.isEmpty ? ObjectKey(item) : entry;
+        final id = (section, item.id, token);
         if ((keyedRows[id] ??= index) == index) focusKey = _PlaylistTileKey(context, id);
       }
       return Semantics(

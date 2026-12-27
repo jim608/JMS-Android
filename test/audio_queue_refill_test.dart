@@ -89,6 +89,13 @@ class _Source extends PlaybackQueueSource {
   }
 }
 
+class _Playlist extends _Source implements PlaylistAudioQueueSource {
+  @override
+  String get playlistId => 'playlist';
+  @override
+  bool get shuffle => false;
+}
+
 class _Model extends PlaybackModel {
   _Model(ItemBaseModel song, PlaybackQueueState queue, PlaybackQueueSource? source)
     : super(
@@ -548,6 +555,160 @@ void main() {
       expect(h.loading, isFalse);
     });
   }
+
+  test('a queued chunk preserves every deliberate anonymous copy and its successor', () {
+    final repeat = _song('repeat');
+    var queue = PlaybackQueueState.fromQueue([
+      _song('first'),
+    ], initialItemId: 'first').appendToQueue([repeat, repeat, _song('last')]);
+    expect(queue.queue.map((row) => row.id), ['first', 'repeat', 'repeat', 'last']);
+    for (var i = 1; i < 4; i++) {
+      queue = queue.nextTransition(queue.mainQueueCurrentId!)!.state;
+      expect(queue.currentIndex(queue.mainQueueCurrentId!), i);
+    }
+  });
+
+  test('moving a preloaded repeat changes the occurrence without requesting its URL again', () async {
+    final h = _Harness(), source = _Source();
+    final first = _song('repeat'), second = _song('repeat');
+    await h.open(source, [_song('now'), first, second, _song('later')]);
+    source.pages.single.complete([]);
+    await _flush();
+    await h.wrapper.reorderAudioQueueSection(AudioQueueSection.existing, 1, 0);
+    expect(h.player.next, ['repeat']);
+    await h.wrapper.skipToNext();
+    expect(h.model!.item, same(second));
+    expect(h.model!.nextVideo, same(first));
+    await h.wrapper.skipToNext();
+    expect(h.model!.item, same(first));
+    expect(h.model!.nextVideo!.id, 'later');
+  });
+
+  test('a delayed second page is ignored if playback was stopped during overlap recovery', () async {
+    final h = _Harness(), source = _Source();
+    await h.open(source, [_song('a')]);
+    source.pages.single.complete([_song('a')]);
+    await _flush();
+    expect(source.offsets, [1, 2]);
+    await h.wrapper.stopBeforePlayback(preserveSleepTimer: false);
+    source.pages.last.complete([_song('not-current')]);
+    await _flush();
+    expect(h.ids?.contains('not-current'), isNot(true));
+    expect(h.loading, isFalse);
+    expect(source.offsets, [1, 2]);
+  });
+
+  for (final reused in [false, true]) {
+    test('anonymous playlist rows advance in both directions, same instance=$reused', () {
+      final song = _song('same');
+      final rows = [_song('first'), song, reused ? song : _song('same'), _song('last')];
+      var queue = PlaybackQueueState.fromQueue(rows, initialItemId: 'first');
+      for (var i = 1; i <= 2; i++) {
+        final next = queue.nextTransition(queue.mainQueueCurrentId!)!;
+        queue = next.state;
+        expect(queue.currentIndex('same'), i);
+        expect(next.item.id, 'same');
+        expect(next.item.playlistId, rows[i].playlistId);
+      }
+      expect(queue.nextItem('same')!.id, 'last');
+      queue = queue.withShuffleEnabled(true, currentId: 'same');
+      expect(queue.currentIndex('same'), 0);
+      queue = queue.withShuffleEnabled(false);
+      expect(queue.currentIndex('same'), 2);
+      final previous = queue.previousTransition('same')!;
+      expect(previous.state.currentIndex('same'), 1);
+      expect(previous.state.previousItem('same')!.id, 'first');
+    });
+
+    test('native queue and manual skip reach the successor when entries share an ID, same instance=$reused', () async {
+      final h = _Harness(), source = _Source(), song = _song('same');
+      await h.open(source, [song, reused ? song : _song('same'), _song('last')]);
+      source.pages.single.complete([]);
+      await _flush();
+      expect(h.player.next, ['same']);
+      h.player.next.clear();
+      h.player.indices.add(h.player.playlistIndex = 1);
+      await _flush();
+      expect(h.model!.playbackQueue.currentIndex('same'), 1);
+      expect(h.player.next, ['last']);
+      await h.wrapper.skipToNext();
+      expect(h.model!.item.id, 'last');
+    });
+  }
+
+  test('opening and editing an anonymous song affects the selected occurrence only', () async {
+    final h = _Harness();
+    final items = [_song('same'), _song('middle'), _song('same'), _song('last')];
+    await h.wrapper.setup(h.player);
+    final controls = h.scope.read(videoPlayerProvider.notifier);
+    final model = _Model(items[2], PlaybackQueueState.fromQueue(items), null);
+    expect(await controls.loadAudioPlaybackItem(model, items, 2, Duration.zero), isTrue);
+    expect(h.model!.nextVideo, same(items.last));
+    await controls.playAudioQueueItem(items.first);
+    expect(h.model!.nextVideo, same(items[1]));
+    await controls.playAudioQueueItem(items[2]);
+    expect(h.model!.previousVideo, same(items[1]));
+    await controls.removeAudioQueueItem(items.first);
+    expect(h.ids, ['middle', 'same', 'last']);
+    expect(h.model!.previousVideo, same(items[1]));
+  });
+
+  test('temporary manual copies with the same media ID remain distinct from the main queue', () async {
+    final h = _Harness(), source = _Source(), song = _song('same');
+    await h.open(source, [_song('first'), song, _song('last')]);
+    source.pages.single.complete([]);
+    await _flush();
+    await h.wrapper.addToTemporaryQueue([song, song]);
+    final temporary = h.model!.nextUpQueue;
+    await h.wrapper.jumpToQueueItem(temporary.last);
+    expect(h.model!.nextUpQueue, hasLength(1));
+    expect(h.model!.playbackQueue.playingFromNextUp, isTrue);
+    await h.wrapper.jumpToQueueItem(h.model!.queue[1]);
+    expect(h.model!.playbackQueue.playingFromNextUp, isFalse);
+    expect(h.model!.nextVideo!.id, 'last');
+  });
+
+  test('a playlist with no entry IDs retains repeats across its refill boundary', () async {
+    final h = _Harness(), source = _Playlist(), repeat = _song('same');
+    await h.open(source, [repeat]);
+    source.pages.single.complete([repeat, _song('last')]);
+    await _flush();
+    expect(h.ids, ['same', 'same', 'last']);
+    await h.wrapper.skipToNext();
+    expect(h.model!.nextVideo!.id, 'last');
+    expect(h.model!.item.playlistId, repeat.playlistId);
+  });
+
+  for (final pause in [false, true]) {
+    test('overlapping pages resume at the next new song without user intervention, pause=$pause', () async {
+      final h = _Harness(), source = _Source();
+      await h.open(source, [_song('a'), _song('b')]);
+      await _flush();
+      await h.wrapper.skipToNext();
+      await h.wrapper.skipToNext();
+      source.pages.single.complete([_song('a'), _song('b')]);
+      await _flush();
+      expect(source.offsets, [2, 4]);
+      if (pause) h.player.pauseCount++;
+      source.pages.last.complete([_song('c')]);
+      await _flush();
+      expect(h.ids, ['a', 'b', 'c']);
+      expect(h.model!.item.id, pause ? 'b' : 'c');
+      expect(h.loading, isFalse);
+    });
+  }
+
+  test('a repeating endpoint cannot keep a refill alive forever', () async {
+    final h = _Harness(), source = _Source();
+    await h.open(source, [_song('a')]);
+    for (var i = 0; i < 10 && !source.pages.last.isCompleted; i++) {
+      source.pages.last.complete([_song('a')]);
+      await _flush();
+    }
+    expect(source.offsets.length, inInclusiveRange(2, 8));
+    expect(h.loading, isFalse);
+    expect(h.ids, ['a']);
+  });
 
   test('repeated songs can cross pages and still advance to their distinct successor', () async {
     final h = _Harness(), source = _Source();

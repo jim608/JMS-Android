@@ -180,8 +180,10 @@ extension AudioQueueHandler on MediaControlsWrapper {
     });
   }
 
-  Future<void> removeAudioQueueItem(String itemId, {String? playlistId}) =>
-      _editDisplayedQueue((queue, _, _) => queue.removeItemById(itemId, playlistId: playlistId));
+  Future<void> removeAudioQueueItem(String itemId, {String? playlistId, ItemBaseModel? occurrence}) =>
+      _editDisplayedQueue(
+        (queue, _, _) => queue.removeItemById(itemId, playlistId: playlistId, occurrence: occurrence),
+      );
 
   Future<void> removeAudioQueueSectionItem(AudioQueueSection section, int sectionIndex) => _editDisplayedQueue(
     (queue, current, wrap) => queue.removeSectionItem(section, sectionIndex, currentId: current, wrapAround: wrap),
@@ -237,6 +239,7 @@ extension AudioQueueHandler on MediaControlsWrapper {
       playbackModel.item.id,
       next.id,
       playlistId: next.playlistId,
+      occurrence: next,
     );
     await _applyQueueItem(next, newQueueState, playbackModel, load: false);
   }
@@ -296,6 +299,7 @@ extension AudioQueueHandler on MediaControlsWrapper {
 
       if (item.id == model.item.id &&
           state.mainQueueEntryId == model.playbackQueue.mainQueueEntryId &&
+          identical(state.currentOccurrence, model.playbackQueue.currentOccurrence) &&
           identical(state.nextUpQueue, model.playbackQueue.nextUpQueue)) {
         if (steps < 0) await _player?.seek(Duration.zero);
         if (steps > 0) _requestAudioPage(waitAtEnd: true);
@@ -314,7 +318,7 @@ extension AudioQueueHandler on MediaControlsWrapper {
       if (playbackModel == null || !identical(expected, playbackModel.playbackQueue)) return;
       await _applyQueueItem(
         item,
-        playbackModel.playbackQueue.jumpToItem(item.id, playlistId: item.playlistId),
+        playbackModel.playbackQueue.jumpToItem(item.id, playlistId: item.playlistId, occurrence: item),
         playbackModel,
         resume: pauseMark == _pauseMark,
       );
@@ -385,7 +389,8 @@ extension AudioQueueHandler on MediaControlsWrapper {
     if (session == null || !_ownsAudioQueue(session) || !identical(session.source, currentModel.queueSource)) return;
     session.waiting = null;
     if (currentModel.item.id != item.id ||
-        currentModel.playbackQueue.mainQueueEntryId != newQueueState.mainQueueEntryId) {
+        currentModel.playbackQueue.mainQueueEntryId != newQueueState.mainQueueEntryId ||
+        !identical(currentModel.playbackQueue.currentOccurrence, newQueueState.currentOccurrence)) {
       final stopPosition = _player?.lastState.position ?? Duration.zero;
       final stopDuration = currentModel.item.overview.runTime ?? _player?.lastState.duration;
       await currentModel.playbackStopped(stopPosition, stopDuration, ref);
@@ -456,7 +461,10 @@ extension AudioQueueHandler on MediaControlsWrapper {
     if (!current()) return;
 
     final desired = repeatOne ? null : model.playbackQueue.nextItem(model.item.id);
-    if (desired?.id == _mpvNext?.id && desired?.playlistId == _mpvNext?.playlistId) return;
+    if (desired?.id == _mpvNext?.id && desired?.playlistId == _mpvNext?.playlistId) {
+      _mpvNext = desired; // Same URL, possibly another row after a move.
+      return;
+    }
     if (player.playlistIndex != _mpvCurrentIndex) return;
 
     if (_mpvNext != null) {
@@ -477,6 +485,7 @@ extension AudioQueueHandler on MediaControlsWrapper {
     return model != null &&
         identical(session.source, model.queueSource) &&
         session.model.playbackQueue.mainQueueEntryId == model.playbackQueue.mainQueueEntryId &&
+        identical(session.model.playbackQueue.currentOccurrence, model.playbackQueue.currentOccurrence) &&
         _samePlaybackOccurrence(session.model, model) &&
         (model.reportingScope?.capture.isCurrent ?? true);
   }
@@ -510,37 +519,46 @@ extension AudioQueueHandler on MediaControlsWrapper {
   Future<void> _fetchAudioPage(_AudioQueueSession session, PlaybackQueueSource source) async {
     bool current() => _ownsAudioQueue(session) && session.canFetch;
     try {
-      final items = await source.fetchQueue(
-        <T>(provider) {
-          if (!current()) throw StateError('Audio queue changed');
-          return ref.read(provider);
-        },
-        limit: source.limit,
-        startIndex: session.offset,
-      );
-      if (!current()) return;
+      // Continue past entirely overlapping pages, but yield back to the user
+      // if a non-paging server keeps sending the same response.
+      for (var page = 0; current() && page < 6; page++) {
+        final items = await source.fetchQueue(
+          <T>(provider) {
+            if (!current()) throw StateError('Audio queue changed');
+            return ref.read(provider);
+          },
+          limit: source.limit,
+          startIndex: session.offset,
+        );
+        if (!current()) return;
 
-      // Only the commit joins the backend queue. Always apply it to the
-      // latest order, temporary picks and current song, not the request snapshot.
-      await _serial(() async {
-        if (!current()) return;
-        if (items.isEmpty) {
-          session.exhausted = true;
-          return;
-        }
-        final latest = ref.read(playBackModel)!;
-        final queue = latest.playbackQueue.appendToQueue(items);
-        session.offset += items.length;
-        if (identical(queue, latest.playbackQueue)) return;
-        ref.read(playBackModel.notifier).state = latest.updatePlaybackQueue(queue);
-        if (!current()) return;
-        if (session.waiting == (_mpvGeneration, _pauseMark)) {
-          session.waiting = null;
-          await _playNextQueueItem();
-        } else {
-          await _syncNext(isCurrent: current, refill: false);
-        }
-      });
+        var overlap = false;
+        // Only the commit joins the backend queue. Always apply it to the
+        // latest order, temporary picks and current song, not the request snapshot.
+        await _serial(() async {
+          if (!current()) return;
+          if (items.isEmpty) {
+            session.exhausted = true;
+            return;
+          }
+          final latest = ref.read(playBackModel)!;
+          final queue = latest.playbackQueue.appendToQueue(items, playlist: source is PlaylistAudioQueueSource);
+          session.offset += items.length;
+          if (identical(queue, latest.playbackQueue)) {
+            overlap = queue.prefetchCount <= 5;
+            return;
+          }
+          ref.read(playBackModel.notifier).state = latest.updatePlaybackQueue(queue);
+          if (!current()) return;
+          if (session.waiting == (_mpvGeneration, _pauseMark)) {
+            session.waiting = null;
+            await _playNextQueueItem();
+          } else {
+            await _syncNext(isCurrent: current, refill: false);
+          }
+        });
+        if (!overlap) break;
+      }
     } catch (_) {
       if (current()) log('Audio queue refill failed.');
     } finally {
