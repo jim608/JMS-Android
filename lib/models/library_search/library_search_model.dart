@@ -33,9 +33,34 @@ extension LibraryEntryIdentity on ItemBaseModel {
   Object get libraryKey => playlistId?.isNotEmpty == true ? (id, playlistId) : id;
 }
 
+/// Membership for an immutable selection. Visit only as far as the first
+/// match, then reuse the prefix across cells and scrolls.
+class LibrarySelection {
+  LibrarySelection._(this._items);
+  final List<ItemBaseModel> _items;
+  late final _keys = <Object>{};
+  int _next = 0;
+
+  // Riverpod keeps the current index when only loading or paging changes.
+  // Equality depends only on the immutable list backing this selection.
+  @override
+  bool operator ==(Object other) => other is LibrarySelection && other._items == _items;
+  @override
+  int get hashCode => _items.hashCode;
+
+  bool contains(Object key) {
+    if (_keys.contains(key)) return true;
+    while (_next < _items.length) {
+      final current = _items[_next++].libraryKey;
+      _keys.add(current);
+      if (current == key) return true;
+    }
+    return false;
+  }
+}
+
 extension LibrarySearchModelX on LibrarySearchModel {
-  Set<Object> get selectedKeys =>
-      selectedPosters.isEmpty ? const <Object>{} : {for (final poster in selectedPosters) poster.libraryKey};
+  LibrarySelection get selectedKeys => LibrarySelection._(selectedPosters);
   bool get hasActiveFilters => filters.hasActiveFilters;
 
   int get totalItemCount {

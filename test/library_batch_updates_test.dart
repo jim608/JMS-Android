@@ -49,6 +49,20 @@ class _Lists implements JellyService {
   dynamic noSuchMethod(Invocation call) => throw StateError('Unexpected library request');
 }
 
+class _ObservedItem extends Fake implements ItemBaseModel {
+  _ObservedItem(this._id, this._read);
+  final String _id;
+  final VoidCallback _read;
+  @override
+  String get id {
+    _read();
+    return _id;
+  }
+
+  @override
+  String? get playlistId => null;
+}
+
 class _Library extends LibrarySearchNotifier {
   _Library(super.ref);
 
@@ -95,6 +109,67 @@ void main() {
   ];
   final playlist = PlaylistModel.fromBaseDto(const BaseItemDto(id: 'mix'), null);
   final set = BoxSetModel.fromBaseDto(const BaseItemDto(id: 'box'), null);
+
+  test('page and loading updates do not rebuild the selection or inform a different library', () async {
+    const one = ValueKey('left');
+    const other = ValueKey('right');
+    final c = ProviderContainer.test(
+      overrides: [
+        librarySearchProvider(one).overrideWith((ref) => _Library(ref)..load(tracks)),
+        librarySearchProvider(other).overrideWith((ref) => _Library(ref)..load(tracks)),
+      ],
+    );
+    final selection = librarySearchProvider(one).select((state) => state.selectedKeys);
+    List<Object> picked(LibrarySelection keys) => tracks.map((v) => v.libraryKey).where(keys.contains).toList();
+    final events = <LibrarySelection>[];
+    final lease = c.listen(selection, (_, next) => events.add(next));
+    final right = c.listen(librarySearchProvider(other).select((state) => state.selectedKeys), (_, _) {});
+    final notifier = c.read(librarySearchProvider(one).notifier);
+    notifier.selectAll(true);
+    final keys = lease.read();
+    expect(picked(keys), tracks.map((v) => v.libraryKey));
+    for (int i = 0; i < 24; i++) {
+      notifier.loading = i.isEven;
+      lease.read();
+    }
+    expect(events, hasLength(1));
+    expect(identical(lease.read(), keys), isTrue);
+    expect(picked(right.read()), isEmpty);
+    notifier.toggleSelection(tracks.first);
+    expect(picked(lease.read()), [tracks[1].libraryKey, tracks[2].libraryKey]);
+    expect(events, hasLength(2));
+    expect(picked(keys), hasLength(3));
+    notifier.selectAll(false);
+    expect(picked(lease.read()), isEmpty);
+    expect(events, hasLength(3));
+    notifier.selectAll(true);
+    expect(picked(lease.read()), hasLength(3));
+    lease.close();
+    await c.pump();
+    final reopened = c.listen(selection, (_, _) {});
+    expect(picked(reopened.read()), isEmpty);
+    reopened.close();
+    right.close();
+  });
+
+  test('the first screen only indexes visited rows, in either order and at most once', () {
+    var reads = 0;
+    final items = [for (int i = 0; i < 5000; i++) _ObservedItem('key$i', () => reads++)];
+    final index = LibrarySearchModel(selectedPosters: items).selectedKeys;
+    for (int i = 0; i < 24; i++) {
+      expect(index.contains('key$i'), isTrue);
+    }
+    expect(reads, 24);
+    expect(index.contains('key2600'), isTrue);
+    expect(reads, 2601);
+    expect(index.contains('key2500'), isTrue);
+    expect(index.contains('key0'), isTrue);
+    expect(reads, 2601);
+    expect(index.contains('unknown'), isFalse);
+    expect(index.contains('key4999'), isTrue);
+    expect(index.contains('unknown'), isFalse);
+    expect(reads, items.length);
+  });
 
   test('selection index distinguishes entries without changing ordinary media equality', () {
     final model = LibrarySearchModel(posters: tracks, selectedPosters: [tracks.first]);
