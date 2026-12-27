@@ -52,7 +52,11 @@ class ClientSettingsNotifier extends StateNotifier<ClientSettingsModel> {
   Future<void> initialize(ClientSettingsModel value) async {
     _debouncer.cancel();
     final initial = state;
-    ClientSettingsModel newState = value;
+    // Bootstrap has resolved the device and the effective saved preference.
+    // Native TV mode is an input constraint, not a user edit to persist.
+    ClientSettingsModel newState = ref.read(argumentsStateProvider).leanBackMode && !value.forceLeanBackMode
+        ? value.copyWith(forceLeanBackMode: true)
+        : value;
     try {
       if (!kIsWeb && Platform.isMacOS) {
         final bookmarkPath = await DirectoryBookmark().resolveDirectory(syncPathKey);

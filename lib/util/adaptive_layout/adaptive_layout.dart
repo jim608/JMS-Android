@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart' hide ConnectionState;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:jms/bootstrap/app_bootstrap.dart';
 import 'package:jms/models/settings/home_settings_model.dart';
 import 'package:jms/providers/arguments_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
@@ -156,18 +155,11 @@ class _AdaptiveLayoutBuilderState extends ConsumerState<AdaptiveLayoutBuilder> {
   };
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      checkLeanBackMode();
-    });
-  }
-
-  Future<void> checkLeanBackMode() async {
-    if (ref.read(clientSettingsProvider).forceLeanBackMode) return;
-    if (ref.read(argumentsStateProvider).leanBackMode || await resolveLeanBackEnabled()) {
-      ref.read(clientSettingsProvider.notifier).setForceLeanBackMode(true);
+  void dispose() {
+    for (final controller in scrollControllers.values) {
+      controller.dispose();
     }
+    super.dispose();
   }
 
   @override

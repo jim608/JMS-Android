@@ -21,6 +21,7 @@ import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/src/video_player_helper.g.dart';
 import 'package:jms/util/application_info.dart';
 import 'package:jms/util/jms_config.dart';
+import 'package:jms/util/settings_backup.dart';
 
 bool get isDesktopPlatform {
   if (kIsWeb) return false;
@@ -66,26 +67,16 @@ Future<AppBootstrapResult> bootstrapApplication(List<String> args) async {
   });
   final crashProvider = CrashLogNotifier();
 
-  if (kIsWeb) {
-    try {
-      final configString = await rootBundle.loadString('config/config.json');
-      JmsConfig.fromJson(jsonDecode(configString) as Map<String, dynamic>);
-    } catch (_) {
-      // The hosted login can still read the same-site deployment entry, and
-      // presents a retryable error if neither configuration is available.
-      JmsConfig.fromJson({});
-    }
-  }
-
-  // Resolve independent platform reads together, after profile isolation.
-  // Detail-page artwork is decoded only when the corresponding widget appears.
-  final (sharedPreferences, leanBack, lowResourceDevice, packageInfo, applicationDirectory, windowArguments) = await (
+  // These reads are independent, but must run after profile isolation. The
+  // hosted configuration is needed by login, not by the platform probes.
+  final (sharedPreferences, leanBack, lowResourceDevice, packageInfo, applicationDirectory, windowArguments, _) = await (
     SharedPreferences.getInstance(),
     resolveLeanBackEnabled(),
     resolveLowResourceDevice(),
     PackageInfo.fromPlatform(),
     kIsWeb ? Future.value(Directory('')) : getApplicationDocumentsDirectory(),
     isDesktopPlatform ? _resolveWindowArguments() : Future.value(''),
+    kIsWeb ? loadHostedConfig(rootBundle) : Future<void>.value(),
   ).wait;
   final leanBackEnabled = leanBack || _storedLeanBackMode(sharedPreferences);
 
@@ -112,6 +103,16 @@ Future<AppBootstrapResult> bootstrapApplication(List<String> args) async {
   );
 }
 
+Future<void> loadHostedConfig(AssetBundle assets) async {
+  try {
+    final source = await assets.loadString('config/config.json');
+    JmsConfig.fromJson(jsonDecode(source) as Map<String, dynamic>);
+  } catch (_) {
+    // The login page can still use its same-origin entry or offer a retry.
+    JmsConfig.fromJson({});
+  }
+}
+
 Future<bool> resolveLeanBackEnabled() async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
     return false;
@@ -127,7 +128,8 @@ Future<bool> resolveLeanBackEnabled() async {
 
 bool _storedLeanBackMode(SharedPreferences sharedPreferences) {
   try {
-    final clientSettings = jsonDecode(sharedPreferences.getString(SharedKeys.clientSettingsKey) ?? '{}');
+    final clientSettings = SettingsBundleStore(sharedPreferences).section('client') ??
+        jsonDecode(sharedPreferences.getString(SharedKeys.clientSettingsKey) ?? '{}');
     return clientSettings['forceLeanBackMode'] == true;
   } catch (_) {
     return false;
