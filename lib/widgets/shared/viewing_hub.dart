@@ -433,7 +433,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     );
   }
 
-  List<Widget> _statistics(ViewingActivity activity) {
+  List<Widget> _statistics(ViewingActivity activity, {required bool inline}) {
     final state = ref.watch(viewingHistoryProvider);
     final snapshot = state.isLoading || state.hasError ? null : state.value;
     final hasRemote = snapshot != null && snapshot.years.isNotEmpty;
@@ -458,12 +458,19 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     final summary = snapshot?.years[selected];
     final small = Theme.of(context).textTheme.bodySmall;
     void toggle() => setState(() => _local = !_local);
+    final inlineYear = inline && !local;
+    final stepper = _stepper(
+      '$selected',
+      index > 0 ? () => setState(() => year = keys[index - 1]) : null,
+      index + 1 < keys.length ? () => setState(() => year = keys[index + 1]) : null,
+    );
     return [
       Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text('Jellyfin', style: Theme.of(context).textTheme.titleMedium),
+          if (inlineYear) SizedBox(width: 180, child: stepper),
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -499,11 +506,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
           padding: const EdgeInsets.only(top: 12),
           child: Text(t('這部裝置的實測時間', 'Time tracked on this device'), style: Theme.of(context).textTheme.titleMedium),
         ),
-      _stepper(
-        '$selected',
-        index > 0 ? () => setState(() => year = keys[index - 1]) : null,
-        index + 1 < keys.length ? () => setState(() => year = keys[index + 1]) : null,
-      ),
+      if (!inlineYear) stepper,
       if (local)
         ..._localStatistics(activity, selected)
       else if (summary == null)
@@ -629,7 +632,21 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
       _local = false;
       if (next != null) unawaited(_reload());
     });
-    final compact = MediaQuery.sizeOf(context).width < 600;
+    final size = MediaQuery.sizeOf(context);
+    final short = size.height <= 520 && size.width >= 560 && MediaQuery.textScalerOf(context).scale(14) <= 17;
+    final compact = short || size.width < 600;
+    final tabs = Wrap(
+      alignment: short ? WrapAlignment.start : WrapAlignment.center,
+      spacing: 8,
+      children: [
+        ChoiceChip(label: Text(t('追番中心', 'Following')), selected: !stats, onSelected: (_) => _switchTab(false)),
+        ChoiceChip(label: Text(t('觀看統計', 'Viewing stats')), selected: stats, onSelected: (_) => _switchTab(true)),
+      ],
+    );
+    final close = TextButton(
+      onPressed: () => Navigator.pop(context),
+      child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+    );
     final padding = compact ? 12.0 : 20.0;
     return Dialog(
       insetPadding: EdgeInsets.all(compact ? 8 : 18),
@@ -646,15 +663,10 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Wrap(
-              spacing: 8,
+            Row(
               children: [
-                ChoiceChip(label: Text(t('追番中心', 'Following')), selected: !stats, onSelected: (_) => _switchTab(false)),
-                ChoiceChip(
-                  label: Text(t('觀看統計', 'Viewing stats')),
-                  selected: stats,
-                  onSelected: (_) => _switchTab(true),
-                ),
+                Expanded(child: tabs),
+                if (short) close,
               ],
             ),
             Flexible(
@@ -669,18 +681,12 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: tracker == null || activity == null
                               ? [Text(t('請登入並關閉隱私模式。', 'Sign in and turn off private mode.'))]
-                              : _statistics(activity),
+                              : _statistics(activity, inline: short),
                         ),
                       ),
                     ),
             ),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-              ),
-            ),
+            if (!short) Align(alignment: AlignmentDirectional.centerEnd, child: close),
           ],
         ),
       ),

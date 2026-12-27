@@ -478,6 +478,7 @@ void main() {
     List<Map<String, Object?>>? rows,
     Locale locale = const Locale('en'),
     double scale = 1,
+    bool expand = true,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final container = scope(
@@ -506,8 +507,40 @@ void main() {
     await tester.pumpAndSettle();
     final zh = locale.languageCode == 'zh';
     await press(tester, find.text(zh ? '觀看統計' : 'Viewing stats'));
-    await press(tester, find.text(zh ? '展開年度回顧' : 'Show highlights'));
+    if (expand) await press(tester, find.text(zh ? '展開年度回顧' : 'Show highlights'));
     return container.read(userProvider.notifier) as _User;
+  }
+
+  for (final locale in [const Locale('en'), const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')]) {
+    testWidgets('a short landscape screen shows the full recap on the first frame in $locale', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(844, 390);
+      addTearDown(tester.view.reset);
+      await openRecap(tester, locale: locale, expand: false);
+      final recap = find.byType(ViewingRecap);
+      final viewport = tester.getRect(find.ancestor(of: recap, matching: find.byType(SingleChildScrollView)).first);
+      final overview = find.descendant(of: recap, matching: find.byType(RepaintBoundary)).first;
+      final card = tester.getRect(overview);
+      expect(card.top, greaterThanOrEqualTo(viewport.top));
+      expect(card.bottom, lessThanOrEqualTo(viewport.bottom));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a short screen keeps the chart period and its value together in $locale', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(844, 390);
+      addTearDown(tester.view.reset);
+      await openRecap(tester, locale: locale);
+      final zh = locale.languageCode == 'zh';
+      final title = find.text(zh ? '觀影節奏' : 'Viewing rhythm');
+      await Scrollable.ensureVisible(tester.element(title), alignment: 0.01);
+      await tester.pumpAndSettle();
+      final viewport = tester.getRect(find.ancestor(of: title, matching: find.byType(SingleChildScrollView)).first);
+      final jump = find.byTooltip(zh ? '選擇日期' : 'Choose date');
+      expect(tester.getRect(jump).bottom, lessThanOrEqualTo(viewport.bottom));
+      expect(tester.getRect(title).top, greaterThanOrEqualTo(viewport.top));
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final change in ['account', 'private', 'logout', 'permission', 'server']) {
@@ -587,6 +620,21 @@ void main() {
     await press(tester, find.text('Year in review'));
     expect(find.byType(ViewingRecap), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rotating into the compact header keeps the selected day and highlights', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await openRecap(tester);
+    await press(tester, find.byTooltip('Next period'));
+    for (final size in [const Size(844, 390), const Size(390, 844)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(find.text('Hide highlights'), findsOneWidget);
+      expect(find.text('30 min · 1 item'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('weekly and monthly zoom preserve the selected date, including leap day', (tester) async {

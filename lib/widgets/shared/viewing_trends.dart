@@ -139,27 +139,40 @@ class _ViewingTrendsState extends State<ViewingTrends> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 18),
-        Text(t('觀影節奏', 'Viewing rhythm'), style: theme.textTheme.titleMedium),
-        if (run > 0)
-          Text(
-            t('最長連續 $run 天有紀錄', run == 1 ? 'Longest run · 1 day' : 'Longest run · $run consecutive days'),
-            style: theme.textTheme.bodyMedium?.copyWith(color: colors.primary),
-          ),
-        const SizedBox(height: 8),
         Wrap(
-          spacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
           children: [
-            for (final scale in ViewingScale.values)
-              ChoiceChip(
-                showCheckmark: false,
-                selected: scale == _scale,
-                onSelected: (_) => _zoom(scale),
-                label: Text(switch (scale) {
-                  ViewingScale.day => t('每日', 'Daily'),
-                  ViewingScale.week => t('每週', 'Weekly'),
-                  ViewingScale.month => t('每月', 'Monthly'),
-                }),
-              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('觀影節奏', 'Viewing rhythm'), style: theme.textTheme.titleMedium),
+                if (run > 0)
+                  Text(
+                    t('最長連續 $run 天有紀錄', run == 1 ? 'Longest run · 1 day' : 'Longest run · $run consecutive days'),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: colors.primary),
+                  ),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final scale in ViewingScale.values)
+                  ChoiceChip(
+                    showCheckmark: false,
+                    selected: scale == _scale,
+                    onSelected: (_) => _zoom(scale),
+                    label: Text(switch (scale) {
+                      ViewingScale.day => t('每日', 'Daily'),
+                      ViewingScale.week => t('每週', 'Weekly'),
+                      ViewingScale.month => t('每月', 'Monthly'),
+                    }),
+                  ),
+              ],
+            ),
           ],
         ),
         const SizedBox(height: 10),

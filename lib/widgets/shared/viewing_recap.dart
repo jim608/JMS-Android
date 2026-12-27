@@ -98,7 +98,15 @@ class _ViewingRecapState extends State<ViewingRecap> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RepaintBoundary(key: _card, child: _overview(havePlays)),
+        RepaintBoundary(
+          key: _card,
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final wide = havePlays && bounds.maxWidth >= 550 && MediaQuery.textScalerOf(context).scale(14) <= 17;
+              return _overview(havePlays, wide: wide);
+            },
+          ),
+        ),
         if (havePlays) ...[
           const SizedBox(height: 6),
           Wrap(
@@ -126,9 +134,55 @@ class _ViewingRecapState extends State<ViewingRecap> {
     );
   }
 
-  Widget _overview(bool havePlays) {
+  Widget _overview(bool havePlays, {required bool wide}) {
     final days = data.activeDays;
     final year = data.year;
+    final summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'JMS',
+          style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.w800, color: _mint),
+        ),
+        SizedBox(height: wide ? 5 : 14),
+        Text(
+          t('$year 年度回顧', '$year in review'),
+          style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, height: 1.15),
+        ),
+        SizedBox(height: wide ? 10 : 18),
+        if (!havePlays)
+          Text(t('這一年還沒有觀看紀錄。', 'No viewing history for this year yet.'))
+        else ...[
+          Text(t('預估觀看時間', 'Estimated viewing time'), style: const TextStyle(color: _mint)),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                duration(data.total),
+                style: const TextStyle(fontWeight: FontWeight.w800, height: 1.2, fontSize: 38),
+              ),
+            ),
+          ),
+          SizedBox(height: wide ? 6 : 12),
+          Text(t('有 $days 天留下觀看足跡', days == 1 ? '1 day with a play' : '$days days with a play')),
+        ],
+      ],
+    );
+    final breakdown = Column(
+      children: [
+        if (data.total > 0) ...[if (!wide) const SizedBox(height: 12), _months()],
+        SizedBox(height: wide ? 10 : 18),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _metric(t('電影', data.movies == 1 ? 'Movie' : 'Movies'), data.movies),
+            _metric(t('影集', 'Series'), data.series),
+            _metric(t('集數', data.episodes == 1 ? 'Episode' : 'Episodes'), data.episodes),
+          ],
+        ),
+      ],
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
       child: ColoredBox(
@@ -138,47 +192,24 @@ class _ViewingRecapState extends State<ViewingRecap> {
           child: DefaultTextStyle(
             style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Colors.white),
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: EdgeInsets.all(wide ? 16 : 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'JMS',
-                    style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.w800, color: _mint),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    t('$year 年度回顧', '$year in review'),
-                    style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, height: 1.15),
-                  ),
-                  const SizedBox(height: 18),
-                  if (!havePlays)
-                    Text(t('這一年還沒有觀看紀錄。', 'No viewing history for this year yet.'))
-                  else ...[
-                    Text(t('預估觀看時間', 'Estimated viewing time'), style: const TextStyle(color: _mint)),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          duration(data.total),
-                          style: const TextStyle(fontWeight: FontWeight.w800, height: 1.2, fontSize: 38),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(t('有 $days 天留下觀看足跡', days == 1 ? '1 day with a play' : '$days days with a play')),
-                    if (data.total > 0) ...[const SizedBox(height: 12), _months()],
-                    const SizedBox(height: 18),
+                  if (wide)
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _metric(t('電影', data.movies == 1 ? 'Movie' : 'Movies'), data.movies),
-                        _metric(t('影集', 'Series'), data.series),
-                        _metric(t('集數', data.episodes == 1 ? 'Episode' : 'Episodes'), data.episodes),
+                        Expanded(flex: 9, child: summary),
+                        const SizedBox(width: 24),
+                        Expanded(flex: 11, child: breakdown),
                       ],
-                    ),
-                    const SizedBox(height: 14),
+                    )
+                  else ...[
+                    summary,
+                    if (havePlays) breakdown,
+                  ],
+                  if (havePlays) ...[
+                    SizedBox(height: wide ? 10 : 14),
                     Text(
                       t('依 Jellyfin 各項目的最後播放紀錄估算', 'Estimated from the last play of each item in Jellyfin'),
                       style: const TextStyle(color: Color(0xffbbc8de), fontSize: 12),
@@ -362,7 +393,7 @@ class _Lens extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final centre = Offset(size.width * .91, 30);
+    final centre = Offset(size.width * (size.width > size.height * 2 ? .40 : .91), 30);
     final radius = math.min(200.0, size.width * .53);
     final lens = Rect.fromCircle(center: centre, radius: radius);
     canvas.drawRect(
