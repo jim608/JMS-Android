@@ -110,7 +110,57 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
   int? year;
   bool _local = false;
   late final Timer _ticker;
+  // Repeated taps share one lookup. Each new choice revokes earlier work,
+  // including A → B → A or a visit to statistics and back.
+  int _selection = 0;
+  String? _opening;
   bool _choosing = false;
+  Route<dynamic>? _prompt;
+
+  int _choose({String? item, bool gap = false}) {
+    _opening = item;
+    _choosing = gap;
+    return ++_selection;
+  }
+
+  bool _current(int selection, SeriesTracker tracker) =>
+      mounted &&
+      selection == _selection &&
+      !stats &&
+      identical(tracker, ref.read(seriesTrackerProvider)) &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  void _switchTab(bool showStats) {
+    if (stats == showStats) return;
+    _choose();
+    setState(() => stats = showStats);
+  }
+
+  Future<T?> _ask<T>(WidgetBuilder builder) async {
+    if (_prompt != null) return null;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final dialog = DialogRoute<T>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      builder: builder,
+    );
+    _prompt = dialog;
+    try {
+      return await navigator.push(dialog);
+    } finally {
+      if (identical(_prompt, dialog)) _prompt = null;
+    }
+  }
+
+  void _dismissPrompt() {
+    final dialog = _prompt;
+    if (dialog == null) return;
+    _prompt = null;
+    scheduleMicrotask(() {
+      if (dialog.isActive) dialog.navigator?.removeRoute(dialog);
+    });
+  }
+
   String t(String zh, String en) => _t(context, zh, en);
   String duration(int n) {
     final h = n ~/ 3600, m = n ~/ 60 % 60;
@@ -128,6 +178,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
 
   @override
   void dispose() {
+    _dismissPrompt();
     _progress?.cancel();
     _ticker.cancel();
     super.dispose();
@@ -153,12 +204,11 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
 
   Future<void> _reportGap(SeriesTracker tracker, String id, List<EpisodeGap> gaps) async {
     if (_choosing) return;
-    _choosing = true;
-    bool current() => mounted && tracker == ref.read(seriesTrackerProvider) && tracker.store.ids.contains(id);
+    final selection = _choose(gap: true);
+    bool current() => _current(selection, tracker) && tracker.store.ids.contains(id);
     try {
-      final gap = await showDialog<EpisodeGap>(
-        context: context,
-        builder: (c) => SimpleDialog(
+      final gap = await _ask<EpisodeGap>(
+        (c) => SimpleDialog(
           title: Text(t('選擇可能缺少的集數', 'Select a possible gap')),
           children: [
             for (final gap in gaps) SimpleDialogOption(onPressed: () => Navigator.pop(c, gap), child: Text(gap.code)),
@@ -195,9 +245,9 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     } catch (_) {
       // Keep the hub open so a failed lookup can be retried.
     } finally {
-      _choosing = false;
+      if (_selection == selection) _choosing = false;
     }
-    if (mounted) {
+    if (mounted && current()) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(t('無法開啟回報', 'Report unavailable'))));
     }
   }
@@ -229,9 +279,11 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
 
   Future<void> _open(String id) async {
     final tracker = ref.read(seriesTrackerProvider);
+    if (tracker == null || id.isEmpty || id == _opening) return;
+    final selection = _choose(item: id);
     try {
       final response = await ref.read(jellyApiProvider).usersUserIdItemsItemIdGet(itemId: id);
-      if (!mounted || tracker != ref.read(seriesTrackerProvider)) return;
+      if (!mounted || !_current(selection, tracker)) return;
       final item = response.body;
       if (item != null && item.id == id) {
         final navigator = Navigator.of(context);
@@ -241,8 +293,10 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
       }
     } catch (_) {
       /* Keep the list available when the server is unreachable. */
+    } finally {
+      if (_selection == selection) _opening = null;
     }
-    if (mounted) {
+    if (mounted && _current(selection, tracker)) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(t('無法開啟項目', 'Item unavailable'))));
     }
   }
@@ -355,6 +409,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             icon: const Icon(Icons.notifications_off_outlined),
             onPressed: () async {
               if (!tracker.store.ids.contains(id)) return;
+              _choose();
               await tracker.toggle(id, '');
               if (mounted) setState(() {});
             },
@@ -529,9 +584,8 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
       if (activity.years.isNotEmpty)
         TextButton(
           onPressed: () async {
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (c) => AlertDialog(
+            final ok = await _ask<bool>(
+              (c) => AlertDialog(
                 title: Text(t('清除這個帳號在本機的觀看統計？', 'Clear this account’s local statistics?')),
                 actions: [
                   TextButton(
@@ -557,6 +611,8 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     final activity = ref.watch(viewingActivityProvider);
     final tracker = ref.watch(seriesTrackerProvider);
     ref.listen(seriesTrackerProvider, (previous, next) {
+      _choose();
+      _dismissPrompt();
       _progress?.cancel();
       _loading = null;
       year = null;
@@ -583,15 +639,11 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             Wrap(
               spacing: 8,
               children: [
-                ChoiceChip(
-                  label: Text(t('追番中心', 'Following')),
-                  selected: !stats,
-                  onSelected: (_) => setState(() => stats = false),
-                ),
+                ChoiceChip(label: Text(t('追番中心', 'Following')), selected: !stats, onSelected: (_) => _switchTab(false)),
                 ChoiceChip(
                   label: Text(t('觀看統計', 'Viewing stats')),
                   selected: stats,
-                  onSelected: (_) => setState(() => stats = true),
+                  onSelected: (_) => _switchTab(true),
                 ),
               ],
             ),

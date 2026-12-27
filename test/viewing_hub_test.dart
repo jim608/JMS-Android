@@ -1,13 +1,212 @@
+import 'dart:async';
+
+import 'package:chopper/chopper.dart' show Response;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/viewing_activity_provider.dart';
+import 'package:jms/providers/viewing_history_provider.dart';
 import 'package:jms/services/viewing_activity.dart';
 import 'package:jms/widgets/shared/viewing_hub.dart';
 
 void main() {
+  group('following navigation', () {
+    final account = StateProvider((_) => 'one');
+    late ProviderContainer scope;
+    late _Lookup service;
+
+    Future<void> open(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 980);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'one': <String>['A', 'B'],
+      });
+      final prefs = await SharedPreferences.getInstance();
+      service = _Lookup();
+      scope = ProviderContainer(
+        overrides: [
+          jellyApiProvider.overrideWith(() => _Api(service)),
+          viewingHistoryProvider.overrideWith((_) async => null),
+          viewingActivityProvider.overrideWith((ref) => ViewingActivity(prefs, 'log.${ref.watch(account)}')),
+          seriesTrackerProvider.overrideWith(
+            (ref) => _Demo(ref, FollowStore(prefs, ref.watch(account)))
+              ..names.addAll({'A': 'Show A', 'B': 'Show B'})
+              ..calendars['A'] = const FollowCalendar([
+                FollowEpisode('A', 'one', 1, 1, 1, null, true, 'Start'),
+                FollowEpisode('A', 'three', 1, 3, 3, null, true, 'End'),
+              ])
+              ..calendars['B'] = const FollowCalendar([]),
+          ),
+        ],
+      );
+      addTearDown(scope.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: scope,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (c) => TextButton(onPressed: () => showViewingHub(c), child: const Text('Open')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> press(WidgetTester tester, String text) async {
+      await tester.tap(find.text(text).hitTestable());
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> unrelated(WidgetTester tester) async {
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.byType(ViewingHub)),
+          builder: (_) => const AlertDialog(title: Text('Other dialog')),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('repeated taps share one lookup and open once', (tester) async {
+      await open(tester);
+      for (var i = 0; i < 3; i++) {
+        await press(tester, 'Show A');
+      }
+      expect(service.requests, ['A']);
+      service.gates.single.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, ['A']);
+      expect(find.byType(ViewingHub), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('failure releases the same item for another attempt', (tester) async {
+      await open(tester);
+      await press(tester, 'Show A');
+      service.gates.single.completeError(StateError('offline'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ViewingHub), findsOneWidget);
+      await press(tester, 'Show A');
+      expect(service.requests, ['A', 'A']);
+      service.gates.last.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, ['A']);
+    });
+
+    testWidgets('a return to the same account cannot reactivate its previous selection', (tester) async {
+      await open(tester);
+      await press(tester, 'Show A');
+      for (final id in ['two', 'one']) {
+        scope.read(account.notifier).state = id;
+        await tester.pumpAndSettle();
+      }
+      service.gates.single.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, isEmpty);
+      await press(tester, 'Show A');
+      service.gates.last.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, ['A']);
+    });
+
+    testWidgets('switching accounts withdraws a pending local statistics deletion', (tester) async {
+      await open(tester);
+      final first = scope.read(viewingActivityProvider)!;
+      first.years[2026] = ViewingYear()..record(12, 100, []);
+      await press(tester, 'Viewing stats');
+      await press(tester, 'Clear local statistics');
+      expect(find.text('Clear'), findsOneWidget);
+      scope.read(account.notifier).state = 'two';
+      await tester.pumpAndSettle();
+      expect(find.text('Clear'), findsNothing);
+      expect(first.years[2026]!.total, 100);
+      expect(find.byType(ViewingHub), findsOneWidget);
+    });
+
+    testWidgets('A B A keeps only the most recent selection', (tester) async {
+      await open(tester);
+      for (final id in ['A', 'B', 'A']) {
+        await press(tester, 'Show $id');
+      }
+      expect(service.requests, ['A', 'B', 'A']);
+      for (final gate in service.gates.take(2)) {
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(service.opened, isEmpty);
+      }
+      service.gates.last.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, ['A']);
+    });
+
+    testWidgets('switching tabs and back cancels the old selection and permits a retry', (tester) async {
+      await open(tester);
+      await press(tester, 'Show A');
+      await press(tester, 'Viewing stats');
+      await press(tester, 'Following');
+      service.gates.single.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, isEmpty);
+      await press(tester, 'Show A');
+      service.gates.last.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, ['A']);
+    });
+
+    testWidgets('a late response cannot dismiss another dialog', (tester) async {
+      await open(tester);
+      await press(tester, 'Show A');
+      await unrelated(tester);
+      service.gates.single.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Other dialog'), findsOneWidget);
+      expect(service.opened, isEmpty);
+    });
+
+    testWidgets('choosing a gap cancels the pending open, even after closing the picker', (tester) async {
+      await open(tester);
+      await press(tester, 'Show A');
+      await press(tester, 'Preview a gap report in Seerr');
+      expect(find.text('Select a possible gap'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      service.gates.single.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, isEmpty);
+      expect(find.byType(ViewingHub), findsOneWidget);
+    });
+
+    testWidgets('switching accounts removes only the old gap dialog and cancels pending opens', (tester) async {
+      await open(tester);
+      await press(tester, 'Show A');
+      await press(tester, 'Preview a gap report in Seerr');
+      await unrelated(tester);
+      scope.read(account.notifier).state = 'two';
+      await tester.pumpAndSettle();
+      expect(find.text('Other dialog'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Select a possible gap'), findsNothing);
+      expect(find.textContaining('Tap the bell'), findsOneWidget);
+      service.gates.single.complete();
+      await tester.pumpAndSettle();
+      expect(service.opened, isEmpty);
+    });
+  });
+
   testWidgets('pinning is scoped, bounded, reversible and restored in order', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -160,4 +359,38 @@ class _Demo extends SeriesTracker {
   _Demo(super.ref, super.store);
   @override
   Future<int> refresh({bool all = false, bool force = false, void Function()? onProgress}) async => 0;
+}
+
+class _Lookup extends Fake implements JellyService {
+  final requests = <String>[];
+  final gates = <Completer<void>>[];
+  final opened = <String>[];
+
+  @override
+  Future<Response<ItemBaseModel>> usersUserIdItemsItemIdGet({String? itemId}) async {
+    final gate = Completer<void>();
+    gates.add(gate);
+    requests.add(itemId!);
+    await gate.future;
+    return Response(http.Response('', 200), _Item(itemId, opened));
+  }
+}
+
+class _Api extends JellyApi {
+  _Api(this.service);
+  final _Lookup service;
+
+  @override
+  JellyService build() => service;
+}
+
+class _Item extends Fake implements ItemBaseModel {
+  _Item(this.id, this.opened);
+
+  @override
+  final String id;
+  final List<String> opened;
+
+  @override
+  Future<void> navigateTo(BuildContext context, {WidgetRef? ref, Object? tag}) async => opened.add(id);
 }
