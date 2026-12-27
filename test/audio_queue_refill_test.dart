@@ -130,7 +130,7 @@ class _Player extends Fake implements LibMPV {
   final loaded = <String>[];
   final next = <String>[];
   int plays = 0, stops = 0;
-  Completer<void>? holdStop, holdLoad, holdNext, holdVolume;
+  Completer<void>? holdStop, holdLoad, holdNext, holdVolume, holdPlay;
   @override
   int playlistIndex = 0;
   @override
@@ -166,6 +166,7 @@ class _Player extends Fake implements LibMPV {
   @override
   Future<void> play() async {
     plays++;
+    if (holdPlay != null) await holdPlay!.future;
   }
 
   @override
@@ -309,6 +310,81 @@ void main() {
     expect(h.ids, ['a', 'b', 'c']);
     expect(h.player.next, ['c']);
     expect(checks, atExit);
+  });
+
+  for (final reason in ['cancel', 'account', 'ABA', 'clear', 'play failure', 'stop']) {
+    test('an interrupted first play cannot leave a hidden track running ($reason)', () async {
+      final h = _Harness(), source = _Source();
+      final songs = [_song('a')];
+      final model = _Model(songs.first, PlaybackQueueState.fromQueue(songs), source);
+      await h.wrapper.setup(h.player);
+      final controls = h.scope.read(videoPlayerProvider.notifier);
+      final blocked = h.player.holdPlay = Completer<void>();
+      var selected = true;
+      final operation = controls.loadAudioPlaybackItem(model, songs, 0, Duration.zero, isCurrent: () => selected);
+      await _flush();
+      expect(h.player.plays, 1);
+      final stopped = h.player.stops;
+      Future<void>? stopping;
+      switch (reason) {
+        case 'cancel':
+          selected = false;
+        case 'account':
+        case 'ABA':
+          final user = h.scope.read(userProvider.notifier) as _User;
+          user.change('two');
+          if (reason == 'ABA') user.change('one');
+        case 'clear':
+          h.scope.read(playBackModel.notifier).state = null;
+        case 'stop':
+          stopping = h.wrapper.cancelPendingVideo();
+      }
+      if (reason == 'play failure') {
+        blocked.completeError(StateError('private backend detail'));
+      } else {
+        blocked.complete();
+      }
+      expect(await operation, isFalse);
+      await stopping;
+      await _flush();
+      expect(h.player.stops, stopped + 1);
+      expect(h.model, isNull);
+      expect(h.scope.read(mediaPlaybackProvider).playing, isFalse);
+      expect(h.scope.read(mediaPlaybackProvider).buffering, isFalse);
+      expect(source.pages, isEmpty);
+    });
+  }
+
+  test('the first play returning late cannot stop another occurrence of the same song', () async {
+    final h = _Harness();
+    await h.wrapper.setup(h.player);
+    final controls = h.scope.read(videoPlayerProvider.notifier);
+    Future<bool> play(String occurrence) {
+      final items = [_song('a', occurrence)];
+      return controls.loadAudioPlaybackItem(
+        _Model(items.first, PlaybackQueueState.fromQueue(items), null),
+        items,
+        0,
+        Duration.zero,
+      );
+    }
+
+    final blocked = h.player.holdPlay = Completer<void>();
+    final old = play('old');
+    await _flush();
+    expect(h.player.plays, 1);
+    final stopped = h.player.stops;
+    h.player.holdPlay = null;
+    final replacement = play('new');
+    await _flush();
+    expect(h.model!.item.playlistId, 'new');
+    blocked.complete();
+    expect(await old, isFalse);
+    expect(await replacement, isTrue);
+    expect(h.player.stops, stopped);
+    expect(h.player.plays, 2);
+    expect(h.model!.item.playlistId, 'new');
+    expect(h.scope.read(mediaPlaybackProvider).playing, isTrue);
   });
 
   for (final change in ['cancel', 'volumeError', 'accepted']) {

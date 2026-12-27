@@ -101,6 +101,7 @@ extension AudioQueueHandler on MediaControlsWrapper {
     // _serial isolates backend failures from later queue operations. Report
     // success only after the selected song actually reaches the play command.
     var loaded = false;
+    int? playGeneration;
     await _serial(() async {
       if (!current()) return;
       final currentItem = queue[initialIndex.clamp(0, queue.length - 1)];
@@ -141,7 +142,11 @@ extension AudioQueueHandler on MediaControlsWrapper {
       }
 
       if (!current()) return;
-      if (startPlayback) await play();
+      if (startPlayback) {
+        // Playing can become audible before the remote start report returns.
+        playGeneration = _videoLoadGeneration;
+        await play();
+      }
       if (!current()) return;
       session.ready = true;
       loaded = true;
@@ -149,6 +154,17 @@ extension AudioQueueHandler on MediaControlsWrapper {
       // Never wait on an optional download lookup or page before the first play.
       unawaited(_serial(() => _syncNext(isCurrent: current, refill: false)));
     });
+    // Stop outside _serial: restoring the previous player also uses that queue.
+    // Account changes can drop the session or model before play() returns.
+    if (!loaded &&
+        playGeneration == _videoLoadGeneration &&
+        ref.mounted &&
+        (_audioSession == null || identical(_audioSession, session))) {
+      final model = ref.read(playBackModel);
+      if (model == null || identical(model, initial) || _ownsAudioQueue(session)) {
+        await cancelPendingVideo();
+      }
+    }
     if (!loaded && identical(_audioSession, session)) _endAudioQueue();
     return loaded;
   }
