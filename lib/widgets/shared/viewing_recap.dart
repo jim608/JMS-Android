@@ -4,7 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart' show RenderAbstractViewport, RenderRepaintBoundary;
+import 'package:flutter/services.dart' show KeyUpEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:jms/services/viewing_history.dart';
@@ -320,34 +321,43 @@ class _ViewingRecapState extends State<ViewingRecap> {
     return [
       if (data.days.isEmpty) const SizedBox(height: 18),
       if (data.days.isNotEmpty) ...[ViewingTrends(summary: data, formatDuration: duration), const Divider(height: 36)],
-      Text(t('你的觀影習慣', 'Your viewing habits'), style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: 8),
-      if (data.total > 0) Text('${t('觀影時間最長的月份', 'Peak month')} · ${_month(month)} · ${duration(data.months[month])}'),
-      if (data.weekdays[weekday] > 0) Text('${t('最常觀影的日子', 'Peak day')} · $day'),
-      if (data.hours[hour] > 0) Text('${t('熱門時段', 'Peak hour')} · $from:00 – $to:00'),
-      Text('${t('已標為看完', 'Marked as played')} · ${data.completed}'),
+      RecapSection(
+        children: [
+          Text(t('你的觀影習慣', 'Your viewing habits'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          if (data.total > 0)
+            Text('${t('觀影時間最長的月份', 'Peak month')} · ${_month(month)} · ${duration(data.months[month])}'),
+          if (data.weekdays[weekday] > 0) Text('${t('最常觀影的日子', 'Peak day')} · $day'),
+          if (data.hours[hour] > 0) Text('${t('熱門時段', 'Peak hour')} · $from:00 – $to:00'),
+          Text('${t('已標為看完', 'Marked as played')} · ${data.completed}'),
+        ],
+      ),
       ..._ranking(t('觀看時間最長的作品', 'Most watched titles'), data.titles),
       ..._ranking(t('最常看的類型', 'Top genres'), data.genres),
       if (widget.history case final history?) ...[
         const Divider(height: 36),
-        Text(t('所有年份的紀錄', 'Across all years'), style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        Text(_lifetime(history)),
-        if (history.estimatedReplays case final repeats?)
-          Text(
-            t(
-              '累計約重播 $repeats 次（${history.countedItems} 項有播放次數）',
-              '$repeats estimated replays across ${history.countedItems} items with play counts',
+        RecapSection(
+          children: [
+            Text(t('所有年份的紀錄', 'Across all years'), style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(_lifetime(history)),
+            if (history.estimatedReplays case final repeats?)
+              Text(
+                t(
+                  '累計約重播 $repeats 次（${history.countedItems} 項有播放次數）',
+                  '$repeats estimated replays across ${history.countedItems} items with play counts',
+                ),
+              )
+            else
+              Text(t('缺少播放次數，無法推算重播。', 'Replay counts are unavailable.')),
+            Text(
+              t(
+                '重播依 Jellyfin 累計次數扣除首次播放，無法分年，未加入估算時數。',
+                'Replays use lifetime counts after the first play. They cannot be dated and add no extra time.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-          )
-        else
-          Text(t('缺少播放次數，無法推算重播。', 'Replay counts are unavailable.')),
-        Text(
-          t(
-            '重播依 Jellyfin 累計次數扣除首次播放，無法分年，未加入估算時數。',
-            'Replays use lifetime counts after the first play. They cannot be dated and add no extra time.',
-          ),
-          style: Theme.of(context).textTheme.bodySmall,
+          ],
         ),
       ],
     ];
@@ -358,32 +368,104 @@ class _ViewingRecapState extends State<ViewingRecap> {
     if (rows.isEmpty) return const [];
     return [
       const SizedBox(height: 18),
-      Text(label, style: Theme.of(context).textTheme.titleMedium),
-      for (final (i, entry) in rows.indexed)
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '0${i + 1}',
-                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
+      RecapSection(
+        children: [
+          Text(label, style: Theme.of(context).textTheme.titleMedium),
+          for (final (i, entry) in rows.indexed)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '0${i + 1}',
+                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(entry.key),
+                        Text(duration(entry.value), style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(entry.key),
-                    Text(duration(entry.value), style: Theme.of(context).textTheme.bodySmall),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+        ],
+      ),
     ];
   }
+}
+
+/// A single keyboard stop for a block of text below the interactive chart.
+/// Text remains readable without making individual labels into controls.
+class RecapSection extends StatelessWidget {
+  const RecapSection({super.key, required this.children});
+
+  final List<Widget> children;
+
+  // Flutter reveals the far edge during directional traversal. For sections
+  // taller than the viewport, start at the near edge and page with overlap.
+  static (ScrollPosition, double, double)? _overflow(BuildContext context) {
+    final scroll = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    final box = context.findRenderObject();
+    if (scroll == null ||
+        !scroll.hasContentDimensions ||
+        scroll.viewportDimension <= 0 ||
+        box is! RenderBox ||
+        !box.hasSize ||
+        box.size.height <= scroll.viewportDimension) {
+      return null;
+    }
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return null;
+    return (scroll, viewport.getOffsetToReveal(box, 0).offset, viewport.getOffsetToReveal(box, 1).offset);
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    onFocusChange: (active) {
+      if (!active || !context.mounted) return;
+      if (_overflow(context) case (final scroll, final top, final bottom)) {
+        if ((scroll.pixels - bottom).abs() < 1) {
+          scroll.jumpTo(top);
+        } else if ((scroll.pixels - top).abs() < 1) {
+          scroll.jumpTo(bottom);
+        }
+      }
+    },
+    onKeyEvent: (node, event) {
+      final key = event.logicalKey;
+      final down = key == LogicalKeyboardKey.arrowDown;
+      if (event is KeyUpEvent || !down && key != LogicalKeyboardKey.arrowUp) return KeyEventResult.ignored;
+      if (_overflow(context) case (final scroll, final top, final bottom)) {
+        final step = scroll.viewportDimension * .75;
+        final target = down ? math.min(bottom, scroll.pixels + step) : math.max(top, scroll.pixels - step);
+        if ((target - scroll.pixels).abs() >= 1) {
+          scroll.jumpTo(target);
+          return KeyEventResult.handled;
+        }
+      }
+      return KeyEventResult.ignored;
+    },
+    child: Builder(
+      builder: (context) {
+        final focused = Focus.of(context).hasPrimaryFocus;
+        final color = Theme.of(context).colorScheme.primary;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: focused ? color.withValues(alpha: .12) : null,
+            border: focused ? Border.all(color: color, width: 2, strokeAlign: BorderSide.strokeAlignOutside) : null,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+        );
+      },
+    ),
+  );
 }
 
 const _mint = Color(0xff99f6de);

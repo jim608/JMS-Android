@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -740,6 +741,60 @@ void main() {
     expect(find.text('1 h 15 min · 2 items'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  for (final size in [const Size(844, 390), const Size(1280, 720), const Size(390, 640), const Size(320, 480)]) {
+    testWidgets('D-pad readers can reach the rankings, lifetime totals and calculation note at $size', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await openRecap(
+        tester,
+        scale: size.width == 390
+            ? 1.7
+            : size.width == 320
+            ? 2
+            : 1,
+        rows: [
+          for (int i = 0; i < 6; i++)
+            {
+              ...video('Movie $i', DateTime(2024, 3, i + 1)),
+              'Genres': ['Genre $i'],
+            },
+        ],
+      );
+      final date = find.descendant(of: find.byTooltip('Choose date'), matching: find.byType(Text)).first;
+      await tester.ensureVisible(date);
+      final selected = Focus.of(tester.element(date));
+      selected.requestFocus();
+      await tester.pumpAndSettle();
+      expect(selected.hasPrimaryFocus, isTrue);
+      final viewport = tester.getRect(find.ancestor(of: date, matching: find.byType(SingleChildScrollView)).first);
+      final targets = [
+        find.text('Your viewing habits'),
+        find.text('Most watched titles'),
+        find.text('Top genres'),
+        find.text('Across all years'),
+        find.textContaining('Each item counts once'),
+      ];
+      final visited = <int>{};
+      for (int i = 0; i < 18; i++) {
+        for (final (index, target) in targets.indexed) {
+          if (viewport.contains(tester.getCenter(target))) visited.add(index);
+        }
+        if (visited.length == targets.length) break;
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+      expect(visited, containsAll([0, 1, 2, 3, 4]));
+      for (int i = 0; i < 18 && !selected.hasPrimaryFocus; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+      }
+      expect(selected.hasPrimaryFocus, isTrue);
+      expect(viewport.contains(tester.getCenter(date)), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('daily detail, streak and lifetime count are separate from the annual export', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final container = scope((request) async {

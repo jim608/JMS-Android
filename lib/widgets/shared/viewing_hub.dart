@@ -523,20 +523,24 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
           },
         ),
         const SizedBox(height: 14),
-        if (summary.unknownDuration > 0)
-          Text(
-            t(
-              '其中 ${summary.unknownDuration} 筆缺少片長或進度，只計入數量。',
-              '${summary.unknownDuration} items have no usable duration and count only as items.',
+        RecapSection(
+          children: [
+            if (summary.unknownDuration > 0)
+              Text(
+                t(
+                  '其中 ${summary.unknownDuration} 筆缺少片長或進度，只計入數量。',
+                  '${summary.unknownDuration} items have no usable duration and count only as items.',
+                ),
+                style: small,
+              ),
+            Text(
+              t(
+                '依此帳號在各裝置的 Jellyfin 最後播放日期歸年。已看項目按片長、續播按進度估計，每項只算一次。重看會改變歸屬年份，手動標記也可能影響結果。類型可重疊，本機時間另計。',
+                'Each item counts once, by its last Jellyfin play date across devices. Time uses runtime for watched items and progress for unfinished ones. Replays can move items to a new year. Manual marks may affect results. Genres overlap. Device time is separate.',
+              ),
+              style: small,
             ),
-            style: small,
-          ),
-        Text(
-          t(
-            '依此帳號在各裝置的 Jellyfin 最後播放日期歸年。已看項目按片長、續播按進度估計，每項只算一次。重看會改變歸屬年份，手動標記也可能影響結果。類型可重疊，本機時間另計。',
-            'Each item counts once, by its last Jellyfin play date across devices. Time uses runtime for watched items and progress for unfinished ones. Replays can move items to a new year. Manual marks may affect results. Genres overlap. Device time is separate.',
-          ),
-          style: small,
+          ],
         ),
       ],
     ];
