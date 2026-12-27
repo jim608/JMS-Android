@@ -34,16 +34,13 @@ import 'package:jms/screens/video_player/components/chapter_navigation_controls.
 import 'package:jms/screens/video_player/components/player_controls_fade.dart';
 import 'package:jms/screens/video_player/components/segment_skip_overlay.dart';
 import 'package:jms/widgets/shared/remote_control_entry.dart';
-import 'package:jms/screens/video_player/components/video_player_brightness_indicator.dart';
+import 'package:jms/screens/video_player/components/video_player_adjustment_indicator.dart';
 import 'package:jms/screens/video_player/components/video_player_options_sheet.dart';
 import 'package:jms/screens/video_player/components/subtitle_offset_dialog.dart';
 import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
 import 'package:jms/screens/video_player/components/video_player_quality_controls.dart';
 import 'package:jms/screens/video_player/components/video_player_screenshot_indicator.dart';
 import 'package:jms/screens/video_player/components/video_player_seek_indicator.dart';
-import 'package:jms/screens/video_player/components/video_player_speed_indicator.dart';
-import 'package:jms/screens/video_player/components/video_player_subtitle_offset_indicator.dart';
-import 'package:jms/screens/video_player/components/video_player_volume_indicator.dart';
 import 'package:jms/screens/video_player/components/video_progress_bar.dart';
 import 'package:jms/screens/video_player/components/video_volume_slider.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
@@ -391,10 +388,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     ),
                   ),
                   VideoPlayerSeekIndicator(controller: _seekController),
-                  const VideoPlayerVolumeIndicator(),
-                  const VideoPlayerBrightnessIndicator(),
-                  const VideoPlayerSpeedIndicator(),
-                  const VideoPlayerSubtitleOffsetIndicator(),
+                  const VideoPlayerAdjustmentIndicator(),
                   const VideoPlayerScreenshotIndicator(),
                   SegmentSkipOverlay(
                     onInteraction: resetTimer,

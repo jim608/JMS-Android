@@ -25,12 +25,12 @@ import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/shared/default_title_bar.dart';
 import 'package:jms/screens/shared/media/components/item_logo.dart';
 import 'package:jms/screens/video_player/components/video_playback_information.dart';
+import 'package:jms/screens/video_player/components/video_player_adjustment_indicator.dart';
 import 'package:jms/screens/video_player/components/video_player_options_sheet.dart';
 import 'package:jms/screens/video_player/components/subtitle_offset_dialog.dart';
 import 'package:jms/screens/video_player/components/video_player_quality_controls.dart';
 import 'package:jms/screens/video_player/components/video_player_screenshot_indicator.dart';
 import 'package:jms/screens/video_player/components/video_player_seek_indicator.dart';
-import 'package:jms/screens/video_player/components/video_player_volume_indicator.dart';
 import 'package:jms/screens/video_player/components/video_progress_bar.dart';
 import 'package:jms/screens/video_player/components/video_volume_slider.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
@@ -185,7 +185,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                   ),
                 ),
                 const VideoPlayerSeekIndicator(),
-                const VideoPlayerVolumeIndicator(),
+                const VideoPlayerAdjustmentIndicator(volumeOnly: true),
                 const VideoPlayerScreenshotIndicator(),
                 SegmentSkipOverlay(onInteraction: resetTimer),
                 const Positioned.fill(child: SubtitleOffsetOverlay()),
