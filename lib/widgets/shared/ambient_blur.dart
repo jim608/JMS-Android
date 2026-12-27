@@ -52,14 +52,15 @@ class AmbientBlurDiagnostics {
     }
   }
 
-  Future<void> inspect(ui.Image image, Rect crop, bool Function() valid) async {
+  Future<void> inspect(ui.Image image, Rect crop, bool Function() valid,
+      {ByteData? pixels}) async {
     if (!enabled || inspecting) return;
     inspecting = true;
     final ownedImage = image.clone();
     final sampledAt = DateTime.now();
     var published = false;
     try {
-      final bytes =
+      final bytes = pixels ??
           await ownedImage.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (!enabled || !valid() || bytes == null) return;
       var totalAlpha = 0;
@@ -207,6 +208,11 @@ class _AmbientBlurState extends State<AmbientBlur>
   bool _blankSample = false;
   bool get _running => mounted && _active && widget.enabled && widget.playing;
 
+  bool _hidden(AmbientBlur value) =>
+      value.composition == AmbientComposition.direct &&
+      (value.opacity == 0 || value.spread == 0) &&
+      value.diagnostics?.enabled != true;
+
   void _onPresentationFrame(Duration elapsed) {
     if (!_running || _isCapturing) return;
     final last = _lastSynchronizedCapture;
@@ -220,10 +226,10 @@ class _AmbientBlurState extends State<AmbientBlur>
     });
   }
 
-  void _disposeImage(ui.Image? image) {
+  static void _disposeImage(ui.Image? image, AmbientBlurDiagnostics? meter) {
     if (image == null) return;
     image.dispose();
-    widget.diagnostics?.released++;
+    meter?.released++;
   }
 
   void _releaseFrames() {
@@ -237,11 +243,13 @@ class _AmbientBlurState extends State<AmbientBlur>
     final images = {_oldImage, _currentImage}.nonNulls.toList();
     _oldImage = null;
     _currentImage = null;
-    widget.diagnostics?.retainedBytes = 0;
-    widget.diagnostics?.clearPreview();
+    final diagnostics = widget.diagnostics;
+    diagnostics?.retainedBytes = 0;
+    diagnostics?.clearPreview();
+    if (images.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final image in images) {
-        _disposeImage(image);
+        _disposeImage(image, diagnostics);
       }
     });
   }
@@ -257,6 +265,7 @@ class _AmbientBlurState extends State<AmbientBlur>
   /// No pixels are visible, so there is nothing to animate. The picture can
   /// still change its encoded bars mid-stream without a layout notification.
   void _waitForSpace() {
+    widget.diagnostics?.running = false;
     _blendController.stop();
     _presentationTicker.stop();
     _spaceCheck?.cancel();
@@ -302,13 +311,14 @@ class _AmbientBlurState extends State<AmbientBlur>
     super.didUpdateWidget(oldWidget);
     final captureModeChanged =
         (oldWidget.captureFrame == null) != (widget.captureFrame == null);
-    if (oldWidget.enabled != widget.enabled ||
+    if (_hidden(oldWidget) != _hidden(widget) ||
+        oldWidget.enabled != widget.enabled ||
         oldWidget.playing != widget.playing ||
         oldWidget.composition != widget.composition ||
         !identical(oldWidget.frameSource, widget.frameSource) ||
         captureModeChanged) {
       _updateActivity(
-          release: !widget.enabled ||
+          release: _hidden(widget) || !widget.enabled ||
               oldWidget.composition != widget.composition ||
               !identical(oldWidget.frameSource, widget.frameSource) ||
               captureModeChanged);
@@ -329,7 +339,7 @@ class _AmbientBlurState extends State<AmbientBlur>
     _presentationTicker.dispose();
     _blendController.dispose();
     for (final image in {_oldImage, _currentImage}.nonNulls) {
-      _disposeImage(image);
+      _disposeImage(image, widget.diagnostics);
     }
     widget.diagnostics?.running = false;
     widget.diagnostics?.retainedBytes = 0;
@@ -339,6 +349,14 @@ class _AmbientBlurState extends State<AmbientBlur>
 
   Future<void> _captureAndBlur() async {
     if (!_running || _isCapturing) return;
+    // A fallback boundary may have no detectable video rectangle. A zero
+    // intensity or spread still makes the direct effect completely invisible.
+    if (_hidden(widget)) {
+      _waitingForSpace = true;
+      if (_currentImage != null || _oldImage != null) setState(_releaseFrames);
+      _waitForSpace();
+      return;
+    }
     _isCapturing = true;
     final diagnostics = widget.diagnostics;
     diagnostics?.running = true;
@@ -461,8 +479,8 @@ class _AmbientBlurState extends State<AmbientBlur>
                   videoRect.bottom * renderScale)
               .intersect(rawBounds);
       final previous = sameGeometry && androidTexture ? _currentImage : null;
+      ByteData? pixels;
       if (probe || previous != null) {
-        ByteData? pixels;
         try {
           pixels = await unblurredImage.toByteData(
               format: ui.ImageByteFormat.rawRgba);
@@ -558,7 +576,7 @@ class _AmbientBlurState extends State<AmbientBlur>
             oldToDispose != _oldImage &&
             oldToDispose != _currentImage) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            _disposeImage(oldToDispose);
+            _disposeImage(oldToDispose, diagnostics);
           });
         }
       });
@@ -572,7 +590,7 @@ class _AmbientBlurState extends State<AmbientBlur>
       _blendController.forward(from: 0.0);
       if (diagnostics?.enabled == true) {
         unawaited(diagnostics!.inspect(unblurredImage, contentCrop,
-            () => _running && generation == _generation));
+            () => _running && generation == _generation, pixels: pixels));
       }
     } catch (_) {
       diagnostics?.failures++;
@@ -586,8 +604,8 @@ class _AmbientBlurState extends State<AmbientBlur>
       timeline?.finish();
       stopwatch?.stop();
       picture?.dispose();
-      _disposeImage(blurredImage);
-      _disposeImage(unblurredImage);
+      _disposeImage(blurredImage, diagnostics);
+      _disposeImage(unblurredImage, diagnostics);
       _isCapturing = false;
       diagnostics?.inFlight = false;
       if (_running && generation == _generation && _waitingForSpace) _waitForSpace();
@@ -615,7 +633,7 @@ class _AmbientBlurState extends State<AmbientBlur>
   @override
   Widget build(BuildContext context) {
     // A resize or an edge control can make light visible before the next space check.
-    if (_waitingForSpace && _running) {
+    if (_waitingForSpace && _running && !_hidden(widget)) {
       _startSampling();
     }
     final isReady = widget.enabled && _currentImage != null;

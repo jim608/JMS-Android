@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jms/widgets/shared/ambient_blur.dart';
@@ -12,6 +15,90 @@ import 'ambient_visibility_test.dart'
         waitForCapture;
 
 void main() {
+  testWidgets(
+    'a capture returned after the video closed releases its image without touching the dead widget',
+    (tester) async {
+      final capture = Completer<ui.Image?>();
+      final meter = AmbientBlurDiagnostics();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: AmbientBlur(
+            diagnostics: meter,
+            captureFrame: (_) => capture.future,
+            child: const Center(
+              child: SizedBox(
+                width: 500,
+                height: 200,
+                child: SyntheticVideoTexture(color: Colors.blue),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(meter.inFlight, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder).drawColor(Colors.red, ui.BlendMode.src);
+      final picture = recorder.endRecording();
+      final thumbnail = picture.toImageSync(16, 9);
+      picture.dispose();
+      capture.complete(thumbnail);
+      await tester.pump();
+      expect(meter.captures, 0);
+      expect(meter.inFlight, isFalse);
+      expect(meter.released, 1);
+      expect(meter.released, meter.allocated);
+      expect(thumbnail.debugDisposed, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final zeroOpacity in [true, false]) {
+    testWidgets(
+      'hidden light skips fallback captures and can resume, zero opacity: $zeroOpacity',
+      (tester) async {
+        final meter = AmbientBlurDiagnostics();
+        Widget fallback(bool hidden) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: AmbientBlur(
+            opacity: hidden && zeroOpacity ? 0 : 1,
+            spread: hidden && !zeroOpacity ? 0 : 1,
+            diagnostics: meter,
+            child: const SizedBox.expand(
+              child: ColoredBox(color: Colors.orange),
+            ),
+          ),
+        );
+        await tester.pumpWidget(fallback(true));
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 80));
+          if (meter.inFlight) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 30)),
+            );
+          }
+        }
+        await tester.pump();
+        expect(meter.allocated, 0);
+        expect(meter.captures, 0);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        expect(meter.running, isFalse);
+        await tester.pumpWidget(fallback(false));
+        await tester.pump(const Duration(milliseconds: 16));
+        await waitForCapture(tester, meter, 1);
+        expect(meter.running, isTrue);
+        await tester.pumpWidget(fallback(true));
+        await tester.pump();
+        expect(meter.retainedBytes, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        expect(meter.allocated, meter.released);
+      },
+    );
+  }
+
   testWidgets(
     'a static landscape video keeps both halos steady between captures',
     (tester) async {
