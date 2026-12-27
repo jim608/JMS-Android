@@ -29,53 +29,70 @@ extension AudioQueueHandler on MediaControlsWrapper {
     }
   }
 
-  Future<void> loadAudioQueue(
+  Future<String> resolveAudioQueueItem(ItemBaseModel item) => AudioUrlResolver(ref).resolve(item);
+
+  Future<bool> loadAudioQueue(
     List<ItemBaseModel> queue,
     int initialIndex,
     Duration startPosition,
-    bool startPlayback,
-  ) =>
-      _serial(() async {
-        if (queue.isEmpty) return;
-        if (!_isAudioQueueMode) {
-          _previousPlayer = _player;
-          await _player?.stop();
-          await setup(LibMPV());
-          _isAudioQueueMode = true;
-        }
+    bool startPlayback, {
+    required bool Function() isCurrent,
+    String? preparedUrl,
+  }) async {
+    // _serial isolates backend failures from later queue operations. Report
+    // success only after the selected song actually reaches the play command.
+    var loaded = false;
+    await _serial(() async {
+      if (queue.isEmpty || !isCurrent()) return;
+      final currentItem = queue[initialIndex.clamp(0, queue.length - 1)];
+      final url = preparedUrl ?? await resolveAudioQueueItem(currentItem);
+      if (!isCurrent() || url.isEmpty) return;
 
-        final player = _player;
-        if (player is LibMPV) {
-          player.setMusicPlaybackMode(true);
-          await _playlistIndexSub?.cancel();
-          _playlistIndexSub = player.playlistIndexStream.listen(_onMpvPlaylistIndexChanged);
-        }
+      if (!_isAudioQueueMode) {
+        final previous = _player;
+        await previous?.stop();
+        if (!isCurrent()) return;
+        _previousPlayer = previous;
+        await setup(LibMPV());
+        if (!hasPlayer) return;
+        _isAudioQueueMode = true;
+        if (!isCurrent()) return;
+      }
 
-        _audioQueueSourceDepleted = false;
-        _audioQueueNextStartIndex = queue.length;
-        ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(queueRefilling: false));
+      final player = _player;
+      if (player is LibMPV) {
+        player.setMusicPlaybackMode(true);
+        await _playlistIndexSub?.cancel();
+        if (!isCurrent()) return;
+        _playlistIndexSub = player.playlistIndexStream.listen(_onMpvPlaylistIndexChanged);
+      }
 
-        final currentItem = queue[initialIndex.clamp(0, queue.length - 1)];
-        final url = await AudioUrlResolver(ref).resolve(currentItem);
-        await _loadTrack(currentItem, url, play: false, startPosition: startPosition);
-        await _syncNext();
+      _audioQueueSourceDepleted = false;
+      _audioQueueNextStartIndex = queue.length;
+      ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(queueRefilling: false));
 
-        final context = ref.read(localizationContextProvider);
-        if (context != null) {
-          ref.read(windowTitleProvider.notifier).setPlayTitle(currentItem.windowTitle(context.localized));
-        }
+      await _loadTrack(currentItem, url, play: false, startPosition: startPosition, isCurrent: isCurrent);
+      if (!isCurrent()) return;
+      await _syncNext(isCurrent: isCurrent);
+      if (!isCurrent()) return;
 
-        unawaited(ref.read(audioLyricsProvider.notifier).loadForTrack(currentItem.id));
+      final context = ref.read(localizationContextProvider);
+      if (context != null) {
+        ref.read(windowTitleProvider.notifier).setPlayTitle(currentItem.windowTitle(context.localized));
+      }
+      unawaited(ref.read(audioLyricsProvider.notifier).loadForTrack(currentItem.id));
 
-        final playbackModel = ref.read(playBackModel);
-        if (playbackModel != null) {
-          await _refreshMediaControls(model: playbackModel, playing: false);
-        }
+      final playbackModel = ref.read(playBackModel);
+      if (playbackModel != null) {
+        await _refreshMediaControls(model: playbackModel, playing: false, isCurrent: isCurrent);
+      }
 
-        if (startPlayback) {
-          await play();
-        }
-      });
+      if (!isCurrent()) return;
+      if (startPlayback) await play();
+      loaded = true;
+    });
+    return loaded;
+  }
 
   Future<void> setShuffleEnabled(bool enabled) async {
     ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(shuffleEnabled: enabled));
@@ -256,6 +273,7 @@ extension AudioQueueHandler on MediaControlsWrapper {
     required bool play,
     Duration startPosition = Duration.zero,
     bool crossfade = false,
+    bool Function()? isCurrent,
   }) async {
     _mpvNext = null;
     _mpvCurrentIndex = 0;
@@ -265,8 +283,10 @@ extension AudioQueueHandler on MediaControlsWrapper {
       await player.crossfadeToUrl(url, startPosition, replayGainDb: gain != null && gain.isFinite ? gain : null);
     } else {
       await applyReplayGain(item);
+      if (isCurrent?.call() == false) return;
       await player?.loadVideo(url, play, startPosition: startPosition);
     }
+    if (isCurrent?.call() == false) return;
     _mpvGeneration++;
     _player?.applySubtitleSettings(ref.read(subtitleSettingsProvider));
   }
@@ -329,17 +349,19 @@ extension AudioQueueHandler on MediaControlsWrapper {
     return playbackModel.playbackQueue.queueForDisplay(playbackModel.item.id, wrapAround: wrapAround);
   }
 
-  Future<void> _syncNext() async {
+  Future<void> _syncNext({bool Function()? isCurrent}) async {
     final player = _player;
     if (!_isAudioQueueMode || player is! LibMPV) return;
     if (ref.read(playBackModel) == null) return;
 
     await _tryRefillAudioQueue();
+    if (isCurrent?.call() == false) return;
     final model = ref.read(playBackModel);
     if (model == null) return;
 
     final repeatOne = model.playbackQueue.repeatMode == AudioRepeatMode.one;
     await player.setLoopFile(repeatOne);
+    if (isCurrent?.call() == false) return;
 
     final desired = repeatOne ? null : model.playbackQueue.nextItem(model.item.id);
     if (desired?.id == _mpvNext?.id) return;
@@ -349,10 +371,10 @@ extension AudioQueueHandler on MediaControlsWrapper {
       await player.removeFromPlaylist(_mpvCurrentIndex + 1);
       _mpvNext = null;
     }
-    if (desired == null) return;
+    if (desired == null || isCurrent?.call() == false) return;
 
     final url = await AudioUrlResolver(ref).resolve(desired);
-    if (url.isEmpty) return;
+    if (url.isEmpty || isCurrent?.call() == false) return;
     await player.addToPlaylist(url);
     _mpvNext = desired;
   }

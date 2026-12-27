@@ -8,14 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/library_filters_model.dart';
 import 'package:jms/models/items/audio_model.dart';
-import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/settings/home_settings_model.dart';
 import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/library_filters_provider.dart';
 import 'package:jms/providers/music_dashboard_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
-import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/providers/views_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/screens/dashboard/music_playlist_row.dart';
@@ -49,20 +47,21 @@ class MusicDashboardScreen extends ConsumerStatefulWidget {
 
 class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
   final GlobalKey<RefreshIndicatorState> _refreshIndicatorKey = GlobalKey<RefreshIndicatorState>();
-  final selectedPoster = ValueNotifier<ItemBaseModel?>(null);
   MusicTrackSection _selectedRecentTrackSection = MusicTrackSection.recentlyAdded;
 
-  bool _refreshing = false;
+  bool Function()? _refreshing;
 
   Future<void> _refreshHome() async {
-    if (!mounted) return;
-    _refreshing = true;
+    if (!mounted || _refreshing?.call() == true) return;
+    final dashboard = ref.read(musicDashboardProvider.notifier);
+    final current = _refreshing = dashboard.captureSession();
     try {
       await ref.read(userProvider.notifier).updateInformation();
+      if (!mounted || !current()) return;
       await ref.read(viewsProvider.notifier).fetchViews();
-      await ref.read(musicDashboardProvider.notifier).fetchMusicHome();
+      if (mounted && current()) await dashboard.fetchMusicHome();
     } finally {
-      _refreshing = false;
+      if (identical(current, _refreshing)) _refreshing = null;
     }
   }
 
@@ -70,10 +69,12 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
   Widget build(BuildContext context) {
     final padding = AdaptiveLayout.adaptivePadding(context);
     final musicDashboard = ref.watch(musicDashboardProvider);
+    final dashboard = ref.read(musicDashboardProvider.notifier);
+    final current = dashboard.captureSession();
 
     ref.listen(libraryFiltersByKeyProvider(FilterSortKey.musicDashboard), (previous, next) {
-      if (_refreshing || const ListEquality<LibraryFiltersModel>().equals(previous, next)) return;
-      ref.read(musicDashboardProvider.notifier).fetchDashboardFilters();
+      if (_refreshing?.call() == true || const ListEquality<LibraryFiltersModel>().equals(previous, next)) return;
+      unawaited(dashboard.fetchDashboardFilters());
     });
     final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
     final viewSize = AdaptiveLayout.viewSizeOf(context);
@@ -119,19 +120,12 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
         DashboardSorting.defaultSorting;
 
     return NestedScaffold(
-      background: ValueListenableBuilder<ItemBaseModel?>(
-        valueListenable: selectedPoster,
-        builder: (_, value, _) {
-          return BackgroundImage(
-            images: (value != null ? [value] : backgroundItems).map((e) => e.images).nonNulls.toList(),
-          );
-        },
-      ),
+      background: BackgroundImage(images: backgroundItems.map((e) => e.images).nonNulls.toList()),
       body: PullToRefresh(
         refreshKey: _refreshIndicatorKey,
         contextRefresh: false,
         displacement: 80 + MediaQuery.of(context).viewPadding.top,
-        onRefresh: () async => await _refreshHome(),
+        onRefresh: _refreshHome,
         child: (context) => PinchPosterZoom(
           scaleDifference: (difference) => ref.read(clientSettingsProvider.notifier).addPosterSize(difference),
           child: CustomScrollView(
@@ -269,8 +263,17 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
                                     showAlbum: true,
                                     maxTracks: 10,
                                     onTrackTap: (track) => track.parentBaseModel.navigateTo(context),
-                                    onTrackPlayTap: (track) =>
-                                        _playTrackFromSection(track, section: activeRecentTrackSection.section),
+                                    onTrackPlayTap: (track) async {
+                                      if (!mounted || !current()) return;
+                                      final loaded = await dashboard.playTrack(
+                                        track,
+                                        section: activeRecentTrackSection.section,
+                                        context: context,
+                                      );
+                                      if (loaded == false && context.mounted && current()) {
+                                        JmsSnack.show(context.localized.unableToPlayMedia, context: context);
+                                      }
+                                    },
                                     onTrackSecondaryTap: (_, _) {},
                                   ),
                                 ],
@@ -332,38 +335,5 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
         ),
       ),
     );
-  }
-
-  Future<void> _playTrackFromSection(AudioModel selectedTrack, {required MusicTrackSection section}) async {
-    await ref.read(videoPlayerProvider.notifier).init();
-
-    final fetchedQueue = await ref.read(musicDashboardProvider.notifier).fetchTrackQueue(section: section);
-    final queue = fetchedQueue.isNotEmpty ? fetchedQueue : <ItemBaseModel>[selectedTrack];
-
-    final selectedItem = queue.firstWhereOrNull((item) => item.id == selectedTrack.id) ?? queue.first;
-    final currentIndex = queue.indexWhere((item) => item.id == selectedItem.id).clamp(0, queue.length - 1);
-
-    final model = await ref.read(playbackModelHelper).createPlaybackModel(
-          context,
-          selectedItem,
-          libraryQueue: queue,
-          showPlaybackOptions: false,
-        );
-
-    if (model == null) {
-      if (mounted) {
-        JmsSnack.show(context.localized.unableToPlayMedia, context: context);
-      }
-      return;
-    }
-
-    final startPosition = await model.startDuration() ?? Duration.zero;
-
-    await ref.read(videoPlayerProvider.notifier).loadAudioPlaybackItem(
-          model,
-          queue,
-          currentIndex,
-          startPosition,
-        );
   }
 }

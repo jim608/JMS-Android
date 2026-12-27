@@ -561,28 +561,47 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     PlaybackModel model,
     List<ItemBaseModel> queue,
     int currentIndex,
-    Duration startPosition,
-  ) async {
-    await _initialization;
-    if (!mounted) return false;
-    if (_usingSyncPlayPlayer && !model.serverManagedQueue) {
-      if (!await _restoreConfiguredPlayer()) return false;
+    Duration startPosition, {
+    bool Function()? isCurrent,
+  }) async {
+    bool current() => mounted && (isCurrent?.call() ?? true);
+    if (queue.isEmpty || !current()) return false;
+    await _waitForStableInitialization();
+    if (!current()) return false;
+    if (!state.hasPlayer && isCurrent != null) {
+      await _recoverMissingRenderer();
+      if (!current()) return false;
     }
-    if (!mounted || !state.hasPlayer) return false;
+    if (_usingSyncPlayPlayer && !model.serverManagedQueue) {
+      if (!await _restoreConfiguredPlayer(isCurrent: current)) return false;
+    }
+    if (!current() || !state.hasPlayer) return false;
     final currentPlayerState = ref.read(mediaPlaybackProvider).state;
     final keepFullScreenLayout =
         currentPlayerState == VideoPlayerState.fullScreen;
     final playbackSettings = ref.read(mediaPlaybackProvider);
 
+    final selected = queue[currentIndex.clamp(0, queue.length - 1)];
+    // A download lookup can stall. Resolve a pending choice outside the
+    // serialized backend queue so a newer tap can overtake it.
+    final url = isCurrent == null ? null : await state.resolveAudioQueueItem(selected);
+    if (!current() || url?.isEmpty == true) return false;
     final initializedQueueState = PlaybackQueueState.fromQueue(
       queue,
-      initialItemId: queue[currentIndex.clamp(0, queue.length - 1)].id,
+      initialItemId: selected.id,
       shuffleEnabled: playbackSettings.shuffleEnabled,
       repeatMode: playbackSettings.repeatMode,
     );
     final queuedModel = model.updatePlaybackQueue(initializedQueueState);
     final effectiveStartPosition =
         await queuedModel.resolvedStartPosition(startPosition);
+    if (!current()) return false;
+    // Home chooses before preparing the queue. Keep the previous track alive
+    // until the new choice is ready, and retain its normal stop reporting.
+    if (isCurrent != null && ref.read(playBackModel) != null) {
+      await state.stopBeforePlayback(preserveSleepTimer: false);
+      if (!current()) return false;
+    }
 
     ref.read(playBackModel.notifier).update((state) => queuedModel);
     ref.read(playbackRateProvider.notifier).state = 1.0;
@@ -598,9 +617,27 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
           duration: queuedModel.item.overview.runTime ?? Duration.zero,
         ));
 
-    await state.loadAudioQueue(
-        queue, currentIndex, effectiveStartPosition, true);
-    await state.setVolume(ref.read(videoPlayerSettingsProvider).volume);
+    final loaded = await state.loadAudioQueue(
+      queue, currentIndex, effectiveStartPosition, true,
+      isCurrent: current,
+      preparedUrl: url,
+    );
+    if (loaded && current()) {
+      await state.setVolume(ref.read(videoPlayerSettingsProvider).volume);
+    }
+    if (!loaded || !current()) {
+      if (mounted && identical(ref.read(playBackModel), queuedModel)) {
+        ref.read(playBackModel.notifier).state = null;
+        mediaState.update((state) => state.copyWith(
+              state: VideoPlayerState.disposed,
+              buffering: false,
+              playing: false,
+              fullScreen: false,
+              errorPlaying: current(),
+            ));
+      }
+      return false;
+    }
 
     mediaState.update((state) => state.copyWith(
           buffering: false,
