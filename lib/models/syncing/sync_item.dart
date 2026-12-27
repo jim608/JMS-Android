@@ -103,11 +103,30 @@ abstract class SyncedItem with _$SyncedItem {
     }
   }
 
-  BaseItemDto? get _metadata {
+  Map<String, dynamic>? get _source {
+    try {
+      if (path == null || !dataFile.existsSync()) return null;
+      return jsonDecode(dataFile.readAsStringSync()) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Older downloads can lack ServerId. A recorded origin takes precedence
+  // over matching account and item IDs on a different Jellyfin server.
+  Object? get storedServerId => _source?['ServerId'];
+
+  SyncedItem? restore(Ref ref, bool Function(Object?) acceptsServer) {
+    final source = _source;
+    if (!acceptsServer(source?['ServerId'])) return null;
+    return copyWith(itemModel: _itemModel(ref, _metadata(source)));
+  }
+
+  BaseItemDto? _metadata(Map<String, dynamic>? source) {
+    if (source == null) return null;
     final BaseItemDto dto;
     try {
-      if (!dataFile.existsSync()) return null;
-      dto = BaseItemDto.fromJson(jsonDecode(dataFile.readAsStringSync()));
+      dto = BaseItemDto.fromJson(source);
       if (dto.id != id) return null;
     } catch (_) {
       return null;
@@ -121,8 +140,9 @@ abstract class SyncedItem with _$SyncedItem {
     }
   }
 
-  BaseItemDto? get data =>
-      _metadata?.copyWith(userData: UserData.toDto(userData), path: videoFile.existsSync() ? videoFile.path : '');
+  BaseItemDto? get data => _metadata(
+    _source,
+  )?.copyWith(userData: UserData.toDto(userData), path: videoFile.existsSync() ? videoFile.path : '');
 
   static BaseItemDto _applyOverlay(BaseItemDto dto, Map<String, dynamic> overlay) {
     final container = overlay['container'] as String?;
@@ -169,8 +189,9 @@ abstract class SyncedItem with _$SyncedItem {
     return current();
   }
 
-  ItemBaseModel? createItemModel(Ref ref) {
-    final itemDto = _metadata;
+  ItemBaseModel? createItemModel(Ref ref) => _itemModel(ref, _metadata(_source));
+
+  ItemBaseModel? _itemModel(Ref ref, BaseItemDto? itemDto) {
     if (itemDto == null) return null;
     final itemModel = ItemBaseModel.fromBaseDto(itemDto, ref);
     if (itemModel is PhotoModel) {

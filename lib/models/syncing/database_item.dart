@@ -51,10 +51,17 @@ class AppDatabase extends _$AppDatabase {
 
   final Ref ref;
 
-  String get userId => ref.read(userProvider.select((value) => value?.id ?? ""));
+  String get userId => ref.read(userProvider)?.id ?? '';
 
   @override
   int get schemaVersion => 1;
+
+  String get serverId => ref.read(userProvider)?.credentials.serverId ?? '';
+  bool sharedUserId = false;
+
+  bool acceptsServer(Object? server) => server == null || server == '' ? !sharedUserId : server == serverId;
+
+  bool owns(SyncedItem row) => row.userId == userId && acceptsServer(row.storedServerId);
 
   @override
   MigrationStrategy get migration => MigrationStrategy(beforeOpen: (details) async {
@@ -91,7 +98,9 @@ class AppDatabase extends _$AppDatabase {
       for (final row in rows) {
         final root = owners[row.parentId];
         if (root == null || !visited.add(row.id)) continue;
-        (level[root] ??= []).add(databaseConverter(row));
+        final item = databaseConverter(row);
+        if (item == null) continue;
+        (level[root] ??= []).add(item);
         next[row.id] = root;
       }
       level.forEach((root, items) => result[root]!.addAll(_orderSeriesChildren(items)));
@@ -109,7 +118,7 @@ class AppDatabase extends _$AppDatabase {
       final rows = await (select(databaseItems)..where((t) => t.userId.equals(account) & t.id.isIn(batch))).get();
       if (!ref.mounted || !current()) return {};
       for (final row in rows) {
-        items[row.id] = databaseConverter(row);
+        if (databaseConverter(row) case final item?) items[row.id] = item;
       }
     }
     return items;
@@ -118,23 +127,22 @@ class AppDatabase extends _$AppDatabase {
   Selectable<DatabaseItem> _itemRow(String id) =>
       select(databaseItems)..where((tbl) => tbl.id.equals(id) & tbl.userId.equals(userId));
 
-  Selectable<SyncedItem> getItem(String id) => _itemRow(id).map(databaseConverter);
+  Selectable<SyncedItem?> getItem(String id) => _itemRow(id).map(databaseConverter);
 
   Stream<SyncedItem?> watchItem(String id) =>
       _itemRow(id).watchSingleOrNull().distinct().map((row) => row == null ? null : databaseConverter(row));
 
-  Selectable<SyncedItem> get getParentItems =>
+  Selectable<SyncedItem?> get getParentItems =>
       ((select(databaseItems)..where((tbl) => (tbl.parentId.isNull() & tbl.userId.equals(userId))))
             ..orderBy([(t) => OrderingTerm(expression: t.sortName)]))
           .map(databaseConverter);
 
-  Future<List<SyncedItem>> downloadLocations() {
+  Future<List<SyncedItem>> downloadLocations({bool allAccounts = false}) {
     final items = databaseItems;
-    final account = userId;
-    return (selectOnly(items)
-          ..addColumns([items.id, items.path])
-          ..where(items.userId.equals(account)))
-        .map((row) => SyncedItem(id: row.read(items.id)!, path: row.read(items.path), userId: account))
+    final query = selectOnly(items)..addColumns([items.id, items.path, items.userId]);
+    if (!allAccounts) query.where(items.userId.equals(userId));
+    return query
+        .map((row) => SyncedItem(id: row.read(items.id)!, path: row.read(items.path), userId: row.read(items.userId)!))
         .get();
   }
 
@@ -144,7 +152,7 @@ class AppDatabase extends _$AppDatabase {
           ..orderBy([(t) => OrderingTerm.asc(t.sortName)]))
         .map(databaseConverter)
         .get();
-    return _orderSeriesChildren(rows);
+    return _orderSeriesChildren(rows.nonNulls.toList());
   }
 
   List<SyncedItem> _orderSeriesChildren(List<SyncedItem> items) {
@@ -273,7 +281,8 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  SyncedItem databaseConverter(DatabaseItem dataItem) {
+  SyncedItem? databaseConverter(DatabaseItem dataItem) {
+    if (!ref.mounted || userId != dataItem.userId) return null;
     final syncedItem = SyncedItem(
       id: dataItem.id,
       userId: dataItem.userId,
@@ -298,9 +307,7 @@ class AppDatabase extends _$AppDatabase {
       unSyncedData: dataItem.unSyncedData,
     );
 
-    return syncedItem.copyWith(
-      itemModel: syncedItem.createItemModel(ref),
-    );
+    return syncedItem.restore(ref, acceptsServer);
   }
 
   static QueryExecutor _openConnection() {

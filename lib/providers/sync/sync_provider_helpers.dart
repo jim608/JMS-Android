@@ -15,6 +15,7 @@ import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 
 part 'sync_provider_helpers.g.dart';
 
@@ -25,6 +26,7 @@ Stream<SyncedItem?> syncedItem(Ref ref, ItemBaseModel? item) {
     return Stream.value(null);
   }
 
+  ref.watch(userProvider.select((user) => (user?.id, user?.credentials.serverId)));
   return ref.watch(syncProvider.notifier).watchItem(id);
 }
 

@@ -64,7 +64,7 @@ final class SyncedItemProvider
   }
 }
 
-String _$syncedItemHash() => r'8342c557accf52fd0a8561274ecf9b77b5cf7acd';
+String _$syncedItemHash() => r'44068117c2aa553307841125bbe36e8757ae1f6c';
 
 final class SyncedItemFamily extends $Family
     with $FunctionalFamilyOverride<Stream<SyncedItem?>, ItemBaseModel?> {

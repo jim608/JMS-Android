@@ -45,6 +45,7 @@ import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/incognito_mode_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/rewatch_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/sync/smart_download_provider.dart';
 import 'package:jms/providers/video_player_provider.dart' show playBackModel;
 import 'package:jms/providers/settings/client_settings_provider.dart';
@@ -91,6 +92,14 @@ Future<String?> pickSyncDirectory({required String dialogTitle, String? initialD
   }
   final directory = await FilePicker.pickDirectory(dialogTitle: dialogTitle, initialDirectory: initialDirectory);
   return directory != null && directory.isScheme('file') ? path.normalize(directory.toFilePath()) : null;
+}
+
+class _DownloadPreparation {
+  _DownloadPreparation(this.directory);
+  final String directory;
+  late final Future<bool?> result;
+  Future<bool>? submitted;
+  bool cancelled = false;
 }
 
 class _OfflineTrickPlay {
@@ -143,10 +152,12 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   final _replayingUserData = <(String, String)>{};
   final _replayRequested = <(String, String)>{};
 
-  StreamSubscription<List<SyncedItem>>? _subscription;
+  StreamSubscription<List<SyncedItem?>>? _subscription;
   int _queryGeneration = 0;
   final _offlineTrickPlay = <String, _OfflineTrickPlay>{};
-  final _preparingDownloads = <(int, String), ({String directory, Future<bool?> result})>{};
+  final _preparingDownloads = <(int, String), _DownloadPreparation>{};
+  final _removing = <String>{};
+  int _removalRevision = 0;
 
   @override
   set state(SyncSettingsModel value) {
@@ -244,6 +255,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     _offlineAccountEpoch++;
     ref.invalidate(downloadTasksProvider);
     ref.invalidate(activeDownloadTasksProvider);
+    ref.invalidate(syncFileLengthProvider);
     _cancelOfflineTrickPlayForAccountChange();
     scheduleMicrotask(() {
       if (mounted) {
@@ -260,7 +272,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
         if (previous?.id != next?.id || previous?.credentials != next?.credentials) {
           _offlineAccountChanged();
         }
-        if (previous?.id != next?.id) _initializeQueryStream();
+        if (previous?.id != next?.id || previous?.credentials.serverId != next?.credentials.serverId) {
+          _initializeQueryStream();
+        }
         if (previous?.canDownload != true && next?.canDownload == true) {
           scheduleMicrotask(resumeSmartDownloads);
         }
@@ -287,13 +301,23 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     _subscription?.cancel();
     state = state.copyWith(items: []);
 
-    if (ref.read(userProvider) == null) return;
-
+    final account = ref.read(userProvider);
+    if (account == null) return;
+    // Only legacy files without a known server need this ambiguity check.
+    // Resolve it once per sign-in, not once per row or progress callback.
+    try {
+      final preferences = SharedHelper(sharedPreferences: ref.read(sharedPreferencesProvider));
+      _db.sharedUserId = preferences.getAccounts().any(
+        (saved) => saved.id == account.id && !saved.sameIdentity(account),
+      );
+    } catch (_) {
+      _db.sharedUserId = true;
+    }
     await cleanUpEmptyDatabaseEntries();
 
     if (!mounted || generation != _queryGeneration) return;
     _subscription = _db.getParentItems.watch().listen((items) {
-      if (mounted && generation == _queryGeneration) state = state.copyWith(items: items);
+      if (mounted && generation == _queryGeneration) state = state.copyWith(items: items.nonNulls.toList());
     });
   }
 
@@ -329,18 +353,33 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Future<int> get directorySize async {
     final owner = _db.userId;
     final epoch = _offlineAccountEpoch;
+    final root = savePath;
     final folder = _userDirectory(owner);
-    if (folder == null || !path.isAbsolute(folder.path)) return 0;
+    bool current() => _currentLibrary(epoch, owner) && root == savePath;
+    if (root == null || folder == null || !path.isAbsolute(folder.path)) return 0;
     if (!await _plainFolder(mainDirectory.path) || !await _plainFolder(folder.path) || !await folder.exists()) return 0;
+    final hidden = <String>{};
+    if (_db.serverId.isNotEmpty || _db.sharedUserId) {
+      final checked = <String>{};
+      if (!current()) return 0;
+      for (final row in await _db.downloadLocations()) {
+        if (!current()) return 0;
+        final location = row.path;
+        if (location == null || !path.isWithin(folder.path, location)) continue;
+        if (!await _ownedFolder(root, owner, row.id, location, checked) || !current() || !_db.owns(row)) {
+          hidden.add(path.canonicalize(location));
+        }
+      }
+    }
     var bytes = 0;
     await for (final entry in folder.list(recursive: true, followLinks: false)) {
-      if (!_currentLibrary(epoch, owner)) return 0;
-      if (entry is File) {
+      if (!current()) return 0;
+      if (entry is File && (hidden.isEmpty || !_covered(hidden, entry.path))) {
         final info = await entry.stat();
         if (info.type == FileSystemEntityType.file) bytes += info.size;
       }
     }
-    return bytes;
+    return current() ? bytes : 0;
   }
 
   @override
@@ -355,7 +394,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     ref.invalidate(syncFileLengthProvider);
     final generation = _queryGeneration;
     final items = await _db.getParentItems.get();
-    if (mounted && generation == _queryGeneration) state = state.copyWith(items: items);
+    if (mounted && generation == _queryGeneration) state = state.copyWith(items: items.nonNulls.toList());
   }
 
   bool _currentLibrary(int epoch, String user) =>
@@ -368,7 +407,12 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Future<List<SyncedItem>> _readLibrary(List<SyncedItem> items, {required bool includeRoots}) async {
     if (!mounted || items.isEmpty) return [];
     final account = _db.userId;
-    final roots = items.where((item) => item.userId == account).toList();
+    final visible = state.items;
+    final roots = [
+      for (final (index, item) in items.indexed)
+        if (item.userId == account && ((index < visible.length && identical(item, visible[index])) || _db.owns(item)))
+          item,
+    ];
     if (roots.isEmpty || account.isEmpty) return [];
     final epoch = _offlineAccountEpoch;
     bool current() => _currentLibrary(epoch, account);
@@ -419,8 +463,10 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   }
 
   Future<SyncedItem?> getSyncedItem(String? id) async {
-    if (id == null) return null;
-    return await _db.getItem(id).getSingleOrNull();
+    if (id == null || !mounted) return null;
+    final epoch = _offlineAccountEpoch;
+    final item = await _db.getItem(id).getSingleOrNull();
+    return mounted && epoch == _offlineAccountEpoch ? item : null;
   }
 
   Stream<SyncedItem?> watchItem(String id) => _db.watchItem(id);
@@ -591,7 +637,11 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
               path.basename(file) != file)) {
         return false;
       }
-      if (!await _ownedFolder(root, item.userId, item.id, item.directory.path, checked)) return false;
+      if (!await _ownedFolder(root, item.userId, item.id, item.directory.path, checked) ||
+          !current() ||
+          !_db.owns(item)) {
+        return false;
+      }
     }
     return current();
   }
@@ -606,31 +656,82 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     return current() && (owned == null || cancelled);
   }
 
-  Future<bool> _deleteRows(List<SyncedItem> rows, int epoch) async {
+  // Use path's platform comparison rules, including case folding on Windows.
+  bool _covered(Set<String> folders, String folder, {bool includeSelf = true}) {
+    var cursor = path.canonicalize(includeSelf ? folder : path.dirname(folder));
+    while (true) {
+      if (folders.contains(cursor)) return true;
+      final parent = path.dirname(cursor);
+      if (parent == cursor) return false;
+      cursor = parent;
+    }
+  }
+
+  Future<bool> _deleteRows(List<SyncedItem> rows, int epoch, {bool mediaOnly = false}) async {
     final owner = rows.first.userId;
     final root = savePath;
-    bool current() => _currentLibrary(epoch, owner) && savePath == root;
+    bool current() => !_clearing && _currentLibrary(epoch, owner) && savePath == root;
     if (!current() || rows.any((row) => row.userId != owner)) return false;
     if (!await _ownsDownloads(rows, root, current)) return false;
-    await Future.wait([
-      for (final row in rows)
-        if (row.path != null) _cancelOfflineTrickPlay(row.directory.path),
-    ]);
-    for (final row in rows) {
-      if (!await _cancelMedia(row, current)) return false;
-    }
-    if (!await _ownsDownloads(rows, root, current)) return false;
-    for (final row in rows) {
-      if (!current()) return false;
-      if (row.path != null && await row.directory.exists()) {
-        if (!current()) return false;
-        await row.directory.delete(recursive: true);
+    final ids = rows.map((row) => row.id).toSet();
+    if (ids.any(_removing.contains)) return false;
+    _removing.addAll(ids);
+    _removalRevision++;
+    try {
+      // A pending network response can outlive the file. Retire the intent
+      // before cancelling native tasks. Wait only for submissions in progress.
+      final submitted = <Future<bool>>[];
+      for (final row in rows) {
+        final key = (epoch, row.id);
+        final job = _preparingDownloads[key];
+        if (job == null || job.directory != row.path) continue;
+        job.cancelled = true;
+        _preparingDownloads.remove(key);
+        if (job.submitted case final native?) submitted.add(native);
       }
-      if (current()) ref.read(downloadTasksProvider(row.id).notifier).state = DownloadStream.empty(id: row.id);
+      await Future.wait([
+        for (final native in submitted) native.then<void>((_) {}, onError: (Object _) {}),
+        for (final row in rows)
+          if (row.path != null) _cancelOfflineTrickPlay(row.directory.path),
+      ]);
+      for (final row in rows) {
+        if (!await _cancelMedia(row, current)) return false;
+      }
+      if (!await _ownsDownloads(rows, root, current)) return false;
+      if (mediaOnly) {
+        final row = rows.single;
+        if (!await row.deleteMediaFiles(current) || !current()) return false;
+        await _db.saveTrickPlay(row, null);
+      } else {
+        // A foreign child is absent from the visible descendants. Never erase
+        // a hidden or newly added row by recursively removing its parent.
+        final folders = {
+          for (final row in rows)
+            if (row.path != null) path.canonicalize(row.path!),
+        };
+        final stored = await _db.downloadLocations();
+        if (stored.any((row) => !ids.contains(row.id) && row.path != null && _covered(folders, row.path!))) {
+          return false;
+        }
+        for (final row in rows) {
+          if (!current()) return false;
+          if (row.path != null && await row.directory.exists()) {
+            if (!current()) return false;
+            await row.directory.delete(recursive: true);
+          }
+        }
+        if (!current()) return false;
+        await _db.deleteAllItems(rows);
+      }
+      if (current()) {
+        for (final id in ids) {
+          ref.read(downloadTasksProvider(id).notifier).state = DownloadStream.empty(id: id);
+        }
+      }
+      return true;
+    } finally {
+      _removing.removeAll(ids);
     }
-    if (!current()) return false;
-    await _db.deleteAllItems(rows);
-    return true;
   }
 
   Future<void> _cleanupOrphanedMusicParents(Iterable<SyncedItem> removedTracks, int epoch) async {
@@ -652,6 +753,8 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   }
 
   Future<int> updateItem(SyncedItem item) async {
+    final epoch = _offlineAccountEpoch;
+    final pending = _preparingDownloads[(epoch, item.id)];
     SyncedItem syncedItem = item;
     try {
       await ref.read(jellyApiProvider).userItemsItemIdUserDataPost(itemId: syncedItem.id, body: syncedItem.userData);
@@ -659,6 +762,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
       log('Error updating item: ${syncedItem.id}');
       syncedItem = syncedItem.copyWith(unSyncedData: true);
     }
+    if (pending?.cancelled == true || !_currentLibrary(epoch, item.userId)) return 0;
     return _db.insertItem(syncedItem);
   }
 
@@ -667,10 +771,13 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     TranscodeMusicDownloadModel? musicTranscodeModel,
   }) async {
     final epoch = _offlineAccountEpoch;
+    final revision = _removalRevision;
     (Object, StackTrace)? firstError;
     for (final item in items) {
       if (!mounted || epoch != _offlineAccountEpoch || ref.read(userProvider)?.id != item.userId) break;
       try {
+        if (revision != _removalRevision && !await _db.matchDownloads([item])) continue;
+        if (epoch != _offlineAccountEpoch || _removing.contains(item.id)) continue;
         await syncSyncedItem(item, transcodeModel: transcodeModel, musicTranscodeModel: musicTranscodeModel);
       } catch (error, stack) {
         firstError ??= (error, stack);
@@ -727,20 +834,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
       return syncedItem;
     }
 
-    if (!await _ownsDownloads([syncedItem], root, current)) return syncedItem;
-    await _cancelOfflineTrickPlay(syncedItem.directory.path);
-    if (!await _cancelMedia(syncedItem, current)) return syncedItem;
-    if (!await _ownsDownloads([syncedItem], root, current)) return syncedItem;
-    if (!await syncedItem.deleteMediaFiles(current) || !current()) return syncedItem;
-    await _db.saveTrickPlay(syncedItem, null);
-    if (!current()) return syncedItem;
-    syncedItem = syncedItem.copyWith(transcodeDownloadModel: null, fTrickPlayModel: null);
-    await updateItem(syncedItem);
-    if (current()) {
-      ref.read(downloadTasksProvider(syncedItem.id).notifier).state = DownloadStream.empty(id: syncedItem.id);
-      await refresh();
-    }
-    return syncedItem;
+    if (!await _deleteRows([syncedItem], epoch, mediaOnly: true) || !current()) return syncedItem;
+    await refresh();
+    return syncedItem.copyWith(transcodeDownloadModel: null, fTrickPlayModel: null);
   }
 
   Future<bool?> syncFile(
@@ -757,14 +853,19 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   }
 
   Future<bool?> _downloadOnce(SyncedItem item, Future<bool?> Function() start) {
+    if (_clearing || _removing.contains(item.id) || ref.read(userProvider)?.id != item.userId) {
+      return Future.value(null);
+    }
+    if (!_db.owns(item)) return Future.value(false);
     if (item.videoFile.existsSync()) return Future.value(true);
-    if (ref.read(userProvider)?.id != item.userId) return Future.value(null);
     final directory = item.directory.path;
     final epoch = _offlineAccountEpoch;
     final key = (epoch, item.id);
     final pending = _preparingDownloads[key];
     if (pending != null) return pending.directory == directory ? pending.result : Future.value(false);
 
+    final job = _DownloadPreparation(directory);
+    final root = savePath;
     Future<bool?> checkAndStart() async {
       final bool? existing;
       try {
@@ -773,15 +874,15 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
         log('Could not check the offline download queue.');
         return false;
       }
-      if (!mounted || _offlineAccountEpoch != epoch) return null;
+      if (job.cancelled || !mounted || _offlineAccountEpoch != epoch || root != savePath) return null;
       return existing ?? await start();
     }
 
-    final result = checkAndStart().whenComplete(() {
-      _preparingDownloads.remove(key);
+    job.result = checkAndStart().whenComplete(() {
+      if (identical(job, _preparingDownloads[key])) _preparingDownloads.remove(key);
     });
-    _preparingDownloads[key] = (directory: directory, result: result);
-    return result;
+    _preparingDownloads[key] = job;
+    return job.result;
   }
 
   Future<bool?> _prepareMediaDownload(
@@ -803,10 +904,18 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     if (user == null || user.id != syncItem.userId) return null;
     final serverUrl = ref.read(serverUrlProvider);
     final epoch = _offlineAccountEpoch;
+    final pending = _preparingDownloads[(epoch, syncItem.id)];
+    final root = savePath;
+    final revision = _removalRevision;
     bool isCurrentAccount() =>
-        epoch == _offlineAccountEpoch && _matchesDownloadAccount(user, serverUrl) && (smartCurrent?.call() ?? true);
+        epoch == _offlineAccountEpoch &&
+        _matchesDownloadAccount(user, serverUrl) &&
+        root == savePath &&
+        (pending != null ? !pending.cancelled : revision == _removalRevision) &&
+        (smartCurrent?.call() ?? true);
+    if (_clearing || _removing.contains(syncItem.id)) return null;
 
-    final item = syncItem.createItemModel(ref);
+    final item = syncItem.restore(ref, _db.acceptsServer)?.itemModel;
     if (item == null) return null;
     final isAudioItem = item is AudioModel;
     final streamModel = item.streamModel;
@@ -955,6 +1064,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
           }
           final enqueue = ref.read(backgroundDownloaderProvider.notifier).enqueueDownload(downloadTask);
           if (preview != null) preview.enqueue = enqueue;
+          pending?.submitted = enqueue;
           final queued = await enqueue;
           if (queued && preview != null && preview.isCurrent) {
             preview.done = _saveOfflineTrickPlay(syncItem, item, preview);
@@ -1060,7 +1170,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   bool _clearing = false;
   int _catalogRevision = 0;
 
-  Future<bool> removeAllSyncedData({bool allAccounts = true}) async {
+  Future<bool> removeAllSyncedData({bool allAccounts = false}) async {
     final owner = _db.userId;
     final epoch = _offlineAccountEpoch;
     final root = savePath;
@@ -1068,33 +1178,74 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     final parent = mainDirectory;
     final target = allAccounts ? parent : _userDirectory(owner)!;
     bool current() => _currentLibrary(epoch, owner) && root == savePath;
-    bool inside(String folder) => path.isWithin(target.path, folder);
-    bool preparing() => _preparingDownloads.values.any((entry) => inside(entry.directory));
-    Future<bool> valid() async =>
-        !preparing() && current() && await _plainFolder(parent.path) && await _plainFolder(target.path) && current();
-
+    bool preparing() => _preparingDownloads.values.any((task) => path.isWithin(target.path, task.directory));
+    if (preparing() || _removing.isNotEmpty) return false;
     _clearing = true;
     _catalogRevision++;
     try {
-      if (!await valid()) return false;
-      final pending = ref.read(activeDownloadTasksProvider).where((task) => inside(task.directory)).toList();
-      await Future.wait(_offlineTrickPlay.keys.where(inside).toList().map(_cancelOfflineTrickPlay));
+      if (!await _plainFolder(parent.path) || !current()) return false;
+      // Changing the desktop location does not move the old files. Restrict
+      // both filesystem and Drift cleanup to this confirmed folder.
+      final entries = await _db.downloadLocations(allAccounts: allAccounts);
+      final rows = <SyncedItem>[];
+      final targets = <String>{};
+      final keep = <String>{};
+      final checked = <String>{};
+      for (final row in entries) {
+        final folder = row.path;
+        if (folder == null || !path.isWithin(parent.path, folder)) continue;
+        if (!current() || !validOfflineId(row.userId)) return false;
+        final account = path.join(parent.path, row.userId);
+        if (path.equals(account, folder)) {
+          if (!await _plainFolder(account)) return false;
+        } else if (!await _ownedFolder(root, row.userId, row.id, folder, checked)) {
+          return false;
+        }
+        if (!current()) return false;
+        if (!allAccounts && !_db.owns(row)) {
+          keep.add(folder);
+          continue;
+        }
+        targets.add(path.canonicalize(folder));
+        rows.add(row);
+      }
+      if (!current() || rows.isEmpty) return current() && keep.isEmpty;
+
+      bool selected(String folder) => _covered(targets, folder);
+      // A mixed-origin tree cannot be removed by recursively deleting the parent.
+      if (keep.any(selected)) return false;
+      final pending = ref.read(activeDownloadTasksProvider).where((task) => selected(task.directory)).toList();
+      await Future.wait(_offlineTrickPlay.keys.where(selected).toList().map(_cancelOfflineTrickPlay));
       for (final task in pending) {
         if (!current() || !await ref.read(backgroundDownloaderProvider).cancelTaskWithId(task.taskId)) return false;
       }
       if (preparing() || !current()) return false;
-      if (await target.exists()) {
-        if (!await valid()) return false;
-        await target.delete(recursive: true);
+      checked.clear();
+      for (final row in rows) {
+        final folder = row.path!;
+        if (_covered(targets, folder, includeSelf: false)) continue;
+        final account = path.join(parent.path, row.userId);
+        if (!await _plainFolder(parent.path) ||
+            (path.equals(folder, account)
+                ? !await _plainFolder(account)
+                : !await _ownedFolder(root, row.userId, row.id, folder, checked)) ||
+            !current()) {
+          return false;
+        }
+        final directory = Directory(folder);
+        if (await directory.exists()) {
+          if (!current()) return false;
+          await directory.delete(recursive: true);
+        }
       }
-      // Finish the database half using the captured scope even when switching
-      // during the filesystem operation. Never replace the new user's view.
-      await _db.clearDatabase(owner: allAccounts ? null : owner);
+      // Still finish the captured rows after an account switch. Never erase
+      // rows that now belong to a replacement file at a different location.
+      await _db.deleteAllItems(rows);
       if (current()) {
         ref.invalidate(syncFileLengthProvider);
         ref.invalidate(downloadTasksProvider);
         ref.invalidate(activeDownloadTasksProvider);
-        state = state.copyWith(items: []);
+        await refresh();
       }
       return true;
     } on Exception {
@@ -1107,7 +1258,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Future<void> updatePlaybackPosition({String? itemId, required Duration position}) async {
     if (itemId == null) return;
 
-    final syncedItem = await _db.getItem(itemId).getSingleOrNull();
+    final syncedItem = await getSyncedItem(itemId);
     if (syncedItem == null) return;
 
     final item = syncedItem.itemModel;
@@ -1192,9 +1343,16 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Future<void> cleanUpEmptyDatabaseEntries() async {
     try {
       if (kIsWeb) return;
-      if (!mainDirectory.existsSync()) return;
+      final epoch = _offlineAccountEpoch;
+      final root = _userDirectory(_db.userId);
+      if (root == null || !path.isAbsolute(root.path) || !root.existsSync()) return;
       final entries = await _db.downloadLocations();
-      final missingEntries = entries.where((entry) => !entry.directory.existsSync()).toList();
+      if (!mounted || epoch != _offlineAccountEpoch || _userDirectory(_db.userId)?.path != root.path) return;
+      final missingEntries = entries
+          .where(
+            (entry) => entry.path != null && path.isWithin(root.path, entry.path!) && !entry.directory.existsSync(),
+          )
+          .toList();
       if (missingEntries.isEmpty) return;
       await _db.deleteAllItems(missingEntries);
     } catch (e) {
@@ -1282,13 +1440,15 @@ class _OfflineCatalog {
   }
 
   Future<void> enqueue(Iterable<SyncedItem> items, Future<bool?> Function(SyncedItem) start) async {
+    final revision = sync._removalRevision;
     for (final group in items.slices(3)) {
       if (!current) return;
       await Future.wait(
         group.map((row) async {
           if (!current) return;
           try {
-            await start(row);
+            if (revision != sync._removalRevision && !await sync._db.matchDownloads([row])) return;
+            if (current && !sync._removing.contains(row.id)) await start(row);
           } catch (_) {
             log('Could not prepare one offline download.');
           }
@@ -1347,15 +1507,21 @@ class _OfflineCatalog {
       !row.markedForDelete &&
       row.path != null &&
       await sync._ownedFolder(root!, owner, row.id, row.path!, _checked) &&
-      current;
+      current &&
+      sync._db.owns(row);
 
   Future<SyncedItem?> prepare(BaseItemDto data, {SyncedItem? parent, SyncedItem? existing}) async {
     if (!accepts(data) || (parent != null && !await owns(parent))) return null;
     final id = data.id!;
     if (existing == null) {
-      final cached = await sync.getSyncedItem(id);
+      // The existing primary key is (user, item). An occupied key from a
+      // different server is not a new slot and must never be overwritten.
+      final matches = await sync._db.getItem(id).get();
       if (!current) return null;
-      if (cached != null) return await owns(cached) ? _withFile(cached, data) : null;
+      if (matches.isNotEmpty) {
+        final cached = matches.single;
+        return cached != null && await owns(cached) ? _withFile(cached, data) : null;
+      }
     } else if (existing.id != id || !await owns(existing)) {
       return null;
     }
@@ -1370,6 +1536,10 @@ class _OfflineCatalog {
     }
     final directory = Directory(target);
     if (existing == null) {
+      if (await directory.exists() && !sync._db.owns(SyncedItem(id: id, userId: owner, path: target))) {
+        return null;
+      }
+      if (!current) return null;
       await directory.create(recursive: true);
     } else if (!await directory.exists()) {
       return null;
@@ -1392,7 +1562,10 @@ class _OfflineCatalog {
       path: target,
       userData: item.userData,
     );
-    if (!await replaceOfflineAsset(row.dataFile, utf8.encode(jsonEncode(data.toJson())), () => current) || !current) {
+    final source = data.toJson();
+    final server = sync._db.serverId;
+    if (server.isNotEmpty && data.serverId?.isNotEmpty != true) source['ServerId'] = server;
+    if (!await replaceOfflineAsset(row.dataFile, utf8.encode(jsonEncode(source)), () => current) || !current) {
       return null;
     }
     return existing == null ? _withFile(row, data) : row;
@@ -1682,13 +1855,21 @@ extension SyncNotifierHelpers on SyncNotifier {
     if (user == null || user.id != photoItem.userId) return null;
     final serverUrl = ref.read(serverUrlProvider);
 
+    final epoch = _offlineAccountEpoch;
+    final pending = _preparingDownloads[(epoch, photoItem.id)];
+    final root = savePath;
     final fileName = photoItem.videoFileName;
     if (fileName == null || fileName.isEmpty) return null;
 
     try {
       await photoItem.directory.create(recursive: true);
 
-      if (!_matchesDownloadAccount(user, serverUrl)) return null;
+      if (!_matchesDownloadAccount(user, serverUrl) ||
+          epoch != _offlineAccountEpoch ||
+          root != savePath ||
+          pending?.cancelled == true) {
+        return null;
+      }
       final downloadTask = DownloadTask(
         taskId: photoItem.id,
         metaData: ref.read(backgroundDownloaderProvider.notifier).newTaskMetadata(),
@@ -1703,7 +1884,9 @@ extension SyncNotifierHelpers on SyncNotifier {
         allowPause: true,
       );
 
-      return await ref.read(backgroundDownloaderProvider.notifier).enqueueDownload(downloadTask);
+      final enqueue = ref.read(backgroundDownloaderProvider.notifier).enqueueDownload(downloadTask);
+      pending?.submitted = enqueue;
+      return await enqueue;
     } catch (_) {
       log('Offline photo download could not be queued.');
       return null;

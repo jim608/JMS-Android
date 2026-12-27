@@ -212,7 +212,7 @@ class _SeasonApi extends _Api {
     required String? itemId,
     required PlaybackInfoDto? body,
   }) async {
-    if (itemId == 'ep1') {
+    if (itemId == 'ep1' && !firstRequest.isCompleted) {
       firstRequest.complete();
       await allowFirst.future;
     }
@@ -419,6 +419,173 @@ void main() {
     await item.dataFile.writeAsString('{"Id":"movie","Name":"Synthetic movie","Type":"Movie","MediaType":"Video"}');
     return downloadFixture;
   }
+
+  test('confirmed item removal wins over pending playback-info request', () async {
+    final hold = _SeasonApi();
+    final downloader = await prepareSync([], api: hold);
+    final row = item.copyWith(id: 'ep1', path: path.join(directory.path, 'ep1'));
+    await row.directory.create();
+    await row.dataFile.writeAsString('{"Id":"ep1","Name":"Synthetic movie","Type":"Movie","MediaType":"Video"}');
+    await database.insertItem(row);
+    final job = notifier.syncFile(row, false);
+    await hold.firstRequest.future.timeout(const Duration(seconds: 3));
+    final removed = await notifier.removeSync(_Context(), row);
+    final pre = await row.directory.exists();
+    final during = await notifier.getSyncedItem(row.id);
+    hold.allowFirst.complete();
+    final accepted = await job;
+    final folder = await row.directory.exists();
+    final entry = await notifier.getSyncedItem(row.id);
+    expect(removed, isTrue);
+    expect(pre, isFalse);
+    expect(during, isNull);
+    expect(accepted, isNot(true));
+    expect(downloader.enqueuedIds, isEmpty);
+    expect(folder, isFalse);
+    expect(entry, isNull);
+  });
+
+  test('same UUID on a second server must not clear first server files as my downloads', () async {
+    await prepareSync([]);
+    final first = container.read(userProvider)!;
+    setAccount(first.copyWith(credentials: first.credentials.copyWith(serverId: 'origin-one')));
+    final row = item.copyWith(path: path.join(directory.path, 'movie'));
+    await row.directory.create();
+    await row.dataFile.writeAsString(
+      '{"Id":"movie","ServerId":"origin-one","Name":"Synthetic movie","Type":"Movie","MediaType":"Video"}',
+    );
+    await row.videoFile.writeAsString('keep');
+    await database.insertItem(row);
+    final firstRow = await notifier.getSyncedItem('movie');
+    setServer('https://second.example.invalid');
+    setAccount(
+      first.copyWith(
+        credentials: first.credentials.copyWith(serverId: 'origin-two', url: 'https://second.example.invalid'),
+      ),
+    );
+    final secondRow = await notifier.getSyncedItem('movie');
+    final removed = await notifier.removeAllSyncedData();
+    final folder = await row.videoFile.exists();
+    expect(firstRow?.itemModel?.name, 'Synthetic movie');
+    expect(secondRow, isNull);
+    expect(removed, isFalse);
+    expect(folder, isTrue);
+    setAccount(first.copyWith(credentials: first.credentials.copyWith(serverId: 'origin-one')));
+    expect((await notifier.getSyncedItem('movie'))?.itemModel?.name, 'Synthetic movie');
+  });
+
+  test('downloads from another desktop root remain associated after my clear', () async {
+    await prepareSync([]);
+    final current = item.copyWith(path: path.join(directory.path, 'movie'));
+    final old = item.copyWith(id: 'old', path: path.join(sandbox.path, 'old-root', 'Synced', 'user', 'old'));
+    for (final row in [current, old]) {
+      await row.directory.create(recursive: true);
+      await row.dataFile.writeAsString(
+        '{"Id":"${row.id}","Name":"Synthetic movie","Type":"Movie","MediaType":"Video"}',
+      );
+      await row.videoFile.writeAsString('keep');
+      await database.insertItem(row);
+    }
+    final removed = await notifier.removeAllSyncedData(allAccounts: false);
+    final file = await old.videoFile.exists();
+    final entry = await notifier.getSyncedItem(old.id);
+    expect(removed, isTrue);
+    expect(await current.videoFile.exists(), isFalse);
+    expect(await notifier.getSyncedItem(current.id), isNull);
+    expect(file, isTrue);
+    expect(entry, isNotNull);
+  });
+
+  test('media-only deletion retires its own pending request and keeps a retry available', () async {
+    final api = _SeasonApi();
+    final downloader = await prepareSync([], api: api);
+    final row = item.copyWith(id: 'ep1', path: path.join(directory.path, 'ep1'));
+    await row.directory.create();
+    await row.dataFile.writeAsString('{"Id":"ep1","Name":"Movie","Type":"Movie"}');
+    await database.insertItem(row);
+    final pending = notifier.syncFile(row, false);
+    await api.firstRequest.future.timeout(const Duration(seconds: 3));
+    await notifier.deleteFullSyncFiles(row, null);
+    expect(await notifier.getSyncedItem(row.id), isNotNull);
+    expect(await notifier.syncFile(row, false), isTrue);
+    api.allowFirst.complete();
+    expect(await pending, isNull);
+    expect(downloader.enqueuedIds, [row.id]);
+  });
+
+  test('mixed servers keep distinct downloads even with the same user ID', () async {
+    await prepareSync([]);
+    final account = container.read(userProvider)!;
+    setAccount(account.copyWith(credentials: account.credentials.copyWith(serverId: 'one')));
+    final rows = [
+      for (final id in ['one', 'two']) item.copyWith(id: id, path: path.join(directory.path, id)),
+    ];
+    for (final row in rows) {
+      await row.directory.create();
+      await row.dataFile.writeAsString(
+        jsonEncode(BaseItemDto(id: row.id, name: row.id, serverId: row.id, type: BaseItemKind.movie).toJson()),
+      );
+      await row.videoFile.writeAsString('keep');
+    }
+    await database.insertMultipleEntries(rows);
+    expect((await database.getParentItems.get()).nonNulls.map((row) => row.id), ['one']);
+    expect(await notifier.watchItem('two').first, isNull);
+    expect(
+      await notifier.directorySize,
+      await item.dataFile.length() + await rows.first.videoFile.length() + await rows.first.dataFile.length(),
+    );
+    expect(await notifier.getOfflineLibrary([rows.last]), isEmpty);
+    expect(await notifier.removeSync(_Context(), rows.last), isFalse);
+    expect(await notifier.removeAllSyncedData(allAccounts: false), isTrue);
+    expect(await rows.first.videoFile.exists(), isFalse);
+    expect(await rows.last.videoFile.readAsString(), 'keep');
+    expect(await notifier.directorySize, await item.dataFile.length());
+    setAccount(account.copyWith(credentials: account.credentials.copyWith(serverId: 'two')));
+    expect((await notifier.getSyncedItem('two'))?.id, 'two');
+  });
+
+  test('foreign rows cannot be reclaimed during import or erased through a local parent', () async {
+    await prepareSync([]);
+    final account = container.read(userProvider)!;
+    setAccount(account.copyWith(credentials: account.credentials.copyWith(serverId: 'one')));
+    final root = item.copyWith(id: 'show', path: path.join(directory.path, 'show'));
+    final child = root.copyWith(parentId: 'show', id: 'ep1', path: path.join(root.path!, 'ep1'));
+    await child.directory.create(recursive: true);
+    await root.dataFile.writeAsString('{"Id":"show","ServerId":"one","Type":"Series"}');
+    await child.dataFile.writeAsString('{"Id":"ep1","ServerId":"two","Type":"Episode"}');
+    await child.videoFile.writeAsString('keep');
+    await database.insertMultipleEntries([root, child]);
+    expect(await notifier.getChildren(root.id), isEmpty);
+    expect(await notifier.getNestedChildren(root), isEmpty);
+    await expectLater(
+      notifier.createSyncItem(const BaseItemDto(id: 'ep1', type: BaseItemKind.episode, serverId: 'one')),
+      throwsStateError,
+    );
+    expect(await notifier.removeAllSyncedData(allAccounts: false), isFalse);
+    expect(await notifier.removeSync(_Context(), root), isFalse);
+    expect(await child.videoFile.readAsString(), 'keep');
+  });
+
+  test('legacy items remain visible unless the saved accounts make the source ambiguous', () async {
+    await prepareSync([]);
+    final account = container.read(userProvider)!;
+    final first = account.copyWith(credentials: account.credentials.copyWith(serverId: 'one'));
+    final second = account.copyWith(credentials: account.credentials.copyWith(serverId: 'two'));
+    setAccount(first);
+    final old = item.copyWith(path: path.join(directory.path, 'movie'));
+    await old.directory.create();
+    await old.dataFile.writeAsString('{"Id":"movie","Name":"Old","Type":"Movie"}');
+    await database.insertItem(old);
+    expect((await notifier.getSyncedItem('movie'))?.itemModel?.name, 'Old');
+    final created = await notifier.createSyncItem(const BaseItemDto(id: 'recent', type: BaseItemKind.movie));
+    expect(created.data?.serverId, 'one');
+    await container.read(sharedUtilityProvider).saveAccounts([first, second]);
+    setAccount(second);
+    expect(await notifier.getSyncedItem('movie'), isNull);
+    expect(await notifier.removeSync(_Context(), old), isFalse);
+    expect(await notifier.removeAllSyncedData(allAccounts: false), isFalse);
+    expect(await old.dataFile.exists(), isTrue);
+  });
 
   test('offline library keeps each tree in root order and excludes other users, stale roots and orphans', () async {
     await prepareSync([]);
@@ -1677,7 +1844,12 @@ void main() {
     expect(requested.single.url.host, 'server-b.fixture.invalid');
     expect(requested.single.url.pathSegments, ['jellyfin', 'UserItems', 'c-current-server-item', 'UserData']);
     expect(requested.single.followRedirects, isFalse);
-    expect((await notifier.getSyncedItem('a-old-server-item'))?.unSyncedData, isTrue);
+    expect(await notifier.getSyncedItem('a-old-server-item'), isNull);
+    expect((await database.pendingUserData('same-id')).map((entry) => entry.id), [
+      'a-old-server-item',
+      'b-unverified-item',
+      'c-current-server-item',
+    ]);
     expect((await notifier.getSyncedItem('b-unverified-item'))?.unSyncedData, isTrue);
     expect((await notifier.getSyncedItem('c-current-server-item'))?.unSyncedData, isTrue);
   });
