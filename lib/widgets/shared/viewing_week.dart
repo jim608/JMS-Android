@@ -162,6 +162,7 @@ class _ViewingWeekState extends State<ViewingWeek> {
       ),
       EpisodeState.today => (t('今日排播・時間未定', 'Expected today · Time TBD'), colors.tertiary, Icons.today_outlined),
       EpisodeState.unavailable => (t('尚未上架', 'Unavailable'), colors.error, Icons.pending_outlined),
+      EpisodeState.unknown => (t('上架狀態未確認', 'Availability unknown'), colors.onSurfaceVariant, Icons.help_outline),
       EpisodeState.undated => (t('日期未定', 'Date TBD'), colors.onSurfaceVariant, Icons.event_busy_outlined),
     };
     final name = widget.tracker.names[e.series] ?? e.label;

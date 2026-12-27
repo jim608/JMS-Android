@@ -119,7 +119,13 @@ void main() {
     expect(episodes.last.date, DateTime(2027, 1, 3, 20, 35));
   });
 
-  Future<void> mount(WidgetTester tester, {double width = 288, bool zh = false, bool loading = false}) async {
+  Future<void> mount(
+    WidgetTester tester, {
+    double width = 288,
+    bool zh = false,
+    bool loading = false,
+    bool uncertain = false,
+  }) async {
     tester.view.physicalSize = Size(width, 860);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -130,6 +136,8 @@ void main() {
       FollowEpisode('a', '2', 1, 2, 3, DateTime(2026, 12, 30), true, 'Double bill', progress: 53.8),
       FollowEpisode('a', '1', 1, 1, 1, DateTime(2026, 12, 28), true, 'Pilot', played: true),
       FollowEpisode('a', '5', 2, 1, 1, DateTime(2027, 1, 4), false, 'Next season'),
+      if (uncertain)
+        FollowEpisode('a', '6', 1, 6, 6, DateTime(2026, 12, 29), false, 'Unconfirmed', availabilityKnown: false),
       const FollowEpisode('a', 'none', 2, 2, 2, null, false, 'Undated'),
     ]);
     await tester.pumpWidget(
@@ -149,6 +157,18 @@ void main() {
     );
     if (!loading) await tester.pumpAndSettle();
   }
+
+  testWidgets('a missing location shows the series instead of playing or reporting a gap', (tester) async {
+    await mount(tester, width: 390, zh: true, uncertain: true);
+    expect(find.text('上架狀態未確認'), findsOneWidget);
+    expect(find.text('可看 · 2'), findsOneWidget);
+    await tester.tap(find.text('Unconfirmed'));
+    expect(opened, ['a']);
+    await tester.tap(find.text('可看 · 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unconfirmed'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('compact agenda groups the week, filters a day and opens only available episode IDs', (tester) async {
     await mount(tester);

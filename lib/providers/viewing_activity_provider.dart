@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:jms/jellyfin/enum_models.dart' show ItemLocation;
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' show LocationType;
 import 'package:jms/models/items/series_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/offline_playback_model.dart';
@@ -215,7 +215,7 @@ class SeriesTracker {
       if (response.statusCode != 200 ||
           data == null ||
           (response.body?.startIndex ?? 0) != 0 ||
-          (response.body?.totalRecordCount ?? 0) > data.length) {
+          (response.body?.totalRecordCount ?? data.length) != data.length) {
         failures.add(series);
         return 0;
       }
@@ -244,8 +244,9 @@ class SeriesTracker {
             number,
             dto.indexNumberEnd ?? number,
             broadcast.date,
-            ItemLocation.fromDto(dto.locationType) == ItemLocation.filesystem,
+            dto.locationType == LocationType.filesystem && dto.isPlaceHolder != true,
             dto.name ?? '',
+            availabilityKnown: dto.locationType?.value != null,
             hasAirTime: broadcast.timed,
             played: dto.userData?.played ?? false,
             progress: progress.isFinite ? progress.clamp(0.0, 100.0) : 0.0,

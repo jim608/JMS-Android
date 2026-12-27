@@ -47,6 +47,10 @@ class _Episodes implements JellyService {
   final paused = <String, Completer<void>>{};
   final failures = <String>{};
   final partial = <String>{};
+  int? count = 2;
+  dto.LocationType? location = dto.LocationType.filesystem;
+  bool placeholder = false;
+  DateTime? premiere;
   final duplicate = <String>{};
   int active = 0;
   int peak = 0;
@@ -71,7 +75,7 @@ class _Episodes implements JellyService {
       return Response(
         http.Response('', 200),
         dto.BaseItemDtoQueryResult(
-          totalRecordCount: partial.contains(series) ? 3 : 2,
+          totalRecordCount: partial.contains(series) ? 3 : count,
           items: [
             for (final n in [1, duplicate.contains(series) ? 1 : 3])
               dto.BaseItemDto(
@@ -80,7 +84,9 @@ class _Episodes implements JellyService {
                 seriesName: 'Show $series',
                 parentIndexNumber: 1,
                 indexNumber: n,
-                locationType: dto.LocationType.filesystem,
+                locationType: location,
+                isPlaceHolder: placeholder,
+                premiereDate: premiere,
               ),
           ],
         ),
@@ -178,6 +184,52 @@ void main() {
     await tracker.refreshSeries('a');
     expect(tracker.failures, isEmpty);
     expect(service.requests, ['a', 'a', 'a']);
+  });
+
+  test('a smaller declared count is a partial response but an omitted count remains supported', () async {
+    await tracker.store.toggle('a');
+    await tracker.refresh(all: true);
+    final previous = tracker.calendars['a'];
+    service.count = 1;
+    await tracker.refreshSeries('a');
+    expect(tracker.failures, {'a'});
+    expect(tracker.calendars['a'], same(previous));
+    service.count = null;
+    await tracker.refreshSeries('a');
+    expect(tracker.failures, isEmpty);
+    expect(tracker.calendars['a'], isNot(same(previous)));
+  });
+
+  for (final type in [null, dto.LocationType.swaggerGeneratedUnknown]) {
+    test('uncertain location $type cannot create a playable episode, report or alert', () async {
+      await tracker.store.toggle('a');
+      service.premiere = DateTime.utc(2026, 12, 28);
+      service.location = dto.LocationType.virtual;
+      await tracker.refreshSeries('a');
+      service.location = type;
+      expect(await tracker.refresh(all: true, force: true), 0);
+      expect(tracker.store.arrivals('a'), isEmpty);
+      final data = tracker.calendars['a']!;
+      expect(data.entries, hasLength(2));
+      expect(data.entries.first.available, isFalse);
+      expect(data.entries.first.stateAt(DateTime(2026, 12, 27)), EpisodeState.upcoming);
+      expect(data.entries.first.stateAt(DateTime(2026, 12, 29)), isNot(EpisodeState.unavailable));
+      expect(data.gaps(DateTime(2026, 12, 29)), isEmpty);
+      service.location = dto.LocationType.filesystem;
+      expect(await tracker.refresh(all: true, force: true), 2);
+      service.location = type;
+      await tracker.refreshSeries('a');
+      expect(tracker.store.arrivals('a'), {'a-1', 'a-3'});
+    });
+  }
+
+  test('a local placeholder is not a playable file', () async {
+    await tracker.store.toggle('a');
+    service.premiere = DateTime.utc(2026, 12, 28);
+    service.placeholder = true;
+    await tracker.refreshSeries('a');
+    expect(tracker.calendars['a']!.entries.first.available, isFalse);
+    expect(tracker.calendars['a']!.entries.first.stateAt(DateTime(2026, 12, 27)), EpisodeState.upcoming);
   });
 
   test('a new login for the same account discards the in-flight snapshot but preserves follows', () async {

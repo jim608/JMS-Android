@@ -128,7 +128,7 @@ class ViewingActivity {
 
 /// Date-only entries become overdue on the next civil day. A playable copy
 /// takes precedence over future or incomplete metadata from the server.
-enum EpisodeState { ready, started, watched, upcoming, today, unavailable, undated }
+enum EpisodeState { ready, started, watched, upcoming, today, unavailable, undated, unknown }
 
 class FollowEpisode {
   const FollowEpisode(
@@ -143,11 +143,12 @@ class FollowEpisode {
     this.played = false,
     this.progress = 0,
     this.hasAirTime = false,
+    this.availabilityKnown = true,
   });
   final String series, id, label;
   final int season, number, end;
   final DateTime? date;
-  final bool available, played, hasAirTime;
+  final bool available, played, hasAirTime, availabilityKnown;
   final double progress;
   int get episodeCount => end > number ? end - number + 1 : 1;
   String get code => end > number ? 'S$season · E$number–$end' : 'S$season · E$number';
@@ -160,9 +161,11 @@ class FollowEpisode {
     }
     final when = date;
     if (when == null) return EpisodeState.undated;
-    if (hasAirTime) return when.isAfter(now) ? EpisodeState.upcoming : EpisodeState.unavailable;
-    if (when.year == now.year && when.month == now.month && when.day == now.day) return EpisodeState.today;
-    return when.isAfter(now) ? EpisodeState.upcoming : EpisodeState.unavailable;
+    if (!hasAirTime && when.year == now.year && when.month == now.month && when.day == now.day) {
+      return EpisodeState.today;
+    }
+    if (when.isAfter(now)) return EpisodeState.upcoming;
+    return availabilityKnown ? EpisodeState.unavailable : EpisodeState.unknown;
   }
 
   // Jellyfin also sends a date alone as midnight UTC. Keep that calendar
@@ -325,6 +328,13 @@ class FollowStore {
     final added = known == null ? <String>{} : current.difference(known);
     final previous = arrivals(series);
     final unread = previous.intersection(current)..addAll(added);
+    // A missing location neither announces an arrival nor clears an unread
+    // notification for an episode the server had already confirmed.
+    if (previous.isNotEmpty) {
+      for (final e in list) {
+        if (!e.availabilityKnown && e.series == series && previous.contains(e.id)) unread.add(e.id);
+      }
+    }
     if (known == null || added.isNotEmpty) {
       await store.setStringList('$key.seen.$series', {...?known, ...current}.toList());
       if (!ids.contains(series)) return 0;
