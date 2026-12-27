@@ -111,6 +111,7 @@ Future<ProviderContainer> _mount(
   bool desktop = false,
   Size? viewport,
   bool withOpening = false,
+  String chapterName = 'Part A',
   GestureScaleUpdateCallback? onScaleUpdate,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -138,7 +139,7 @@ Future<ProviderContainer> _mount(
             chapters: withOpening
                 ? [
                     Chapter(name: 'OP', imageUrl: '', startPosition: Duration.zero),
-                    Chapter(name: 'Part A', imageUrl: '', startPosition: const Duration(seconds: 31)),
+                    Chapter(name: chapterName, imageUrl: '', startPosition: const Duration(seconds: 31)),
                   ]
                 : null,
           )),
@@ -222,6 +223,69 @@ class _PhoneLevels {
 }
 
 void main() {
+  for (final (size, scale, opening) in const [
+    (Size(320, 640), 1.0, false),
+    (Size(320, 560), 1.75, false),
+    (Size(390, 844), 1.0, false),
+    (Size(844, 390), 1.0, false),
+    (Size(320, 640), 1.0, true),
+    (Size(320, 560), 1.75, true),
+  ]) {
+    testWidgets('chapter preview leaves the title and timeline clear at $size × $scale, opening=$opening', (
+      tester,
+    ) async {
+      const chapter = '在月台上等待的陌生人';
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final scope = await _mount(tester, viewport: size, withOpening: true, chapterName: chapter);
+      if (!opening) {
+        scope.read(mediaPlaybackProvider.notifier).update((s) => s.copyWith(position: const Duration(seconds: 251)));
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final slider = find.byType(JmsSlider).first;
+      final track = tester.getRect(slider);
+      final title = find.text('Synthetic touch fixture');
+      final original = tester.getRect(title);
+      final skip = find.byKey(const ValueKey('skip-segment'));
+      final initialSkip = opening ? tester.getRect(skip) : null;
+      final drag = await tester.startGesture(track.centerLeft + Offset(track.width * .15, 0));
+      await drag.moveTo(track.centerLeft + Offset(track.width * .5505, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text(chapter), findsOneWidget);
+      expect(find.text('05:30'), findsOneWidget);
+      expect(tester.getRect(find.text('05:30')).height, greaterThanOrEqualTo(12));
+      final card = tester.getRect(
+        find.ancestor(
+          of: find.text(chapter),
+          matching: find.byWidgetPredicate((widget) => widget is Container && widget.child is Wrap),
+        ),
+      );
+      expect(card.left, greaterThanOrEqualTo(0));
+      expect(card.right, lessThanOrEqualTo(size.width));
+      expect(card.top, greaterThan(tester.getBottomRight(find.byIcon(Icons.stop_rounded)).dy));
+      expect(card.bottom, lessThan(track.top));
+      if (usesPortraitPlayer(size)) {
+        expect(card.bottom, lessThan(original.top));
+        expect(find.byIcon(Icons.fullscreen_rounded).hitTestable(), findsOneWidget);
+        expect(tester.getRect(title), original);
+      }
+      if (opening) {
+        expect(skip.hitTestable(), findsOneWidget);
+        expect(tester.getRect(skip), initialSkip);
+        expect(find.byKey(const ValueKey('dismiss-segment')).hitTestable(), findsOneWidget);
+        expect(card.bottom, lessThan(tester.getTopLeft(skip).dy));
+      }
+      expect(tester.getRect(slider), track);
+      await drag.cancel();
+      await tester.pump();
+      expect(tester.getRect(slider), track);
+      expect(find.text(chapter), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('opening keeps both actions and transport reachable across rotation and a cutout', (tester) async {
     const portrait = Size(390, 844);
     const landscape = Size(844, 390);

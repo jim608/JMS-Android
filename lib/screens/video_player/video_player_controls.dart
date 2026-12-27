@@ -128,7 +128,7 @@ class _LevelSwipe {
   bool ended = false;
 }
 
-enum _PlayerBand { header, transport, footer }
+enum _PlayerBand { header, transport, footer, preview }
 
 /// Keep pause at the picture's center, even with a camera cutout on one side.
 /// Only move it if the actual title or timeline would cover a touch target.
@@ -145,6 +145,13 @@ class _PlayerLayout extends MultiChildLayoutDelegate {
     final footerTop = size.height - footer.height;
     positionChild(_PlayerBand.header, Offset.zero);
     positionChild(_PlayerBand.footer, Offset(0, footerTop));
+    if (hasChild(_PlayerBand.preview)) {
+      // The preview follows the space left by the actual controls. It must
+      // never consume height or change the slider's position during a drag.
+      final room = math.max(0.0, footerTop - header.height);
+      layoutChild(_PlayerBand.preview, BoxConstraints.tight(Size(size.width, room)));
+      positionChild(_PlayerBand.preview, Offset(0, header.height));
+    }
     if (!hasChild(_PlayerBand.transport)) return;
 
     final available = footerTop - header.height;
@@ -172,6 +179,8 @@ class DesktopControls extends ConsumerStatefulWidget {
 
 class _DesktopControlsState extends ConsumerState<DesktopControls> {
   final GlobalKey _bottomControlsKey = GlobalKey();
+  final LayerLink _portraitPreview = LayerLink();
+  final LayerLink _segmentCard = LayerLink();
   final FocusNode _playControl = FocusNode(debugLabel: 'Player play/pause');
 
   InputDevice get inputDevice => AdaptiveLayout.inputDeviceOf(context);
@@ -393,6 +402,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   SegmentSkipOverlay(
                     onInteraction: resetTimer,
                     reservedBottom: portrait ? viewport.height * _portraitControlsFraction : 0,
+                    cardBounds: portrait ? _segmentCard : null,
                   ),
                   const Positioned.fill(child: SubtitleOffsetOverlay()),
                 ],
@@ -503,7 +513,10 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
               delegate: _PlayerLayout(),
               children: [
                 LayoutId(id: _PlayerBand.header, child: header),
-                if (!portrait) LayoutId(id: _PlayerBand.transport, child: transport),
+                if (portrait)
+                  LayoutId(id: _PlayerBand.preview, child: CompositedTransformTarget(link: _portraitPreview))
+                else
+                  LayoutId(id: _PlayerBand.transport, child: transport),
                 LayoutId(
                   id: _PlayerBand.footer,
                   child: SingleChildScrollView(
@@ -529,7 +542,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                       _expandButton(),
                                     ],
                                   ),
-                                  _timeline(false),
+                                  _timeline(false, preview: _portraitPreview),
                                   _transport(portrait: true),
                                   _toolbar(portrait: true),
                                 ],
@@ -753,7 +766,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     },
   );
 
-  Widget _timeline(bool large) => Consumer(
+  Widget _timeline(bool large, {LayerLink? preview}) => Consumer(
     builder: (context, ref, _) {
       final media = ref.watch(mediaPlaybackProvider);
       final itemId = ref.watch(playBackModel.select((state) => (state?.item.id, state?.playbackInfo?.playSessionId)));
@@ -779,6 +792,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
               height: large ? 44 : 36,
               child: VideoProgressBar(
                 key: ValueKey(itemId),
+                previewArea: preview,
+                segmentCard: preview == null ? null : _segmentCard,
                 duration: media.duration,
                 position: media.position,
                 buffer: media.buffer,

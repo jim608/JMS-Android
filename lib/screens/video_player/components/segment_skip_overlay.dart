@@ -19,14 +19,19 @@ void skipCurrentSegment(WidgetRef ref, VoidCallback onInteraction) {
   if (playback.completed || playback.state == VideoPlayerState.disposed) return;
   final player = ref.read(videoPlayerProvider);
   final sync = ref.read(syncPlayProvider);
-  if (!segmentSkipCanSeek(sync.room,
-      wrapperActive: player.syncPlayActive,
-      busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive)) {
+  if (!segmentSkipCanSeek(
+    sync.room,
+    wrapperActive: player.syncPlayActive,
+    busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive,
+  )) {
     return;
   }
   final model = ref.read(playBackModel);
-  final targets = SegmentSkipPolicy.validSegments(model?.mediaSegments?.segments ?? const [],
-      duration: playback.duration, chapters: model?.chapters);
+  final targets = SegmentSkipPolicy.validSegments(
+    model?.mediaSegments?.segments ?? const [],
+    duration: playback.duration,
+    chapters: model?.chapters,
+  );
   for (final segment in targets) {
     if (!segment.inRange(playback.position)) continue;
     if (!segment.explicitBounds &&
@@ -43,10 +48,11 @@ void skipCurrentSegment(WidgetRef ref, VoidCallback onInteraction) {
 /// The prompt has its own lifetime, independent of the touch controls timer.
 /// It never requests focus and only its visible card intercepts pointer input.
 class SegmentSkipOverlay extends ConsumerStatefulWidget {
-  const SegmentSkipOverlay({required this.onInteraction, this.reservedBottom = 0, super.key});
+  const SegmentSkipOverlay({required this.onInteraction, this.reservedBottom = 0, this.cardBounds, super.key});
 
   final VoidCallback onInteraction;
   final double reservedBottom;
+  final LayerLink? cardBounds;
 
   @override
   ConsumerState<SegmentSkipOverlay> createState() => _SegmentSkipOverlayState();
@@ -87,14 +93,17 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
             duration: playback.duration,
             modes: ref.read(videoPlayerSettingsProvider).segmentSkipSettings,
             playing: playback.playing && !playback.buffering && currentRoute,
-            canAutoSkip: segmentSkipCanAuto(sync.room,
-                wrapperActive: player.syncPlayActive,
-                busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive),
+            canAutoSkip: segmentSkipCanAuto(
+              sync.room,
+              wrapperActive: player.syncPlayActive,
+              busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive,
+            ),
           );
     if (decision?.autoSkip == true) {
       setState(() => _decision = null);
       unawaited(
-          _skip(decision!.segment, expectedPlaybackId: session.playbackId, expectedModel: model!, automatic: true));
+        _skip(decision!.segment, expectedPlaybackId: session.playbackId, expectedModel: model!, automatic: true),
+      );
       return;
     }
     final previous = _decision?.segment;
@@ -108,8 +117,12 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
     }
   }
 
-  Future<void> _skip(MediaSegment segment,
-      {required Object expectedPlaybackId, required Object expectedModel, bool automatic = false}) async {
+  Future<void> _skip(
+    MediaSegment segment, {
+    required Object expectedPlaybackId,
+    required Object expectedModel,
+    bool automatic = false,
+  }) async {
     if (!mounted || _seeking || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final player = ref.read(videoPlayerProvider);
     final playback = ref.read(mediaPlaybackProvider);
@@ -117,8 +130,11 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
     final session = ref.read(segmentSkipSessionProvider);
     final mode = ref.read(videoPlayerSettingsProvider).segmentSkipSettings[segment.type] ?? SegmentSkip.askToSkip;
     final model = ref.read(playBackModel);
-    final currentSegments = SegmentSkipPolicy.validSegments(model?.mediaSegments?.segments ?? const [],
-        duration: playback.duration, chapters: model?.chapters);
+    final currentSegments = SegmentSkipPolicy.validSegments(
+      model?.mediaSegments?.segments ?? const [],
+      duration: playback.duration,
+      chapters: model?.chapters,
+    );
     if (session.playbackId != expectedPlaybackId ||
         playback.completed ||
         playback.state == VideoPlayerState.disposed ||
@@ -127,9 +143,11 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
         (automatic && (!segment.explicitBounds || (mode != SegmentSkip.skip && mode != SegmentSkip.skipOnce))) ||
         !segment.inRange(playback.position) ||
         !currentSegments.any(segment.sameTarget) ||
-        !segmentSkipCanSeek(sync.room,
-            wrapperActive: player.syncPlayActive,
-            busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive) ||
+        !segmentSkipCanSeek(
+          sync.room,
+          wrapperActive: player.syncPlayActive,
+          busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive,
+        ) ||
         (automatic && !segmentSkipCanAuto(sync.room, wrapperActive: player.syncPlayActive, busy: sync.busy))) {
       _schedule();
       return;
@@ -178,8 +196,28 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
     final decisionPlaybackId = _decisionPlaybackId;
     final decisionModel = _decisionModel;
     if (decision == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return const SizedBox.shrink();
-    final canSeek = segmentSkipCanSeek(sync.room,
-        wrapperActive: active, busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive);
+    final canSeek = segmentSkipCanSeek(
+      sync.room,
+      wrapperActive: active,
+      busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive,
+    );
+    final card = SegmentSkipCard(
+      compact: widget.reservedBottom > 0 && MediaQuery.sizeOf(context).height - widget.reservedBottom < 320,
+      segment: decision.segment,
+      groupPlayback: !segmentSkipCanAuto(sync.room, wrapperActive: active, busy: sync.busy),
+      onSkip: canSeek && decisionPlaybackId != null && decisionModel != null
+          ? () => _skip(decision.segment, expectedPlaybackId: decisionPlaybackId, expectedModel: decisionModel)
+          : null,
+      onDismiss: () {
+        final session = ref.read(segmentSkipSessionProvider);
+        if (session.playbackId == decisionPlaybackId && identical(ref.read(playBackModel), decisionModel)) {
+          session.policy.cancel(decision.segment);
+        }
+        setState(() => _decision = null);
+        widget.onInteraction();
+      },
+    );
+    final bounds = widget.cardBounds;
     return SafeArea(
       minimum: EdgeInsets.only(bottom: widget.reservedBottom),
       child: Align(
@@ -187,21 +225,7 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
         alignment: widget.reservedBottom > 0 ? Alignment.bottomRight : Alignment.centerRight,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: SegmentSkipCard(
-            segment: decision.segment,
-            groupPlayback: !segmentSkipCanAuto(sync.room, wrapperActive: active, busy: sync.busy),
-            onSkip: canSeek && decisionPlaybackId != null && decisionModel != null
-                ? () => _skip(decision.segment, expectedPlaybackId: decisionPlaybackId, expectedModel: decisionModel)
-                : null,
-            onDismiss: () {
-              final session = ref.read(segmentSkipSessionProvider);
-              if (session.playbackId == decisionPlaybackId && identical(ref.read(playBackModel), decisionModel)) {
-                session.policy.cancel(decision.segment);
-              }
-              setState(() => _decision = null);
-              widget.onInteraction();
-            },
-          ),
+          child: bounds == null ? card : CompositedTransformTarget(link: bounds, child: card),
         ),
       ),
     );
@@ -210,47 +234,73 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
 
 /// A compact focusable card; no modal barrier, autofocus, fade, or tap-through.
 class SegmentSkipCard extends StatelessWidget {
-  const SegmentSkipCard(
-      {required this.segment, required this.onSkip, required this.onDismiss, this.groupPlayback = false, super.key});
+  const SegmentSkipCard({
+    required this.segment,
+    required this.onSkip,
+    required this.onDismiss,
+    this.groupPlayback = false,
+    this.compact = false,
+    super.key,
+  });
 
   final MediaSegment segment;
   final VoidCallback? onSkip;
   final VoidCallback onDismiss;
   final bool groupPlayback;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 300),
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          child: Material(
-            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FilledButton.icon(
-                    key: const ValueKey('skip-segment'),
-                    onPressed: onSkip,
-                    icon: const Icon(Icons.fast_forward_rounded),
-                    label: Text(context.localized.skipButtonLabel(segment.type.label(context))),
-                  ),
-                  if (groupPlayback)
-                    Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(context.localized.segmentGroupManualHint,
-                          textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
+  Widget build(BuildContext context) {
+    final label = Text(context.localized.skipButtonLabel(segment.type.label(context)));
+    final skip = FilledButton.icon(
+      key: const ValueKey('skip-segment'),
+      onPressed: onSkip,
+      icon: const Icon(Icons.fast_forward_rounded),
+      label: compact ? FittedBox(fit: BoxFit.scaleDown, child: label) : label,
+    );
+    final dismiss = context.localized.segmentDismiss;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 300),
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        child: Material(
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (compact)
+                  Row(
+                    children: [
+                      Expanded(child: skip),
+                      IconButton(
+                        key: const ValueKey('dismiss-segment'),
+                        onPressed: onDismiss,
+                        tooltip: dismiss,
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  )
+                else
+                  skip,
+                if (groupPlayback)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(
+                      context.localized.segmentGroupManualHint,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall,
                     ),
-                  TextButton(
-                      key: const ValueKey('dismiss-segment'),
-                      onPressed: onDismiss,
-                      child: Text(context.localized.segmentDismiss)),
-                ],
-              ),
+                  ),
+                if (!compact)
+                  TextButton(key: const ValueKey('dismiss-segment'), onPressed: onDismiss, child: Text(dismiss)),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

@@ -18,6 +18,8 @@ import 'package:jms/widgets/shared/trick_play_image.dart';
 
 class VideoProgressBar extends ConsumerStatefulWidget {
   final VoidCallback timerReset;
+  final LayerLink? previewArea;
+  final LayerLink? segmentCard;
   final Duration duration;
   final Duration position;
   final bool buffering;
@@ -25,6 +27,8 @@ class VideoProgressBar extends ConsumerStatefulWidget {
   final Future<void> Function(Duration duration)? onPositionChanged;
   const VideoProgressBar({
     required this.timerReset,
+    this.previewArea,
+    this.segmentCard,
     this.onPositionChanged,
     required this.duration,
     required this.position,
@@ -293,12 +297,20 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
   }
 
   Widget chapterCard(BuildContext context, double barWidth, List<Chapter> chapters) {
-    const double height = 350;
+    final area = widget.previewArea;
+    final room = area?.leaderSize;
+    final action = widget.segmentCard;
+    final prompt = action?.leader == null ? null : action?.leaderSize;
+    final lift = prompt == null ? 0.0 : prompt.height + 16;
+    final margin = prompt == null ? 10.0 : 4.0;
+    final height = room == null ? 350.0 : (room.height - lift - 2 * margin).clamp(1.0, 350.0);
     final current = chapters.chapterIndexAt(currentDuration);
     final chapter = current >= 0 ? chapters[current] : null;
     final trickPlay = ref.watch(playBackModel.select((model) => model?.trickPlay));
-    final cardWidth = math.min(barWidth, chapterCardWidth);
-    final calculatedPosition = (_chapterPosition - cardWidth / 2).clamp(0.0, barWidth - cardWidth);
+    final cardWidth = room == null
+        ? math.min(barWidth, chapterCardWidth)
+        : math.min(room.width, math.max(chapterCardWidth, MediaQuery.textScalerOf(context).scale(chapterCardWidth)));
+    final calculatedPosition = area == null ? (_chapterPosition - cardWidth / 2).clamp(0.0, barWidth - cardWidth) : 0.0;
     final offsetDifference = _chapterPosition.clamp(0.0, barWidth) - calculatedPosition - cardWidth / 2;
     final style = Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold);
     final surface = Theme.of(context).colorScheme.surface;
@@ -313,77 +325,98 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           );
-    return Positioned(
-      left: calculatedPosition,
-      child: IgnorePointer(
-        child: SizedBox(
-          height: height,
-          width: cardWidth,
-          child: Transform.translate(
-            offset: const Offset(0, -height - 10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
+    // Give the text its natural size first. Thumbnails can use whatever
+    // remains, even on a short screen with large accessibility text.
+    final hasImage = trickPlay?.hasPreview == true || fallback is Image;
+    final gap = area != null && (!hasImage || height < 96) ? 0.0 : 8.0;
+    final label = Container(
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: height < 96 ? 4 : 8),
+      decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(8)),
+      width: math.max(1.0, cardWidth - 16),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          if (chapter?.name.isNotEmpty == true)
+            Text(chapter!.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(currentDuration.readAbleDuration, style: style),
+          ),
+        ],
+      ),
+    );
+    Widget preview = SizedBox(
+      height: height,
+      width: cardWidth,
+      child: Transform.translate(
+        offset: Offset(0, -height - margin),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Flexible(
+                child: AnimatedSize(
+                  duration: InterfaceMotion.of(context, quick: true),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 250),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: trickPlay == null || !trickPlay.hasPreview
+                          ? fallback
+                          : AspectRatio(
+                              aspectRatio: trickPlay.width / trickPlay.height,
+                              child: TrickPlayImage(trickPlay, fallback: fallback, position: currentDuration),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: gap),
+              Stack(
+                alignment: Alignment.bottomCenter,
                 children: [
-                  Flexible(
-                    child: AnimatedSize(
-                      duration: InterfaceMotion.of(context, quick: true),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 250),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: trickPlay == null || !trickPlay.hasPreview
-                              ? fallback
-                              : AspectRatio(
-                                  aspectRatio: trickPlay.width / trickPlay.height,
-                                  child: TrickPlayImage(trickPlay, fallback: fallback, position: currentDuration),
-                                ),
+                  if (area == null)
+                    Transform.translate(
+                      offset: Offset(offsetDifference, 10),
+                      child: Transform.rotate(
+                        angle: -math.pi / 4,
+                        child: Container(
+                          height: 30,
+                          width: 30,
+                          decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      Transform.translate(
-                        offset: Offset(offsetDifference, 10),
-                        child: Transform.rotate(
-                          angle: -math.pi / 4,
-                          child: Container(
-                            height: 30,
-                            width: 30,
-                            decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(8)),
-                        width: double.infinity,
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          children: [
-                            if (chapter?.name.isNotEmpty == true)
-                              Text(chapter!.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(currentDuration.readAbleDuration, style: style),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  if (area == null)
+                    label
+                  else
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: math.max(1.0, height - gap)),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: label),
+                    ),
                 ],
               ),
-            ),
+            ],
           ),
         ),
       ),
+    );
+    if (area != null) {
+      preview = CompositedTransformFollower(
+        link: area,
+        offset: Offset(0, -lift),
+        targetAnchor: Alignment.bottomCenter,
+        followerAnchor: Alignment.topCenter,
+        showWhenUnlinked: false,
+        child: preview,
+      );
+    }
+    return Positioned(
+      left: calculatedPosition,
+      child: IgnorePointer(child: preview),
     );
   }
 
