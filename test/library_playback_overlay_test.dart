@@ -11,6 +11,7 @@ import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' show BaseItemDto, I
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/localization_delegates.dart';
 import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/album_model.dart';
 import 'package:jms/models/items/audio_model.dart';
 import 'package:jms/models/items/folder_model.dart';
 import 'package:jms/models/items/photos_model.dart';
@@ -89,6 +90,7 @@ class _Service extends Fake implements JellyService {
 class _Audio extends VideoPlayerNotifier {
   _Audio(super.ref);
   final started = <String>[];
+  final rows = <ItemBaseModel>[];
   @override
   Future<void> init() async {
     inits++;
@@ -107,6 +109,7 @@ class _Audio extends VideoPlayerNotifier {
     if (fail) throw StateError('private');
     if (reject || isCurrent?.call() == false) return false;
     started.add(queue[currentIndex].id);
+    rows.addAll(queue);
     return true;
   }
 }
@@ -632,6 +635,44 @@ void main() {
     expect(service.calls, isEmpty);
     await pending;
     expect(library.createPhotoQueueSource(shuffle: false), isNull);
+  });
+
+  for (final shuffle in [false, true]) {
+    testWidgets('selected playlist copies survive expansion, shuffle=$shuffle', (tester) async {
+      await open(tester);
+      final selected = [
+        for (final id in ['entry-1', 'entry-2', 'entry-3'])
+          AudioModel.fromBaseDto(BaseItemDto(id: 'repeat', playlistItemId: id), null),
+      ];
+      for (final item in selected) {
+        library.toggleSelection(item);
+      }
+      await frame(tester);
+      final work = library.playMusicItems(context, ref, shuffle: shuffle);
+      await frame(tester);
+      await work;
+      await tester.pumpAndSettle();
+      expect(service.requests, isEmpty);
+      expect(player.started, ['repeat']);
+      final entries = selected.map((item) => item.playlistId);
+      expect(player.rows.map((item) => item.playlistId), shuffle ? unorderedEquals(entries) : orderedEquals(entries));
+    });
+  }
+
+  testWidgets('a selected album and an ordinary track still share a single copy', (tester) async {
+    await open(tester);
+    final first = AudioModel.fromBaseDto(const BaseItemDto(id: 'a'), null);
+    library.toggleSelection(first);
+    library.toggleSelection(AlbumModel.fromBaseDto(const BaseItemDto(id: 'album'), null));
+    final work = library.playMusicItems(context, ref);
+    await frame(tester);
+    expect(service.requests, hasLength(1));
+    service.finish([first, AudioModel.fromBaseDto(const BaseItemDto(id: 'b'), null)], 2);
+    await frame(tester);
+    await work;
+    await tester.pumpAndSettle();
+    expect(player.started, ['a']);
+    expect(player.rows.map((item) => item.id), ['a', 'b']);
   });
 
   testWidgets('a normal audio queue still starts once', (tester) async {

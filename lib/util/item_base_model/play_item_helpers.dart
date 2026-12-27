@@ -25,6 +25,7 @@ import 'package:jms/models/items/channel_model.dart';
 import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/models/items/photos_model.dart';
 import 'package:jms/models/items/playlist_model.dart';
+import 'package:jms/models/library_search/library_search_model.dart' show LibraryEntryIdentity;
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
@@ -758,9 +759,7 @@ extension ItemBaseModelsBooleans on List<ItemBaseModel> {
           .whereType<AudioModel>()
           .cast<ItemBaseModel>()
           .toList()
-          .uniqueBy(
-            (value) => value.id,
-          );
+          .uniqueBy((item) => item.libraryKey);
 
       if (shuffle) {
         expandedList.shuffle();
