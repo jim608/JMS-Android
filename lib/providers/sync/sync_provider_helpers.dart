@@ -95,7 +95,7 @@ Future<List<SyncedItem>> _mergeArtistChildren({
 }) async {
   final localNested = await ref.read(syncProvider.notifier).getNestedChildren(item);
   final localById = {
-    for (final child in [...localChildren, ...localNested]) child.id: child,
+    for (final child in localChildren.followedBy(localNested)) child.id: child,
   };
 
   final albumsResponse = await api.itemsGet(
@@ -116,16 +116,15 @@ Future<List<SyncedItem>> _mergeArtistChildren({
   );
 
   final remoteAlbums = albumsResponse.body?.items.whereType<AlbumModel>() ?? const <AlbumModel>[];
-  final merged = remoteAlbums
-      .map((remoteItem) => localById[remoteItem.id] ?? _createUnsyncedRemoteItem(parent: item, model: remoteItem))
-      .toList();
-
-  final localAlbums = localChildren.where((child) => child.itemModel is AlbumModel);
-  final missingLocal = localAlbums.where((child) => !merged.any((mergedChild) => mergedChild.id == child.id));
-  merged.addAll(missingLocal);
-
-  final deduplicated = {for (final child in merged) child.id: child}.values.toList();
-  return deduplicated;
+  // Replacing a server duplicate keeps its first position. Local-only albums keep the first copy.
+  final merged = {
+    for (final album in remoteAlbums)
+      album.id: localById[album.id] ?? _createUnsyncedRemoteItem(parent: item, model: album),
+  };
+  for (final child in localChildren) {
+    if (child.itemModel is AlbumModel) merged.putIfAbsent(child.id, () => child);
+  }
+  return merged.values.toList();
 }
 
 SyncedItem _createUnsyncedRemoteItem({required SyncedItem parent, required ItemBaseModel model}) {

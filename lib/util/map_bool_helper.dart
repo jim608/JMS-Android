@@ -1,105 +1,50 @@
-import 'package:collection/collection.dart';
-
 extension MapExtensions<T> on Map<T, bool> {
-  Map<T, bool> toggleKey(T wantedKey) {
-    return map((key, value) => MapEntry(key, wantedKey == key ? !value : value));
-  }
+  Map<T, bool> toggleKey(T wantedKey) => map((k, v) => MapEntry(k, wantedKey == k ? !v : v));
 
   Map<T, bool> setKey(T? wantedKey, bool enable, {bool addIfNotExists = false}) {
-    final hasKey = containsKey(wantedKey);
-    final newMap = map((key, value) => MapEntry(key, wantedKey == key ? enable : value));
-    if (!hasKey && addIfNotExists && wantedKey != null) {
-      newMap[wantedKey] = enable;
-    }
-    return newMap;
-  }
-
-  Map<T, bool> setKeys(Iterable<T?> wantedKey, bool enable) {
-    var tempMap = map((key, value) => MapEntry(key, value));
-    for (var element in wantedKey) {
-      tempMap = tempMap.setKey(element, enable);
-    }
-    return tempMap;
-  }
-
-  Map<T, bool> setAll(bool toggle) {
-    return map((key, value) => MapEntry(key, toggle));
-  }
-
-  List<T> get included {
-    return entries.where((entry) => entry.value).map((entry) => entry.key).toList();
-  }
-
-  List<T> get notIncluded {
-    return entries.where((entry) => !entry.value).map((entry) => entry.key).toList();
-  }
-
-  Map<T, bool> get enabledFirst {
-    final enabled = Map<T, bool>.from(this)..removeWhere((key, value) => !value);
-    final disabled = Map<T, bool>.from(this)..removeWhere((key, value) => value);
-
-    return enabled..addAll(disabled);
-  }
-
-  bool get hasEnabled => values.any((element) => element == true);
-
-  //Replaces only keys that exist with the new values
-  Map<T, bool> replaceMap(Map<T, bool> oldMap, {bool enabledOnly = false, bool Function(T key1, T key2)? comparison}) {
-    if (oldMap.isEmpty) return this;
-
-    Map<T, bool> result = {};
-
-    if (comparison != null) {
-      forEach((key, value) {
-        final matchingKey = oldMap.keys.firstWhereOrNull((oldKey) => comparison(key, oldKey));
-        if (matchingKey != null) {
-          if (enabledOnly) {
-            if (oldMap[matchingKey] == true) {
-              result[key] = true;
-            } else {
-              result[key] = value;
-            }
-          } else {
-            result[key] = oldMap[matchingKey] ?? false;
-          }
-        } else {
-          result[key] = value;
-        }
-      });
-      return result;
-    }
-
-    forEach((key, value) {
-      if (enabledOnly) {
-        if (oldMap[key] == true) {
-          result[key] = true;
-        } else {
-          result[key] = value;
-        }
-      } else {
-        result[key] = oldMap[key] ?? false;
-      }
-    });
-
+    final result = map((k, v) => MapEntry(k, wantedKey == k ? enable : v));
+    if (addIfNotExists && wantedKey != null && !containsKey(wantedKey)) result[wantedKey] = enable;
     return result;
   }
 
+  Map<T, bool> setAll(bool toggle) => map((key, _) => MapEntry(key, toggle));
+
+  List<T> get included => [for (final e in entries) if (e.value) e.key];
+
+  List<T> get notIncluded => [for (final e in entries) if (!e.value) e.key];
+
+  Map<T, bool> get enabledFirst => {
+        for (final e in entries) if (e.value) e.key: true,
+        for (final e in entries) if (!e.value) e.key: false,
+      };
+
+  bool get hasEnabled => values.contains(true);
+
+  Map<T, bool> replaceMap(Map<T, bool> oldMap, {bool enabledOnly = false, bool Function(T key1, T key2)? comparison}) {
+    if (oldMap.isEmpty) return this;
+
+    return map((key, value) {
+      var match = key;
+      if (comparison != null) {
+        final found = oldMap.keys.where((old) => comparison(key, old)).firstOrNull;
+        if (found == null) return MapEntry(key, value);
+        match = found;
+      }
+      return MapEntry(key, oldMap[match] == true || (enabledOnly && value));
+    });
+  }
+
   Map<T, bool> sortByKey(String Function(T value) keySelector) {
-    final sortedEntries = entries.toList()..sort((a, b) => keySelector(a.key).compareTo(keySelector(b.key)));
-    return Map<T, bool>.fromEntries(sortedEntries);
+    final labels = {for (final key in keys) key: keySelector(key)};
+    return Map.fromEntries(entries.toList()..sort((a, b) => labels[a.key]!.compareTo(labels[b.key]!)));
   }
 }
 
 extension MapExtensionsGeneric<K, V> on Map<K, V> {
-  Map<K, V> setKey(K? wantedKey, V newValue) {
-    return map((key, value) => MapEntry(key, key == wantedKey ? newValue : value));
-  }
+  Map<K, V> setKey(K? wantedKey, V newValue) => map((k, v) => MapEntry(k, k == wantedKey ? newValue : v));
 
   Map<K, V> setKeys(Iterable<K?> wantedKey, V value) {
-    var tempMap = map((key, value) => MapEntry(key, value));
-    for (var element in wantedKey) {
-      tempMap = tempMap.setKey(element, value);
-    }
-    return tempMap;
+    final selected = wantedKey.toSet();
+    return map((key, current) => MapEntry(key, selected.contains(key) ? value : current));
   }
 }

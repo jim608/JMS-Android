@@ -296,11 +296,6 @@ extension AudioQueueHandler on MediaControlsWrapper {
     await _refreshMediaControls(model: updatedModel, playing: !load || resume);
   }
 
-  int? temporaryQueueStartInDisplay({required bool wrapAround}) {
-    final playbackModel = ref.read(playBackModel);
-    return playbackModel?.playbackQueue.nextUpStartInDisplay(playbackModel.item.id);
-  }
-
   int? temporaryQueueCountInDisplay() {
     final playbackModel = ref.read(playBackModel);
     return playbackModel?.playbackQueue.nextUpCountInDisplay(playbackModel.item.id);
@@ -347,7 +342,7 @@ extension AudioQueueHandler on MediaControlsWrapper {
     final queueSource = playbackModel?.queueSource;
     if (playbackModel == null || queueSource == null || !queueSource.supportsRefill) return;
     if (_audioQueueSourceDepleted) return;
-    if (playbackModel.playbackQueue.queueAheadForPrefetch().length > 5) return;
+    if (playbackModel.playbackQueue.prefetchCount > 5) return;
 
     ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(queueRefilling: true));
     try {

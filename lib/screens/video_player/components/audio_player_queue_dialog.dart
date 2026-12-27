@@ -58,12 +58,10 @@ class AudioQueueDialog extends ConsumerWidget {
     final player = ref.watch(videoPlayerProvider);
 
     final items = player.audioQueueForDisplay(wrapAround: shouldWrap);
-    final tempStart = player.temporaryQueueStartInDisplay(wrapAround: shouldWrap);
     final tempCount = player.temporaryQueueCountInDisplay();
 
     return _AudioQueueDialogBody(
       items: items,
-      tempStart: tempStart,
       tempCount: tempCount,
       onSectionReorder: onSectionReorder,
       playSelected: playSelected,
@@ -73,14 +71,12 @@ class AudioQueueDialog extends ConsumerWidget {
 
 class _AudioQueueDialogBody extends ConsumerStatefulWidget {
   final List<ItemBaseModel> items;
-  final int? tempStart;
   final int? tempCount;
   final QueueSectionReorderCallback onSectionReorder;
   final Function(ItemBaseModel item) playSelected;
 
   const _AudioQueueDialogBody({
     required this.items,
-    required this.tempStart,
     required this.tempCount,
     required this.onSectionReorder,
     required this.playSelected,
@@ -127,25 +123,11 @@ class _AudioQueueDialogBodyState extends ConsumerState<_AudioQueueDialogBody> {
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
-    final tempStart = widget.tempStart;
     final tempCount = widget.tempCount ?? 0;
 
     final nowPlaying = items.firstOrNull;
 
-    final nextUpItems = <ItemBaseModel>[];
-    final existingItems = <ItemBaseModel>[];
-
-    if (items.isNotEmpty) {
-      final tempEnd = tempStart != null ? tempStart + tempCount : -1;
-      for (var i = 1; i < items.length; i++) {
-        final isNextUp = tempStart != null && tempCount > 0 && i >= tempStart && i < tempEnd;
-        if (isNextUp) {
-          nextUpItems.add(items[i]);
-        } else {
-          existingItems.add(items[i]);
-        }
-      }
-    }
+    final (nextUpItems, existingItems) = queueSections(items, tempCount);
 
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.85,

@@ -8,6 +8,7 @@ import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart' as dto;
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/audio_model.dart';
 import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/models/playback/direct_playback_model.dart';
 import 'package:jms/models/playback/offline_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
@@ -132,26 +133,10 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
     final queueFromCurrent = queueFromPlayer.isNotEmpty
         ? queueFromPlayer
         : _queueFromCurrent(queue, currentItem, wrapAround: shouldWrapQueue);
-    final tempStart =
-        queueFromPlayer.isNotEmpty ? player.temporaryQueueStartInDisplay(wrapAround: shouldWrapQueue) : null;
     final tempCount = queueFromPlayer.isNotEmpty ? (player.temporaryQueueCountInDisplay() ?? 0) : 0;
 
     final nowPlaying = queueFromCurrent.isNotEmpty ? queueFromCurrent.first : null;
-    final nextUpItems = <ItemBaseModel>[];
-    final existingItems = <ItemBaseModel>[];
-
-    if (queueFromCurrent.isNotEmpty) {
-      final tempStartValue = tempStart ?? -1;
-      final tempEnd = tempStartValue + tempCount;
-      for (var i = 1; i < queueFromCurrent.length; i++) {
-        final isNextUp = tempStartValue >= 0 && tempCount > 0 && i >= tempStartValue && i < tempEnd;
-        if (isNextUp) {
-          nextUpItems.add(queueFromCurrent[i]);
-        } else {
-          existingItems.add(queueFromCurrent[i]);
-        }
-      }
-    }
+    final (nextUpItems, existingItems) = queueSections(queueFromCurrent, tempCount);
     final showQueueRefillIndicator = playbackInfo.queueRefilling && playbackModel.queueSource?.supportsRefill == true;
 
     final artwork = currentItem.images?.primary;
@@ -501,17 +486,19 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
             ),
           ),
         ),
-        if (nextUpItems.isNotEmpty) ...[
-          SliverToBoxAdapter(
-            child: Container(
+        if (nextUpItems.isNotEmpty)
+          DecoratedSliver(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface.withAlpha(175),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            sliver: SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface.withAlpha(175),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                children: [
-                  sectionHeader(
+              sliver: SliverList.builder(
+                itemCount: nextUpItems.length + 1,
+                itemBuilder: (context, index) {
+                  if (index > 0) return queueItem(nextUpItems[index - 1], canRemove: true);
+                  return sectionHeader(
                     icon: IconsaxPlusBold.music_playlist,
                     title: context.localized.upNext,
                     trailing: IconButton(
@@ -521,17 +508,11 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
                       },
                       icon: const Icon(Icons.clear_all_rounded),
                     ),
-                  ),
-                  ...nextUpItems.map(
-                    (e) {
-                      return queueItem(e, canRemove: true);
-                    },
-                  )
-                ],
+                  );
+                },
               ),
             ),
           ),
-        ],
         if (existingItems.isEmpty)
           SliverToBoxAdapter(
             child: Opacity(

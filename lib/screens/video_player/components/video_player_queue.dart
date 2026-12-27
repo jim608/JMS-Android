@@ -104,24 +104,11 @@ class VideoPlayerQueue extends ConsumerWidget {
     final shouldWrap = playbackInfo.repeatMode == AudioRepeatMode.all;
     final providerItems = player.audioQueueForDisplay(wrapAround: shouldWrap);
     final items = providerItems.isNotEmpty ? providerItems : this.items;
-    final tempStart = player.temporaryQueueStartInDisplay(wrapAround: shouldWrap);
     final tempCount = player.temporaryQueueCountInDisplay() ?? 0;
 
     final nowPlaying = items.firstOrNull;
 
-    final nextUpItems = <ItemBaseModel>[];
-    final existingItems = <ItemBaseModel>[];
-    if (items.isNotEmpty) {
-      final tempEnd = tempStart != null ? tempStart + tempCount : -1;
-      for (var i = 1; i < items.length; i++) {
-        final isNextUp = tempStart != null && tempCount > 0 && i >= tempStart && i < tempEnd;
-        if (isNextUp) {
-          nextUpItems.add(items[i]);
-        } else {
-          existingItems.add(items[i]);
-        }
-      }
-    }
+    final (nextUpItems, existingItems) = queueSections(items, tempCount);
 
     return Padding(
       padding: const EdgeInsets.all(8.0),
