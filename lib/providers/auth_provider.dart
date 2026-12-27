@@ -13,21 +13,16 @@ import 'package:jms/models/api_result.dart';
 import 'package:jms/models/credentials_model.dart';
 import 'package:jms/models/login_screen_model.dart';
 import 'package:jms/providers/api_provider.dart';
-import 'package:jms/providers/dashboard_provider.dart';
-import 'package:jms/providers/favourites_provider.dart';
+import 'package:jms/providers/account_reset.dart';
 import 'package:jms/providers/image_provider.dart';
 import 'package:jms/providers/jms_entry_provider.dart';
-import 'package:jms/providers/library_screen_provider.dart';
-import 'package:jms/providers/music_dashboard_provider.dart';
 import 'package:jms/providers/seerr_api_provider.dart';
 import 'package:jms/providers/seerr_link_provider.dart';
-import 'package:jms/providers/seerr_dashboard_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/seerr/seerr_source.dart';
 import 'package:jms/seerr/seerr_session_store.dart';
-import 'package:jms/providers/views_provider.dart';
 import 'package:jms/screens/login/lock_screen.dart';
 import 'package:jms/seerr/seerr_connection.dart';
 import 'package:jms/services/local_network_permission.dart';
@@ -450,13 +445,8 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
 
   void clearAllProviders() {
     ++_serverAttempt;
-    ref.read(dashboardProvider.notifier).clear();
-    ref.read(viewsProvider.notifier).clear();
-    ref.read(favouritesProvider.notifier).clear();
+    ref.resetAccountViews();
     ref.read(userProvider.notifier).clear();
-    ref.read(libraryScreenProvider.notifier).clear();
-    ref.read(seerrDashboardProvider.notifier).clear();
-    ref.read(musicDashboardProvider.notifier).clear();
   }
 
   Future<void> setServer(String server, {bool forceDirect = false}) async {

@@ -15,6 +15,7 @@ import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/dashboard_filters_mixin.dart';
 import 'package:jms/providers/jellyfin_websocket_provider.dart';
 import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/account_reset.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/views_provider.dart';
 
@@ -81,6 +82,7 @@ enum _MusicRows { playlists, recentlyAdded, played, favourites }
 class MusicDashboardNotifier extends StateNotifier<MusicDashboardModel>
     with DashboardFiltersMixin<MusicDashboardModel> {
   MusicDashboardNotifier(this.ref) : super(const MusicDashboardModel()) {
+    ref.onAccountReset(clear);
     ref.listen(jellyfinWebSocketProvider, (previous, next) {
       next.whenData(_handleWebSocketEvent);
     });

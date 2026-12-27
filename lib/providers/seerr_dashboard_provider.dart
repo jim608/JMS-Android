@@ -5,6 +5,7 @@ import 'package:jms/models/seerr/seerr_item_models.dart';
 import 'package:jms/providers/seerr_api_provider.dart';
 import 'package:jms/providers/seerr_service_provider.dart';
 import 'package:jms/providers/seerr_user_provider.dart';
+import 'package:jms/providers/account_reset.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/seerr/seerr_models.dart';
 
@@ -16,6 +17,7 @@ class SeerrDashboard extends _$SeerrDashboard {
   Future<void>? _pending;
   @override
   SeerrDashboardModel build() {
+    ref.onAccountReset(clear);
     ref.watch(seerrApiProvider);
     _pending = null;
     _generation++;

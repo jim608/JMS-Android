@@ -9,6 +9,7 @@ import 'package:jms/models/item_base_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/jellyfin_websocket_provider.dart';
 import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/account_reset.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
 
@@ -19,6 +20,7 @@ final favouritesProvider = StateNotifierProvider<FavouritesNotifier, FavouritesM
 
 class FavouritesNotifier extends StateNotifier<FavouritesModel> {
   FavouritesNotifier(this.ref) : super(FavouritesModel()) {
+    ref.onAccountReset(clear);
     ref.listen(jellyfinWebSocketProvider, (previous, next) {
       next.whenData(_handleWebSocketEvent);
     });

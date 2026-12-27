@@ -18,6 +18,7 @@ import 'package:jms/providers/rewatch_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/providers/account_reset.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/views_provider.dart';
 
@@ -27,6 +28,7 @@ final dashboardProvider = StateNotifierProvider<DashboardNotifier, HomeModel>((r
 
 class DashboardNotifier extends StateNotifier<HomeModel> {
   DashboardNotifier(this.ref) : super(HomeModel()) {
+    ref.onAccountReset(clear);
     ref.listen(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) => clear());
     ref.listen(serverUrlProvider, (_, _) => clear());
     ref.listen(rewatchProvider, (previous, next) {

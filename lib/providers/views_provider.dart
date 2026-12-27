@@ -11,6 +11,7 @@ import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/jellyfin_websocket_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/account_reset.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/util/request_limiter.dart';
 
@@ -49,6 +50,7 @@ List<T>? patchDashboardRow<T extends Object>(List<T> row, T? Function(T) update)
 
 class ViewsNotifier extends StateNotifier<ViewsModel> {
   ViewsNotifier(this.ref) : super(ViewsModel()) {
+    ref.onAccountReset(clear);
     ref.listen(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) => clear());
     ref.listen(serverUrlProvider, (_, _) => clear());
   }

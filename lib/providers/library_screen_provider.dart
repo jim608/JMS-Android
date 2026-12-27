@@ -18,6 +18,7 @@ import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/jellyfin_websocket_provider.dart';
 import 'package:jms/providers/rewatch_provider.dart';
 import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/account_reset.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/views_provider.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -72,6 +73,7 @@ class LibraryScreen extends _$LibraryScreen {
 
   @override
   LibraryScreenModel build() {
+    ref.onAccountReset(clear);
     ref.onDispose(() {
       _generation++;
       _refreshTimer?.cancel();
