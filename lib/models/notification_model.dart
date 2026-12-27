@@ -38,7 +38,6 @@ abstract class NotificationModel with _$NotificationModel {
     AppLocalizations l10n, {
     String? title,
     String? image,
-    String? detailedPayload,
     String? userId,
     String? serverId,
   }) {
@@ -46,8 +45,7 @@ abstract class NotificationModel with _$NotificationModel {
     final tmdbId = media?.tmdbId;
     final mediaTypeRaw = (media?.mediaType ?? '').toLowerCase();
     final mediaType = mediaTypeRaw.contains('tv') ? 'tvshow' : 'movie';
-    final payload = detailedPayload ??
-        (tmdbId != null ? NotificationHelpers.buildSeerrDeepLink(mediaType, tmdbId) : 'jms:///seerr');
+    final payload = NotificationHelpers.buildSeerrDeepLink(mediaType, tmdbId, userId: userId, serverId: serverId);
 
     String defaultTitle() {
       if (media?.tmdbId != null) {

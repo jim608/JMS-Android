@@ -26,5 +26,33 @@ abstract class LastSeenModel with _$LastSeenModel {
     @Default(<NotificationModel>[]) List<NotificationModel> lastNotifications,
   }) = _LastSeenModel;
 
+  // Old rows did not have a server field. Only attribute a row when
+  // every notification explicitly names the same owner and server.
+  String? get serverId {
+    String? server;
+    try {
+      for (final notification in lastNotifications) {
+        final uri = Uri.tryParse(notification.payLoad);
+        if (uri == null || uri.scheme != 'jms') return null;
+        final query = uri.queryParametersAll;
+        final owners = query['userId'];
+        final sources = query['serverId'];
+        if (owners == null ||
+            owners.length != 1 ||
+            owners.single != userId ||
+            sources == null ||
+            sources.length != 1 ||
+            sources.single.isEmpty) {
+          return null;
+        }
+        if (server != null && server != sources.single) return null;
+        server = sources.single;
+      }
+    } on FormatException {
+      return null;
+    }
+    return server;
+  }
+
   factory LastSeenModel.fromJson(Map<String, dynamic> json) => _$LastSeenModelFromJson(json);
 }

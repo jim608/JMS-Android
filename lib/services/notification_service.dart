@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'package:jms/models/notification_model.dart';
 import 'package:jms/util/jms_test_profile_policy.dart';
+import 'package:jms/util/notification_helpers.dart';
 
 class NotificationService {
   NotificationService._();
@@ -141,11 +142,16 @@ class NotificationService {
     String groupId,
     String groupTitle,
     List<NotificationModel> notifications,
-    String? summaryText,
-  ) async {
+    String? summaryText, {
+    void Function(NotificationModel)? onShown,
+  }) async {
     if (JmsTestProfilePolicy.enabled || notifications.isEmpty) return;
 
-    final baseId = DateTime.now().millisecond;
+    // Stable, positive 31-bit IDs outside the range used by foreground alerts.
+    int id(String? key) {
+      final digest = NotificationHelpers.digest([groupId, key]);
+      return 0x40000000 | (int.parse(digest.substring(0, 8), radix: 16) & 0x3fffffff);
+    }
     final groupKey = 'fladder_group_$groupId';
 
     if (notifications.length == 1) {
@@ -174,7 +180,7 @@ class NotificationService {
       final windowsSummary = const WindowsNotificationDetails();
 
       await _plugin.show(
-        id: baseId,
+        id: id(single.key),
         title: single.title,
         body: (summaryText?.isNotEmpty == true)
             ? ((single.subtitle?.isNotEmpty == true)
@@ -190,13 +196,12 @@ class NotificationService {
         ),
       );
 
+      onShown?.call(single);
       return;
     }
 
     final futures = <Future<void>>[];
-    for (var i = 0; i < notifications.length; i++) {
-      final childId = baseId + 1 + i;
-      final notification = notifications[i];
+    for (final notification in notifications) {
       final androidChild = AndroidNotificationDetails(
         _channelId,
         _channelName,
@@ -211,7 +216,7 @@ class NotificationService {
           defaultActionName: 'Open notification');
       final windowsChild = const WindowsNotificationDetails();
       futures.add(_plugin.show(
-        id: childId,
+        id: id(notification.key),
         title: notification.title,
         body: notification.subtitle,
         payload: notification.payLoad,
@@ -221,9 +226,10 @@ class NotificationService {
           linux: linuxChild,
           windows: windowsChild,
         ),
-      ));
+      ).then((_) => onShown?.call(notification)));
     }
 
+    // Keep successful receipts even if another child or the summary fails.
     await Future.wait(futures);
 
     final androidSummary = AndroidNotificationDetails(
@@ -248,7 +254,7 @@ class NotificationService {
     final windowsSummary = const WindowsNotificationDetails();
 
     await _plugin.show(
-      id: baseId,
+      id: id(null),
       title: groupTitle,
       body: summaryText ?? '${notifications.length} new item(s)',
       notificationDetails: NotificationDetails(

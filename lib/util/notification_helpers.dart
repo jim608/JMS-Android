@@ -1,7 +1,8 @@
 import 'dart:async';
-import 'dart:developer';
+import 'dart:convert';
 
 import 'package:chopper/chopper.dart';
+import 'package:crypto/crypto.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:jms/models/last_seen_notifications_model.dart';
@@ -19,13 +20,18 @@ class NotificationHelpers {
   static String buildDetailsDeepLink(String id, {String? userId, String? serverId}) =>
       buildDeepLink('details', {'id': id, 'userId': userId, 'serverId': serverId});
 
-  static String buildSeerrDeepLink(String mediaType, int tmdbId, {String? userId, String? serverId}) =>
-      buildDeepLink('seerr/$mediaType/$tmdbId', {'userId': userId, 'serverId': serverId});
+  static String buildSeerrDeepLink(String mediaType, int? tmdbId, {String? userId, String? serverId}) =>
+      buildDeepLink(tmdbId == null ? 'seerr' : 'seerr/$mediaType/$tmdbId', {'userId': userId, 'serverId': serverId});
+
+  static String digest(List<Object?> values) => sha256.convert(utf8.encode(jsonEncode(values))).toString();
 
   static List<LastSeenModel> replaceOrAppendLastSeen(List<LastSeenModel> servers, LastSeenModel saved) {
-    final exists = servers.any((s) => s.userId == saved.userId);
-    if (exists) return servers.map((s) => s.userId == saved.userId ? saved : s).toList();
-    return [...servers, saved];
+    final server = saved.serverId;
+    return [
+      for (final row in servers)
+        if (server == null || row.userId != saved.userId || row.serverId != server) row,
+      saved,
+    ];
   }
 
   static SeerrChopperService createSeerrClient(SeerrCredentialsModel credentials) {
@@ -44,36 +50,29 @@ class NotificationHelpers {
     return SeerrChopperService.create(chopper);
   }
 
+  static const _timeout = Duration(seconds: 15);
+
   static Future<List<SeerrMediaRequest>> fetchSeerrRequests(
-    SeerrChopperService seerrApi,
-    String seerrBase,
-    DateTime lastUpdateCheck,
-    bool debug,
+    SeerrChopperService api,
+    DateTime since,
     int limit,
-    SeerrCredentialsModel seerrCredentials,
+    String accountId,
   ) async {
-    try {
-      final meResp = await seerrApi.getMe();
-      if (!meResp.isSuccessful || meResp.body == null) return [];
-
-      final userId = meResp.body!.id;
-      final reqResp = await seerrApi.getRequests(take: limit, skip: 0);
-      final requests =
-          reqResp.isSuccessful && reqResp.body?.results != null ? reqResp.body!.results! : <SeerrMediaRequest>[];
-
-      final since = debug ? lastUpdateCheck.subtract(const Duration(days: 12)) : lastUpdateCheck;
-
-      final newRequests = requests.reversed.where((request) {
-        if (request.requestedBy?.id == userId) return false;
-        final dateStr = request.updatedAt ?? request.createdAt;
-        if (dateStr == null) return false;
-        return dateStr.isAfter(since.toLocal());
-      }).toList();
-      return newRequests;
-    } catch (e) {
-      log('Error fetching Seerr requests: $e');
-      return [];
+    final me = await api.getMe().timeout(_timeout);
+    final userId = me.body?.id;
+    if (!me.isSuccessful || userId == null) throw StateError('Seerr user unavailable');
+    final linked = me.body?.jellyfinUserId;
+    String canonical(String id) => id.replaceAll('-', '').toLowerCase();
+    if (linked != null && linked.isNotEmpty && canonical(linked) != canonical(accountId)) {
+      throw StateError('Seerr linked account changed');
     }
+    final response = await api.getRequests(take: limit, skip: 0).timeout(_timeout);
+    final requests = response.body?.results;
+    if (!response.isSuccessful || requests == null) throw StateError('Seerr requests unavailable');
+    return requests.reversed.where((request) {
+      if (request.requestedBy?.id == userId) return false;
+      return (request.updatedAt ?? request.createdAt)?.isAfter(since) == true;
+    }).toList();
   }
 
   static Future<List<dto.BaseItemDto>> fetchLatestItems(
@@ -84,113 +83,74 @@ class NotificationHelpers {
     bool includeHiddenViews = false,
     required DateTime since,
   }) async {
-    dto.JellyfinOpenApi? api;
+    final trimmed = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    final api = dto.JellyfinOpenApi.create(baseUrl: Uri.parse(trimmed), interceptors: [_WorkerAuthInterceptor(token)]);
     try {
-      final trimmed = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
-      final lastUpdateDate = since;
-
-      api = dto.JellyfinOpenApi.create(
-        baseUrl: Uri.parse(trimmed),
-        interceptors: [
-          _WorkerAuthInterceptor(token),
-        ],
-      );
-
-      Future<List<dto.BaseItemDto>> latestGet({String? parentId, required int take}) async {
-        final resp = await api!.usersUserIdItemsLatestGet(
-          userId: userId,
-          parentId: parentId,
-          enableUserData: false,
-          enableImages: false,
-          imageTypeLimit: 0,
-          fields: [
-            dto.ItemFields.originaltitle,
-            dto.ItemFields.datecreated,
-            dto.ItemFields.datelastmediaadded,
-            dto.ItemFields.datelastrefreshed,
-            dto.ItemFields.datelastsaved,
-          ],
-          limit: take,
-        );
-        final items = resp.isSuccessful && resp.body != null ? resp.body! : <dto.BaseItemDto>[];
-        return items.where((item) => !_isLiveTvItem(item)).toList();
-      }
-
-      if (!includeHiddenViews) {
-        final items = await latestGet(
-          take: limit,
-        );
-
-        return items.reversed.where((element) {
-          final itemDate = element.dateLastMediaAdded ?? element.dateCreated;
-          if (itemDate == null) return false;
-          return itemDate.isAfter(lastUpdateDate);
-        }).toList();
-      }
-
-      final viewsResp = await api.userViewsGet(userId: userId, includeHidden: true);
-      if (!viewsResp.isSuccessful || viewsResp.body == null || (viewsResp.body?.items?.isEmpty ?? true)) {
-        log('No views returned for user $userId while includeHiddenViews=true; falling back to single latest call');
-        final items = await latestGet(
-          take: limit,
-        );
-        return items.reversed.toList();
-      }
-
-      final parentIds = viewsResp.body!.items!
-          .where((v) => v.collectionType != dto.CollectionType.livetv)
-          .map((v) => v.id)
-          .whereType<String>()
-          .where((id) => id.isNotEmpty)
-          .toList(growable: false);
-
-      if (parentIds.isEmpty) {
-        final items = await latestGet(
-          take: limit,
-        );
-        return items.reversed.toList();
-      }
-
-      final effectiveLimit = limit < 10 ? 10 : limit;
-      final perViewLimit = (effectiveLimit / parentIds.length).ceil().clamp(1, effectiveLimit);
-
-      final List<dto.BaseItemDto> allItems = [];
-      for (final parentId in parentIds) {
-        try {
-          final items = await latestGet(
-            parentId: parentId,
-            take: perViewLimit,
-          );
-          if (items.isNotEmpty) allItems.addAll(items);
-        } catch (e) {
-          log('Error fetching latest items for view $parentId: $e');
-          continue;
+      final parents = <String?>{};
+      if (includeHiddenViews) {
+        final response = await api.userViewsGet(userId: userId, includeHidden: true).timeout(_timeout);
+        final views = response.body?.items;
+        if (!response.isSuccessful ||
+            views == null ||
+            (response.body?.startIndex ?? 0) != 0 ||
+            (response.body?.totalRecordCount ?? views.length) != views.length) {
+          throw StateError('Incomplete Jellyfin views');
+        }
+        for (final view in views) {
+          if (view.collectionType == dto.CollectionType.livetv) continue;
+          if (view.id?.isNotEmpty != true) throw StateError('Invalid Jellyfin view');
+          parents.add(view.id);
         }
       }
+      if (parents.isEmpty) parents.add(null);
 
+      // A partial view must never advance the watermark for an entire server.
+      // Latest is bounded per library so an active view can fill its own window.
       final unique = <String, dto.BaseItemDto>{};
-      for (final item in allItems) {
-        if (item.id != null && !unique.containsKey(item.id)) unique[item.id!] = item;
+      DateTime? added(dto.BaseItemDto item) => item.dateLastMediaAdded ?? item.dateCreated;
+      Future<List<dto.BaseItemDto>> latest(String? parent, int take) async {
+        final response = await api
+            .usersUserIdItemsLatestGet(
+              userId: userId,
+              parentId: parent,
+              enableUserData: false,
+              enableImages: false,
+              imageTypeLimit: 0,
+              fields: const [
+                dto.ItemFields.originaltitle,
+                dto.ItemFields.datecreated,
+                dto.ItemFields.datelastmediaadded,
+                dto.ItemFields.datelastrefreshed,
+                dto.ItemFields.datelastsaved,
+              ],
+              limit: take,
+            )
+            .timeout(_timeout);
+        final items = response.body;
+        if (!response.isSuccessful || items == null) throw StateError('Incomplete Jellyfin arrivals');
+        return items;
       }
 
-      final newItems = (unique.values.toList()
-            ..sort((a, b) {
-              final aDate = a.dateLastMediaAdded ?? a.dateCreated ?? DateTime.fromMillisecondsSinceEpoch(0);
-              final bDate = b.dateLastMediaAdded ?? b.dateCreated ?? DateTime.fromMillisecondsSinceEpoch(0);
-              return bDate.compareTo(aDate);
-            }))
-          .toList();
-
-      return newItems.reversed.where((element) {
-        final itemDate = element.dateLastMediaAdded ?? element.dateCreated;
-        if (itemDate == null) return false;
-        return itemDate.isAfter(lastUpdateDate);
-      }).toList();
-    } catch (e) {
-      log('Error fetching latest items: $e');
-      return [];
+      final window = limit.clamp(1, 100);
+      final share = (window / parents.length).ceil();
+      for (final parent in parents) {
+        var items = await latest(parent, share);
+        // Only expand a full recent page. Inactive libraries share the original budget.
+        if (share < window && items.length == share && items.every((item) => added(item)?.isAfter(since) == true)) {
+          items = await latest(parent, window);
+        }
+        for (final item in items) {
+          final id = item.id;
+          final date = added(item);
+          if (_isLiveTvItem(item) || date == null || !date.isAfter(since)) continue;
+          if (id == null || id.isEmpty) throw StateError('Invalid Jellyfin arrival');
+          final previous = unique[id];
+          if (previous == null || date.isAfter(added(previous)!)) unique[id] = item;
+        }
+      }
+      return unique.values.toList()..sort((a, b) => added(a)!.compareTo(added(b)!));
     } finally {
-      api?.client.dispose();
+      api.client.dispose();
     }
   }
 }
