@@ -51,8 +51,9 @@ final jellyfinPrivateClientFactoryProvider =
     Provider<http.Client Function()>((ref) => createJellyfinHttpClient);
 
 JellyfinOpenApi createJellyfinApiForAccount(Ref ref, String baseUrl, Map<String, String> headers,
-    {bool privateLink = false}) {
+    {bool privateLink = false, Converter? converter}) {
   return JellyfinOpenApi.create(
+    converter: converter,
     httpClient: privateLink ? ref.read(jellyfinPrivateClientFactoryProvider)() : null,
     interceptors: [
       _TempJellyRequest(baseUrl: baseUrl, headers: headers),

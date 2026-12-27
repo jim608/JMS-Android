@@ -101,7 +101,7 @@ class ViewingHistory {
       var start = 0;
       int? total;
       final seen = <String>{};
-      while (true) {
+      Future<BaseItemDtoQueryResult> fetch(int offset) async {
         check();
         final response = await api
             .usersUserIdItemsGet(
@@ -116,31 +116,60 @@ class ViewingHistory {
               enableUserData: true,
               enableImages: false,
               enableTotalRecordCount: true,
-              startIndex: start,
+              startIndex: offset,
               limit: limit,
             )
             .timeout(const Duration(seconds: 25));
         check();
         final page = response.body;
         final items = page?.items;
-        total ??= page?.totalRecordCount;
+        final count = page?.totalRecordCount;
         if (response.statusCode != 200 ||
+            page == null ||
             items == null ||
-            (page?.startIndex ?? start) != start ||
-            (total != null && (page?.totalRecordCount != total || total < start + items.length))) {
+            (page.startIndex ?? offset) != offset ||
+            (total != null && count != total) ||
+            (count != null && count < offset + items.length)) {
           throw StateError('Incomplete viewing history');
         }
-        for (final item in items) {
-          final id = item.id;
-          if (id == null || id.isEmpty || !seen.add(id)) {
-            throw StateError('Viewing history changed while paging');
+        return page;
+      }
+
+      // Probe one page. Only overlap requests with a known total and a
+      // confirmed stride. Process results in server order even on slow links.
+      var window = 1;
+      pages:
+      while (total == null || start < total) {
+        final batch = window == 1
+            ? [await fetch(start)]
+            : await Future.wait([for (var i = 0; i < window; i++) fetch(start + i * limit)], eagerError: true);
+        check();
+        for (final page in batch) {
+          total ??= page.totalRecordCount;
+          final items = page.items!;
+          if (items.isEmpty) {
+            if (total != null && start != total) throw StateError('Missing viewing history page');
+            break pages;
           }
-          snapshot.add(item);
+          // Bulk marks can share a timestamp. Keep local-time conversion and
+          // the calendar breakdown once per exact instant within this page.
+          final times = <DateTime, DateTime>{};
+          for (final item in items) {
+            final id = item.id;
+            if (id == null || id.isEmpty || !seen.add(id)) {
+              throw StateError('Viewing history changed while paging');
+            }
+            snapshot.add(item, times);
+          }
+          start += items.length;
+          // A server can lower its cap mid-request. Ignore later pages at
+          // the old stride and continue at the first unconsumed row.
+          if (items.length != limit) {
+            window = 1;
+            break;
+          }
+          if (total != null) window = ((total - start + limit - 1) ~/ limit).clamp(1, 3);
         }
-        start += items.length;
-        // Servers can cap the requested limit. Without a total only an empty page confirms the end.
-        if (total == null ? items.isEmpty : start == total) break;
-        if (items.isEmpty) throw StateError('Missing viewing history page');
       }
     }
 
@@ -198,14 +227,15 @@ class _Snapshot {
       .map((v) => v.parent!)
       .toSet();
 
-  void add(BaseItemDto item) {
+  void add(BaseItemDto item, Map<DateTime, DateTime> times) {
     final data = item.userData;
     final episode = item.type == BaseItemKind.episode;
     if (data == null || (!episode && item.type != BaseItemKind.movie)) return;
     final completed = data.played == true;
     final position = data.playbackPositionTicks ?? 0;
     if (!completed && position <= 0) return;
-    final date = data.lastPlayedDate?.toLocal();
+    final played = data.lastPlayedDate;
+    final date = played == null ? null : times[played] ??= played.toLocal();
     final id = item.id!;
     if (date == null || date.year < 1900 || date.isAfter(now)) {
       if (!videos.containsKey(id)) undated.add(id);

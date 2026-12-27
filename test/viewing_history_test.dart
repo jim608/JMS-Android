@@ -152,6 +152,140 @@ void main() {
     expect(year.titles, {'film': 7200, '海邊': 1700});
   });
 
+  test('history ignores invalid playback-only metadata and preserves UTF-8 fields on the wire', () async {
+    final data = {
+      ...video('film', night),
+      'Name': '折返・雨',
+      'Genres': ['雨季', '雨季'],
+      'MediaSources': 'not needed by history',
+      'PremiereDate': 'TBD',
+      'Chapters': 7,
+    };
+    final container = scope((request) async {
+      final rows = request.url.queryParameters['filters'] == 'IsPlayed' ? [data] : [];
+      return http.Response.bytes(
+        utf8.encode(jsonEncode({'Items': rows, 'TotalRecordCount': rows.length, 'StartIndex': 0})),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final result = (await read(container))!;
+    expect(result.years[2026]!.titles, {'折返・雨': 7200});
+    expect(result.years[2026]!.genres, {'雨季': 7200});
+    expect(result.estimatedReplays, 6);
+  });
+
+  for (final invalid in ['missing items', 'wrong shape', 'invalid date', 'corrupt genre', 'invalid count']) {
+    test('history rejects incomplete results on $invalid', () async {
+      final film = video('film', night);
+      final body = switch (invalid) {
+        'missing items' => {'TotalRecordCount': 0},
+        'wrong shape' => {'Items': 1},
+        'invalid date' => {
+          'Items': [
+            {
+              ...film,
+              'UserData': {'LastPlayedDate': 'yesterday'},
+            },
+          ],
+        },
+        'corrupt genre' => {
+          'Items': [
+            {
+              ...film,
+              'Genres': [42],
+            },
+          ],
+        },
+        _ => {
+          'Items': [film],
+          'TotalRecordCount': 'one',
+        },
+      };
+      final container = scope((_) async => http.Response(jsonEncode(body), 200));
+      await expectLater(read(container), throwsStateError);
+    });
+  }
+
+  test('a bulk timestamp keeps separate movies and a later partial play still wins', () async {
+    final later = night.add(const Duration(milliseconds: 1));
+    final container = scope((request) async {
+      if (request.url.queryParameters['filters'] == 'IsResumable') {
+        return page([video('a', later, position: 120)]);
+      }
+      return page([video('a', night), video('b', night), video('c', night)]);
+    });
+    final summary = (await read(container))!.years[2026]!;
+    expect(summary.days.values.single, (items: 3, seconds: 14520));
+    expect(summary.movies, 3);
+    expect(summary.titles, {'a': 120, 'b': 7200, 'c': 7200});
+    expect(summary.completed, 2);
+  });
+
+  test('large histories bound page requests and preserve server order even when replies reverse', () async {
+    const total = 1201;
+    final items = List.generate(total, (i) => {...video('f$i', night, duration: i + 1), 'Name': 'Remake'});
+    final offsets = <int>[];
+    var active = 0, peak = 0;
+    final result = await read(
+      scope((request) async {
+        final q = request.url.queryParameters;
+        if (q['filters'] != 'IsPlayed') return page([]);
+        final start = int.parse(q['startIndex']!);
+        final length = int.parse(q['limit']!);
+        offsets.add(start);
+        active++;
+        if (active > peak) peak = active;
+        await Future<void>.delayed(Duration(milliseconds: start == 200 ? 20 : 1));
+        active--;
+        return page(items.skip(start).take(length).toList(), start: start, total: total);
+      }),
+    );
+    expect(peak, inInclusiveRange(2, 3));
+    expect(active, 0);
+    expect(offsets, [0, 200, 400, 600, 800, 1000, 1200]);
+    expect(result!.items, total);
+    expect(result.total, total * (total + 1) ~/ 2);
+    expect(result.years[2026]!.titles.keys.first, 'Remake (1201)');
+    expect(result.years[2026]!.titles['Remake (1201)'], total);
+  });
+
+  test('pagination recovers when a proxy begins capping pages after the first full response', () async {
+    const total = 850;
+    final rows = List.generate(total, (i) => video('v$i', night));
+    final result = await read(
+      scope((request) async {
+        final q = request.url.queryParameters;
+        if (q['filters'] != 'IsPlayed') return page([]);
+        final start = int.parse(q['startIndex']!);
+        return page(rows.skip(start).take(start == 0 ? 200 : 63).toList(), start: start, total: total);
+      }),
+    );
+    expect(result!.items, total);
+    expect(result.total, total * 7200);
+  });
+
+  for (final issue in ['forbidden', 'changed total', 'wrong offset', 'duplicate']) {
+    test('a concurrent page with $issue invalidates the entire snapshot before later requests', () async {
+      final offsets = <int>[];
+      final pending = read(
+        scope((request) async {
+          final start = int.parse(request.url.queryParameters['startIndex']!);
+          offsets.add(start);
+          if (start == 400 && issue == 'forbidden') return http.Response('denied', 403);
+          return page(
+            [for (int i = 0; i < 200; i++) video('f${start == 400 && issue == 'duplicate' ? i : start + i}', night)],
+            start: start == 400 && issue == 'wrong offset' ? 0 : start,
+            total: start == 400 && issue == 'changed total' ? 1040 : 1100,
+          );
+        }),
+      );
+      await expectLater(pending, throwsStateError);
+      expect(offsets, containsAll([0, 200, 400]));
+      expect(offsets.every((e) => e < 800), isTrue);
+    });
+  }
+
   test('short pages without totals advance by the returned count until each filter is empty', () async {
     final shared = video('shared', night, duration: 100);
     final played = [shared, video('film', night, duration: 200), video('old', previous, duration: 300)];
