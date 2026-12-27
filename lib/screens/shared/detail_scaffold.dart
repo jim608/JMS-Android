@@ -61,9 +61,8 @@ class DetailScaffold extends ConsumerStatefulWidget {
 }
 
 class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
-  late ItemBaseModel? item = widget.item;
-  List<ImageData>? lastImages;
-  ImageData? backgroundImage;
+  ItemBaseModel? get item => widget.item;
+  late ImageData? backgroundImage = widget.backDrops?.randomBackDrop;
 
   WindowTitleNotifier? _windowTitleNotifier;
 
@@ -96,19 +95,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
   void didUpdateWidget(covariant DetailScaffold oldWidget) {
     super.didUpdateWidget(oldWidget);
     _pushTitle();
-    updateImage();
     if (widget.backDrops != oldWidget.backDrops) {
-      lastImages = widget.backDrops?.backDrop;
-      backgroundImage = widget.backDrops?.randomBackDrop;
-    }
-    if (widget.item != null && widget.item?.id != item?.id) {
-      item = widget.item;
-    }
-  }
-
-  void updateImage() {
-    if (lastImages == null) {
-      lastImages = widget.backDrops?.backDrop;
       backgroundImage = widget.backDrops?.randomBackDrop;
     }
   }

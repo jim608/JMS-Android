@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -13,6 +14,12 @@ import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:jms/providers/image_provider.dart';
 import 'package:jms/util/custom_cache_manager.dart';
 import 'package:jms/util/image_sizing.dart';
+
+final _random = Random();
+
+/// Sampling one candidate should not allocate and shuffle the entire collection.
+T? randomImageCandidate<T>(List<T>? items) =>
+    items == null || items.isEmpty ? null : items[_random.nextInt(items.length)];
 
 class ImagesData {
   final ImageData? primary;
@@ -37,7 +44,7 @@ class ImagesData {
 
   bool get hasBackdrop => primary != null || backDrop?.isNotEmpty == true;
 
-  ImageData? get randomBackDrop => (backDrop?.toList()?..shuffle())?.firstOrNull ?? primary;
+  ImageData? get randomBackDrop => randomImageCandidate(backDrop) ?? primary;
 
   static ImagesData? fromBaseItem(
     dto.BaseItemDto item,
@@ -271,13 +278,14 @@ class ImagesData {
     if (identical(this, other)) return true;
 
     return other is ImagesData &&
-        other.primary?.hash == primary?.hash &&
-        other.backDrop?.length == backDrop?.length &&
-        other.logo?.hash == logo?.hash;
+        other.primary == primary &&
+        other.thumb == thumb &&
+        other.logo == logo &&
+        const ListEquality<ImageData>().equals(other.backDrop, backDrop);
   }
 
   @override
-  int get hashCode => Object.hash(primary?.hash, Object.hashAll(backDrop?.map((e) => e.hash) ?? []), logo?.hash);
+  int get hashCode => Object.hash(primary, thumb, logo, const ListEquality<ImageData>().hash(backDrop));
 }
 
 class ImageData {
@@ -289,6 +297,13 @@ class ImageData {
     this.hash = '',
     this.key = '',
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is ImageData && other.key == key && other.path == path && other.hash == hash;
+
+  @override
+  int get hashCode => Object.hash(key, path, hash);
 
   ImageProvider get imageProvider {
     if (path.startsWith("http")) {
