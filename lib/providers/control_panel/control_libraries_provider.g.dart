@@ -41,7 +41,7 @@ final class ControlLibrariesProvider
   }
 }
 
-String _$controlLibrariesHash() => r'ea6a0d02730e5bba265e6045bde621b1793b8488';
+String _$controlLibrariesHash() => r'c96e6b52cbd1c09c0120be43abd5064dc371b29f';
 
 abstract class _$ControlLibraries extends $Notifier<ControlLibrariesModel> {
   ControlLibrariesModel build();

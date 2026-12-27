@@ -4,9 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:jms/providers/control_panel/control_libraries_provider.dart';
-import 'package:jms/screens/settings/settings_list_tile.dart';
-import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/library_option_editor.dart';
 import 'package:jms/screens/settings/widgets/settings_list_group.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/shared/sortable_item_list.dart';
@@ -14,158 +12,60 @@ import 'package:jms/widgets/shared/sortable_item_list.dart';
 class FetchersSection extends ConsumerWidget {
   final LibraryOptions? currentOptions;
 
-  const FetchersSection({
-    required this.currentOptions,
-    super.key,
-  });
+  const FetchersSection({required this.currentOptions, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = ref.read(controlLibrariesProvider.notifier);
+    final options = currentOptions;
+    if (options == null) return const SizedBox.shrink();
+    final editor = ref.watch(libraryOptionEditorProvider);
+    final local = context.localized;
+    final types = options.typeOptions ?? const <TypeOptions>[];
+    final metadata = types.where((item) => item.metadataFetcherOrder?.isNotEmpty == true).toList();
+    final images = types.where((item) => item.imageFetcherOrder?.isNotEmpty == true).toList();
 
-    if (currentOptions == null) {
-      return const SizedBox.shrink();
+    Widget sources(int index, TypeOptions row, {required bool image}) {
+      final type = row.type ?? '';
+      void change(TypeOptions Function(TypeOptions) apply) => editor.update(
+        (current) => current.copyWith(
+          typeOptions: current.typeOptions?.map((item) => item.type == row.type ? apply(item) : item).toList(),
+        ),
+      );
+
+      return libraryOptionList(
+        context,
+        image ? local.imageFetchers(type) : local.metadataFetchers(type),
+        SortableItemList<String>(
+          items: (image ? row.imageFetcherOrder : row.metadataFetcherOrder) ?? [],
+          included: image ? row.imageFetchers : row.metadataFetchers,
+          itemBuilder: (item) => Text(item),
+          onIncludeChange: (items) =>
+              change((item) => image ? item.copyWith(imageFetchers: items) : item.copyWith(metadataFetchers: items)),
+          onReorder: (items) => change(
+            (item) => image ? item.copyWith(imageFetcherOrder: items) : item.copyWith(metadataFetcherOrder: items),
+          ),
+        ),
+        first: index == 0,
+        last: !image && index == metadata.length - 1,
+        description: image ? local.enableAndRankImagesFetchers : local.enableAndRankMetadataFetchers,
+      );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Metadata Fetchers
-        ...?currentOptions?.typeOptions?.where((e) => e.metadataFetcherOrder?.isNotEmpty == true).mapIndexed(
-          (index, metaData) {
-            final lastIndex =
-                (currentOptions?.typeOptions?.where((e) => e.metadataFetcherOrder?.isNotEmpty == true).length ?? 1) - 1;
-            return SettingsListChild(
-              isFirst: index == 0,
-              isLast: index == lastIndex,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsLabelDivider(label: context.localized.metadataFetchers(metaData.type ?? "")),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: SortableItemList<String>(
-                      items: metaData.metadataFetcherOrder ?? [],
-                      included: metaData.metadataFetchers,
-                      itemBuilder: (item) => Text(item),
-                      onIncludeChange: (items) {
-                        provider.updateSelectedLibraryOptions(
-                          currentOptions?.copyWith(
-                            typeOptions: currentOptions?.typeOptions?.map(
-                              (e) {
-                                if (e.type != metaData.type) return e;
-                                return e.copyWith(
-                                  metadataFetchers: items,
-                                );
-                              },
-                            ).toList(),
-                          ),
-                        );
-                      },
-                      onReorder: (items) {
-                        provider.updateSelectedLibraryOptions(
-                          currentOptions?.copyWith(
-                            typeOptions: currentOptions?.typeOptions?.map(
-                              (e) {
-                                if (e.type != metaData.type) return e;
-                                return e.copyWith(
-                                  metadataFetcherOrder: items,
-                                );
-                              },
-                            ).toList(),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Text(
-                      context.localized.enableAndRankMetadataFetchers,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(175),
-                          ),
-                    ),
-                  )
-                ],
-              ),
-            );
-          },
-        ),
+        ...metadata.mapIndexed((index, row) => sources(index, row, image: false)),
         const SizedBox(height: 16),
-        // Image Fetchers
-        ...?currentOptions?.typeOptions?.where((e) => e.imageFetcherOrder?.isNotEmpty == true).mapIndexed(
-          (index, imageFetcher) {
-            return SettingsListChild(
-              isFirst: index == 0,
-              isLast: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsLabelDivider(label: context.localized.imageFetchers(imageFetcher.type ?? "")),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: SortableItemList<String>(
-                      items: imageFetcher.imageFetcherOrder ?? [],
-                      included: imageFetcher.imageFetchers,
-                      itemBuilder: (item) => Text(item),
-                      onIncludeChange: (items) {
-                        provider.updateSelectedLibraryOptions(
-                          currentOptions?.copyWith(
-                            typeOptions: currentOptions?.typeOptions?.map(
-                              (e) {
-                                if (e.type != imageFetcher.type) return e;
-                                return e.copyWith(
-                                  imageFetchers: items,
-                                );
-                              },
-                            ).toList(),
-                          ),
-                        );
-                      },
-                      onReorder: (items) {
-                        provider.updateSelectedLibraryOptions(
-                          currentOptions?.copyWith(
-                            typeOptions: currentOptions?.typeOptions?.map(
-                              (e) {
-                                if (e.type != imageFetcher.type) return e;
-                                return e.copyWith(
-                                  imageFetcherOrder: items,
-                                );
-                              },
-                            ).toList(),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Text(
-                      context.localized.enableAndRankImagesFetchers,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(175),
-                          ),
-                    ),
-                  )
-                ],
-              ),
-            );
-          },
-        ),
-        if (currentOptions?.typeOptions?.where((e) => e.imageFetcherOrder?.isNotEmpty == true).isNotEmpty == true)
+        ...images.mapIndexed((index, row) => sources(index, row, image: true)),
+        if (images.isNotEmpty)
           SettingsListChild(
             isFirst: false,
             isLast: true,
-            child: SettingsListTileCheckbox(
-              label: Text(context.localized.saveArtWorkNextToMedia),
-              subLabel: Text(context.localized.saveArtWorkNextToMediaDesc),
-              onChanged: (value) {
-                provider.updateSelectedLibraryOptions(
-                  currentOptions?.copyWith(saveLocalMetadata: value),
-                );
-              },
-              value: currentOptions?.saveLocalMetadata ?? false,
+            child: editor.toggle(
+              local.saveArtWorkNextToMedia,
+              options.saveLocalMetadata,
+              (current, value) => current.copyWith(saveLocalMetadata: value),
+              description: local.saveArtWorkNextToMediaDesc,
             ),
           ),
       ],

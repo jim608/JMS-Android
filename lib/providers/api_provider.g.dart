@@ -40,7 +40,7 @@ final class JellyApiProvider extends $NotifierProvider<JellyApi, JellyService> {
   }
 }
 
-String _$jellyApiHash() => r'29bdab968791c8f9311cb07aa7a315e746068b6c';
+String _$jellyApiHash() => r'3c6db2c1a10d3c33d2c91f2117941d38caa7c6af';
 
 abstract class _$JellyApi extends $Notifier<JellyService> {
   JellyService build();

@@ -41,7 +41,7 @@ final class DirectoryBrowserProvider
   }
 }
 
-String _$directoryBrowserHash() => r'a57839cc748cdb26daab0525b03ad9351c12abd2';
+String _$directoryBrowserHash() => r'cb0ceb80a39314fe2049e6a562ed1160da850980';
 
 abstract class _$DirectoryBrowser extends $Notifier<DirectoryBrowserModel> {
   DirectoryBrowserModel build();

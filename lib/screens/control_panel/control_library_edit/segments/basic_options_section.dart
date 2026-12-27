@@ -5,110 +5,59 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/collection_types.dart';
 import 'package:jms/providers/control_panel/control_libraries_provider.dart';
-import 'package:jms/screens/settings/settings_list_tile.dart';
-import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
-import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/library_option_editor.dart';
 import 'package:jms/util/localization_helper.dart';
 
 class BasicOptionsSection extends ConsumerWidget {
   final VirtualFolderInfo selectedFolder;
   final LibraryOptions? currentOptions;
 
-  const BasicOptionsSection({
-    required this.selectedFolder,
-    required this.currentOptions,
-    super.key,
-  });
+  const BasicOptionsSection({required this.selectedFolder, required this.currentOptions, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = ref.read(controlLibrariesProvider.notifier);
-    final currentCollectionType = ref.watch(
-      controlLibrariesProvider.select((state) => state.currentCollectionType),
-    );
-
-    if (currentOptions == null) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ...settingsListGroup(
-          context,
-          SettingsLabelDivider(label: context.localized.library(1)),
-          [
-            SettingsListTileCheckbox(
-              label: Text(context.localized.enabled),
-              onChanged: (value) {
-                provider.updateSelectedLibraryOptions(
-                  currentOptions?.copyWith(enabled: value),
-                );
-              },
-              value: currentOptions?.enabled ?? false,
-            ),
-            SettingsListTileCheckbox(
-              label: Text(context.localized.enabledRealtimeMonitoring),
-              onChanged: (value) {
-                provider.updateSelectedLibraryOptions(
-                  currentOptions?.copyWith(enableRealtimeMonitor: value),
-                );
-              },
-              value: currentOptions?.enableRealtimeMonitor ?? false,
-            ),
-            if (currentCollectionType.photos == true)
-              SettingsListTileCheckbox(
-                label: Text(context.localized.enabledPhotos),
-                onChanged: (value) {
-                  provider.updateSelectedLibraryOptions(
-                    currentOptions?.copyWith(enablePhotos: value),
-                  );
-                },
-                value: currentOptions?.enablePhotos ?? false,
-              ),
-            if (currentCollectionType.audio == true)
-              SettingsListTileCheckbox(
-                label: Text(context.localized.enabledLUFSScan),
-                onChanged: (value) {
-                  provider.updateSelectedLibraryOptions(
-                    currentOptions?.copyWith(enableLUFSScan: value),
-                  );
-                },
-                value: currentOptions?.enableLUFSScan ?? false,
-              ),
-            if (currentCollectionType.videos == true) ...[
-              SettingsListTileCheckbox(
-                label: Text(context.localized.automaticallyAddToCollection),
-                onChanged: (value) {
-                  provider.updateSelectedLibraryOptions(
-                    currentOptions?.copyWith(automaticallyAddToCollection: value),
-                  );
-                },
-                value: currentOptions?.automaticallyAddToCollection ?? false,
-              ),
-              SettingsListTileCheckbox(
-                label: Text(context.localized.enabledEmbeddedTitles),
-                onChanged: (value) {
-                  provider.updateSelectedLibraryOptions(
-                    currentOptions?.copyWith(enableEmbeddedTitles: value),
-                  );
-                },
-                value: currentOptions?.enableEmbeddedTitles ?? false,
-              ),
-              if (currentCollectionType.supportsExtras == true)
-                SettingsListTileCheckbox(
-                  label: Text(context.localized.enabledEmbeddedExtrasTitles),
-                  onChanged: (value) {
-                    provider.updateSelectedLibraryOptions(
-                      currentOptions?.copyWith(enableEmbeddedExtrasTitles: value),
-                    );
-                  },
-                  value: currentOptions?.enableEmbeddedExtrasTitles ?? false,
-                ),
-            ],
-          ],
+    final options = currentOptions;
+    if (options == null) return const SizedBox.shrink();
+    final editor = ref.watch(libraryOptionEditorProvider);
+    final local = context.localized;
+    final type = ref.watch(controlLibrariesProvider.select((state) => state.currentCollectionType));
+    return librarySection(context, local.library(1), [
+      editor.toggle(local.enabled, options.enabled, (current, value) => current.copyWith(enabled: value)),
+      editor.toggle(
+        local.enabledRealtimeMonitoring,
+        options.enableRealtimeMonitor,
+        (current, value) => current.copyWith(enableRealtimeMonitor: value),
+      ),
+      if (type.photos == true)
+        editor.toggle(
+          local.enabledPhotos,
+          options.enablePhotos,
+          (current, value) => current.copyWith(enablePhotos: value),
         ),
+      if (type.audio == true)
+        editor.toggle(
+          local.enabledLUFSScan,
+          options.enableLUFSScan,
+          (current, value) => current.copyWith(enableLUFSScan: value),
+        ),
+      if (type.videos == true) ...[
+        editor.toggle(
+          local.automaticallyAddToCollection,
+          options.automaticallyAddToCollection,
+          (current, value) => current.copyWith(automaticallyAddToCollection: value),
+        ),
+        editor.toggle(
+          local.enabledEmbeddedTitles,
+          options.enableEmbeddedTitles,
+          (current, value) => current.copyWith(enableEmbeddedTitles: value),
+        ),
+        if (type.supportsExtras == true)
+          editor.toggle(
+            local.enabledEmbeddedExtrasTitles,
+            options.enableEmbeddedExtrasTitles,
+            (current, value) => current.copyWith(enableEmbeddedExtrasTitles: value),
+          ),
       ],
-    );
+    ]);
   }
 }

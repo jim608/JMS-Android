@@ -160,6 +160,7 @@
   "jmsAmbientLegacy": "環境光：舊合成路徑（對照）",
   "jmsDiagnosticHelp": "以下為執行讀值，非設定預設值；unknown 表示無法取得。擷取耗時包含 GPU 等待，關閉面板即停止診斷。切換環境光模式不改變解碼。",
   "jmsPlainSubtitleHelp": "此偏好只控制一般字幕；ASS／SSA 固定使用原生 libass 保留特效，既有偏好設定不會刪除。",
+    "jmsLibraryPaths": "{action, select, add{加入資料夾} remove{移除資料夾} warning{移除後，資料夾裡的影片可能不再出現在這個媒體庫。請核對路徑後再儲存。} deleteTitle{如何刪除媒體庫} deleteHelp{JMS 無法刪除整個媒體庫。請到 Jellyfin 伺服器控制台的媒體庫頁面管理。} typeFailed{無法載入新類型。請重新選擇類型後再儲存。} unverified{無法確認所有變更。請先核對 Jellyfin，再重試相同操作，或按取消重新載入。} other{確認資料夾變更}}",
     "jmsSubtitleControl": "{control, select, white{白色} yellow{黃色} black{黑色} grey{灰色} transparent{透明} show{顯示字幕設定} hide{隱藏字幕設定} other{顏色}}",
     "jmsSubtitleEncoding": "外掛字幕編碼（MPV）",
     "jmsSubtitleEncodingHelp": "優先使用 UTF-8。自動判定有誤時，選擇檔案原始編碼並重新選取字幕軌。內封字幕不受影響。",

@@ -3,65 +3,36 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:jms/providers/control_panel/control_libraries_provider.dart';
-import 'package:jms/screens/settings/settings_list_tile.dart';
-import 'package:jms/screens/settings/widgets/settings_label_divider.dart';
-import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/screens/control_panel/control_library_edit/segments/library_option_editor.dart';
 import 'package:jms/util/localization_helper.dart';
 
 class TrickplaySection extends ConsumerWidget {
   final LibraryOptions? currentOptions;
 
-  const TrickplaySection({
-    required this.currentOptions,
-    super.key,
-  });
+  const TrickplaySection({required this.currentOptions, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = ref.read(controlLibrariesProvider.notifier);
-
-    if (currentOptions == null) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ...settingsListGroup(
-          context,
-          SettingsLabelDivider(label: context.localized.trickplay),
-          [
-            SettingsListTileCheckbox(
-              label: Text(context.localized.enableTrickplayImageExtraction),
-              onChanged: (value) {
-                provider.updateSelectedLibraryOptions(
-                  currentOptions?.copyWith(enableTrickplayImageExtraction: value),
-                );
-              },
-              value: currentOptions?.enableTrickplayImageExtraction ?? false,
-            ),
-            SettingsListTileCheckbox(
-              label: Text(context.localized.extractTrickplayImagesDuringLibraryScan),
-              onChanged: (value) {
-                provider.updateSelectedLibraryOptions(
-                  currentOptions?.copyWith(extractTrickplayImagesDuringLibraryScan: value),
-                );
-              },
-              value: currentOptions?.extractTrickplayImagesDuringLibraryScan ?? false,
-            ),
-            SettingsListTileCheckbox(
-              label: Text(context.localized.saveTrickplayImagesNextToMedia),
-              onChanged: (value) {
-                provider.updateSelectedLibraryOptions(
-                  currentOptions?.copyWith(saveTrickplayWithMedia: value),
-                );
-              },
-              value: currentOptions?.saveTrickplayWithMedia ?? false,
-            ),
-          ],
-        ),
-      ],
-    );
+    final options = currentOptions;
+    if (options == null) return const SizedBox.shrink();
+    final editor = ref.watch(libraryOptionEditorProvider);
+    final local = context.localized;
+    return librarySection(context, local.trickplay, [
+      editor.toggle(
+        local.enableTrickplayImageExtraction,
+        options.enableTrickplayImageExtraction,
+        (current, value) => current.copyWith(enableTrickplayImageExtraction: value),
+      ),
+      editor.toggle(
+        local.extractTrickplayImagesDuringLibraryScan,
+        options.extractTrickplayImagesDuringLibraryScan,
+        (current, value) => current.copyWith(extractTrickplayImagesDuringLibraryScan: value),
+      ),
+      editor.toggle(
+        local.saveTrickplayImagesNextToMedia,
+        options.saveTrickplayWithMedia,
+        (current, value) => current.copyWith(saveTrickplayWithMedia: value),
+      ),
+    ]);
   }
 }

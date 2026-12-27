@@ -147,7 +147,10 @@ class JellyRequest implements Interceptor {
         return response;
       } catch (e) {
         _checkSession(serverUrl);
-        if (!_isConnectionError(e) || attempt == _maxRetries) {
+        // A library write may have succeeded before its response was lost.
+        // The editor must check the server state before trying it again.
+        final libraryWrite = request.method != 'GET' && request.url.path.startsWith('/Library/VirtualFolders');
+        if (libraryWrite || !_isConnectionError(e) || attempt == _maxRetries) {
           unawaited(connectivityNotifier.checkConnectivity(immediate: true));
           rethrow;
         }

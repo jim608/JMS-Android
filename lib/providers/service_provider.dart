@@ -1726,13 +1726,6 @@ class JellyService {
     );
   }
 
-  Future<void> userViewsViewIdDelete({required String viewId}) async {
-    if (kDebugMode) {
-      log("Deleting view with ID: $viewId");
-      return;
-    }
-  }
-
   Future<Response<DefaultDirectoryBrowserInfoDto>> defaultDirectoryGet() => api.environmentDefaultDirectoryBrowserGet();
 
   Future<Response<List<FileSystemEntryInfo>>> getDriveLocations() => api.environmentDrivesGet();
@@ -1779,6 +1772,8 @@ class JellyService {
         CollectionTypeOptions.movies => LibraryVirtualFoldersPostCollectionType.movies,
         CollectionTypeOptions.tvshows => LibraryVirtualFoldersPostCollectionType.tvshows,
         CollectionTypeOptions.music => LibraryVirtualFoldersPostCollectionType.music,
+        CollectionTypeOptions.musicvideos => LibraryVirtualFoldersPostCollectionType.musicvideos,
+        CollectionTypeOptions.boxsets => LibraryVirtualFoldersPostCollectionType.boxsets,
         CollectionTypeOptions.books => LibraryVirtualFoldersPostCollectionType.books,
         CollectionTypeOptions.homevideos => LibraryVirtualFoldersPostCollectionType.homevideos,
         _ => LibraryVirtualFoldersPostCollectionType.mixed,

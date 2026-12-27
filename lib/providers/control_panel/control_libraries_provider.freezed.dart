@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ControlLibrariesModel implements DiagnosticableTreeMixin {
 
- List<ViewModel> get availableLibraries; ViewModel? get selectedLibrary; jelly.VirtualFolderInfo? get newVirtualFolder; List<jelly.CultureDto> get cultures; List<jelly.CountryInfo> get countries; List<jelly.VirtualFolderInfo> get virtualFolders; jelly.LibraryOptionsResultDto? get availableOptions;
+ LibraryTypeLoad get typeLoad; List<ViewModel> get availableLibraries; ViewModel? get selectedLibrary; jelly.VirtualFolderInfo? get newVirtualFolder; List<jelly.CultureDto> get cultures; List<jelly.CountryInfo> get countries; List<jelly.VirtualFolderInfo> get virtualFolders; jelly.LibraryOptionsResultDto? get availableOptions;
 /// Create a copy of ControlLibrariesModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,7 +28,7 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
   final _this = this as ControlLibrariesModel;
   properties
     ..add(DiagnosticsProperty('type', 'ControlLibrariesModel'))
-    ..add(DiagnosticsProperty('availableLibraries', _this.availableLibraries))..add(DiagnosticsProperty('selectedLibrary', _this.selectedLibrary))..add(DiagnosticsProperty('newVirtualFolder', _this.newVirtualFolder))..add(DiagnosticsProperty('cultures', _this.cultures))..add(DiagnosticsProperty('countries', _this.countries))..add(DiagnosticsProperty('virtualFolders', _this.virtualFolders))..add(DiagnosticsProperty('availableOptions', _this.availableOptions));
+    ..add(DiagnosticsProperty('typeLoad', _this.typeLoad))..add(DiagnosticsProperty('availableLibraries', _this.availableLibraries))..add(DiagnosticsProperty('selectedLibrary', _this.selectedLibrary))..add(DiagnosticsProperty('newVirtualFolder', _this.newVirtualFolder))..add(DiagnosticsProperty('cultures', _this.cultures))..add(DiagnosticsProperty('countries', _this.countries))..add(DiagnosticsProperty('virtualFolders', _this.virtualFolders))..add(DiagnosticsProperty('availableOptions', _this.availableOptions));
 }
 
 
@@ -36,7 +36,7 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as ControlLibrariesModel;
-  return 'ControlLibrariesModel(availableLibraries: ${_this.availableLibraries}, selectedLibrary: ${_this.selectedLibrary}, newVirtualFolder: ${_this.newVirtualFolder}, cultures: ${_this.cultures}, countries: ${_this.countries}, virtualFolders: ${_this.virtualFolders}, availableOptions: ${_this.availableOptions})';
+  return 'ControlLibrariesModel(typeLoad: ${_this.typeLoad}, availableLibraries: ${_this.availableLibraries}, selectedLibrary: ${_this.selectedLibrary}, newVirtualFolder: ${_this.newVirtualFolder}, cultures: ${_this.cultures}, countries: ${_this.countries}, virtualFolders: ${_this.virtualFolders}, availableOptions: ${_this.availableOptions})';
 }
 
 
@@ -47,7 +47,7 @@ abstract mixin class $ControlLibrariesModelCopyWith<$Res>  {
   factory $ControlLibrariesModelCopyWith(ControlLibrariesModel value, $Res Function(ControlLibrariesModel) _then) = _$ControlLibrariesModelCopyWithImpl;
 @useResult
 $Res call({
- List<ViewModel> availableLibraries, ViewModel? selectedLibrary, jelly.VirtualFolderInfo? newVirtualFolder, List<jelly.CultureDto> cultures, List<jelly.CountryInfo> countries, List<jelly.VirtualFolderInfo> virtualFolders, jelly.LibraryOptionsResultDto? availableOptions
+ LibraryTypeLoad typeLoad, List<ViewModel> availableLibraries, ViewModel? selectedLibrary, jelly.VirtualFolderInfo? newVirtualFolder, List<jelly.CultureDto> cultures, List<jelly.CountryInfo> countries, List<jelly.VirtualFolderInfo> virtualFolders, jelly.LibraryOptionsResultDto? availableOptions
 });
 
 
@@ -64,9 +64,10 @@ class _$ControlLibrariesModelCopyWithImpl<$Res>
 
 /// Create a copy of ControlLibrariesModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? availableLibraries = null,Object? selectedLibrary = freezed,Object? newVirtualFolder = freezed,Object? cultures = null,Object? countries = null,Object? virtualFolders = null,Object? availableOptions = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? typeLoad = null,Object? availableLibraries = null,Object? selectedLibrary = freezed,Object? newVirtualFolder = freezed,Object? cultures = null,Object? countries = null,Object? virtualFolders = null,Object? availableOptions = freezed,}) {
   return _then(ControlLibrariesModel(
-availableLibraries: null == availableLibraries ? _self.availableLibraries : availableLibraries // ignore: cast_nullable_to_non_nullable
+typeLoad: null == typeLoad ? _self.typeLoad : typeLoad // ignore: cast_nullable_to_non_nullable
+as LibraryTypeLoad,availableLibraries: null == availableLibraries ? _self.availableLibraries : availableLibraries // ignore: cast_nullable_to_non_nullable
 as List<ViewModel>,selectedLibrary: freezed == selectedLibrary ? _self.selectedLibrary : selectedLibrary // ignore: cast_nullable_to_non_nullable
 as ViewModel?,newVirtualFolder: freezed == newVirtualFolder ? _self.newVirtualFolder : newVirtualFolder // ignore: cast_nullable_to_non_nullable
 as jelly.VirtualFolderInfo?,cultures: null == cultures ? _self.cultures : cultures // ignore: cast_nullable_to_non_nullable
@@ -158,10 +159,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<ViewModel> availableLibraries,  ViewModel? selectedLibrary,  jelly.VirtualFolderInfo? newVirtualFolder,  List<jelly.CultureDto> cultures,  List<jelly.CountryInfo> countries,  List<jelly.VirtualFolderInfo> virtualFolders,  jelly.LibraryOptionsResultDto? availableOptions)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( LibraryTypeLoad typeLoad,  List<ViewModel> availableLibraries,  ViewModel? selectedLibrary,  jelly.VirtualFolderInfo? newVirtualFolder,  List<jelly.CultureDto> cultures,  List<jelly.CountryInfo> countries,  List<jelly.VirtualFolderInfo> virtualFolders,  jelly.LibraryOptionsResultDto? availableOptions)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ControlLibrariesModel() when $default != null:
-return $default(_that.availableLibraries,_that.selectedLibrary,_that.newVirtualFolder,_that.cultures,_that.countries,_that.virtualFolders,_that.availableOptions);case _:
+return $default(_that.typeLoad,_that.availableLibraries,_that.selectedLibrary,_that.newVirtualFolder,_that.cultures,_that.countries,_that.virtualFolders,_that.availableOptions);case _:
   return orElse();
 
 }
@@ -179,10 +180,10 @@ return $default(_that.availableLibraries,_that.selectedLibrary,_that.newVirtualF
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<ViewModel> availableLibraries,  ViewModel? selectedLibrary,  jelly.VirtualFolderInfo? newVirtualFolder,  List<jelly.CultureDto> cultures,  List<jelly.CountryInfo> countries,  List<jelly.VirtualFolderInfo> virtualFolders,  jelly.LibraryOptionsResultDto? availableOptions)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( LibraryTypeLoad typeLoad,  List<ViewModel> availableLibraries,  ViewModel? selectedLibrary,  jelly.VirtualFolderInfo? newVirtualFolder,  List<jelly.CultureDto> cultures,  List<jelly.CountryInfo> countries,  List<jelly.VirtualFolderInfo> virtualFolders,  jelly.LibraryOptionsResultDto? availableOptions)  $default,) {final _that = this;
 switch (_that) {
 case _ControlLibrariesModel():
-return $default(_that.availableLibraries,_that.selectedLibrary,_that.newVirtualFolder,_that.cultures,_that.countries,_that.virtualFolders,_that.availableOptions);case _:
+return $default(_that.typeLoad,_that.availableLibraries,_that.selectedLibrary,_that.newVirtualFolder,_that.cultures,_that.countries,_that.virtualFolders,_that.availableOptions);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -199,10 +200,10 @@ return $default(_that.availableLibraries,_that.selectedLibrary,_that.newVirtualF
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<ViewModel> availableLibraries,  ViewModel? selectedLibrary,  jelly.VirtualFolderInfo? newVirtualFolder,  List<jelly.CultureDto> cultures,  List<jelly.CountryInfo> countries,  List<jelly.VirtualFolderInfo> virtualFolders,  jelly.LibraryOptionsResultDto? availableOptions)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( LibraryTypeLoad typeLoad,  List<ViewModel> availableLibraries,  ViewModel? selectedLibrary,  jelly.VirtualFolderInfo? newVirtualFolder,  List<jelly.CultureDto> cultures,  List<jelly.CountryInfo> countries,  List<jelly.VirtualFolderInfo> virtualFolders,  jelly.LibraryOptionsResultDto? availableOptions)?  $default,) {final _that = this;
 switch (_that) {
 case _ControlLibrariesModel() when $default != null:
-return $default(_that.availableLibraries,_that.selectedLibrary,_that.newVirtualFolder,_that.cultures,_that.countries,_that.virtualFolders,_that.availableOptions);case _:
+return $default(_that.typeLoad,_that.availableLibraries,_that.selectedLibrary,_that.newVirtualFolder,_that.cultures,_that.countries,_that.virtualFolders,_that.availableOptions);case _:
   return null;
 
 }
@@ -214,9 +215,10 @@ return $default(_that.availableLibraries,_that.selectedLibrary,_that.newVirtualF
 
 
 class _ControlLibrariesModel extends ControlLibrariesModel with DiagnosticableTreeMixin {
-   _ControlLibrariesModel({ List<ViewModel> availableLibraries = const [], this.selectedLibrary, this.newVirtualFolder,  List<jelly.CultureDto> cultures = const [],  List<jelly.CountryInfo> countries = const [],  List<jelly.VirtualFolderInfo> virtualFolders = const [], this.availableOptions}): _availableLibraries = availableLibraries,_cultures = cultures,_countries = countries,_virtualFolders = virtualFolders,super._();
+   _ControlLibrariesModel({this.typeLoad = LibraryTypeLoad.ready,  List<ViewModel> availableLibraries = const [], this.selectedLibrary, this.newVirtualFolder,  List<jelly.CultureDto> cultures = const [],  List<jelly.CountryInfo> countries = const [],  List<jelly.VirtualFolderInfo> virtualFolders = const [], this.availableOptions}): _availableLibraries = availableLibraries,_cultures = cultures,_countries = countries,_virtualFolders = virtualFolders,super._();
   
 
+@override@JsonKey() final  LibraryTypeLoad typeLoad;
  final  List<ViewModel> _availableLibraries;
 @override@JsonKey() List<ViewModel> get availableLibraries {
   if (_availableLibraries is EqualUnmodifiableListView) return _availableLibraries;
@@ -260,14 +262,14 @@ _$ControlLibrariesModelCopyWith<_ControlLibrariesModel> get copyWith => __$Contr
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     properties
     ..add(DiagnosticsProperty('type', 'ControlLibrariesModel'))
-    ..add(DiagnosticsProperty('availableLibraries', availableLibraries))..add(DiagnosticsProperty('selectedLibrary', selectedLibrary))..add(DiagnosticsProperty('newVirtualFolder', newVirtualFolder))..add(DiagnosticsProperty('cultures', cultures))..add(DiagnosticsProperty('countries', countries))..add(DiagnosticsProperty('virtualFolders', virtualFolders))..add(DiagnosticsProperty('availableOptions', availableOptions));
+    ..add(DiagnosticsProperty('typeLoad', typeLoad))..add(DiagnosticsProperty('availableLibraries', availableLibraries))..add(DiagnosticsProperty('selectedLibrary', selectedLibrary))..add(DiagnosticsProperty('newVirtualFolder', newVirtualFolder))..add(DiagnosticsProperty('cultures', cultures))..add(DiagnosticsProperty('countries', countries))..add(DiagnosticsProperty('virtualFolders', virtualFolders))..add(DiagnosticsProperty('availableOptions', availableOptions));
 }
 
 
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-    return 'ControlLibrariesModel(availableLibraries: $availableLibraries, selectedLibrary: $selectedLibrary, newVirtualFolder: $newVirtualFolder, cultures: $cultures, countries: $countries, virtualFolders: $virtualFolders, availableOptions: $availableOptions)';
+    return 'ControlLibrariesModel(typeLoad: $typeLoad, availableLibraries: $availableLibraries, selectedLibrary: $selectedLibrary, newVirtualFolder: $newVirtualFolder, cultures: $cultures, countries: $countries, virtualFolders: $virtualFolders, availableOptions: $availableOptions)';
 }
 
 
@@ -278,7 +280,7 @@ abstract mixin class _$ControlLibrariesModelCopyWith<$Res> implements $ControlLi
   factory _$ControlLibrariesModelCopyWith(_ControlLibrariesModel value, $Res Function(_ControlLibrariesModel) _then) = __$ControlLibrariesModelCopyWithImpl;
 @override @useResult
 $Res call({
- List<ViewModel> availableLibraries, ViewModel? selectedLibrary, jelly.VirtualFolderInfo? newVirtualFolder, List<jelly.CultureDto> cultures, List<jelly.CountryInfo> countries, List<jelly.VirtualFolderInfo> virtualFolders, jelly.LibraryOptionsResultDto? availableOptions
+ LibraryTypeLoad typeLoad, List<ViewModel> availableLibraries, ViewModel? selectedLibrary, jelly.VirtualFolderInfo? newVirtualFolder, List<jelly.CultureDto> cultures, List<jelly.CountryInfo> countries, List<jelly.VirtualFolderInfo> virtualFolders, jelly.LibraryOptionsResultDto? availableOptions
 });
 
 
@@ -295,9 +297,10 @@ class __$ControlLibrariesModelCopyWithImpl<$Res>
 
 /// Create a copy of ControlLibrariesModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? availableLibraries = null,Object? selectedLibrary = freezed,Object? newVirtualFolder = freezed,Object? cultures = null,Object? countries = null,Object? virtualFolders = null,Object? availableOptions = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? typeLoad = null,Object? availableLibraries = null,Object? selectedLibrary = freezed,Object? newVirtualFolder = freezed,Object? cultures = null,Object? countries = null,Object? virtualFolders = null,Object? availableOptions = freezed,}) {
   return _then(_ControlLibrariesModel(
-availableLibraries: null == availableLibraries ? _self._availableLibraries : availableLibraries // ignore: cast_nullable_to_non_nullable
+typeLoad: null == typeLoad ? _self.typeLoad : typeLoad // ignore: cast_nullable_to_non_nullable
+as LibraryTypeLoad,availableLibraries: null == availableLibraries ? _self._availableLibraries : availableLibraries // ignore: cast_nullable_to_non_nullable
 as List<ViewModel>,selectedLibrary: freezed == selectedLibrary ? _self.selectedLibrary : selectedLibrary // ignore: cast_nullable_to_non_nullable
 as ViewModel?,newVirtualFolder: freezed == newVirtualFolder ? _self.newVirtualFolder : newVirtualFolder // ignore: cast_nullable_to_non_nullable
 as jelly.VirtualFolderInfo?,cultures: null == cultures ? _self._cultures : cultures // ignore: cast_nullable_to_non_nullable
