@@ -122,8 +122,8 @@ class _Player extends Fake implements LibMPV {
   final indices = StreamController<int>.broadcast();
   final loaded = <String>[];
   final next = <String>[];
-  int plays = 0;
-  Completer<void>? holdStop, holdLoad, holdNext;
+  int plays = 0, stops = 0;
+  Completer<void>? holdStop, holdLoad, holdNext, holdVolume;
   @override
   int playlistIndex = 0;
   @override
@@ -162,12 +162,16 @@ class _Player extends Fake implements LibMPV {
   }
 
   @override
-  Future<void> setVolume(double volume) async {}
+  Future<void> setVolume(double volume) async {
+    await holdVolume?.future;
+  }
+
   @override
   Future<void> crossfadeToUrl(String url, Duration startPosition, {double? replayGainDb}) =>
       loadVideo(url, true, startPosition: startPosition);
   @override
   Future<void> stop() async {
+    stops++;
     await holdStop?.future;
   }
 
@@ -261,6 +265,142 @@ void main() {
     JmsTestProfilePolicy.resetRuntimeIsolationForTesting();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMessageHandler(wakelock, null);
   });
+
+  test('an accepted library queue keeps refilling after its launching page is gone', () async {
+    final h = _Harness(), source = _Source();
+    final songs = [_song('a')];
+    var inLibrary = true, checks = 0;
+    final model = _Model(songs.first, PlaybackQueueState.fromQueue(songs), source);
+    await h.wrapper.setup(h.player);
+    final controls = h.scope.read(videoPlayerProvider.notifier);
+    expect(
+      await controls.loadAudioPlaybackItem(
+        model,
+        songs,
+        0,
+        Duration.zero,
+        isCurrent: () {
+          checks++;
+          return inLibrary;
+        },
+      ),
+      isTrue,
+    );
+    await _flush();
+    expect(source.offsets, [1]);
+    inLibrary = false;
+    final atExit = checks;
+    source.pages.single.complete([_song('b')]);
+    await _flush();
+    expect(h.ids, ['a', 'b']);
+    expect(h.player.next, ['b']);
+    await h.wrapper.skipToNext();
+    await _flush();
+    expect(source.offsets, [1, 2]);
+    source.pages.last.complete([_song('c')]);
+    await _flush();
+    expect(h.ids, ['a', 'b', 'c']);
+    expect(h.player.next, ['c']);
+    expect(checks, atExit);
+  });
+
+  for (final change in ['cancel', 'volumeError', 'accepted']) {
+    test('a refill during the initial volume command respects $change', () async {
+      final h = _Harness(), source = _Source();
+      final songs = [_song('a')];
+      final model = _Model(songs.first, PlaybackQueueState.fromQueue(songs), source);
+      await h.wrapper.setup(h.player);
+      final controls = h.scope.read(videoPlayerProvider.notifier);
+      final blocked = h.player.holdVolume = Completer<void>();
+      var selected = true;
+      final operation = controls.loadAudioPlaybackItem(model, songs, 0, Duration.zero, isCurrent: () => selected);
+      await _flush();
+      expect(h.player.plays, 1);
+      final stopped = h.player.stops;
+      source.pages.single.complete([_song('b')]);
+      await _flush();
+      expect(h.ids, ['a', 'b']);
+      if (change == 'cancel') selected = false;
+      if (change == 'volumeError') {
+        blocked.completeError(StateError('private volume detail'));
+      } else {
+        blocked.complete();
+      }
+      expect(await operation, change == 'accepted');
+      await _flush();
+      expect(h.loading, isFalse);
+      if (change == 'accepted') {
+        expect(h.ids, ['a', 'b']);
+        expect(h.player.stops, stopped);
+        expect(h.scope.read(mediaPlaybackProvider).playing, isTrue);
+      } else {
+        expect(h.player.stops, stopped + 1);
+        expect(h.model, isNull);
+        expect(h.scope.read(mediaPlaybackProvider).playing, isFalse);
+        expect(h.scope.read(mediaPlaybackProvider).buffering, isFalse);
+      }
+    });
+  }
+
+  test('an old volume failure cannot silence the same track in a new queue', () async {
+    final h = _Harness();
+    await h.wrapper.setup(h.player);
+    final controls = h.scope.read(videoPlayerProvider.notifier);
+    Future<bool> play(String occurrence) {
+      final items = [_song('a', occurrence)];
+      return controls.loadAudioPlaybackItem(
+        _Model(items.first, PlaybackQueueState.fromQueue(items), null),
+        items,
+        0,
+        Duration.zero,
+      );
+    }
+
+    final blocked = h.player.holdVolume = Completer<void>();
+    final old = play('old');
+    await _flush();
+    expect(h.player.plays, 1);
+    h.player.holdVolume = null;
+    expect(await play('new'), isTrue);
+    final stopped = h.player.stops;
+    blocked.completeError(StateError('old volume error'));
+    expect(await old, isFalse);
+    await _flush();
+    expect(h.player.stops, stopped);
+    expect(h.model!.item.playlistId, 'new');
+    expect(h.scope.read(mediaPlaybackProvider).playing, isTrue);
+    expect(h.scope.read(mediaPlaybackProvider).buffering, isFalse);
+  });
+
+  for (final change in ['stop', 'replace', 'account']) {
+    test('a late volume change cannot claim playback after $change', () async {
+      final h = _Harness(), source = _Source();
+      final songs = [_song('a')];
+      final model = _Model(songs.first, PlaybackQueueState.fromQueue(songs), source);
+      await h.wrapper.setup(h.player);
+      final controls = h.scope.read(videoPlayerProvider.notifier);
+      final blocked = h.player.holdVolume = Completer<void>();
+      final operation = controls.loadAudioPlaybackItem(model, songs, 0, Duration.zero);
+      await _flush();
+      expect(h.player.plays, 1);
+      switch (change) {
+        case 'replace':
+          h.replace(_Source(), [_song('a')]);
+        case 'stop':
+          await h.wrapper.stop(preserveSleepTimer: true);
+        case 'account':
+          (h.scope.read(userProvider.notifier) as _User).change('two');
+      }
+      final previous = h.scope.read(mediaPlaybackProvider);
+      source.pages.single.complete([_song('stale')]);
+      blocked.complete();
+      expect(await operation, isFalse);
+      await _flush();
+      expect(h.scope.read(mediaPlaybackProvider).playing, previous.playing);
+      expect(h.ids ?? [], isNot(contains('stale')));
+      expect(h.loading, isFalse);
+    });
+  }
 
   test('a single song starts and the next track is staged without waiting on the server', () async {
     final h = _Harness(), source = _Source();

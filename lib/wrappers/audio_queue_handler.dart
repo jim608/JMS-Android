@@ -65,6 +65,13 @@ extension AudioQueueHandler on MediaControlsWrapper {
 
   Future<String> resolveAudioQueueItem(ItemBaseModel item) => AudioUrlResolver(ref).resolve(item);
 
+  // While setVolume waits, a refill may replace the queue list. Only the
+  // session that started this occurrence may finish publishing its UI.
+  bool ownsAudioStart(PlaybackModel initial) {
+    final session = _audioSession;
+    return session != null && session.ready && identical(session.model, initial) && _ownsAudioQueue(session);
+  }
+
   Future<bool> loadAudioQueue(
     List<ItemBaseModel> queue,
     int initialIndex,

@@ -564,7 +564,10 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     Duration startPosition, {
     bool Function()? isCurrent,
   }) async {
-    bool current() => mounted && (isCurrent?.call() ?? true);
+    // A library page owns the choice until playback succeeds. After that the
+    // player owns pagination and must not retain the page or its WidgetRef.
+    var pendingChoice = isCurrent;
+    bool current() => mounted && (pendingChoice?.call() ?? true);
     if (queue.isEmpty || !current()) return false;
     await _waitForStableInitialization();
     if (!current()) return false;
@@ -623,23 +626,33 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       isCurrent: current,
       preparedUrl: url,
     );
-    if (loaded && current()) {
-      await state.setVolume(ref.read(videoPlayerSettingsProvider).volume);
+    bool ownsStart() => mounted && state.ownsAudioStart(queuedModel);
+    var volumeFailed = false;
+    if (loaded && ownsStart() && current()) {
+      try {
+        await state.setVolume(ref.read(videoPlayerSettingsProvider).volume);
+      } catch (_) {
+        volumeFailed = true;
+      }
     }
-    if (!loaded || !current()) {
-      if (mounted && identical(ref.read(playBackModel), queuedModel)) {
+    if (!loaded || volumeFailed || !ownsStart() || !current()) {
+      if (loaded && mounted && (ownsStart() || identical(ref.read(playBackModel), queuedModel))) {
+        // Playback can already be audible. Retire just this cancelled start
+        // without sending an unwatched progress update or stopping a successor.
+        await state.cancelPendingVideo();
+      } else if (mounted && identical(ref.read(playBackModel), queuedModel)) {
         ref.read(playBackModel.notifier).state = null;
         mediaState.update((state) => state.copyWith(
               state: VideoPlayerState.disposed,
               buffering: false,
               playing: false,
               fullScreen: false,
-              errorPlaying: current(),
+              errorPlaying: !loaded && current(),
             ));
       }
       return false;
     }
-
+    pendingChoice = null;
     mediaState.update((state) => state.copyWith(
           buffering: false,
           playing: true,
