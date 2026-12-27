@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,10 +59,15 @@ void main() {
     ));
     await tester.pumpAndSettle();
     final alerts = find.byType(Switch);
-    await tester.ensureVisible(alerts);
-    await tester.tap(alerts.hitTestable());
-    await tester.pumpAndSettle();
-    expect(store.alerts, isFalse);
+    if (kIsWeb) {
+      expect(alerts, findsNothing);
+      expect(store.alerts, isTrue);
+    } else {
+      await tester.ensureVisible(alerts);
+      await tester.tap(alerts.hitTestable());
+      await tester.pumpAndSettle();
+      expect(store.alerts, isFalse);
+    }
     final report = find.text('Preview a gap report in Seerr');
     await tester.ensureVisible(report);
     await tester.tap(report);

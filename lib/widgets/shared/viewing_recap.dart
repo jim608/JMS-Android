@@ -1,0 +1,349 @@
+import 'dart:math' as math;
+import 'dart:typed_data' show ByteData;
+import 'dart:ui' as ui;
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:material_ui/material_ui.dart';
+
+import 'package:jms/services/viewing_history.dart';
+
+/// Only the aggregate summary is included in the saved image. Titles,
+/// genre names, and account information stay outside the export boundary.
+class ViewingRecap extends StatefulWidget {
+  const ViewingRecap({super.key, required this.summary, required this.isCurrent});
+  final ViewingSummary summary;
+  final bool Function() isCurrent;
+
+  @override
+  State<ViewingRecap> createState() => _ViewingRecapState();
+}
+
+class _ViewingRecapState extends State<ViewingRecap> {
+  final _card = GlobalKey();
+  bool _expanded = false, _saving = false;
+  String? _status;
+  ViewingSummary get data => widget.summary;
+  bool get zh => Localizations.localeOf(context).languageCode == 'zh';
+  String t(String cn, String en) => zh ? cn : en;
+
+  @override
+  void didUpdateWidget(ViewingRecap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.summary != data) {
+      _expanded = false;
+      _status = null;
+    }
+  }
+
+  String duration(int seconds) {
+    if (seconds > 0 && seconds < 60) return t('不到 1 分鐘', '< 1 min');
+    final h = seconds ~/ 3600, m = seconds ~/ 60 % 60;
+    if (h == 0) return t('$m 分鐘', '$m min');
+    return t('$h 小時 $m 分', '$h h $m min');
+  }
+
+  Future<void> _save() async {
+    final summary = data;
+    bool current() => mounted && identical(summary, data) && widget.isCurrent();
+    if (_saving || !current()) return;
+    setState(() {
+      _saving = true;
+      _status = null;
+    });
+    String? feedback;
+    try {
+      final boundary = _card.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final ratio = math.min(1080 / boundary.size.width, 2160 / boundary.size.height);
+      final image = await boundary.toImage(pixelRatio: ratio);
+      final ByteData? png;
+      try {
+        png = await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose();
+      }
+      if (!current()) return;
+      final path = await FilePicker.saveFile(
+        fileName: 'JMS-${summary.year}.png',
+        mimeType: 'image/png',
+        bytes: png!.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+      );
+      if (!current()) return;
+      if (kIsWeb) {
+        feedback = t('已交由瀏覽器下載。', 'Download requested.');
+      } else if (path != null) {
+        feedback = t('已儲存年度回顧卡。', 'Recap card saved.');
+      }
+    } catch (_) {
+      if (current()) {
+        feedback = t('無法儲存回顧卡，請再試一次。', 'Could not save the card. Please try again.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _status = feedback;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final havePlays = data.movies + data.episodes > 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RepaintBoundary(key: _card, child: _overview(havePlays)),
+        if (havePlays) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+                onPressed: () => setState(() => _expanded = !_expanded),
+                label: Text(_expanded ? t('收起回顧', 'Hide highlights') : t('展開年度回顧', 'Show highlights')),
+              ),
+              TextButton.icon(
+                icon: const Icon(Icons.download_rounded),
+                onPressed: _saving ? null : _save,
+                label: Text(t('儲存回顧卡', 'Save card')),
+              ),
+            ],
+          ),
+          Text(
+            _status ?? t('回顧卡不含片名、類型或帳號資料。', 'The card excludes titles, genres and account details.'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (_expanded) ..._highlights(),
+        ],
+      ],
+    );
+  }
+
+  Widget _overview(bool havePlays) {
+    final days = data.activeDays;
+    final year = data.year;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: ColoredBox(
+        color: const Color(0xff101826),
+        child: CustomPaint(
+          painter: const _Lens(),
+          child: DefaultTextStyle(
+            style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Colors.white),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'JMS',
+                    style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.w800, color: _mint),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    t('$year 年度回顧', '$year in review'),
+                    style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, height: 1.15),
+                  ),
+                  const SizedBox(height: 18),
+                  if (!havePlays)
+                    Text(t('這一年還沒有觀看紀錄。', 'No viewing history for this year yet.'))
+                  else ...[
+                    Text(t('預估觀看時間', 'Estimated viewing time'), style: const TextStyle(color: _mint)),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          data.total > 0 ? duration(data.total) : t('時長未知', 'Time unknown'),
+                          style: const TextStyle(fontWeight: FontWeight.w800, height: 1.2, fontSize: 38),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(t('有 $days 天留下觀看足跡', days == 1 ? '1 day with a play' : '$days days with a play')),
+                    if (data.total > 0) ...[const SizedBox(height: 12), _months()],
+                    const SizedBox(height: 18),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _metric(t('電影', data.movies == 1 ? 'Movie' : 'Movies'), data.movies),
+                        _metric(t('影集', 'Series'), data.series),
+                        _metric(t('集數', data.episodes == 1 ? 'Episode' : 'Episodes'), data.episodes),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      t('依 Jellyfin 各項目的最後播放紀錄估算', 'Estimated from the last play of each item in Jellyfin'),
+                      style: const TextStyle(color: Color(0xffbbc8de), fontSize: 12),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _metric(String label, int value) => Expanded(
+    child: Column(
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '$value',
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: _mint),
+          ),
+        ),
+        Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+      ],
+    ),
+  );
+
+  String _month(int i) => t(
+    '${i + 1} 月',
+    const [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ][i],
+  );
+
+  Widget _months() {
+    final peak = data.months.reduce(math.max);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final (i, seconds) in data.months.indexed)
+          Expanded(
+            child: Tooltip(
+              triggerMode: TooltipTriggerMode.tap,
+              message: '${_month(i)} · ${duration(seconds)}',
+              child: ColoredBox(
+                color: Colors.transparent,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    SizedBox(height: 58 - 58 * seconds / peak),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      height: 3 + 58 * seconds / peak,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        color: seconds == peak
+                            ? const Color(0xffffcf86)
+                            : seconds > 0
+                            ? _mint
+                            : Colors.white24,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('${i + 1}', style: const TextStyle(fontSize: 11)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _highlights() {
+    int peak(List<int> values) => values.indexOf(values.reduce(math.max));
+    final month = peak(data.months), weekday = peak(data.weekdays), hour = peak(data.hours);
+    final day = zh
+        ? '星期${'一二三四五六日'[weekday]}'
+        : const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][weekday];
+    final from = hour.toString().padLeft(2, '0');
+    final to = ((hour + 1) % 24).toString().padLeft(2, '0');
+    return [
+      const SizedBox(height: 18),
+      Text(t('你的觀影習慣', 'Your viewing habits'), style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      if (data.total > 0) Text('${t('觀影時間最長的月份', 'Peak month')} · ${_month(month)} · ${duration(data.months[month])}'),
+      if (data.weekdays[weekday] > 0) Text('${t('最常觀影的日子', 'Peak day')} · $day'),
+      if (data.hours[hour] > 0) Text('${t('熱門時段', 'Peak hour')} · $from:00 – $to:00'),
+      Text('${t('已標為看完', 'Marked as played')} · ${data.completed}'),
+      ..._ranking(t('觀看時間最長的作品', 'Most watched titles'), data.titles),
+      ..._ranking(t('最常看的類型', 'Top genres'), data.genres),
+    ];
+  }
+
+  List<Widget> _ranking(String label, Map<String, int> values) {
+    final rows = values.entries.where((e) => e.value > 0).take(5);
+    if (rows.isEmpty) return const [];
+    return [
+      const SizedBox(height: 18),
+      Text(label, style: Theme.of(context).textTheme.titleMedium),
+      for (final (i, entry) in rows.indexed)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '0${i + 1}',
+                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(entry.key),
+                    Text(duration(entry.value), style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+}
+
+const _mint = Color(0xff99f6de);
+
+class _Lens extends CustomPainter {
+  const _Lens();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = Offset(size.width * .91, 30);
+    final radius = math.min(200.0, size.width * .53);
+    final lens = Rect.fromCircle(center: centre, radius: radius);
+    canvas.drawRect(
+      lens,
+      Paint()..shader = const RadialGradient(colors: [Color(0xff286a72), Color(0x00286a72)]).createShader(lens),
+    );
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = Colors.white12;
+    for (int i = 0; i < 9; i++) {
+      canvas.drawCircle(centre, radius * (.35 + i / 14), ring);
+    }
+    final star = Paint()..color = _mint;
+    canvas.drawCircle(centre.translate(-radius * .35, 0), 3.5, star);
+    canvas.drawCircle(centre.translate(-radius * .76, -radius * .2), 2, star);
+  }
+
+  @override
+  bool shouldRepaint(_Lens oldDelegate) => false;
+}

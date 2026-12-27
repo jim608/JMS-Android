@@ -10,7 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/viewing_activity_provider.dart';
+import 'package:jms/providers/viewing_history_provider.dart';
 import 'package:jms/services/viewing_activity.dart';
+import 'package:jms/widgets/shared/viewing_recap.dart';
+import 'package:jms/widgets/shared/viewing_week.dart';
 
 String _t(BuildContext c, String zh, String en) => Localizations.localeOf(c).languageCode == 'zh' ? zh : en;
 String hubTitle(BuildContext c) => _t(c, '追番與觀看統計', 'Following & viewing stats');
@@ -32,12 +35,15 @@ class PinSeriesButton extends ConsumerWidget {
         final full = !pinned && ref.read(homePinsProvider).length >= HomePins.limit;
         final saved = await pins.toggle(id);
         if (!context.mounted || pins != ref.read(homePinsProvider.notifier)) return;
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-          content: Text(saved
-              ? (pinned ? _t(context, '已取消置頂', 'Unpinned') : _t(context, '已在首頁置頂', 'Pinned to Home'))
-              : (full ? _t(context, '最多置頂 12 部影集', 'Pin up to 12 series')
-                  : _t(context, '無法儲存', 'Could not save'))),
-        ));
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              saved
+                  ? (pinned ? _t(context, '已取消置頂', 'Unpinned') : _t(context, '已在首頁置頂', 'Pinned to Home'))
+                  : (full ? _t(context, '最多置頂 12 部影集', 'Pin up to 12 series') : _t(context, '無法儲存', 'Could not save')),
+            ),
+          ),
+        );
       },
     );
   }
@@ -101,12 +107,11 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
   SeriesTracker? _loading;
   bool get loading => _loading != null;
   Timer? _progress;
-  int year = DateTime.now().year;
-  late DateTime first;
+  int? year;
+  bool _local = false;
   late final Timer _ticker;
   bool _choosing = false;
   String t(String zh, String en) => _t(context, zh, en);
-  String day(DateTime d) => MaterialLocalizations.of(context).formatShortDate(d);
   String duration(int n) {
     final h = n ~/ 3600, m = n ~/ 60 % 60;
     return n > 0 && n < 60 ? t('不到 1 分鐘', '< 1 min') : t('$h 小時 $m 分', '$h h $m min');
@@ -115,8 +120,6 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    first = DateTime(now.year, now.month, now.day - now.weekday + 1);
     unawaited(_reload());
     _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && !stats) setState(() {});
@@ -142,9 +145,9 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
       // Continue showing in-app notifications when the OS integration is unavailable.
     }
     if (mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(t('請檢查裝置的通知權限', 'Check your device notification permissions')),
-      ));
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text(t('請檢查裝置的通知權限', 'Check your device notification permissions'))));
     }
   }
 
@@ -158,8 +161,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
         builder: (c) => SimpleDialog(
           title: Text(t('選擇可能缺少的集數', 'Select a possible gap')),
           children: [
-            for (final gap in gaps)
-              SimpleDialogOption(onPressed: () => Navigator.pop(c, gap), child: Text(gap.code)),
+            for (final gap in gaps) SimpleDialogOption(onPressed: () => Navigator.pop(c, gap), child: Text(gap.code)),
           ],
         ),
       );
@@ -168,20 +170,26 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
       if (!mounted || !current()) return;
       if (tracker.failures.contains(id) || tracker.calendars[id]?.gaps(DateTime.now()).contains(gap) != true) {
         setState(() {});
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-          content: Text(t('無法再確認缺集，請重新檢查。', 'Could not confirm this gap. Check the list again.')),
-        ));
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(t('無法再確認缺集，請重新檢查。', 'Could not confirm this gap. Check the list again.'))),
+        );
         return;
       }
       final response = await ref.read(jellyApiProvider).usersUserIdItemsItemIdGet(itemId: id);
       if (!mounted || !current()) return;
       final item = response.body;
       if (item is SeriesModel && item.id == id && response.statusCode == 200) {
-        await openSeerrReport(context, ref, item: item, isTv: true, gap: (
-          season: gap.season,
-          episode: gap.first,
-          message: t('可能缺少 ${gap.code}，請協助確認。', 'Could you check whether ${gap.code} is missing?'),
-        ));
+        await openSeerrReport(
+          context,
+          ref,
+          item: item,
+          isTv: true,
+          gap: (
+            season: gap.season,
+            episode: gap.first,
+            message: t('可能缺少 ${gap.code}，請協助確認。', 'Could you check whether ${gap.code} is missing?'),
+          ),
+        );
         return;
       }
     } catch (_) {
@@ -260,10 +268,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
   List<Widget> _calendar(SeriesTracker tracker) {
     final store = tracker.store;
     final ids = store.ids;
-    final last = DateTime(first.year, first.month, first.day + 6);
-    final week = FollowCalendar([for (final id in ids) ...?tracker.calendars[id]?.entries]).week(first);
     final now = DateTime.now();
-    void move(int days) => setState(() => first = DateTime(first.year, first.month, first.day + days));
     return [
       if (ids.isEmpty) ...[
         const SizedBox(height: 24),
@@ -279,6 +284,8 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
           ),
         ),
       ] else ...[
+        ViewingWeek(tracker: tracker, now: now, loading: loading, onOpen: _open),
+        const Divider(height: 30),
         if (!kIsWeb)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -287,21 +294,6 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             value: store.alerts,
             onChanged: (enabled) => _toggleAlerts(tracker, enabled),
           ),
-        _stepper('${day(first)} – ${day(last)}', () => move(-7), () => move(7)),
-        if (loading) const LinearProgressIndicator(),
-        if (!loading && week.isEmpty) Center(child: Text(t('本週沒有已知排程', 'No known air dates this week'))),
-        for (final e in week)
-          ListTile(
-            leading: Text(day(e.date!)),
-            title: Text(tracker.names[e.series] ?? e.label),
-            subtitle: Text(
-              '${e.code}  ·  ${e.available
-                  ? t("已上架", "Available")
-                  : airCountdown(e.date!, now, chinese: Localizations.localeOf(context).languageCode == 'zh')}',
-            ),
-            onTap: () => _open(e.available ? e.id : e.series),
-          ),
-        const Divider(),
         Row(
           children: [
             Expanded(child: Text(t('我的追番', 'Following'), style: Theme.of(context).textTheme.titleMedium)),
@@ -374,16 +366,104 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
   }
 
   List<Widget> _statistics(ViewingActivity activity) {
-    final keys = {...activity.years.keys, DateTime.now().year}.toList()..sort();
-    final index = keys.indexOf(year);
-    final data = activity.years[year] ?? ViewingYear();
-    final peak = data.seconds.fold(1, math.max);
+    final state = ref.watch(viewingHistoryProvider);
+    final snapshot = state.isLoading || state.hasError ? null : state.value;
+    final hasRemote = snapshot != null && snapshot.years.isNotEmpty;
+    final local = _local || !hasRemote;
+    if (state.isLoading && !_local) {
+      return [
+        const SizedBox(height: 16),
+        const LinearProgressIndicator(),
+        const SizedBox(height: 12),
+        Text(t('正在讀取 Jellyfin 觀看紀錄…', 'Loading Jellyfin history…')),
+        const SizedBox(height: 16),
+      ];
+    }
+    final now = DateTime.now().year;
+    final keys = {if (local) ...activity.years.keys else ...snapshot.years.keys, now}.toList()..sort();
+    final selected = year != null && keys.contains(year)
+        ? year!
+        : local
+        ? now
+        : snapshot.years.keys.reduce(math.max);
+    final index = keys.indexOf(selected);
+    final summary = snapshot?.years[selected];
+    final small = Theme.of(context).textTheme.bodySmall;
+    void toggle() => setState(() => _local = !_local);
     return [
+      Row(
+        children: [
+          Expanded(child: Text('Jellyfin', style: Theme.of(context).textTheme.titleMedium)),
+          if (hasRemote)
+            TextButton(onPressed: toggle, child: Text(local ? t('返回年度回顧', 'Year in review') : t('本機紀錄', 'On device'))),
+          IconButton(
+            tooltip: t('重新讀取 Jellyfin 紀錄', 'Refresh Jellyfin history'),
+            onPressed: state.isLoading ? null : () => ref.invalidate(viewingHistoryProvider),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      if (state.isLoading)
+        const LinearProgressIndicator()
+      else if (state.hasError)
+        Text(t('無法完整讀取 Jellyfin 紀錄，請稍後重新整理。', 'Could not load the full Jellyfin history. Try refreshing.'))
+      else if (snapshot == null)
+        Text(t('目前無法連線至 Jellyfin。', 'Jellyfin is unavailable.'))
+      else if (!hasRemote)
+        Text(t('Jellyfin 尚無可按年份整理的觀看紀錄。', 'No dated viewing history on Jellyfin yet.')),
+      if (snapshot != null && snapshot.undated > 0)
+        Text(
+          t('有 ${snapshot.undated} 筆缺少有效日期，未列入回顧。', '${snapshot.undated} records without valid dates were excluded.'),
+          style: small,
+        ),
+      if (local)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(t('這部裝置的實測時間', 'Time tracked on this device'), style: Theme.of(context).textTheme.titleMedium),
+        ),
       _stepper(
-        '$year',
+        '$selected',
         index > 0 ? () => setState(() => year = keys[index - 1]) : null,
         index + 1 < keys.length ? () => setState(() => year = keys[index + 1]) : null,
       ),
+      if (local)
+        ..._localStatistics(activity, selected)
+      else if (summary == null)
+        Center(child: Text(t('這一年還沒有觀看紀錄。', 'No viewing history for this year yet.')))
+      else ...[
+        ViewingRecap(
+          key: ObjectKey(summary),
+          summary: summary,
+          isCurrent: () {
+            if (!mounted || !stats || _local || ref.read(viewingActivityProvider) != activity) return false;
+            final current = ref.read(viewingHistoryProvider);
+            return !current.isLoading && !current.hasError && identical(current.value, snapshot);
+          },
+        ),
+        const SizedBox(height: 14),
+        if (summary.unknownDuration > 0)
+          Text(
+            t(
+              '其中 ${summary.unknownDuration} 筆缺少片長或進度，只計入數量。',
+              '${summary.unknownDuration} items have no usable duration and count only as items.',
+            ),
+            style: small,
+          ),
+        Text(
+          t(
+            '依此帳號在各裝置的 Jellyfin 最後播放日期歸年。已看項目按片長、續播按進度估計，每項只算一次。重看會改變歸屬年份，手動標記也可能影響結果。類型可重疊，本機時間另計。',
+            'Each item counts once, by its last Jellyfin play date across devices. Time uses runtime for watched items and progress for unfinished ones. Replays can move items to a new year. Manual marks may affect results. Genres overlap. Device time is separate.',
+          ),
+          style: small,
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _localStatistics(ViewingActivity activity, int selected) {
+    final data = activity.years[selected] ?? ViewingYear();
+    final peak = data.seconds.fold(1, math.max);
+    return [
       Center(child: Text(duration(data.total), style: Theme.of(context).textTheme.headlineSmall)),
       const SizedBox(height: 16),
       Row(
@@ -420,7 +500,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: activity.enabled,
-        title: Text(t('記錄觀看時間', 'Record viewing time')),
+        title: Text(t('在本機記錄觀看時間', 'Record viewing time on this device')),
         subtitle: Text(
           t(
             '只記錄本機啟用後的播放時間，不含暫停、緩衝或隱私模式。類型可重疊。',
@@ -453,7 +533,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
               if (mounted) setState(() => year = DateTime.now().year);
             }
           },
-          child: Text(t('清除統計', 'Clear statistics')),
+          child: Text(t('清除本機統計', 'Clear local statistics')),
         ),
     ];
   }
@@ -465,46 +545,69 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     ref.listen(seriesTrackerProvider, (previous, next) {
       _progress?.cancel();
       _loading = null;
+      year = null;
+      _local = false;
       if (next != null) unawaited(_reload());
     });
-    return AlertDialog(
-      insetPadding: const EdgeInsets.all(16),
-      title: Wrap(
-        spacing: 8,
-        children: [
-          ChoiceChip(
-            label: Text(t('追番中心', 'Following')),
-            selected: !stats,
-            onSelected: (_) => setState(() => stats = false),
-          ),
-          ChoiceChip(
-            label: Text(t('觀看統計', 'Viewing stats')),
-            selected: stats,
-            onSelected: (_) => setState(() => stats = true),
-          ),
-        ],
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    final padding = compact ? 12.0 : 20.0;
+    return Dialog(
+      insetPadding: EdgeInsets.all(compact ? 8 : 18),
+      constraints: BoxConstraints(
+        maxWidth: stats
+            ? 720
+            : tracker == null || tracker.store.ids.isEmpty
+            ? 520
+            : 1160,
       ),
-      content: SizedBox(
-        width: 500,
-        child: SingleChildScrollView(
-          key: ValueKey(stats),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: tracker == null || activity == null
-                ? [Text(t('請登入並關閉隱私模式。', 'Sign in and turn off private mode.'))]
-                : stats
-                ? _statistics(activity)
-                : _calendar(tracker),
-          ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(padding, 8, padding, 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: Text(t('追番中心', 'Following')),
+                  selected: !stats,
+                  onSelected: (_) => setState(() => stats = false),
+                ),
+                ChoiceChip(
+                  label: Text(t('觀看統計', 'Viewing stats')),
+                  selected: stats,
+                  onSelected: (_) => setState(() => stats = true),
+                ),
+              ],
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                key: ValueKey(stats),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: tracker == null || activity == null
+                        ? [Text(t('請登入並關閉隱私模式。', 'Sign in and turn off private mode.'))]
+                        : stats
+                        ? _statistics(activity)
+                        : _calendar(tracker),
+                  ),
+                ),
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+              ),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-        ),
-      ],
     );
   }
 }

@@ -1,0 +1,49 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/connectivity_provider.dart' show offlineStateProvider;
+import 'package:jms/providers/incognito_mode_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/services/viewing_history.dart';
+
+/// Only observed while the statistics tab is open. Bind all pages to the
+/// original login, even if another server becomes active during a request.
+final viewingHistoryProvider = FutureProvider.autoDispose<ViewingHistory?>((ref) async {
+  final account = ref.watch(
+    userProvider.select(
+      (user) => user == null || user.policy?.isDisabled == true || user.policy?.enableMediaPlayback == false
+          ? null
+          : (user.id, user.credentials),
+    ),
+  );
+  if (account == null ||
+      account.$1.isEmpty ||
+      account.$2.serverId.isEmpty ||
+      account.$2.url.isEmpty ||
+      account.$2.token.isEmpty ||
+      ref.watch(incognitoProvider) ||
+      ref.watch(offlineStateProvider)) {
+    return null;
+  }
+  final api = createJellyfinApiForAccount(ref, account.$2.url, account.$2.header(ref), privateLink: true);
+  // The private-link transport injects its own HTTP client into Chopper.
+  // Close it on navigation or account change, even with a page in flight.
+  var closed = false;
+  void close() {
+    if (closed) return;
+    closed = true;
+    api.client.httpClient.close();
+    api.client.dispose();
+  }
+
+  ref.onDispose(close);
+  try {
+    return await ViewingHistory.load(api, account.$1, () => ref.mounted);
+  } catch (_) {
+    if (!ref.mounted) return null;
+    // Never pass response bodies, account URLs or title data to error reports.
+    throw StateError('Jellyfin viewing history unavailable');
+  } finally {
+    close();
+  }
+}, retry: (_, _) => null);
