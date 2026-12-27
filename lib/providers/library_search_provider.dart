@@ -1,8 +1,9 @@
+import 'dart:async';
 import 'dart:developer';
+import 'dart:math' show Random;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:async/async.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:chopper/chopper.dart';
 import 'package:collection/collection.dart';
@@ -32,6 +33,7 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/services/playback_diagnostics.dart';
 import 'package:jms/util/item_base_model/play_item_helpers.dart';
 import 'package:jms/util/list_extensions.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -69,6 +71,13 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   final _librarySlots = RequestLimiter(6);
   LibrarySearchModel? _requestedSearch;
   List<String>? _savedFilterIds;
+  VoidCallback? _cancelLoad;
+
+  @override
+  void dispose() {
+    _cancelLoad?.call();
+    super.dispose();
+  }
 
   bool get loading => state.loading;
   bool get needsRefresh => _requestedSearch?.shouldRefresh(state) ?? false;
@@ -153,8 +162,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final folders = state.folderOverwrite;
     final views = state.views.included;
     if (folders.isEmpty && views.isEmpty) {
-      if (_savedFilterIds?.isNotEmpty == true ||
-          (_savedFilterIds == null && state.filters.searchQuery.isEmpty && state.filters.favourites != true)) {
+      if (!_canSearchAll) {
         state = state.copyWith(posters: []);
       } else {
         final start = newLastIndices[_globalSearchPage] ?? 0;
@@ -588,58 +596,80 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     state = state.copyWith(posters: state.posters.replace(item));
   }
 
-  Future<List<ItemBaseModel>> _loadAllItems({bool shuffle = false, int? limit}) async {
-    List<ItemBaseModel> itemsToPlay;
-    if (state.folderOverwrite.isNotEmpty) {
-      final folder = state.folderOverwrite.included.last;
-      final result = folder is PlaylistModel ? await _loadPlaylistItems(id: folder.id) : await _loadLibrary(id: folder.id);
-      itemsToPlay = result?.items ?? [];
-    } else if (state.views.hasEnabled) {
-      final views = state.views.included;
-      final pages = await Future.wait(views.map((view) => _loadLibrary(shuffle: shuffle, viewModel: view, limit: limit)));
-      itemsToPlay = _mergePages(pages, views.length, shuffle: shuffle);
-    } else {
-      if (state.filters.searchQuery.isEmpty && state.filters.favourites == false) {
-        itemsToPlay = [];
-      } else {
-        final response = await _loadLibrary(recursive: true, shuffle: shuffle);
-        itemsToPlay = response?.items ?? [];
-      }
+  // A playlist can contain the same song several times. Pick an entry by
+  // offset, preserving that weighting. Some offline servers return every row.
+  Future<ServerQueryResult?> _randomPlaylistEntry(String id, bool Function() active) async {
+    final first = await _loadPlaylistItems(id: id, startIndex: 0, limit: 1);
+    if (first == null || first.items.isEmpty || !active()) return first;
+    final total = first.totalRecordCount;
+    if (total != null && total > first.items.length) {
+      final index = Random().nextInt(total);
+      if (index == 0) return first;
+      final page = await _loadPlaylistItems(id: id, startIndex: index, limit: 1);
+      if (page?.items.isEmpty != false) return first;
+      return page;
     }
+    if (total == 1) return first;
+    final all = total == null && first.items.length == 1 ? await _loadPlaylistItems(id: id) : first;
+    final entries = all?.items;
+    return entries == null || entries.isEmpty
+        ? first
+        : ServerQueryResult(items: [entries[Random().nextInt(entries.length)]]);
+  }
 
-    return itemsToPlay;
+  Future<List<ItemBaseModel>> _loadAllItems(
+    bool Function() active, {
+    bool shuffle = false,
+    bool pickOne = false,
+  }) async {
+    final limit = pickOne ? 1 : null;
+    final folders = state.folderOverwrite.included;
+    final views = state.views.included;
+    Future<ServerQueryResult?> load({ItemBaseModel? folder, ViewModel? view}) => _librarySlots.run(() async {
+      if (!active()) return null;
+      if (folder is PlaylistModel) {
+        return pickOne ? _randomPlaylistEntry(folder.id, active) : _loadPlaylistItems(id: folder.id);
+      }
+      return _loadLibrary(id: folder?.id, viewModel: view, shuffle: shuffle, limit: limit);
+    });
+
+    if (state.folderOverwrite.isNotEmpty || views.isNotEmpty) {
+      final useFolders = state.folderOverwrite.isNotEmpty;
+      final pages = await Future.wait(
+        useFolders ? folders.map((folder) => load(folder: folder)) : views.map((view) => load(view: view)),
+      );
+      return active() ? _mergePages(pages, pages.length, shuffle: shuffle) : [];
+    }
+    if (!_canSearchAll) return [];
+    final response = await _loadLibrary(recursive: true, shuffle: shuffle, limit: limit);
+    return response?.items ?? [];
   }
 
   Future<void> playLibraryItems(BuildContext context, WidgetRef ref, {bool shuffle = false}) async {
-    List<ItemBaseModel> itemsToPlay = [];
+    if (!_canStart(context)) return;
+    final selected = state.selectedPosters;
+    final items = selected.isEmpty
+        ? await showLoadingOverlay(context, callBack: (active) => _loadAllItems(active, shuffle: shuffle))
+        : (shuffle ? selected.shuffled() : selected);
+    if (items == null || !mounted || !context.mounted) return;
 
-    if (state.selectedPosters.isNotEmpty) {
-      itemsToPlay = shuffle ? state.selectedPosters.shuffled() : state.selectedPosters;
-    } else {
-      itemsToPlay = await showLoadingOverlay(context, callBack: _loadAllItems(shuffle: shuffle));
-    }
-
-    //Only try to load video items
-    itemsToPlay = itemsToPlay.where((element) => FladderItemType.playable.contains(element.type)).toList();
-
-    if (itemsToPlay.isNotEmpty) {
-      await itemsToPlay.playLibraryItems(context, ref, shuffle: shuffle);
+    final videos = items.where((item) => FladderItemType.playable.contains(item.type)).toList();
+    if (videos.isNotEmpty) {
+      await videos.playLibraryItems(context, ref, shuffle: shuffle);
     } else {
       JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
     }
   }
 
   Future<void> playMusicItems(BuildContext context, WidgetRef ref, {bool shuffle = false}) async {
+    if (!_canStart(context)) return;
     if (state.selectedPosters.isEmpty) {
       final queueSource = _createMusicQueueSource(shuffle: shuffle);
-      if (queueSource != null) {
-        final started = await _playMusicFromQueueSource(context, ref, queueSource);
-        if (started) {
-          return;
-        } else {
-          JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
-        }
+      if (queueSource == null) {
+        JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+        return;
       }
+      await _playMusicFromQueueSource(context, ref, queueSource);
     } else {
       final selected = state.selectedPosters;
       final itemsToPlay = (shuffle ? selected.shuffled() : selected)
@@ -654,219 +684,190 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     }
   }
 
+  bool get _canSearchAll =>
+      state.folderOverwrite.isEmpty &&
+      (_savedFilterIds?.isEmpty ?? (state.filters.searchQuery.isNotEmpty || state.filters.favourites == true));
+
   PlaybackQueueSource? _createMusicQueueSource({required bool shuffle}) {
-    if (state.folderOverwrite.isNotEmpty) {
-      final currentItem = state.folderOverwrite.keys.last;
-      if (currentItem is PlaylistModel) {
-        return PlaylistAudioQueueSource(
-          playlistId: currentItem.id,
-          limit: _libraryMusicRefillLimit,
-          shuffle: shuffle,
-        );
-      }
-
-      return _buildLibraryMusicQueueSource(
-        parentId: state.folderOverwrite.keys.map((e) => e.id).toList(),
-        recursive: true,
-        shuffle: shuffle,
-      );
+    final ids = state.currentIds;
+    if (ids.isEmpty && !_canSearchAll) return null;
+    if (state.folderOverwrite.isNotEmpty && ids.length == 1 && state.folderOverwrite.included.single is PlaylistModel) {
+      return PlaylistAudioQueueSource(playlistId: ids.single, limit: _libraryMusicRefillLimit, shuffle: shuffle);
     }
-
-    if (state.views.hasEnabled) {
-      return _buildLibraryMusicQueueSource(
-        parentId: state.views.included.map((e) => e.id).toList(),
-        recursive: true,
-        shuffle: shuffle,
-      );
-    }
-
-    return _buildLibraryMusicQueueSource(
-      parentId: [],
-      recursive: true,
-      shuffle: shuffle,
-    );
-  }
-
-  LibraryMusicQueueSource _buildLibraryMusicQueueSource({
-    required List<String> parentId,
-    required bool? recursive,
-    required bool shuffle,
-  }) {
     return LibraryMusicQueueSource(
       libraryState: state,
-      parentId: parentId,
-      recursive: recursive,
+      parentId: ids.isEmpty ? const [null] : ids,
+      recursive: true,
       shuffle: shuffle,
       limit: _libraryMusicRefillLimit,
     );
   }
 
   PhotoQueueSource? createPhotoQueueSource({required bool shuffle}) {
-    final recursive = state.filters.searchQuery.isNotEmpty ? true : state.filters.recursive;
-
-    if (state.folderOverwrite.isNotEmpty) {
-      return _buildPhotoQueueSource(
-        parentId: state.folderOverwrite.included.map((e) => e.id).toList(),
-        recursive: recursive,
-        shuffle: shuffle,
-      );
-    }
-
-    if (state.views.hasEnabled) {
-      return _buildPhotoQueueSource(
-        parentId: state.views.included.map((e) => e.id).toList(),
-        recursive: recursive,
-        shuffle: shuffle,
-      );
-    }
-
-    if (state.filters.searchQuery.isEmpty && state.filters.favourites == false) {
-      return null;
-    }
-
-    return _buildPhotoQueueSource(
-      parentId: null,
-      recursive: true,
-      shuffle: shuffle,
-    );
-  }
-
-  PhotoQueueSource _buildPhotoQueueSource({
-    required List<String>? parentId,
-    required bool? recursive,
-    required bool shuffle,
-  }) {
+    final ids = state.currentIds;
+    if (ids.isEmpty && !_canSearchAll) return null;
     return PhotoQueueSource(
       libraryState: state,
-      parentIds: parentId,
-      recursive: recursive,
+      parentIds: ids.isEmpty ? null : ids,
+      recursive: ids.isEmpty || state.filters.searchQuery.isNotEmpty ? true : state.filters.recursive,
       shuffle: shuffle,
       limit: _libraryPhotoFetchLimit,
     );
   }
 
-  Future<bool> _playMusicFromQueueSource(
-    BuildContext context,
-    WidgetRef ref,
-    PlaybackQueueSource queueSource,
-  ) async {
-    await ref.read(videoPlayerProvider.notifier).init();
+  Future<void> _playMusicFromQueueSource(BuildContext context, WidgetRef ref, PlaybackQueueSource queueSource) async {
+    final player = ref.read(videoPlayerProvider.notifier);
+    bool inRoom() =>
+        ref.read(videoPlayerProvider).syncPlayActive || ref.read(playBackModel)?.serverManagedQueue == true;
+    if (inRoom()) return;
+    // Reserve the choice without stopping the current track on a slow or cancelled lookup.
+    final attempt = PlaybackDiagnostics.instance.startAttempt();
+    final owns = player.reservePlaybackChoice(attempt);
+    bool current() => mounted && context.mounted && owns() && !inRoom();
 
     final result = await showLoadingOverlay(
       context,
-      callBack: Future(() async {
-        final initialQueue = await queueSource.fetchQueue(
-          ref.read,
+      callBack: (active) async {
+        bool allowed() => active() && current();
+        final queue = await queueSource.fetchQueue(
+          _readerWhile(allowed),
           limit: _libraryMusicInitialQueueLimit,
           startIndex: 0,
         );
-
-        if (initialQueue.isEmpty) return null;
-
-        final model = await ref.read(playbackModelHelper).createPlaybackModel(
-              context,
-              initialQueue.firstOrNull,
-              libraryQueue: initialQueue,
-              queueSource: queueSource,
-            );
-        if (model == null) return null;
-
-        return (model, initialQueue);
-      }),
+        if (!allowed()) return null;
+        final model = queue.isEmpty
+            ? null
+            : await ref
+                  .read(playbackModelHelper)
+                  .createPlaybackModel(
+                    context,
+                    queue.first,
+                    libraryQueue: queue,
+                    queueSource: queueSource,
+                    diagnosticAttempt: attempt,
+                  );
+        if (!allowed()) return null;
+        return (model, queue, await model?.startDuration() ?? Duration.zero);
+      },
     );
-
-    if (result == null) {
-      return false;
+    if (result == null || !current() || !_canStart(context)) return;
+    final (model, queue, start) = result;
+    if (queue.isEmpty) {
+      JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+      return;
     }
-
-    final model = result.$1;
-    final queue = result.$2;
-    final currentIndex = queue.indexWhere((element) => element.id == model.item.id).clamp(0, queue.length - 1);
-    final actualStartPosition = await model.startDuration() ?? Duration.zero;
-
-    await ref.read(videoPlayerProvider.notifier).loadAudioPlaybackItem(
-          model,
-          queue,
-          currentIndex,
-          actualStartPosition,
-        );
-    return true;
+    if (model != null && model.item.id == queue.first.id) {
+      try {
+        if (await player.loadAudioPlaybackItem(model, queue, 0, start, isCurrent: current)) return;
+      } catch (_) {
+        // Keep private server and file details out of the user-facing error.
+      }
+    }
+    if (current()) JmsSnack.show(context.localized.errorOpeningMedia, context: context);
   }
 
   Future<void> viewGallery(BuildContext context, WidgetRef ref, {PhotoModel? selected, bool shuffle = false}) async {
-    List<PhotoModel> allItems = state.activePosters.whereType<PhotoModel>().toList();
-    if (allItems.isNotEmpty) {
-      final newItemList = shuffle ? allItems.shuffled() : allItems;
-      final photoSource = state.selectedPosters.isEmpty ? createPhotoQueueSource(shuffle: shuffle) : null;
-      final loadPhotos = shuffle ? (await photoSource?.fetchPhotos(ref.read))?.items : newItemList;
-      await context.pushRoute(
-        PhotoViewerRoute(
-          items: loadPhotos,
-          selected: selected?.id,
-          photoQueueSource: photoSource,
-        ),
-      );
-    } else {
-      JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+    if (!_canStart(context)) return;
+    final source = state.selectedPosters.isEmpty ? createPhotoQueueSource(shuffle: shuffle) : null;
+    var photos = state.activePosters.whereType<PhotoModel>().toList();
+    if (shuffle && source != null && photos.isNotEmpty) {
+      final page = await showLoadingOverlay(context, callBack: (active) => source.fetchPhotos(_readerWhile(active)));
+      if (page == null || !mounted || !context.mounted) return;
+      photos = page.items;
+    } else if (shuffle) {
+      photos.shuffle();
     }
+    if (photos.isEmpty) {
+      JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+      return;
+    }
+    await context.pushRoute(PhotoViewerRoute(items: photos, selected: selected?.id, photoQueueSource: source));
   }
 
-  Future<T> showLoadingOverlay<T>(
-    BuildContext context, {
-    required Future<T> callBack,
-  }) async {
-    state = state.copyWith(fetchingItems: true);
-    BuildContext? dialogContext;
-    var cancelAble = CancelableOperation<T>.fromFuture(callBack);
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        dialogContext = context;
-        return Center(
-          child: Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 16,
-                children: [
-                  const CircularProgressIndicator(),
-                  Text(context.localized.fetchingLibrary, style: Theme.of(context).textTheme.titleMedium),
-                  IconButton(
-                    onPressed: () {
-                      cancelAble.cancel();
-                      context.pop();
-                    },
-                    icon: const Icon(IconsaxPlusLinear.close_square),
-                  )
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
+  // Queue sources can make several requests. A late count must not start a page after cancellation.
+  ProviderReader _readerWhile(bool Function() active) => <T>(provider) {
+    if (!active()) throw StateError('Library operation ended');
+    return ref.read(provider);
+  };
 
+  bool _canStart(BuildContext context) =>
+      mounted && context.mounted && _cancelLoad == null && ModalRoute.of(context)?.isCurrent != false;
+
+  /// The work starts only after this screen owns a dialog. A null result stops playback.
+  Future<T?> showLoadingOverlay<T>(
+    BuildContext context, {
+    required Future<T> Function(bool Function() active) callBack,
+  }) async {
+    if (!_canStart(context)) return null;
+    final owner = ModalRoute.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final generation = _refreshGeneration;
+    final scope = state;
+    final cancelled = Completer<void>();
+    void cancel() {
+      if (!cancelled.isCompleted) cancelled.complete();
+    }
+
+    final dialog = DialogRoute<void>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      barrierDismissible: false,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 16,
+            children: [
+              const CircularProgressIndicator(),
+              Flexible(child: Text(context.localized.fetchingLibrary, style: Theme.of(context).textTheme.titleMedium)),
+              IconButton(
+                tooltip: context.localized.cancel,
+                onPressed: cancel,
+                icon: const Icon(IconsaxPlusLinear.close_square),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    bool active() =>
+        !cancelled.isCompleted &&
+        _isCurrent(generation) &&
+        context.mounted &&
+        !scope.shouldRefresh(state) &&
+        owner?.isActive != false &&
+        dialog.isCurrent;
+
+    _cancelLoad = cancel;
+    state = state.copyWith(fetchingItems: true);
     try {
-      return await cancelAble.value;
+      unawaited(navigator.push(dialog).whenComplete(cancel));
+      final result = await Future.any<T?>([callBack(active), cancelled.future.then((_) => null)]);
+      return active() ? result : null;
+    } catch (_) {
+      if (active()) JmsSnack.show(context.localized.errorOpeningMedia, context: context);
+      return null;
     } finally {
-      state = state.copyWith(fetchingItems: false);
-      if (dialogContext != null && Navigator.of(dialogContext!).canPop()) {
-        Navigator.of(dialogContext!).pop();
-      }
+      if (dialog.isActive) navigator.removeRoute(dialog);
+      _cancelLoad = null;
+      if (mounted) state = state.copyWith(fetchingItems: false);
     }
   }
 
   Future<void> openRandom(BuildContext context) async {
-    final items = await _loadAllItems(shuffle: true, limit: 1);
-    if (items.isNotEmpty) {
-      items.firstOrNull?.navigateTo(context);
+    final items = await showLoadingOverlay(
+      context,
+      callBack: (active) => _loadAllItems(active, shuffle: true, pickOne: true),
+    );
+    if (items == null || !_canStart(context)) return;
+    if (items.isEmpty) {
+      JmsSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+      return;
     }
+    await items.first.navigateTo(context);
   }
 
   void loadModel(LibraryFiltersModel model) {

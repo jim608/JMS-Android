@@ -1,95 +1,49 @@
+import 'package:flutter/foundation.dart' show AsyncCallback;
 import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'package:jms/util/list_padding.dart';
 import 'package:jms/util/localization_helper.dart';
 
 Future<void> showLibraryPlayOptions(
   BuildContext context,
   String label, {
-  Function()? playVideos,
-  Function()? playMusic,
-  Function()? viewGallery,
-}) {
-  final availableActions = [playVideos, playMusic, viewGallery].whereType<Function()>().toList();
-  if (availableActions.length == 1) {
-    availableActions.first.call();
-    return Future.value();
-  }
+  AsyncCallback? playVideos,
+  AsyncCallback? playMusic,
+  AsyncCallback? viewGallery,
+}) async {
+  final actions = [
+    if (playVideos != null) (context.localized.playVideos, playVideos),
+    if (playMusic != null) (context.localized.playMusic, playMusic),
+    if (viewGallery != null) (context.localized.viewPhotos, viewGallery),
+  ];
+  if (actions.isEmpty) return;
+  if (actions.length == 1) return actions.single.$2();
 
-  return showDialog(
-      context: context,
-      builder: (context) => LibraryPlayOptions(
-            label: label,
-            playVideos: playVideos,
-            playMusic: playMusic,
-            viewGallery: viewGallery,
-          ));
-}
-
-class LibraryPlayOptions extends ConsumerWidget {
-  final String label;
-  final Function()? playVideos;
-  final Function()? playMusic;
-  final Function()? viewGallery;
-  const LibraryPlayOptions({
-    required this.label,
-    required this.playVideos,
-    required this.playMusic,
-    required this.viewGallery,
-    super.key,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Dialog(
+  final selected = await showDialog<AsyncCallback>(
+    context: context,
+    builder: (context) => Dialog(
+      insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 500),
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
             children: [
-              Text(
-                label,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text(label, style: Theme.of(context).textTheme.titleLarge),
               const Divider(),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (playVideos != null)
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        playVideos?.call();
-                      },
-                      child: Text(context.localized.playVideos),
-                    ),
-                  if (playMusic != null)
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        playMusic?.call();
-                      },
-                      child: Text(context.localized.playMusic),
-                    ),
-                  if (viewGallery != null)
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        viewGallery?.call();
-                      },
-                      child: Text(context.localized.viewPhotos),
-                    )
-                ].addInBetween(const SizedBox(height: 8)),
-              )
+              for (final (name, action) in actions)
+                TextButton(
+                  onPressed: () {
+                    if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context, action);
+                  },
+                  child: Text(name),
+                ),
             ],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+  if (selected != null && context.mounted && ModalRoute.of(context)?.isCurrent != false) await selected();
 }
