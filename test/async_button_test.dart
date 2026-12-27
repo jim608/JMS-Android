@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/localization_delegates.dart';
 import 'package:jms/widgets/shared/filled_button_await.dart';
 import 'package:jms/widgets/shared/icon_button_await.dart';
+import 'package:jms/widgets/shared/selectable_icon_button.dart';
 
 Widget _page(Widget control, {bool reduceMotion = false}) => MaterialApp(
   supportedLocales: AppLocalizations.supportedLocales,
@@ -19,6 +21,76 @@ Widget _page(Widget control, {bool reduceMotion = false}) => MaterialApp(
 );
 
 void main() {
+  testWidgets('selection actions accept one tap, announce pending work and survive closing the page', (tester) async {
+    final waiting = Completer<void>();
+    var taps = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: _page(
+          SelectableIconButton(
+            label: '加入最愛',
+            icon: Icons.favorite_outline,
+            selectedIcon: Icons.favorite,
+            selected: true,
+            onPressed: () {
+              taps++;
+              return waiting.future;
+            },
+          ),
+          reduceMotion: true,
+        ),
+      ),
+    );
+    final activate = tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed!;
+    activate();
+    activate();
+    await tester.pump();
+    expect(taps, 1);
+    expect(find.byIcon(Icons.hourglass_top), findsOneWidget);
+    expect(tester.getSemantics(find.byType(ElevatedButton)).label, contains('載入中'));
+    await tester.pumpWidget(const SizedBox.shrink());
+    waiting.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a selectable action can finish while its page is gone', (tester) async {
+    final waiting = Completer<void>();
+    await tester.pumpWidget(
+      ProviderScope(
+        child: _page(SelectableIconButton(icon: Icons.sync, onPressed: () => waiting.future)),
+      ),
+    );
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpWidget(const SizedBox.shrink());
+    waiting.complete();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('selection labels stay legible on a narrow surface and show the current choice', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: _page(
+          const SizedBox(
+            width: 190,
+            child: SelectableIconButton(
+              label: '將這一部影片加入稍後觀看清單',
+              icon: Icons.playlist_add,
+              selectedIcon: Icons.playlist_add_check,
+              selected: true,
+              onPressed: null,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.playlist_add_check), findsOneWidget);
+    expect(tester.getSemantics(find.byType(ElevatedButton)).flagsCollection.isSelected.name, 'isTrue');
+    expect(tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed, isNull);
+  });
+
   for (final tonal in [true, false]) {
     testWidgets('only the first same-frame press is accepted and disabled stays disabled (tonal $tonal)', (
       tester,
