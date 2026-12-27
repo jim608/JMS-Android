@@ -25,6 +25,8 @@ class UserIcon extends ConsumerWidget {
     super.key,
   });
 
+  static Key keyFor(AccountModel user) => ValueKey((user.credentials.serverId, user.id));
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final avatar = user?.avatar.trim() ?? '';
@@ -46,7 +48,7 @@ class UserIcon extends ConsumerWidget {
     }
 
     return Hero(
-      tag: Key(user?.id ?? "empty-user-avatar"),
+      tag: user == null ? const Key("empty-user-avatar") : keyFor(user!),
       child: AspectRatio(
         aspectRatio: 1,
         child: Container(

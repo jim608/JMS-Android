@@ -1,4 +1,6 @@
 {
+  "jmsChooseAccount": "選擇帳號",
+  "jmsAddAccount": "新增帳號",
   "segmentActionOff": "關閉",
   "segmentActionPromptOnly": "只顯示提示",
   "segmentActionAutoSkip": "自動跳過",

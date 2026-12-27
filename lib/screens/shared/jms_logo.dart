@@ -7,7 +7,9 @@ import 'package:jms/util/application_info.dart';
 import 'package:jms/util/theme_extensions.dart';
 
 class JmsLogo extends ConsumerWidget {
-  const JmsLogo({super.key});
+  final String? title;
+
+  const JmsLogo({this.title, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,12 +22,15 @@ class JmsLogo extends ConsumerWidget {
         spacing: 16,
         runSpacing: 8,
         children: [
-          const JmsIcon(),
-          Text(
-            ref.read(applicationInfoProvider).name,
-            style: context.textTheme.displayLarge,
-            textAlign: TextAlign.center,
-          )
+          JmsIcon(size: title == null ? 100 : 80),
+          Semantics(
+            header: true,
+            child: Text(
+              title ?? ref.read(applicationInfoProvider).name,
+              style: title == null ? context.textTheme.displayLarge : context.textTheme.headlineMedium,
+              textAlign: TextAlign.center,
+            ),
+          ),
         ],
       ),
     );
