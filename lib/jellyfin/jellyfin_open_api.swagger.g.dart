@@ -24,111 +24,6 @@ Map<String, dynamic> _$AccessScheduleToJson(AccessSchedule instance) =>
       'EndHour': ?instance.endHour,
     };
 
-ActivityLogEntry _$ActivityLogEntryFromJson(Map<String, dynamic> json) =>
-    ActivityLogEntry(
-      id: (json['Id'] as num?)?.toInt(),
-      name: json['Name'] as String?,
-      overview: json['Overview'] as String?,
-      shortOverview: json['ShortOverview'] as String?,
-      type: json['Type'] as String?,
-      itemId: json['ItemId'] as String?,
-      date: json['Date'] == null
-          ? null
-          : DateTime.parse(json['Date'] as String),
-      userId: json['UserId'] as String?,
-      userPrimaryImageTag: json['UserPrimaryImageTag'] as String?,
-      severity: logLevelNullableFromJson(json['Severity']),
-    );
-
-Map<String, dynamic> _$ActivityLogEntryToJson(ActivityLogEntry instance) =>
-    <String, dynamic>{
-      'Id': ?instance.id,
-      'Name': ?instance.name,
-      'Overview': ?instance.overview,
-      'ShortOverview': ?instance.shortOverview,
-      'Type': ?instance.type,
-      'ItemId': ?instance.itemId,
-      'Date': ?instance.date?.toIso8601String(),
-      'UserId': ?instance.userId,
-      'UserPrimaryImageTag': ?instance.userPrimaryImageTag,
-      'Severity': ?logLevelNullableToJson(instance.severity),
-    };
-
-ActivityLogEntryMessage _$ActivityLogEntryMessageFromJson(
-  Map<String, dynamic> json,
-) => ActivityLogEntryMessage(
-  data:
-      (json['Data'] as List<dynamic>?)
-          ?.map((e) => ActivityLogEntry.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  messageId: json['MessageId'] as String?,
-  messageType:
-      ActivityLogEntryMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$ActivityLogEntryMessageToJson(
-  ActivityLogEntryMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.map((e) => e.toJson()).toList(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-ActivityLogEntryQueryResult _$ActivityLogEntryQueryResultFromJson(
-  Map<String, dynamic> json,
-) => ActivityLogEntryQueryResult(
-  items:
-      (json['Items'] as List<dynamic>?)
-          ?.map((e) => ActivityLogEntry.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  totalRecordCount: (json['TotalRecordCount'] as num?)?.toInt(),
-  startIndex: (json['StartIndex'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$ActivityLogEntryQueryResultToJson(
-  ActivityLogEntryQueryResult instance,
-) => <String, dynamic>{
-  'Items': ?instance.items?.map((e) => e.toJson()).toList(),
-  'TotalRecordCount': ?instance.totalRecordCount,
-  'StartIndex': ?instance.startIndex,
-};
-
-ActivityLogEntryStartMessage _$ActivityLogEntryStartMessageFromJson(
-  Map<String, dynamic> json,
-) => ActivityLogEntryStartMessage(
-  data: json['Data'] as String?,
-  messageType:
-      ActivityLogEntryStartMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$ActivityLogEntryStartMessageToJson(
-  ActivityLogEntryStartMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-ActivityLogEntryStopMessage _$ActivityLogEntryStopMessageFromJson(
-  Map<String, dynamic> json,
-) => ActivityLogEntryStopMessage(
-  messageType:
-      ActivityLogEntryStopMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$ActivityLogEntryStopMessageToJson(
-  ActivityLogEntryStopMessage instance,
-) => <String, dynamic>{
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
 AddVirtualFolderDto _$AddVirtualFolderDtoFromJson(Map<String, dynamic> json) =>
     AddVirtualFolderDto(
       libraryOptions: json['LibraryOptions'] == null
@@ -142,154 +37,6 @@ Map<String, dynamic> _$AddVirtualFolderDtoToJson(
   AddVirtualFolderDto instance,
 ) => <String, dynamic>{'LibraryOptions': ?instance.libraryOptions?.toJson()};
 
-AlbumInfo _$AlbumInfoFromJson(Map<String, dynamic> json) => AlbumInfo(
-  name: json['Name'] as String?,
-  originalTitle: json['OriginalTitle'] as String?,
-  path: json['Path'] as String?,
-  metadataLanguage: json['MetadataLanguage'] as String?,
-  metadataCountryCode: json['MetadataCountryCode'] as String?,
-  providerIds: json['ProviderIds'] as Map<String, dynamic>?,
-  year: (json['Year'] as num?)?.toInt(),
-  indexNumber: (json['IndexNumber'] as num?)?.toInt(),
-  parentIndexNumber: (json['ParentIndexNumber'] as num?)?.toInt(),
-  premiereDate: json['PremiereDate'] == null
-      ? null
-      : DateTime.parse(json['PremiereDate'] as String),
-  isAutomated: json['IsAutomated'] as bool?,
-  albumArtists:
-      (json['AlbumArtists'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  artistProviderIds: json['ArtistProviderIds'] as Map<String, dynamic>?,
-  songInfos:
-      (json['SongInfos'] as List<dynamic>?)
-          ?.map((e) => SongInfo.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-);
-
-Map<String, dynamic> _$AlbumInfoToJson(AlbumInfo instance) => <String, dynamic>{
-  'Name': ?instance.name,
-  'OriginalTitle': ?instance.originalTitle,
-  'Path': ?instance.path,
-  'MetadataLanguage': ?instance.metadataLanguage,
-  'MetadataCountryCode': ?instance.metadataCountryCode,
-  'ProviderIds': ?instance.providerIds,
-  'Year': ?instance.year,
-  'IndexNumber': ?instance.indexNumber,
-  'ParentIndexNumber': ?instance.parentIndexNumber,
-  'PremiereDate': ?instance.premiereDate?.toIso8601String(),
-  'IsAutomated': ?instance.isAutomated,
-  'AlbumArtists': ?instance.albumArtists,
-  'ArtistProviderIds': ?instance.artistProviderIds,
-  'SongInfos': ?instance.songInfos?.map((e) => e.toJson()).toList(),
-};
-
-AlbumInfoRemoteSearchQuery _$AlbumInfoRemoteSearchQueryFromJson(
-  Map<String, dynamic> json,
-) => AlbumInfoRemoteSearchQuery(
-  searchInfo: json['SearchInfo'] == null
-      ? null
-      : AlbumInfo.fromJson(json['SearchInfo'] as Map<String, dynamic>),
-  itemId: json['ItemId'] as String?,
-  searchProviderName: json['SearchProviderName'] as String?,
-  includeDisabledProviders: json['IncludeDisabledProviders'] as bool?,
-);
-
-Map<String, dynamic> _$AlbumInfoRemoteSearchQueryToJson(
-  AlbumInfoRemoteSearchQuery instance,
-) => <String, dynamic>{
-  'SearchInfo': ?instance.searchInfo?.toJson(),
-  'ItemId': ?instance.itemId,
-  'SearchProviderName': ?instance.searchProviderName,
-  'IncludeDisabledProviders': ?instance.includeDisabledProviders,
-};
-
-AllThemeMediaResult _$AllThemeMediaResultFromJson(Map<String, dynamic> json) =>
-    AllThemeMediaResult(
-      themeVideosResult: json['ThemeVideosResult'] == null
-          ? null
-          : ThemeMediaResult.fromJson(
-              json['ThemeVideosResult'] as Map<String, dynamic>,
-            ),
-      themeSongsResult: json['ThemeSongsResult'] == null
-          ? null
-          : ThemeMediaResult.fromJson(
-              json['ThemeSongsResult'] as Map<String, dynamic>,
-            ),
-      soundtrackSongsResult: json['SoundtrackSongsResult'] == null
-          ? null
-          : ThemeMediaResult.fromJson(
-              json['SoundtrackSongsResult'] as Map<String, dynamic>,
-            ),
-    );
-
-Map<String, dynamic> _$AllThemeMediaResultToJson(
-  AllThemeMediaResult instance,
-) => <String, dynamic>{
-  'ThemeVideosResult': ?instance.themeVideosResult?.toJson(),
-  'ThemeSongsResult': ?instance.themeSongsResult?.toJson(),
-  'SoundtrackSongsResult': ?instance.soundtrackSongsResult?.toJson(),
-};
-
-ArtistInfo _$ArtistInfoFromJson(Map<String, dynamic> json) => ArtistInfo(
-  name: json['Name'] as String?,
-  originalTitle: json['OriginalTitle'] as String?,
-  path: json['Path'] as String?,
-  metadataLanguage: json['MetadataLanguage'] as String?,
-  metadataCountryCode: json['MetadataCountryCode'] as String?,
-  providerIds: json['ProviderIds'] as Map<String, dynamic>?,
-  year: (json['Year'] as num?)?.toInt(),
-  indexNumber: (json['IndexNumber'] as num?)?.toInt(),
-  parentIndexNumber: (json['ParentIndexNumber'] as num?)?.toInt(),
-  premiereDate: json['PremiereDate'] == null
-      ? null
-      : DateTime.parse(json['PremiereDate'] as String),
-  isAutomated: json['IsAutomated'] as bool?,
-  songInfos:
-      (json['SongInfos'] as List<dynamic>?)
-          ?.map((e) => SongInfo.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-);
-
-Map<String, dynamic> _$ArtistInfoToJson(ArtistInfo instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'OriginalTitle': ?instance.originalTitle,
-      'Path': ?instance.path,
-      'MetadataLanguage': ?instance.metadataLanguage,
-      'MetadataCountryCode': ?instance.metadataCountryCode,
-      'ProviderIds': ?instance.providerIds,
-      'Year': ?instance.year,
-      'IndexNumber': ?instance.indexNumber,
-      'ParentIndexNumber': ?instance.parentIndexNumber,
-      'PremiereDate': ?instance.premiereDate?.toIso8601String(),
-      'IsAutomated': ?instance.isAutomated,
-      'SongInfos': ?instance.songInfos?.map((e) => e.toJson()).toList(),
-    };
-
-ArtistInfoRemoteSearchQuery _$ArtistInfoRemoteSearchQueryFromJson(
-  Map<String, dynamic> json,
-) => ArtistInfoRemoteSearchQuery(
-  searchInfo: json['SearchInfo'] == null
-      ? null
-      : ArtistInfo.fromJson(json['SearchInfo'] as Map<String, dynamic>),
-  itemId: json['ItemId'] as String?,
-  searchProviderName: json['SearchProviderName'] as String?,
-  includeDisabledProviders: json['IncludeDisabledProviders'] as bool?,
-);
-
-Map<String, dynamic> _$ArtistInfoRemoteSearchQueryToJson(
-  ArtistInfoRemoteSearchQuery instance,
-) => <String, dynamic>{
-  'SearchInfo': ?instance.searchInfo?.toJson(),
-  'ItemId': ?instance.itemId,
-  'SearchProviderName': ?instance.searchProviderName,
-  'IncludeDisabledProviders': ?instance.includeDisabledProviders,
-};
-
 AuthenticateUserByName _$AuthenticateUserByNameFromJson(
   Map<String, dynamic> json,
 ) => AuthenticateUserByName(
@@ -300,64 +47,6 @@ AuthenticateUserByName _$AuthenticateUserByNameFromJson(
 Map<String, dynamic> _$AuthenticateUserByNameToJson(
   AuthenticateUserByName instance,
 ) => <String, dynamic>{'Username': ?instance.username, 'Pw': ?instance.pw};
-
-AuthenticationInfo _$AuthenticationInfoFromJson(Map<String, dynamic> json) =>
-    AuthenticationInfo(
-      id: (json['Id'] as num?)?.toInt(),
-      accessToken: json['AccessToken'] as String?,
-      deviceId: json['DeviceId'] as String?,
-      appName: json['AppName'] as String?,
-      appVersion: json['AppVersion'] as String?,
-      deviceName: json['DeviceName'] as String?,
-      userId: json['UserId'] as String?,
-      isActive: json['IsActive'] as bool?,
-      dateCreated: json['DateCreated'] == null
-          ? null
-          : DateTime.parse(json['DateCreated'] as String),
-      dateRevoked: json['DateRevoked'] == null
-          ? null
-          : DateTime.parse(json['DateRevoked'] as String),
-      dateLastActivity: json['DateLastActivity'] == null
-          ? null
-          : DateTime.parse(json['DateLastActivity'] as String),
-      userName: json['UserName'] as String?,
-    );
-
-Map<String, dynamic> _$AuthenticationInfoToJson(AuthenticationInfo instance) =>
-    <String, dynamic>{
-      'Id': ?instance.id,
-      'AccessToken': ?instance.accessToken,
-      'DeviceId': ?instance.deviceId,
-      'AppName': ?instance.appName,
-      'AppVersion': ?instance.appVersion,
-      'DeviceName': ?instance.deviceName,
-      'UserId': ?instance.userId,
-      'IsActive': ?instance.isActive,
-      'DateCreated': ?instance.dateCreated?.toIso8601String(),
-      'DateRevoked': ?instance.dateRevoked?.toIso8601String(),
-      'DateLastActivity': ?instance.dateLastActivity?.toIso8601String(),
-      'UserName': ?instance.userName,
-    };
-
-AuthenticationInfoQueryResult _$AuthenticationInfoQueryResultFromJson(
-  Map<String, dynamic> json,
-) => AuthenticationInfoQueryResult(
-  items:
-      (json['Items'] as List<dynamic>?)
-          ?.map((e) => AuthenticationInfo.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  totalRecordCount: (json['TotalRecordCount'] as num?)?.toInt(),
-  startIndex: (json['StartIndex'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$AuthenticationInfoQueryResultToJson(
-  AuthenticationInfoQueryResult instance,
-) => <String, dynamic>{
-  'Items': ?instance.items?.map((e) => e.toJson()).toList(),
-  'TotalRecordCount': ?instance.totalRecordCount,
-  'StartIndex': ?instance.startIndex,
-};
 
 AuthenticationResult _$AuthenticationResultFromJson(
   Map<String, dynamic> json,
@@ -380,54 +69,6 @@ Map<String, dynamic> _$AuthenticationResultToJson(
   'AccessToken': ?instance.accessToken,
   'ServerId': ?instance.serverId,
 };
-
-BackupManifestDto _$BackupManifestDtoFromJson(Map<String, dynamic> json) =>
-    BackupManifestDto(
-      serverVersion: json['ServerVersion'] as String?,
-      backupEngineVersion: json['BackupEngineVersion'] as String?,
-      dateCreated: json['DateCreated'] == null
-          ? null
-          : DateTime.parse(json['DateCreated'] as String),
-      path: json['Path'] as String?,
-      options: json['Options'] == null
-          ? null
-          : BackupOptionsDto.fromJson(json['Options'] as Map<String, dynamic>),
-    );
-
-Map<String, dynamic> _$BackupManifestDtoToJson(BackupManifestDto instance) =>
-    <String, dynamic>{
-      'ServerVersion': ?instance.serverVersion,
-      'BackupEngineVersion': ?instance.backupEngineVersion,
-      'DateCreated': ?instance.dateCreated?.toIso8601String(),
-      'Path': ?instance.path,
-      'Options': ?instance.options?.toJson(),
-    };
-
-BackupOptionsDto _$BackupOptionsDtoFromJson(Map<String, dynamic> json) =>
-    BackupOptionsDto(
-      metadata: json['Metadata'] as bool?,
-      trickplay: json['Trickplay'] as bool?,
-      subtitles: json['Subtitles'] as bool?,
-      database: json['Database'] as bool?,
-    );
-
-Map<String, dynamic> _$BackupOptionsDtoToJson(BackupOptionsDto instance) =>
-    <String, dynamic>{
-      'Metadata': ?instance.metadata,
-      'Trickplay': ?instance.trickplay,
-      'Subtitles': ?instance.subtitles,
-      'Database': ?instance.database,
-    };
-
-BackupRestoreRequestDto _$BackupRestoreRequestDtoFromJson(
-  Map<String, dynamic> json,
-) => BackupRestoreRequestDto(
-  archiveFileName: json['ArchiveFileName'] as String?,
-);
-
-Map<String, dynamic> _$BackupRestoreRequestDtoToJson(
-  BackupRestoreRequestDto instance,
-) => <String, dynamic>{'ArchiveFileName': ?instance.archiveFileName};
 
 BaseItemDto _$BaseItemDtoFromJson(Map<String, dynamic> json) => BaseItemDto(
   name: json['Name'] as String?,
@@ -871,117 +512,6 @@ Map<String, dynamic> _$BaseItemPersonToJson(BaseItemPerson instance) =>
       'ImageBlurHashes': ?instance.imageBlurHashes?.toJson(),
     };
 
-BasePluginConfiguration _$BasePluginConfigurationFromJson(
-  Map<String, dynamic> json,
-) => BasePluginConfiguration();
-
-Map<String, dynamic> _$BasePluginConfigurationToJson(
-  BasePluginConfiguration instance,
-) => <String, dynamic>{};
-
-BookInfo _$BookInfoFromJson(Map<String, dynamic> json) => BookInfo(
-  name: json['Name'] as String?,
-  originalTitle: json['OriginalTitle'] as String?,
-  path: json['Path'] as String?,
-  metadataLanguage: json['MetadataLanguage'] as String?,
-  metadataCountryCode: json['MetadataCountryCode'] as String?,
-  providerIds: json['ProviderIds'] as Map<String, dynamic>?,
-  year: (json['Year'] as num?)?.toInt(),
-  indexNumber: (json['IndexNumber'] as num?)?.toInt(),
-  parentIndexNumber: (json['ParentIndexNumber'] as num?)?.toInt(),
-  premiereDate: json['PremiereDate'] == null
-      ? null
-      : DateTime.parse(json['PremiereDate'] as String),
-  isAutomated: json['IsAutomated'] as bool?,
-  seriesName: json['SeriesName'] as String?,
-);
-
-Map<String, dynamic> _$BookInfoToJson(BookInfo instance) => <String, dynamic>{
-  'Name': ?instance.name,
-  'OriginalTitle': ?instance.originalTitle,
-  'Path': ?instance.path,
-  'MetadataLanguage': ?instance.metadataLanguage,
-  'MetadataCountryCode': ?instance.metadataCountryCode,
-  'ProviderIds': ?instance.providerIds,
-  'Year': ?instance.year,
-  'IndexNumber': ?instance.indexNumber,
-  'ParentIndexNumber': ?instance.parentIndexNumber,
-  'PremiereDate': ?instance.premiereDate?.toIso8601String(),
-  'IsAutomated': ?instance.isAutomated,
-  'SeriesName': ?instance.seriesName,
-};
-
-BookInfoRemoteSearchQuery _$BookInfoRemoteSearchQueryFromJson(
-  Map<String, dynamic> json,
-) => BookInfoRemoteSearchQuery(
-  searchInfo: json['SearchInfo'] == null
-      ? null
-      : BookInfo.fromJson(json['SearchInfo'] as Map<String, dynamic>),
-  itemId: json['ItemId'] as String?,
-  searchProviderName: json['SearchProviderName'] as String?,
-  includeDisabledProviders: json['IncludeDisabledProviders'] as bool?,
-);
-
-Map<String, dynamic> _$BookInfoRemoteSearchQueryToJson(
-  BookInfoRemoteSearchQuery instance,
-) => <String, dynamic>{
-  'SearchInfo': ?instance.searchInfo?.toJson(),
-  'ItemId': ?instance.itemId,
-  'SearchProviderName': ?instance.searchProviderName,
-  'IncludeDisabledProviders': ?instance.includeDisabledProviders,
-};
-
-BoxSetInfo _$BoxSetInfoFromJson(Map<String, dynamic> json) => BoxSetInfo(
-  name: json['Name'] as String?,
-  originalTitle: json['OriginalTitle'] as String?,
-  path: json['Path'] as String?,
-  metadataLanguage: json['MetadataLanguage'] as String?,
-  metadataCountryCode: json['MetadataCountryCode'] as String?,
-  providerIds: json['ProviderIds'] as Map<String, dynamic>?,
-  year: (json['Year'] as num?)?.toInt(),
-  indexNumber: (json['IndexNumber'] as num?)?.toInt(),
-  parentIndexNumber: (json['ParentIndexNumber'] as num?)?.toInt(),
-  premiereDate: json['PremiereDate'] == null
-      ? null
-      : DateTime.parse(json['PremiereDate'] as String),
-  isAutomated: json['IsAutomated'] as bool?,
-);
-
-Map<String, dynamic> _$BoxSetInfoToJson(BoxSetInfo instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'OriginalTitle': ?instance.originalTitle,
-      'Path': ?instance.path,
-      'MetadataLanguage': ?instance.metadataLanguage,
-      'MetadataCountryCode': ?instance.metadataCountryCode,
-      'ProviderIds': ?instance.providerIds,
-      'Year': ?instance.year,
-      'IndexNumber': ?instance.indexNumber,
-      'ParentIndexNumber': ?instance.parentIndexNumber,
-      'PremiereDate': ?instance.premiereDate?.toIso8601String(),
-      'IsAutomated': ?instance.isAutomated,
-    };
-
-BoxSetInfoRemoteSearchQuery _$BoxSetInfoRemoteSearchQueryFromJson(
-  Map<String, dynamic> json,
-) => BoxSetInfoRemoteSearchQuery(
-  searchInfo: json['SearchInfo'] == null
-      ? null
-      : BoxSetInfo.fromJson(json['SearchInfo'] as Map<String, dynamic>),
-  itemId: json['ItemId'] as String?,
-  searchProviderName: json['SearchProviderName'] as String?,
-  includeDisabledProviders: json['IncludeDisabledProviders'] as bool?,
-);
-
-Map<String, dynamic> _$BoxSetInfoRemoteSearchQueryToJson(
-  BoxSetInfoRemoteSearchQuery instance,
-) => <String, dynamic>{
-  'SearchInfo': ?instance.searchInfo?.toJson(),
-  'ItemId': ?instance.itemId,
-  'SearchProviderName': ?instance.searchProviderName,
-  'IncludeDisabledProviders': ?instance.includeDisabledProviders,
-};
-
 BrandingOptionsDto _$BrandingOptionsDtoFromJson(Map<String, dynamic> json) =>
     BrandingOptionsDto(
       loginDisclaimer: json['LoginDisclaimer'] as String?,
@@ -1024,76 +554,6 @@ CastReceiverApplication _$CastReceiverApplicationFromJson(
 Map<String, dynamic> _$CastReceiverApplicationToJson(
   CastReceiverApplication instance,
 ) => <String, dynamic>{'Id': ?instance.id, 'Name': ?instance.name};
-
-ChannelFeatures _$ChannelFeaturesFromJson(Map<String, dynamic> json) =>
-    ChannelFeatures(
-      name: json['Name'] as String?,
-      id: json['Id'] as String?,
-      canSearch: json['CanSearch'] as bool?,
-      mediaTypes: channelMediaTypeListFromJson(json['MediaTypes'] as List?),
-      contentTypes: channelMediaContentTypeListFromJson(
-        json['ContentTypes'] as List?,
-      ),
-      maxPageSize: (json['MaxPageSize'] as num?)?.toInt(),
-      autoRefreshLevels: (json['AutoRefreshLevels'] as num?)?.toInt(),
-      defaultSortFields: channelItemSortFieldListFromJson(
-        json['DefaultSortFields'] as List?,
-      ),
-      supportsSortOrderToggle: json['SupportsSortOrderToggle'] as bool?,
-      supportsLatestMedia: json['SupportsLatestMedia'] as bool?,
-      canFilter: json['CanFilter'] as bool?,
-      supportsContentDownloading: json['SupportsContentDownloading'] as bool?,
-    );
-
-Map<String, dynamic> _$ChannelFeaturesToJson(ChannelFeatures instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'Id': ?instance.id,
-      'CanSearch': ?instance.canSearch,
-      'MediaTypes': channelMediaTypeListToJson(instance.mediaTypes),
-      'ContentTypes': channelMediaContentTypeListToJson(instance.contentTypes),
-      'MaxPageSize': ?instance.maxPageSize,
-      'AutoRefreshLevels': ?instance.autoRefreshLevels,
-      'DefaultSortFields': channelItemSortFieldListToJson(
-        instance.defaultSortFields,
-      ),
-      'SupportsSortOrderToggle': ?instance.supportsSortOrderToggle,
-      'SupportsLatestMedia': ?instance.supportsLatestMedia,
-      'CanFilter': ?instance.canFilter,
-      'SupportsContentDownloading': ?instance.supportsContentDownloading,
-    };
-
-ChannelMappingOptionsDto _$ChannelMappingOptionsDtoFromJson(
-  Map<String, dynamic> json,
-) => ChannelMappingOptionsDto(
-  tunerChannels:
-      (json['TunerChannels'] as List<dynamic>?)
-          ?.map((e) => TunerChannelMapping.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  providerChannels:
-      (json['ProviderChannels'] as List<dynamic>?)
-          ?.map((e) => NameIdPair.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  mappings:
-      (json['Mappings'] as List<dynamic>?)
-          ?.map((e) => NameValuePair.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  providerName: json['ProviderName'] as String?,
-);
-
-Map<String, dynamic> _$ChannelMappingOptionsDtoToJson(
-  ChannelMappingOptionsDto instance,
-) => <String, dynamic>{
-  'TunerChannels': ?instance.tunerChannels?.map((e) => e.toJson()).toList(),
-  'ProviderChannels': ?instance.providerChannels
-      ?.map((e) => e.toJson())
-      .toList(),
-  'Mappings': ?instance.mappings?.map((e) => e.toJson()).toList(),
-  'ProviderName': ?instance.providerName,
-};
 
 ChapterInfo _$ChapterInfoFromJson(Map<String, dynamic> json) => ChapterInfo(
   startPositionTicks: (json['StartPositionTicks'] as num?)?.toInt(),
@@ -1144,14 +604,6 @@ Map<String, dynamic> _$ClientCapabilitiesDtoToJson(
   'IconUrl': ?instance.iconUrl,
 };
 
-ClientLogDocumentResponseDto _$ClientLogDocumentResponseDtoFromJson(
-  Map<String, dynamic> json,
-) => ClientLogDocumentResponseDto(fileName: json['FileName'] as String?);
-
-Map<String, dynamic> _$ClientLogDocumentResponseDtoToJson(
-  ClientLogDocumentResponseDto instance,
-) => <String, dynamic>{'FileName': ?instance.fileName};
-
 CodecProfile _$CodecProfileFromJson(Map<String, dynamic> json) => CodecProfile(
   type: codecTypeNullableFromJson(json['Type']),
   conditions:
@@ -1187,70 +639,6 @@ CollectionCreationResult _$CollectionCreationResultFromJson(
 Map<String, dynamic> _$CollectionCreationResultToJson(
   CollectionCreationResult instance,
 ) => <String, dynamic>{'Id': ?instance.id};
-
-ConfigImageTypes _$ConfigImageTypesFromJson(Map<String, dynamic> json) =>
-    ConfigImageTypes(
-      backdropSizes:
-          (json['BackdropSizes'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-      baseUrl: json['BaseUrl'] as String?,
-      logoSizes:
-          (json['LogoSizes'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-      posterSizes:
-          (json['PosterSizes'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-      profileSizes:
-          (json['ProfileSizes'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-      secureBaseUrl: json['SecureBaseUrl'] as String?,
-      stillSizes:
-          (json['StillSizes'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-    );
-
-Map<String, dynamic> _$ConfigImageTypesToJson(ConfigImageTypes instance) =>
-    <String, dynamic>{
-      'BackdropSizes': ?instance.backdropSizes,
-      'BaseUrl': ?instance.baseUrl,
-      'LogoSizes': ?instance.logoSizes,
-      'PosterSizes': ?instance.posterSizes,
-      'ProfileSizes': ?instance.profileSizes,
-      'SecureBaseUrl': ?instance.secureBaseUrl,
-      'StillSizes': ?instance.stillSizes,
-    };
-
-ConfigurationPageInfo _$ConfigurationPageInfoFromJson(
-  Map<String, dynamic> json,
-) => ConfigurationPageInfo(
-  name: json['Name'] as String?,
-  enableInMainMenu: json['EnableInMainMenu'] as bool?,
-  menuSection: json['MenuSection'] as String?,
-  menuIcon: json['MenuIcon'] as String?,
-  displayName: json['DisplayName'] as String?,
-  pluginId: json['PluginId'] as String?,
-);
-
-Map<String, dynamic> _$ConfigurationPageInfoToJson(
-  ConfigurationPageInfo instance,
-) => <String, dynamic>{
-  'Name': ?instance.name,
-  'EnableInMainMenu': ?instance.enableInMainMenu,
-  'MenuSection': ?instance.menuSection,
-  'MenuIcon': ?instance.menuIcon,
-  'DisplayName': ?instance.displayName,
-  'PluginId': ?instance.pluginId,
-};
 
 ContainerProfile _$ContainerProfileFromJson(Map<String, dynamic> json) =>
     ContainerProfile(
@@ -1344,75 +732,6 @@ Map<String, dynamic> _$CultureDtoToJson(CultureDto instance) =>
       'ThreeLetterISOLanguageNames': ?instance.threeLetterISOLanguageNames,
     };
 
-CustomDatabaseOption _$CustomDatabaseOptionFromJson(
-  Map<String, dynamic> json,
-) => CustomDatabaseOption(
-  key: json['Key'] as String?,
-  value: json['Value'] as String?,
-);
-
-Map<String, dynamic> _$CustomDatabaseOptionToJson(
-  CustomDatabaseOption instance,
-) => <String, dynamic>{'Key': ?instance.key, 'Value': ?instance.value};
-
-CustomDatabaseOptions _$CustomDatabaseOptionsFromJson(
-  Map<String, dynamic> json,
-) => CustomDatabaseOptions(
-  pluginName: json['PluginName'] as String?,
-  pluginAssembly: json['PluginAssembly'] as String?,
-  connectionString: json['ConnectionString'] as String?,
-  options:
-      (json['Options'] as List<dynamic>?)
-          ?.map((e) => CustomDatabaseOption.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-);
-
-Map<String, dynamic> _$CustomDatabaseOptionsToJson(
-  CustomDatabaseOptions instance,
-) => <String, dynamic>{
-  'PluginName': ?instance.pluginName,
-  'PluginAssembly': ?instance.pluginAssembly,
-  'ConnectionString': ?instance.connectionString,
-  'Options': ?instance.options?.map((e) => e.toJson()).toList(),
-};
-
-CustomQueryData _$CustomQueryDataFromJson(Map<String, dynamic> json) =>
-    CustomQueryData(
-      customQueryString: json['CustomQueryString'] as String?,
-      replaceUserId: json['ReplaceUserId'] as bool?,
-    );
-
-Map<String, dynamic> _$CustomQueryDataToJson(CustomQueryData instance) =>
-    <String, dynamic>{
-      'CustomQueryString': ?instance.customQueryString,
-      'ReplaceUserId': ?instance.replaceUserId,
-    };
-
-DatabaseConfigurationOptions _$DatabaseConfigurationOptionsFromJson(
-  Map<String, dynamic> json,
-) => DatabaseConfigurationOptions(
-  databaseType: json['DatabaseType'] as String?,
-  customProviderOptions: json['CustomProviderOptions'] == null
-      ? null
-      : CustomDatabaseOptions.fromJson(
-          json['CustomProviderOptions'] as Map<String, dynamic>,
-        ),
-  lockingBehavior: databaseLockingBehaviorTypesNullableFromJson(
-    json['LockingBehavior'],
-  ),
-);
-
-Map<String, dynamic> _$DatabaseConfigurationOptionsToJson(
-  DatabaseConfigurationOptions instance,
-) => <String, dynamic>{
-  'DatabaseType': ?instance.databaseType,
-  'CustomProviderOptions': ?instance.customProviderOptions?.toJson(),
-  'LockingBehavior': ?databaseLockingBehaviorTypesNullableToJson(
-    instance.lockingBehavior,
-  ),
-};
-
 DefaultDirectoryBrowserInfoDto _$DefaultDirectoryBrowserInfoDtoFromJson(
   Map<String, dynamic> json,
 ) => DefaultDirectoryBrowserInfoDto(path: json['Path'] as String?);
@@ -1476,20 +795,6 @@ Map<String, dynamic> _$DeviceInfoDtoQueryResultToJson(
   'TotalRecordCount': ?instance.totalRecordCount,
   'StartIndex': ?instance.startIndex,
 };
-
-DeviceOptionsDto _$DeviceOptionsDtoFromJson(Map<String, dynamic> json) =>
-    DeviceOptionsDto(
-      id: (json['Id'] as num?)?.toInt(),
-      deviceId: json['DeviceId'] as String?,
-      customName: json['CustomName'] as String?,
-    );
-
-Map<String, dynamic> _$DeviceOptionsDtoToJson(DeviceOptionsDto instance) =>
-    <String, dynamic>{
-      'Id': ?instance.id,
-      'DeviceId': ?instance.deviceId,
-      'CustomName': ?instance.customName,
-    };
 
 DeviceProfile _$DeviceProfileFromJson(
   Map<String, dynamic> json,
@@ -1606,159 +911,6 @@ Map<String, dynamic> _$DisplayPreferencesDtoToJson(
   'Client': ?instance.$Client,
 };
 
-EncodingOptions _$EncodingOptionsFromJson(
-  Map<String, dynamic> json,
-) => EncodingOptions(
-  encodingThreadCount: (json['EncodingThreadCount'] as num?)?.toInt(),
-  transcodingTempPath: json['TranscodingTempPath'] as String?,
-  fallbackFontPath: json['FallbackFontPath'] as String?,
-  enableFallbackFont: json['EnableFallbackFont'] as bool?,
-  enableAudioVbr: json['EnableAudioVbr'] as bool?,
-  downMixAudioBoost: (json['DownMixAudioBoost'] as num?)?.toDouble(),
-  downMixStereoAlgorithm: downMixStereoAlgorithmsNullableFromJson(
-    json['DownMixStereoAlgorithm'],
-  ),
-  maxMuxingQueueSize: (json['MaxMuxingQueueSize'] as num?)?.toInt(),
-  enableThrottling: json['EnableThrottling'] as bool?,
-  throttleDelaySeconds: (json['ThrottleDelaySeconds'] as num?)?.toInt(),
-  enableSegmentDeletion: json['EnableSegmentDeletion'] as bool?,
-  segmentKeepSeconds: (json['SegmentKeepSeconds'] as num?)?.toInt(),
-  hardwareAccelerationType: hardwareAccelerationTypeNullableFromJson(
-    json['HardwareAccelerationType'],
-  ),
-  encoderAppPath: json['EncoderAppPath'] as String?,
-  encoderAppPathDisplay: json['EncoderAppPathDisplay'] as String?,
-  vaapiDevice: json['VaapiDevice'] as String?,
-  qsvDevice: json['QsvDevice'] as String?,
-  enableTonemapping: json['EnableTonemapping'] as bool?,
-  enableVppTonemapping: json['EnableVppTonemapping'] as bool?,
-  enableVideoToolboxTonemapping: json['EnableVideoToolboxTonemapping'] as bool?,
-  tonemappingAlgorithm: tonemappingAlgorithmNullableFromJson(
-    json['TonemappingAlgorithm'],
-  ),
-  tonemappingMode: tonemappingModeNullableFromJson(json['TonemappingMode']),
-  tonemappingRange: tonemappingRangeNullableFromJson(json['TonemappingRange']),
-  tonemappingDesat: (json['TonemappingDesat'] as num?)?.toDouble(),
-  tonemappingPeak: (json['TonemappingPeak'] as num?)?.toDouble(),
-  tonemappingParam: (json['TonemappingParam'] as num?)?.toDouble(),
-  vppTonemappingBrightness: (json['VppTonemappingBrightness'] as num?)
-      ?.toDouble(),
-  vppTonemappingContrast: (json['VppTonemappingContrast'] as num?)?.toDouble(),
-  h264Crf: (json['H264Crf'] as num?)?.toInt(),
-  h265Crf: (json['H265Crf'] as num?)?.toInt(),
-  encoderPreset: encoderPresetNullableFromJson(json['EncoderPreset']),
-  deinterlaceDoubleRate: json['DeinterlaceDoubleRate'] as bool?,
-  deinterlaceMethod: deinterlaceMethodNullableFromJson(
-    json['DeinterlaceMethod'],
-  ),
-  enableDecodingColorDepth10Hevc:
-      json['EnableDecodingColorDepth10Hevc'] as bool?,
-  enableDecodingColorDepth10Vp9: json['EnableDecodingColorDepth10Vp9'] as bool?,
-  enableDecodingColorDepth10HevcRext:
-      json['EnableDecodingColorDepth10HevcRext'] as bool?,
-  enableDecodingColorDepth12HevcRext:
-      json['EnableDecodingColorDepth12HevcRext'] as bool?,
-  enableEnhancedNvdecDecoder: json['EnableEnhancedNvdecDecoder'] as bool?,
-  preferSystemNativeHwDecoder: json['PreferSystemNativeHwDecoder'] as bool?,
-  enableIntelLowPowerH264HwEncoder:
-      json['EnableIntelLowPowerH264HwEncoder'] as bool?,
-  enableIntelLowPowerHevcHwEncoder:
-      json['EnableIntelLowPowerHevcHwEncoder'] as bool?,
-  enableHardwareEncoding: json['EnableHardwareEncoding'] as bool?,
-  allowHevcEncoding: json['AllowHevcEncoding'] as bool?,
-  allowAv1Encoding: json['AllowAv1Encoding'] as bool?,
-  enableSubtitleExtraction: json['EnableSubtitleExtraction'] as bool?,
-  hardwareDecodingCodecs:
-      (json['HardwareDecodingCodecs'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  allowOnDemandMetadataBasedKeyframeExtractionForExtensions:
-      (json['AllowOnDemandMetadataBasedKeyframeExtractionForExtensions']
-              as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-);
-
-Map<String, dynamic> _$EncodingOptionsToJson(
-  EncodingOptions instance,
-) => <String, dynamic>{
-  'EncodingThreadCount': ?instance.encodingThreadCount,
-  'TranscodingTempPath': ?instance.transcodingTempPath,
-  'FallbackFontPath': ?instance.fallbackFontPath,
-  'EnableFallbackFont': ?instance.enableFallbackFont,
-  'EnableAudioVbr': ?instance.enableAudioVbr,
-  'DownMixAudioBoost': ?instance.downMixAudioBoost,
-  'DownMixStereoAlgorithm': ?downMixStereoAlgorithmsNullableToJson(
-    instance.downMixStereoAlgorithm,
-  ),
-  'MaxMuxingQueueSize': ?instance.maxMuxingQueueSize,
-  'EnableThrottling': ?instance.enableThrottling,
-  'ThrottleDelaySeconds': ?instance.throttleDelaySeconds,
-  'EnableSegmentDeletion': ?instance.enableSegmentDeletion,
-  'SegmentKeepSeconds': ?instance.segmentKeepSeconds,
-  'HardwareAccelerationType': ?hardwareAccelerationTypeNullableToJson(
-    instance.hardwareAccelerationType,
-  ),
-  'EncoderAppPath': ?instance.encoderAppPath,
-  'EncoderAppPathDisplay': ?instance.encoderAppPathDisplay,
-  'VaapiDevice': ?instance.vaapiDevice,
-  'QsvDevice': ?instance.qsvDevice,
-  'EnableTonemapping': ?instance.enableTonemapping,
-  'EnableVppTonemapping': ?instance.enableVppTonemapping,
-  'EnableVideoToolboxTonemapping': ?instance.enableVideoToolboxTonemapping,
-  'TonemappingAlgorithm': ?tonemappingAlgorithmNullableToJson(
-    instance.tonemappingAlgorithm,
-  ),
-  'TonemappingMode': ?tonemappingModeNullableToJson(instance.tonemappingMode),
-  'TonemappingRange': ?tonemappingRangeNullableToJson(
-    instance.tonemappingRange,
-  ),
-  'TonemappingDesat': ?instance.tonemappingDesat,
-  'TonemappingPeak': ?instance.tonemappingPeak,
-  'TonemappingParam': ?instance.tonemappingParam,
-  'VppTonemappingBrightness': ?instance.vppTonemappingBrightness,
-  'VppTonemappingContrast': ?instance.vppTonemappingContrast,
-  'H264Crf': ?instance.h264Crf,
-  'H265Crf': ?instance.h265Crf,
-  'EncoderPreset': ?encoderPresetNullableToJson(instance.encoderPreset),
-  'DeinterlaceDoubleRate': ?instance.deinterlaceDoubleRate,
-  'DeinterlaceMethod': ?deinterlaceMethodNullableToJson(
-    instance.deinterlaceMethod,
-  ),
-  'EnableDecodingColorDepth10Hevc': ?instance.enableDecodingColorDepth10Hevc,
-  'EnableDecodingColorDepth10Vp9': ?instance.enableDecodingColorDepth10Vp9,
-  'EnableDecodingColorDepth10HevcRext':
-      ?instance.enableDecodingColorDepth10HevcRext,
-  'EnableDecodingColorDepth12HevcRext':
-      ?instance.enableDecodingColorDepth12HevcRext,
-  'EnableEnhancedNvdecDecoder': ?instance.enableEnhancedNvdecDecoder,
-  'PreferSystemNativeHwDecoder': ?instance.preferSystemNativeHwDecoder,
-  'EnableIntelLowPowerH264HwEncoder':
-      ?instance.enableIntelLowPowerH264HwEncoder,
-  'EnableIntelLowPowerHevcHwEncoder':
-      ?instance.enableIntelLowPowerHevcHwEncoder,
-  'EnableHardwareEncoding': ?instance.enableHardwareEncoding,
-  'AllowHevcEncoding': ?instance.allowHevcEncoding,
-  'AllowAv1Encoding': ?instance.allowAv1Encoding,
-  'EnableSubtitleExtraction': ?instance.enableSubtitleExtraction,
-  'HardwareDecodingCodecs': ?instance.hardwareDecodingCodecs,
-  'AllowOnDemandMetadataBasedKeyframeExtractionForExtensions':
-      ?instance.allowOnDemandMetadataBasedKeyframeExtractionForExtensions,
-};
-
-EndPointInfo _$EndPointInfoFromJson(Map<String, dynamic> json) => EndPointInfo(
-  isLocal: json['IsLocal'] as bool?,
-  isInNetwork: json['IsInNetwork'] as bool?,
-);
-
-Map<String, dynamic> _$EndPointInfoToJson(EndPointInfo instance) =>
-    <String, dynamic>{
-      'IsLocal': ?instance.isLocal,
-      'IsInNetwork': ?instance.isInNetwork,
-    };
-
 ExternalIdInfo _$ExternalIdInfoFromJson(Map<String, dynamic> json) =>
     ExternalIdInfo(
       name: json['Name'] as String?,
@@ -1812,24 +964,6 @@ Map<String, dynamic> _$FolderStorageDtoToJson(FolderStorageDto instance) =>
       'DeviceId': ?instance.deviceId,
     };
 
-FontFile _$FontFileFromJson(Map<String, dynamic> json) => FontFile(
-  name: json['Name'] as String?,
-  size: (json['Size'] as num?)?.toInt(),
-  dateCreated: json['DateCreated'] == null
-      ? null
-      : DateTime.parse(json['DateCreated'] as String),
-  dateModified: json['DateModified'] == null
-      ? null
-      : DateTime.parse(json['DateModified'] as String),
-);
-
-Map<String, dynamic> _$FontFileToJson(FontFile instance) => <String, dynamic>{
-  'Name': ?instance.name,
-  'Size': ?instance.size,
-  'DateCreated': ?instance.dateCreated?.toIso8601String(),
-  'DateModified': ?instance.dateModified?.toIso8601String(),
-};
-
 ForceKeepAliveMessage _$ForceKeepAliveMessageFromJson(
   Map<String, dynamic> json,
 ) => ForceKeepAliveMessage(
@@ -1849,38 +983,6 @@ Map<String, dynamic> _$ForceKeepAliveMessageToJson(
   'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
 };
 
-ForgotPasswordDto _$ForgotPasswordDtoFromJson(Map<String, dynamic> json) =>
-    ForgotPasswordDto(enteredUsername: json['EnteredUsername'] as String);
-
-Map<String, dynamic> _$ForgotPasswordDtoToJson(ForgotPasswordDto instance) =>
-    <String, dynamic>{'EnteredUsername': instance.enteredUsername};
-
-ForgotPasswordPinDto _$ForgotPasswordPinDtoFromJson(
-  Map<String, dynamic> json,
-) => ForgotPasswordPinDto(pin: json['Pin'] as String);
-
-Map<String, dynamic> _$ForgotPasswordPinDtoToJson(
-  ForgotPasswordPinDto instance,
-) => <String, dynamic>{'Pin': instance.pin};
-
-ForgotPasswordResult _$ForgotPasswordResultFromJson(
-  Map<String, dynamic> json,
-) => ForgotPasswordResult(
-  action: forgotPasswordActionNullableFromJson(json['Action']),
-  pinFile: json['PinFile'] as String?,
-  pinExpirationDate: json['PinExpirationDate'] == null
-      ? null
-      : DateTime.parse(json['PinExpirationDate'] as String),
-);
-
-Map<String, dynamic> _$ForgotPasswordResultToJson(
-  ForgotPasswordResult instance,
-) => <String, dynamic>{
-  'Action': ?forgotPasswordActionNullableToJson(instance.action),
-  'PinFile': ?instance.pinFile,
-  'PinExpirationDate': ?instance.pinExpirationDate?.toIso8601String(),
-};
-
 GeneralCommand _$GeneralCommandFromJson(Map<String, dynamic> json) =>
     GeneralCommand(
       name: generalCommandTypeNullableFromJson(json['Name']),
@@ -1893,106 +995,6 @@ Map<String, dynamic> _$GeneralCommandToJson(GeneralCommand instance) =>
       'Name': ?generalCommandTypeNullableToJson(instance.name),
       'ControllingUserId': ?instance.controllingUserId,
       'Arguments': ?instance.arguments,
-    };
-
-GeneralCommandMessage _$GeneralCommandMessageFromJson(
-  Map<String, dynamic> json,
-) => GeneralCommandMessage(
-  data: json['Data'] == null
-      ? null
-      : GeneralCommand.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      GeneralCommandMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$GeneralCommandMessageToJson(
-  GeneralCommandMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-GetProgramsDto _$GetProgramsDtoFromJson(
-  Map<String, dynamic> json,
-) => GetProgramsDto(
-  channelIds:
-      (json['ChannelIds'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  userId: json['UserId'] as String?,
-  minStartDate: json['MinStartDate'] == null
-      ? null
-      : DateTime.parse(json['MinStartDate'] as String),
-  hasAired: json['HasAired'] as bool?,
-  isAiring: json['IsAiring'] as bool?,
-  maxStartDate: json['MaxStartDate'] == null
-      ? null
-      : DateTime.parse(json['MaxStartDate'] as String),
-  minEndDate: json['MinEndDate'] == null
-      ? null
-      : DateTime.parse(json['MinEndDate'] as String),
-  maxEndDate: json['MaxEndDate'] == null
-      ? null
-      : DateTime.parse(json['MaxEndDate'] as String),
-  isMovie: json['IsMovie'] as bool?,
-  isSeries: json['IsSeries'] as bool?,
-  isNews: json['IsNews'] as bool?,
-  isKids: json['IsKids'] as bool?,
-  isSports: json['IsSports'] as bool?,
-  startIndex: (json['StartIndex'] as num?)?.toInt(),
-  limit: (json['Limit'] as num?)?.toInt(),
-  sortBy: itemSortByListFromJson(json['SortBy'] as List?),
-  sortOrder: sortOrderListFromJson(json['SortOrder'] as List?),
-  genres:
-      (json['Genres'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      [],
-  genreIds:
-      (json['GenreIds'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      [],
-  enableImages: json['EnableImages'] as bool?,
-  enableTotalRecordCount: json['EnableTotalRecordCount'] as bool? ?? true,
-  imageTypeLimit: (json['ImageTypeLimit'] as num?)?.toInt(),
-  enableImageTypes: imageTypeListFromJson(json['EnableImageTypes'] as List?),
-  enableUserData: json['EnableUserData'] as bool?,
-  seriesTimerId: json['SeriesTimerId'] as String?,
-  librarySeriesId: json['LibrarySeriesId'] as String?,
-  fields: itemFieldsListFromJson(json['Fields'] as List?),
-);
-
-Map<String, dynamic> _$GetProgramsDtoToJson(GetProgramsDto instance) =>
-    <String, dynamic>{
-      'ChannelIds': ?instance.channelIds,
-      'UserId': ?instance.userId,
-      'MinStartDate': ?instance.minStartDate?.toIso8601String(),
-      'HasAired': ?instance.hasAired,
-      'IsAiring': ?instance.isAiring,
-      'MaxStartDate': ?instance.maxStartDate?.toIso8601String(),
-      'MinEndDate': ?instance.minEndDate?.toIso8601String(),
-      'MaxEndDate': ?instance.maxEndDate?.toIso8601String(),
-      'IsMovie': ?instance.isMovie,
-      'IsSeries': ?instance.isSeries,
-      'IsNews': ?instance.isNews,
-      'IsKids': ?instance.isKids,
-      'IsSports': ?instance.isSports,
-      'StartIndex': ?instance.startIndex,
-      'Limit': ?instance.limit,
-      'SortBy': itemSortByListToJson(instance.sortBy),
-      'SortOrder': sortOrderListToJson(instance.sortOrder),
-      'Genres': ?instance.genres,
-      'GenreIds': ?instance.genreIds,
-      'EnableImages': ?instance.enableImages,
-      'EnableTotalRecordCount': ?instance.enableTotalRecordCount,
-      'ImageTypeLimit': ?instance.imageTypeLimit,
-      'EnableImageTypes': imageTypeListToJson(instance.enableImageTypes),
-      'EnableUserData': ?instance.enableUserData,
-      'SeriesTimerId': ?instance.seriesTimerId,
-      'LibrarySeriesId': ?instance.librarySeriesId,
-      'Fields': itemFieldsListToJson(instance.fields),
     };
 
 GroupInfoDto _$GroupInfoDtoFromJson(Map<String, dynamic> json) => GroupInfoDto(
@@ -2034,20 +1036,6 @@ GroupUpdate _$GroupUpdateFromJson(Map<String, dynamic> json) => GroupUpdate();
 
 Map<String, dynamic> _$GroupUpdateToJson(GroupUpdate instance) =>
     <String, dynamic>{};
-
-GuideInfo _$GuideInfoFromJson(Map<String, dynamic> json) => GuideInfo(
-  startDate: json['StartDate'] == null
-      ? null
-      : DateTime.parse(json['StartDate'] as String),
-  endDate: json['EndDate'] == null
-      ? null
-      : DateTime.parse(json['EndDate'] as String),
-);
-
-Map<String, dynamic> _$GuideInfoToJson(GuideInfo instance) => <String, dynamic>{
-  'StartDate': ?instance.startDate?.toIso8601String(),
-  'EndDate': ?instance.endDate?.toIso8601String(),
-};
 
 IgnoreWaitRequestDto _$IgnoreWaitRequestDtoFromJson(
   Map<String, dynamic> json,
@@ -2092,18 +1080,6 @@ Map<String, dynamic> _$ImageOptionToJson(ImageOption instance) =>
       'MinWidth': ?instance.minWidth,
     };
 
-ImageProviderInfo _$ImageProviderInfoFromJson(Map<String, dynamic> json) =>
-    ImageProviderInfo(
-      name: json['Name'] as String?,
-      supportedImages: imageTypeListFromJson(json['SupportedImages'] as List?),
-    );
-
-Map<String, dynamic> _$ImageProviderInfoToJson(ImageProviderInfo instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'SupportedImages': imageTypeListToJson(instance.supportedImages),
-    };
-
 InboundKeepAliveMessage _$InboundKeepAliveMessageFromJson(
   Map<String, dynamic> json,
 ) => InboundKeepAliveMessage(
@@ -2118,14 +1094,6 @@ Map<String, dynamic> _$InboundKeepAliveMessageToJson(
 ) => <String, dynamic>{
   'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
 };
-
-InboundWebSocketMessage _$InboundWebSocketMessageFromJson(
-  Map<String, dynamic> json,
-) => InboundWebSocketMessage();
-
-Map<String, dynamic> _$InboundWebSocketMessageToJson(
-  InboundWebSocketMessage instance,
-) => <String, dynamic>{};
 
 InstallationInfo _$InstallationInfoFromJson(Map<String, dynamic> json) =>
     InstallationInfo(
@@ -2150,26 +1118,6 @@ Map<String, dynamic> _$InstallationInfoToJson(InstallationInfo instance) =>
       'Checksum': ?instance.checksum,
       'PackageInfo': ?instance.packageInfo?.toJson(),
     };
-
-IPlugin _$IPluginFromJson(Map<String, dynamic> json) => IPlugin(
-  name: json['Name'] as String?,
-  description: json['Description'] as String?,
-  id: json['Id'] as String?,
-  version: json['Version'] as String?,
-  assemblyFilePath: json['AssemblyFilePath'] as String?,
-  canUninstall: json['CanUninstall'] as bool?,
-  dataFolderPath: json['DataFolderPath'] as String?,
-);
-
-Map<String, dynamic> _$IPluginToJson(IPlugin instance) => <String, dynamic>{
-  'Name': ?instance.name,
-  'Description': ?instance.description,
-  'Id': ?instance.id,
-  'Version': ?instance.version,
-  'AssemblyFilePath': ?instance.assemblyFilePath,
-  'CanUninstall': ?instance.canUninstall,
-  'DataFolderPath': ?instance.dataFolderPath,
-};
 
 ItemCounts _$ItemCountsFromJson(Map<String, dynamic> json) => ItemCounts(
   movieCount: (json['MovieCount'] as num?)?.toInt(),
@@ -2633,39 +1581,6 @@ Map<String, dynamic> _$ListingsProviderInfoToJson(
   'UserAgent': ?instance.userAgent,
 };
 
-LiveStreamResponse _$LiveStreamResponseFromJson(Map<String, dynamic> json) =>
-    LiveStreamResponse(
-      mediaSource: json['MediaSource'] == null
-          ? null
-          : MediaSourceInfo.fromJson(
-              json['MediaSource'] as Map<String, dynamic>,
-            ),
-    );
-
-Map<String, dynamic> _$LiveStreamResponseToJson(LiveStreamResponse instance) =>
-    <String, dynamic>{'MediaSource': ?instance.mediaSource?.toJson()};
-
-LiveTvInfo _$LiveTvInfoFromJson(Map<String, dynamic> json) => LiveTvInfo(
-  services:
-      (json['Services'] as List<dynamic>?)
-          ?.map((e) => LiveTvServiceInfo.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  isEnabled: json['IsEnabled'] as bool?,
-  enabledUsers:
-      (json['EnabledUsers'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-);
-
-Map<String, dynamic> _$LiveTvInfoToJson(LiveTvInfo instance) =>
-    <String, dynamic>{
-      'Services': ?instance.services?.map((e) => e.toJson()).toList(),
-      'IsEnabled': ?instance.isEnabled,
-      'EnabledUsers': ?instance.enabledUsers,
-    };
-
 LiveTvOptions _$LiveTvOptionsFromJson(Map<String, dynamic> json) =>
     LiveTvOptions(
       guideDays: (json['GuideDays'] as num?)?.toInt(),
@@ -2724,34 +1639,6 @@ Map<String, dynamic> _$LiveTvOptionsToJson(
   'SaveRecordingImages': ?instance.saveRecordingImages,
 };
 
-LiveTvServiceInfo _$LiveTvServiceInfoFromJson(Map<String, dynamic> json) =>
-    LiveTvServiceInfo(
-      name: json['Name'] as String?,
-      homePageUrl: json['HomePageUrl'] as String?,
-      status: liveTvServiceStatusNullableFromJson(json['Status']),
-      statusMessage: json['StatusMessage'] as String?,
-      version: json['Version'] as String?,
-      hasUpdateAvailable: json['HasUpdateAvailable'] as bool?,
-      isVisible: json['IsVisible'] as bool?,
-      tuners:
-          (json['Tuners'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-    );
-
-Map<String, dynamic> _$LiveTvServiceInfoToJson(LiveTvServiceInfo instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'HomePageUrl': ?instance.homePageUrl,
-      'Status': ?liveTvServiceStatusNullableToJson(instance.status),
-      'StatusMessage': ?instance.statusMessage,
-      'Version': ?instance.version,
-      'HasUpdateAvailable': ?instance.hasUpdateAvailable,
-      'IsVisible': ?instance.isVisible,
-      'Tuners': ?instance.tuners,
-    };
-
 LocalizationOption _$LocalizationOptionFromJson(Map<String, dynamic> json) =>
     LocalizationOption(
       name: json['Name'] as String?,
@@ -2760,36 +1647,6 @@ LocalizationOption _$LocalizationOptionFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$LocalizationOptionToJson(LocalizationOption instance) =>
     <String, dynamic>{'Name': ?instance.name, 'Value': ?instance.value};
-
-LogFile _$LogFileFromJson(Map<String, dynamic> json) => LogFile(
-  dateCreated: json['DateCreated'] == null
-      ? null
-      : DateTime.parse(json['DateCreated'] as String),
-  dateModified: json['DateModified'] == null
-      ? null
-      : DateTime.parse(json['DateModified'] as String),
-  size: (json['Size'] as num?)?.toInt(),
-  name: json['Name'] as String?,
-);
-
-Map<String, dynamic> _$LogFileToJson(LogFile instance) => <String, dynamic>{
-  'DateCreated': ?instance.dateCreated?.toIso8601String(),
-  'DateModified': ?instance.dateModified?.toIso8601String(),
-  'Size': ?instance.size,
-  'Name': ?instance.name,
-};
-
-LoginInfoInput _$LoginInfoInputFromJson(Map<String, dynamic> json) =>
-    LoginInfoInput(
-      username: json['Username'] as String,
-      password: json['Password'] as String,
-    );
-
-Map<String, dynamic> _$LoginInfoInputToJson(LoginInfoInput instance) =>
-    <String, dynamic>{
-      'Username': instance.username,
-      'Password': instance.password,
-    };
 
 LyricDto _$LyricDtoFromJson(Map<String, dynamic> json) => LyricDto(
   metadata: json['Metadata'] == null
@@ -2886,21 +1743,6 @@ Map<String, dynamic> _$MediaAttachmentToJson(MediaAttachment instance) =>
       'FileName': ?instance.fileName,
       'MimeType': ?instance.mimeType,
       'DeliveryUrl': ?instance.deliveryUrl,
-    };
-
-MediaPathDto _$MediaPathDtoFromJson(Map<String, dynamic> json) => MediaPathDto(
-  name: json['Name'] as String,
-  path: json['Path'] as String?,
-  pathInfo: json['PathInfo'] == null
-      ? null
-      : MediaPathInfo.fromJson(json['PathInfo'] as Map<String, dynamic>),
-);
-
-Map<String, dynamic> _$MediaPathDtoToJson(MediaPathDto instance) =>
-    <String, dynamic>{
-      'Name': instance.name,
-      'Path': ?instance.path,
-      'PathInfo': ?instance.pathInfo?.toJson(),
     };
 
 MediaPathInfo _$MediaPathInfoFromJson(Map<String, dynamic> json) =>
@@ -3215,70 +2057,12 @@ Map<String, dynamic> _$MediaStreamToJson(MediaStream instance) =>
       'IsAnamorphic': ?instance.isAnamorphic,
     };
 
-MediaUpdateInfoDto _$MediaUpdateInfoDtoFromJson(Map<String, dynamic> json) =>
-    MediaUpdateInfoDto(
-      updates:
-          (json['Updates'] as List<dynamic>?)
-              ?.map(
-                (e) =>
-                    MediaUpdateInfoPathDto.fromJson(e as Map<String, dynamic>),
-              )
-              .toList() ??
-          [],
-    );
-
-Map<String, dynamic> _$MediaUpdateInfoDtoToJson(MediaUpdateInfoDto instance) =>
-    <String, dynamic>{
-      'Updates': ?instance.updates?.map((e) => e.toJson()).toList(),
-    };
-
-MediaUpdateInfoPathDto _$MediaUpdateInfoPathDtoFromJson(
-  Map<String, dynamic> json,
-) => MediaUpdateInfoPathDto(
-  path: json['Path'] as String?,
-  updateType: json['UpdateType'] as String?,
-);
-
-Map<String, dynamic> _$MediaUpdateInfoPathDtoToJson(
-  MediaUpdateInfoPathDto instance,
-) => <String, dynamic>{
-  'Path': ?instance.path,
-  'UpdateType': ?instance.updateType,
-};
-
 MediaUrl _$MediaUrlFromJson(Map<String, dynamic> json) =>
     MediaUrl(url: json['Url'] as String?, name: json['Name'] as String?);
 
 Map<String, dynamic> _$MediaUrlToJson(MediaUrl instance) => <String, dynamic>{
   'Url': ?instance.url,
   'Name': ?instance.name,
-};
-
-MessageCommand _$MessageCommandFromJson(Map<String, dynamic> json) =>
-    MessageCommand(
-      header: json['Header'] as String?,
-      text: json['Text'] as String,
-      timeoutMs: (json['TimeoutMs'] as num?)?.toInt(),
-    );
-
-Map<String, dynamic> _$MessageCommandToJson(MessageCommand instance) =>
-    <String, dynamic>{
-      'Header': ?instance.header,
-      'Text': instance.text,
-      'TimeoutMs': ?instance.timeoutMs,
-    };
-
-MetadataConfiguration _$MetadataConfigurationFromJson(
-  Map<String, dynamic> json,
-) => MetadataConfiguration(
-  useFileCreationTimeForDateAdded:
-      json['UseFileCreationTimeForDateAdded'] as bool?,
-);
-
-Map<String, dynamic> _$MetadataConfigurationToJson(
-  MetadataConfiguration instance,
-) => <String, dynamic>{
-  'UseFileCreationTimeForDateAdded': ?instance.useFileCreationTimeForDateAdded,
 };
 
 MetadataEditorInfo _$MetadataEditorInfoFromJson(Map<String, dynamic> json) =>
@@ -3372,20 +2156,6 @@ Map<String, dynamic> _$MetadataOptionsToJson(MetadataOptions instance) =>
       'ImageFetcherOrder': ?instance.imageFetcherOrder,
     };
 
-MovePlaylistItemRequestDto _$MovePlaylistItemRequestDtoFromJson(
-  Map<String, dynamic> json,
-) => MovePlaylistItemRequestDto(
-  playlistItemId: json['PlaylistItemId'] as String?,
-  newIndex: (json['NewIndex'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$MovePlaylistItemRequestDtoToJson(
-  MovePlaylistItemRequestDto instance,
-) => <String, dynamic>{
-  'PlaylistItemId': ?instance.playlistItemId,
-  'NewIndex': ?instance.newIndex,
-};
-
 MovieInfo _$MovieInfoFromJson(Map<String, dynamic> json) => MovieInfo(
   name: json['Name'] as String?,
   originalTitle: json['OriginalTitle'] as String?,
@@ -3436,74 +2206,10 @@ Map<String, dynamic> _$MovieInfoRemoteSearchQueryToJson(
   'IncludeDisabledProviders': ?instance.includeDisabledProviders,
 };
 
-MusicVideoInfo _$MusicVideoInfoFromJson(Map<String, dynamic> json) =>
-    MusicVideoInfo(
-      name: json['Name'] as String?,
-      originalTitle: json['OriginalTitle'] as String?,
-      path: json['Path'] as String?,
-      metadataLanguage: json['MetadataLanguage'] as String?,
-      metadataCountryCode: json['MetadataCountryCode'] as String?,
-      providerIds: json['ProviderIds'] as Map<String, dynamic>?,
-      year: (json['Year'] as num?)?.toInt(),
-      indexNumber: (json['IndexNumber'] as num?)?.toInt(),
-      parentIndexNumber: (json['ParentIndexNumber'] as num?)?.toInt(),
-      premiereDate: json['PremiereDate'] == null
-          ? null
-          : DateTime.parse(json['PremiereDate'] as String),
-      isAutomated: json['IsAutomated'] as bool?,
-      artists:
-          (json['Artists'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-    );
-
-Map<String, dynamic> _$MusicVideoInfoToJson(MusicVideoInfo instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'OriginalTitle': ?instance.originalTitle,
-      'Path': ?instance.path,
-      'MetadataLanguage': ?instance.metadataLanguage,
-      'MetadataCountryCode': ?instance.metadataCountryCode,
-      'ProviderIds': ?instance.providerIds,
-      'Year': ?instance.year,
-      'IndexNumber': ?instance.indexNumber,
-      'ParentIndexNumber': ?instance.parentIndexNumber,
-      'PremiereDate': ?instance.premiereDate?.toIso8601String(),
-      'IsAutomated': ?instance.isAutomated,
-      'Artists': ?instance.artists,
-    };
-
-MusicVideoInfoRemoteSearchQuery _$MusicVideoInfoRemoteSearchQueryFromJson(
-  Map<String, dynamic> json,
-) => MusicVideoInfoRemoteSearchQuery(
-  searchInfo: json['SearchInfo'] == null
-      ? null
-      : MusicVideoInfo.fromJson(json['SearchInfo'] as Map<String, dynamic>),
-  itemId: json['ItemId'] as String?,
-  searchProviderName: json['SearchProviderName'] as String?,
-  includeDisabledProviders: json['IncludeDisabledProviders'] as bool?,
-);
-
-Map<String, dynamic> _$MusicVideoInfoRemoteSearchQueryToJson(
-  MusicVideoInfoRemoteSearchQuery instance,
-) => <String, dynamic>{
-  'SearchInfo': ?instance.searchInfo?.toJson(),
-  'ItemId': ?instance.itemId,
-  'SearchProviderName': ?instance.searchProviderName,
-  'IncludeDisabledProviders': ?instance.includeDisabledProviders,
-};
-
 NameGuidPair _$NameGuidPairFromJson(Map<String, dynamic> json) =>
     NameGuidPair(name: json['Name'] as String?, id: json['Id'] as String?);
 
 Map<String, dynamic> _$NameGuidPairToJson(NameGuidPair instance) =>
-    <String, dynamic>{'Name': ?instance.name, 'Id': ?instance.id};
-
-NameIdPair _$NameIdPairFromJson(Map<String, dynamic> json) =>
-    NameIdPair(name: json['Name'] as String?, id: json['Id'] as String?);
-
-Map<String, dynamic> _$NameIdPairToJson(NameIdPair instance) =>
     <String, dynamic>{'Name': ?instance.name, 'Id': ?instance.id};
 
 NameValuePair _$NameValuePairFromJson(Map<String, dynamic> json) =>
@@ -3515,169 +2221,11 @@ NameValuePair _$NameValuePairFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$NameValuePairToJson(NameValuePair instance) =>
     <String, dynamic>{'Name': ?instance.name, 'Value': ?instance.value};
 
-NetworkConfiguration _$NetworkConfigurationFromJson(
-  Map<String, dynamic> json,
-) => NetworkConfiguration(
-  baseUrl: json['BaseUrl'] as String?,
-  enableHttps: json['EnableHttps'] as bool?,
-  requireHttps: json['RequireHttps'] as bool?,
-  certificatePath: json['CertificatePath'] as String?,
-  certificatePassword: json['CertificatePassword'] as String?,
-  internalHttpPort: (json['InternalHttpPort'] as num?)?.toInt(),
-  internalHttpsPort: (json['InternalHttpsPort'] as num?)?.toInt(),
-  publicHttpPort: (json['PublicHttpPort'] as num?)?.toInt(),
-  publicHttpsPort: (json['PublicHttpsPort'] as num?)?.toInt(),
-  autoDiscovery: json['AutoDiscovery'] as bool?,
-  enableUPnP: json['EnableUPnP'] as bool?,
-  enableIPv4: json['EnableIPv4'] as bool?,
-  enableIPv6: json['EnableIPv6'] as bool?,
-  enableRemoteAccess: json['EnableRemoteAccess'] as bool?,
-  localNetworkSubnets:
-      (json['LocalNetworkSubnets'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  localNetworkAddresses:
-      (json['LocalNetworkAddresses'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  knownProxies:
-      (json['KnownProxies'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  ignoreVirtualInterfaces: json['IgnoreVirtualInterfaces'] as bool?,
-  virtualInterfaceNames:
-      (json['VirtualInterfaceNames'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  enablePublishedServerUriByRequest:
-      json['EnablePublishedServerUriByRequest'] as bool?,
-  publishedServerUriBySubnet:
-      (json['PublishedServerUriBySubnet'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  remoteIPFilter:
-      (json['RemoteIPFilter'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  isRemoteIPFilterBlacklist: json['IsRemoteIPFilterBlacklist'] as bool?,
-);
-
-Map<String, dynamic> _$NetworkConfigurationToJson(
-  NetworkConfiguration instance,
-) => <String, dynamic>{
-  'BaseUrl': ?instance.baseUrl,
-  'EnableHttps': ?instance.enableHttps,
-  'RequireHttps': ?instance.requireHttps,
-  'CertificatePath': ?instance.certificatePath,
-  'CertificatePassword': ?instance.certificatePassword,
-  'InternalHttpPort': ?instance.internalHttpPort,
-  'InternalHttpsPort': ?instance.internalHttpsPort,
-  'PublicHttpPort': ?instance.publicHttpPort,
-  'PublicHttpsPort': ?instance.publicHttpsPort,
-  'AutoDiscovery': ?instance.autoDiscovery,
-  'EnableUPnP': ?instance.enableUPnP,
-  'EnableIPv4': ?instance.enableIPv4,
-  'EnableIPv6': ?instance.enableIPv6,
-  'EnableRemoteAccess': ?instance.enableRemoteAccess,
-  'LocalNetworkSubnets': ?instance.localNetworkSubnets,
-  'LocalNetworkAddresses': ?instance.localNetworkAddresses,
-  'KnownProxies': ?instance.knownProxies,
-  'IgnoreVirtualInterfaces': ?instance.ignoreVirtualInterfaces,
-  'VirtualInterfaceNames': ?instance.virtualInterfaceNames,
-  'EnablePublishedServerUriByRequest':
-      ?instance.enablePublishedServerUriByRequest,
-  'PublishedServerUriBySubnet': ?instance.publishedServerUriBySubnet,
-  'RemoteIPFilter': ?instance.remoteIPFilter,
-  'IsRemoteIPFilterBlacklist': ?instance.isRemoteIPFilterBlacklist,
-};
-
 NewGroupRequestDto _$NewGroupRequestDtoFromJson(Map<String, dynamic> json) =>
     NewGroupRequestDto(groupName: json['GroupName'] as String?);
 
 Map<String, dynamic> _$NewGroupRequestDtoToJson(NewGroupRequestDto instance) =>
     <String, dynamic>{'GroupName': ?instance.groupName};
-
-NextItemRequestDto _$NextItemRequestDtoFromJson(Map<String, dynamic> json) =>
-    NextItemRequestDto(playlistItemId: json['PlaylistItemId'] as String?);
-
-Map<String, dynamic> _$NextItemRequestDtoToJson(NextItemRequestDto instance) =>
-    <String, dynamic>{'PlaylistItemId': ?instance.playlistItemId};
-
-OpenLiveStreamDto _$OpenLiveStreamDtoFromJson(Map<String, dynamic> json) =>
-    OpenLiveStreamDto(
-      openToken: json['OpenToken'] as String?,
-      userId: json['UserId'] as String?,
-      playSessionId: json['PlaySessionId'] as String?,
-      maxStreamingBitrate: (json['MaxStreamingBitrate'] as num?)?.toInt(),
-      startTimeTicks: (json['StartTimeTicks'] as num?)?.toInt(),
-      audioStreamIndex: (json['AudioStreamIndex'] as num?)?.toInt(),
-      subtitleStreamIndex: (json['SubtitleStreamIndex'] as num?)?.toInt(),
-      maxAudioChannels: (json['MaxAudioChannels'] as num?)?.toInt(),
-      itemId: json['ItemId'] as String?,
-      enableDirectPlay: json['EnableDirectPlay'] as bool?,
-      enableDirectStream: json['EnableDirectStream'] as bool?,
-      alwaysBurnInSubtitleWhenTranscoding:
-          json['AlwaysBurnInSubtitleWhenTranscoding'] as bool?,
-      deviceProfile: json['DeviceProfile'] == null
-          ? null
-          : DeviceProfile.fromJson(
-              json['DeviceProfile'] as Map<String, dynamic>,
-            ),
-      directPlayProtocols: mediaProtocolListFromJson(
-        json['DirectPlayProtocols'] as List?,
-      ),
-    );
-
-Map<String, dynamic> _$OpenLiveStreamDtoToJson(
-  OpenLiveStreamDto instance,
-) => <String, dynamic>{
-  'OpenToken': ?instance.openToken,
-  'UserId': ?instance.userId,
-  'PlaySessionId': ?instance.playSessionId,
-  'MaxStreamingBitrate': ?instance.maxStreamingBitrate,
-  'StartTimeTicks': ?instance.startTimeTicks,
-  'AudioStreamIndex': ?instance.audioStreamIndex,
-  'SubtitleStreamIndex': ?instance.subtitleStreamIndex,
-  'MaxAudioChannels': ?instance.maxAudioChannels,
-  'ItemId': ?instance.itemId,
-  'EnableDirectPlay': ?instance.enableDirectPlay,
-  'EnableDirectStream': ?instance.enableDirectStream,
-  'AlwaysBurnInSubtitleWhenTranscoding':
-      ?instance.alwaysBurnInSubtitleWhenTranscoding,
-  'DeviceProfile': ?instance.deviceProfile?.toJson(),
-  'DirectPlayProtocols': mediaProtocolListToJson(instance.directPlayProtocols),
-};
-
-OutboundKeepAliveMessage _$OutboundKeepAliveMessageFromJson(
-  Map<String, dynamic> json,
-) => OutboundKeepAliveMessage(
-  messageId: json['MessageId'] as String?,
-  messageType:
-      OutboundKeepAliveMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$OutboundKeepAliveMessageToJson(
-  OutboundKeepAliveMessage instance,
-) => <String, dynamic>{
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-OutboundWebSocketMessage _$OutboundWebSocketMessageFromJson(
-  Map<String, dynamic> json,
-) => OutboundWebSocketMessage();
-
-Map<String, dynamic> _$OutboundWebSocketMessageToJson(
-  OutboundWebSocketMessage instance,
-) => <String, dynamic>{};
 
 PackageInfo _$PackageInfoFromJson(Map<String, dynamic> json) => PackageInfo(
   name: json['name'] as String?,
@@ -3743,79 +2291,11 @@ PathSubstitution _$PathSubstitutionFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$PathSubstitutionToJson(PathSubstitution instance) =>
     <String, dynamic>{'From': ?instance.from, 'To': ?instance.to};
 
-PersonLookupInfo _$PersonLookupInfoFromJson(Map<String, dynamic> json) =>
-    PersonLookupInfo(
-      name: json['Name'] as String?,
-      originalTitle: json['OriginalTitle'] as String?,
-      path: json['Path'] as String?,
-      metadataLanguage: json['MetadataLanguage'] as String?,
-      metadataCountryCode: json['MetadataCountryCode'] as String?,
-      providerIds: json['ProviderIds'] as Map<String, dynamic>?,
-      year: (json['Year'] as num?)?.toInt(),
-      indexNumber: (json['IndexNumber'] as num?)?.toInt(),
-      parentIndexNumber: (json['ParentIndexNumber'] as num?)?.toInt(),
-      premiereDate: json['PremiereDate'] == null
-          ? null
-          : DateTime.parse(json['PremiereDate'] as String),
-      isAutomated: json['IsAutomated'] as bool?,
-    );
-
-Map<String, dynamic> _$PersonLookupInfoToJson(PersonLookupInfo instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'OriginalTitle': ?instance.originalTitle,
-      'Path': ?instance.path,
-      'MetadataLanguage': ?instance.metadataLanguage,
-      'MetadataCountryCode': ?instance.metadataCountryCode,
-      'ProviderIds': ?instance.providerIds,
-      'Year': ?instance.year,
-      'IndexNumber': ?instance.indexNumber,
-      'ParentIndexNumber': ?instance.parentIndexNumber,
-      'PremiereDate': ?instance.premiereDate?.toIso8601String(),
-      'IsAutomated': ?instance.isAutomated,
-    };
-
-PersonLookupInfoRemoteSearchQuery _$PersonLookupInfoRemoteSearchQueryFromJson(
-  Map<String, dynamic> json,
-) => PersonLookupInfoRemoteSearchQuery(
-  searchInfo: json['SearchInfo'] == null
-      ? null
-      : PersonLookupInfo.fromJson(json['SearchInfo'] as Map<String, dynamic>),
-  itemId: json['ItemId'] as String?,
-  searchProviderName: json['SearchProviderName'] as String?,
-  includeDisabledProviders: json['IncludeDisabledProviders'] as bool?,
-);
-
-Map<String, dynamic> _$PersonLookupInfoRemoteSearchQueryToJson(
-  PersonLookupInfoRemoteSearchQuery instance,
-) => <String, dynamic>{
-  'SearchInfo': ?instance.searchInfo?.toJson(),
-  'ItemId': ?instance.itemId,
-  'SearchProviderName': ?instance.searchProviderName,
-  'IncludeDisabledProviders': ?instance.includeDisabledProviders,
-};
-
 PingRequestDto _$PingRequestDtoFromJson(Map<String, dynamic> json) =>
     PingRequestDto(ping: (json['Ping'] as num?)?.toInt());
 
 Map<String, dynamic> _$PingRequestDtoToJson(PingRequestDto instance) =>
     <String, dynamic>{'Ping': ?instance.ping};
-
-PinRedeemResult _$PinRedeemResultFromJson(Map<String, dynamic> json) =>
-    PinRedeemResult(
-      success: json['Success'] as bool?,
-      usersReset:
-          (json['UsersReset'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-    );
-
-Map<String, dynamic> _$PinRedeemResultToJson(PinRedeemResult instance) =>
-    <String, dynamic>{
-      'Success': ?instance.success,
-      'UsersReset': ?instance.usersReset,
-    };
 
 PlaybackInfoDto _$PlaybackInfoDtoFromJson(Map<String, dynamic> json) =>
     PlaybackInfoDto(
@@ -4075,27 +2555,6 @@ Map<String, dynamic> _$PlaylistCreationResultToJson(
   PlaylistCreationResult instance,
 ) => <String, dynamic>{'Id': ?instance.id};
 
-PlaylistDto _$PlaylistDtoFromJson(Map<String, dynamic> json) => PlaylistDto(
-  openAccess: json['OpenAccess'] as bool?,
-  shares:
-      (json['Shares'] as List<dynamic>?)
-          ?.map(
-            (e) => PlaylistUserPermissions.fromJson(e as Map<String, dynamic>),
-          )
-          .toList() ??
-      [],
-  itemIds:
-      (json['ItemIds'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      [],
-);
-
-Map<String, dynamic> _$PlaylistDtoToJson(PlaylistDto instance) =>
-    <String, dynamic>{
-      'OpenAccess': ?instance.openAccess,
-      'Shares': ?instance.shares?.map((e) => e.toJson()).toList(),
-      'ItemIds': ?instance.itemIds,
-    };
-
 PlaylistUserPermissions _$PlaylistUserPermissionsFromJson(
   Map<String, dynamic> json,
 ) => PlaylistUserPermissions(
@@ -4109,23 +2568,6 @@ Map<String, dynamic> _$PlaylistUserPermissionsToJson(
   'UserId': ?instance.userId,
   'CanEdit': ?instance.canEdit,
 };
-
-PlayMessage _$PlayMessageFromJson(Map<String, dynamic> json) => PlayMessage(
-  data: json['Data'] == null
-      ? null
-      : PlayRequest.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType: PlayMessage.sessionMessageTypeMessageTypeNullableFromJson(
-    json['MessageType'],
-  ),
-);
-
-Map<String, dynamic> _$PlayMessageToJson(PlayMessage instance) =>
-    <String, dynamic>{
-      'Data': ?instance.data?.toJson(),
-      'MessageId': ?instance.messageId,
-      'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-    };
 
 PlayQueueUpdate _$PlayQueueUpdateFromJson(Map<String, dynamic> json) =>
     PlayQueueUpdate(
@@ -4159,31 +2601,6 @@ Map<String, dynamic> _$PlayQueueUpdateToJson(PlayQueueUpdate instance) =>
       'RepeatMode': ?groupRepeatModeNullableToJson(instance.repeatMode),
     };
 
-PlayRequest _$PlayRequestFromJson(Map<String, dynamic> json) => PlayRequest(
-  itemIds:
-      (json['ItemIds'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      [],
-  startPositionTicks: (json['StartPositionTicks'] as num?)?.toInt(),
-  playCommand: playCommandNullableFromJson(json['PlayCommand']),
-  controllingUserId: json['ControllingUserId'] as String?,
-  subtitleStreamIndex: (json['SubtitleStreamIndex'] as num?)?.toInt(),
-  audioStreamIndex: (json['AudioStreamIndex'] as num?)?.toInt(),
-  mediaSourceId: json['MediaSourceId'] as String?,
-  startIndex: (json['StartIndex'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$PlayRequestToJson(PlayRequest instance) =>
-    <String, dynamic>{
-      'ItemIds': ?instance.itemIds,
-      'StartPositionTicks': ?instance.startPositionTicks,
-      'PlayCommand': ?playCommandNullableToJson(instance.playCommand),
-      'ControllingUserId': ?instance.controllingUserId,
-      'SubtitleStreamIndex': ?instance.subtitleStreamIndex,
-      'AudioStreamIndex': ?instance.audioStreamIndex,
-      'MediaSourceId': ?instance.mediaSourceId,
-      'StartIndex': ?instance.startIndex,
-    };
-
 PlayRequestDto _$PlayRequestDtoFromJson(Map<String, dynamic> json) =>
     PlayRequestDto(
       playingQueue:
@@ -4201,175 +2618,6 @@ Map<String, dynamic> _$PlayRequestDtoToJson(PlayRequestDto instance) =>
       'PlayingItemPosition': ?instance.playingItemPosition,
       'StartPositionTicks': ?instance.startPositionTicks,
     };
-
-PlaystateMessage _$PlaystateMessageFromJson(Map<String, dynamic> json) =>
-    PlaystateMessage(
-      data: json['Data'] == null
-          ? null
-          : PlaystateRequest.fromJson(json['Data'] as Map<String, dynamic>),
-      messageId: json['MessageId'] as String?,
-      messageType:
-          PlaystateMessage.sessionMessageTypeMessageTypeNullableFromJson(
-            json['MessageType'],
-          ),
-    );
-
-Map<String, dynamic> _$PlaystateMessageToJson(PlaystateMessage instance) =>
-    <String, dynamic>{
-      'Data': ?instance.data?.toJson(),
-      'MessageId': ?instance.messageId,
-      'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-    };
-
-PlaystateRequest _$PlaystateRequestFromJson(Map<String, dynamic> json) =>
-    PlaystateRequest(
-      command: playstateCommandNullableFromJson(json['Command']),
-      seekPositionTicks: (json['SeekPositionTicks'] as num?)?.toInt(),
-      controllingUserId: json['ControllingUserId'] as String?,
-    );
-
-Map<String, dynamic> _$PlaystateRequestToJson(PlaystateRequest instance) =>
-    <String, dynamic>{
-      'Command': ?playstateCommandNullableToJson(instance.command),
-      'SeekPositionTicks': ?instance.seekPositionTicks,
-      'ControllingUserId': ?instance.controllingUserId,
-    };
-
-PluginInfo _$PluginInfoFromJson(Map<String, dynamic> json) => PluginInfo(
-  name: json['Name'] as String?,
-  version: json['Version'] as String?,
-  configurationFileName: json['ConfigurationFileName'] as String?,
-  description: json['Description'] as String?,
-  id: json['Id'] as String?,
-  canUninstall: json['CanUninstall'] as bool?,
-  hasImage: json['HasImage'] as bool?,
-  status: pluginStatusNullableFromJson(json['Status']),
-);
-
-Map<String, dynamic> _$PluginInfoToJson(PluginInfo instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'Version': ?instance.version,
-      'ConfigurationFileName': ?instance.configurationFileName,
-      'Description': ?instance.description,
-      'Id': ?instance.id,
-      'CanUninstall': ?instance.canUninstall,
-      'HasImage': ?instance.hasImage,
-      'Status': ?pluginStatusNullableToJson(instance.status),
-    };
-
-PluginInstallationCancelledMessage _$PluginInstallationCancelledMessageFromJson(
-  Map<String, dynamic> json,
-) => PluginInstallationCancelledMessage(
-  data: json['Data'] == null
-      ? null
-      : InstallationInfo.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      PluginInstallationCancelledMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$PluginInstallationCancelledMessageToJson(
-  PluginInstallationCancelledMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-PluginInstallationCompletedMessage _$PluginInstallationCompletedMessageFromJson(
-  Map<String, dynamic> json,
-) => PluginInstallationCompletedMessage(
-  data: json['Data'] == null
-      ? null
-      : InstallationInfo.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      PluginInstallationCompletedMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$PluginInstallationCompletedMessageToJson(
-  PluginInstallationCompletedMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-PluginInstallationFailedMessage _$PluginInstallationFailedMessageFromJson(
-  Map<String, dynamic> json,
-) => PluginInstallationFailedMessage(
-  data: json['Data'] == null
-      ? null
-      : InstallationInfo.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      PluginInstallationFailedMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$PluginInstallationFailedMessageToJson(
-  PluginInstallationFailedMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-PluginInstallingMessage _$PluginInstallingMessageFromJson(
-  Map<String, dynamic> json,
-) => PluginInstallingMessage(
-  data: json['Data'] == null
-      ? null
-      : InstallationInfo.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      PluginInstallingMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$PluginInstallingMessageToJson(
-  PluginInstallingMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-PluginUninstalledMessage _$PluginUninstalledMessageFromJson(
-  Map<String, dynamic> json,
-) => PluginUninstalledMessage(
-  data: json['Data'] == null
-      ? null
-      : PluginInfo.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      PluginUninstalledMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$PluginUninstalledMessageToJson(
-  PluginUninstalledMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-PreviousItemRequestDto _$PreviousItemRequestDtoFromJson(
-  Map<String, dynamic> json,
-) => PreviousItemRequestDto(playlistItemId: json['PlaylistItemId'] as String?);
-
-Map<String, dynamic> _$PreviousItemRequestDtoToJson(
-  PreviousItemRequestDto instance,
-) => <String, dynamic>{'PlaylistItemId': ?instance.playlistItemId};
 
 ProblemDetails _$ProblemDetailsFromJson(Map<String, dynamic> json) =>
     ProblemDetails(
@@ -4443,34 +2691,6 @@ Map<String, dynamic> _$QueryFiltersToJson(QueryFilters instance) =>
       'Tags': ?instance.tags,
     };
 
-QueryFiltersLegacy _$QueryFiltersLegacyFromJson(
-  Map<String, dynamic> json,
-) => QueryFiltersLegacy(
-  genres:
-      (json['Genres'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      [],
-  tags:
-      (json['Tags'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
-  officialRatings:
-      (json['OfficialRatings'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  years:
-      (json['Years'] as List<dynamic>?)
-          ?.map((e) => (e as num).toInt())
-          .toList() ??
-      [],
-);
-
-Map<String, dynamic> _$QueryFiltersLegacyToJson(QueryFiltersLegacy instance) =>
-    <String, dynamic>{
-      'Genres': ?instance.genres,
-      'Tags': ?instance.tags,
-      'OfficialRatings': ?instance.officialRatings,
-      'Years': ?instance.years,
-    };
-
 QueueItem _$QueueItemFromJson(Map<String, dynamic> json) => QueueItem(
   id: json['Id'] as String?,
   playlistItemId: json['PlaylistItemId'] as String?,
@@ -4480,22 +2700,6 @@ Map<String, dynamic> _$QueueItemToJson(QueueItem instance) => <String, dynamic>{
   'Id': ?instance.id,
   'PlaylistItemId': ?instance.playlistItemId,
 };
-
-QueueRequestDto _$QueueRequestDtoFromJson(Map<String, dynamic> json) =>
-    QueueRequestDto(
-      itemIds:
-          (json['ItemIds'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-      mode: groupQueueModeNullableFromJson(json['Mode']),
-    );
-
-Map<String, dynamic> _$QueueRequestDtoToJson(QueueRequestDto instance) =>
-    <String, dynamic>{
-      'ItemIds': ?instance.itemIds,
-      'Mode': ?groupQueueModeNullableToJson(instance.mode),
-    };
 
 QuickConnectDto _$QuickConnectDtoFromJson(Map<String, dynamic> json) =>
     QuickConnectDto(secret: json['Secret'] as String);
@@ -4571,25 +2775,6 @@ Map<String, dynamic> _$RecommendationDtoToJson(RecommendationDto instance) =>
       'CategoryId': ?instance.categoryId,
     };
 
-RefreshProgressMessage _$RefreshProgressMessageFromJson(
-  Map<String, dynamic> json,
-) => RefreshProgressMessage(
-  data: json['Data'] as Map<String, dynamic>?,
-  messageId: json['MessageId'] as String?,
-  messageType:
-      RefreshProgressMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$RefreshProgressMessageToJson(
-  RefreshProgressMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data,
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
 RemoteImageInfo _$RemoteImageInfoFromJson(Map<String, dynamic> json) =>
     RemoteImageInfo(
       providerName: json['ProviderName'] as String?,
@@ -4640,22 +2825,6 @@ Map<String, dynamic> _$RemoteImageResultToJson(RemoteImageResult instance) =>
       'Providers': ?instance.providers,
     };
 
-RemoteLyricInfoDto _$RemoteLyricInfoDtoFromJson(Map<String, dynamic> json) =>
-    RemoteLyricInfoDto(
-      id: json['Id'] as String?,
-      providerName: json['ProviderName'] as String?,
-      lyrics: json['Lyrics'] == null
-          ? null
-          : LyricDto.fromJson(json['Lyrics'] as Map<String, dynamic>),
-    );
-
-Map<String, dynamic> _$RemoteLyricInfoDtoToJson(RemoteLyricInfoDto instance) =>
-    <String, dynamic>{
-      'Id': ?instance.id,
-      'ProviderName': ?instance.providerName,
-      'Lyrics': ?instance.lyrics?.toJson(),
-    };
-
 RemoteSearchResult _$RemoteSearchResultFromJson(Map<String, dynamic> json) =>
     RemoteSearchResult(
       name: json['Name'] as String?,
@@ -4700,84 +2869,6 @@ Map<String, dynamic> _$RemoteSearchResultToJson(RemoteSearchResult instance) =>
       'Artists': ?instance.artists?.map((e) => e.toJson()).toList(),
     };
 
-RemoteSubtitleInfo _$RemoteSubtitleInfoFromJson(Map<String, dynamic> json) =>
-    RemoteSubtitleInfo(
-      threeLetterISOLanguageName: json['ThreeLetterISOLanguageName'] as String?,
-      id: json['Id'] as String?,
-      providerName: json['ProviderName'] as String?,
-      name: json['Name'] as String?,
-      format: json['Format'] as String?,
-      author: json['Author'] as String?,
-      comment: json['Comment'] as String?,
-      dateCreated: json['DateCreated'] == null
-          ? null
-          : DateTime.parse(json['DateCreated'] as String),
-      communityRating: (json['CommunityRating'] as num?)?.toDouble(),
-      frameRate: (json['FrameRate'] as num?)?.toDouble(),
-      downloadCount: (json['DownloadCount'] as num?)?.toInt(),
-      isHashMatch: json['IsHashMatch'] as bool?,
-      aiTranslated: json['AiTranslated'] as bool?,
-      machineTranslated: json['MachineTranslated'] as bool?,
-      forced: json['Forced'] as bool?,
-      hearingImpaired: json['HearingImpaired'] as bool?,
-    );
-
-Map<String, dynamic> _$RemoteSubtitleInfoToJson(RemoteSubtitleInfo instance) =>
-    <String, dynamic>{
-      'ThreeLetterISOLanguageName': ?instance.threeLetterISOLanguageName,
-      'Id': ?instance.id,
-      'ProviderName': ?instance.providerName,
-      'Name': ?instance.name,
-      'Format': ?instance.format,
-      'Author': ?instance.author,
-      'Comment': ?instance.comment,
-      'DateCreated': ?instance.dateCreated?.toIso8601String(),
-      'CommunityRating': ?instance.communityRating,
-      'FrameRate': ?instance.frameRate,
-      'DownloadCount': ?instance.downloadCount,
-      'IsHashMatch': ?instance.isHashMatch,
-      'AiTranslated': ?instance.aiTranslated,
-      'MachineTranslated': ?instance.machineTranslated,
-      'Forced': ?instance.forced,
-      'HearingImpaired': ?instance.hearingImpaired,
-    };
-
-RemoveFromPlaylistRequestDto _$RemoveFromPlaylistRequestDtoFromJson(
-  Map<String, dynamic> json,
-) => RemoveFromPlaylistRequestDto(
-  playlistItemIds:
-      (json['PlaylistItemIds'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  clearPlaylist: json['ClearPlaylist'] as bool?,
-  clearPlayingItem: json['ClearPlayingItem'] as bool?,
-);
-
-Map<String, dynamic> _$RemoveFromPlaylistRequestDtoToJson(
-  RemoveFromPlaylistRequestDto instance,
-) => <String, dynamic>{
-  'PlaylistItemIds': ?instance.playlistItemIds,
-  'ClearPlaylist': ?instance.clearPlaylist,
-  'ClearPlayingItem': ?instance.clearPlayingItem,
-};
-
-ReportPlaybackOptions _$ReportPlaybackOptionsFromJson(
-  Map<String, dynamic> json,
-) => ReportPlaybackOptions(
-  maxDataAge: (json['MaxDataAge'] as num?)?.toInt(),
-  backupPath: json['BackupPath'] as String?,
-  maxBackupFiles: (json['MaxBackupFiles'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$ReportPlaybackOptionsToJson(
-  ReportPlaybackOptions instance,
-) => <String, dynamic>{
-  'MaxDataAge': ?instance.maxDataAge,
-  'BackupPath': ?instance.backupPath,
-  'MaxBackupFiles': ?instance.maxBackupFiles,
-};
-
 RepositoryInfo _$RepositoryInfoFromJson(Map<String, dynamic> json) =>
     RepositoryInfo(
       name: json['Name'] as String?,
@@ -4792,213 +2883,11 @@ Map<String, dynamic> _$RepositoryInfoToJson(RepositoryInfo instance) =>
       'Enabled': ?instance.enabled,
     };
 
-RestartRequiredMessage _$RestartRequiredMessageFromJson(
-  Map<String, dynamic> json,
-) => RestartRequiredMessage(
-  messageId: json['MessageId'] as String?,
-  messageType:
-      RestartRequiredMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$RestartRequiredMessageToJson(
-  RestartRequiredMessage instance,
-) => <String, dynamic>{
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-ScheduledTaskEndedMessage _$ScheduledTaskEndedMessageFromJson(
-  Map<String, dynamic> json,
-) => ScheduledTaskEndedMessage(
-  data: json['Data'] == null
-      ? null
-      : TaskResult.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      ScheduledTaskEndedMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$ScheduledTaskEndedMessageToJson(
-  ScheduledTaskEndedMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-ScheduledTasksInfoMessage _$ScheduledTasksInfoMessageFromJson(
-  Map<String, dynamic> json,
-) => ScheduledTasksInfoMessage(
-  data:
-      (json['Data'] as List<dynamic>?)
-          ?.map((e) => TaskInfo.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  messageId: json['MessageId'] as String?,
-  messageType:
-      ScheduledTasksInfoMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$ScheduledTasksInfoMessageToJson(
-  ScheduledTasksInfoMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.map((e) => e.toJson()).toList(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-ScheduledTasksInfoStartMessage _$ScheduledTasksInfoStartMessageFromJson(
-  Map<String, dynamic> json,
-) => ScheduledTasksInfoStartMessage(
-  data: json['Data'] as String?,
-  messageType:
-      ScheduledTasksInfoStartMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$ScheduledTasksInfoStartMessageToJson(
-  ScheduledTasksInfoStartMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-ScheduledTasksInfoStopMessage _$ScheduledTasksInfoStopMessageFromJson(
-  Map<String, dynamic> json,
-) => ScheduledTasksInfoStopMessage(
-  messageType:
-      ScheduledTasksInfoStopMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$ScheduledTasksInfoStopMessageToJson(
-  ScheduledTasksInfoStopMessage instance,
-) => <String, dynamic>{
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-SearchHint _$SearchHintFromJson(Map<String, dynamic> json) => SearchHint(
-  itemId: json['ItemId'] as String?,
-  id: json['Id'] as String?,
-  name: json['Name'] as String?,
-  matchedTerm: json['MatchedTerm'] as String?,
-  indexNumber: (json['IndexNumber'] as num?)?.toInt(),
-  productionYear: (json['ProductionYear'] as num?)?.toInt(),
-  parentIndexNumber: (json['ParentIndexNumber'] as num?)?.toInt(),
-  primaryImageTag: json['PrimaryImageTag'] as String?,
-  thumbImageTag: json['ThumbImageTag'] as String?,
-  thumbImageItemId: json['ThumbImageItemId'] as String?,
-  backdropImageTag: json['BackdropImageTag'] as String?,
-  backdropImageItemId: json['BackdropImageItemId'] as String?,
-  type: baseItemKindNullableFromJson(json['Type']),
-  isFolder: json['IsFolder'] as bool?,
-  runTimeTicks: (json['RunTimeTicks'] as num?)?.toInt(),
-  mediaType: SearchHint.mediaTypeMediaTypeNullableFromJson(json['MediaType']),
-  startDate: json['StartDate'] == null
-      ? null
-      : DateTime.parse(json['StartDate'] as String),
-  endDate: json['EndDate'] == null
-      ? null
-      : DateTime.parse(json['EndDate'] as String),
-  series: json['Series'] as String?,
-  status: json['Status'] as String?,
-  album: json['Album'] as String?,
-  albumId: json['AlbumId'] as String?,
-  albumArtist: json['AlbumArtist'] as String?,
-  artists:
-      (json['Artists'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      [],
-  songCount: (json['SongCount'] as num?)?.toInt(),
-  episodeCount: (json['EpisodeCount'] as num?)?.toInt(),
-  channelId: json['ChannelId'] as String?,
-  channelName: json['ChannelName'] as String?,
-  primaryImageAspectRatio: (json['PrimaryImageAspectRatio'] as num?)
-      ?.toDouble(),
-);
-
-Map<String, dynamic> _$SearchHintToJson(SearchHint instance) =>
-    <String, dynamic>{
-      'ItemId': ?instance.itemId,
-      'Id': ?instance.id,
-      'Name': ?instance.name,
-      'MatchedTerm': ?instance.matchedTerm,
-      'IndexNumber': ?instance.indexNumber,
-      'ProductionYear': ?instance.productionYear,
-      'ParentIndexNumber': ?instance.parentIndexNumber,
-      'PrimaryImageTag': ?instance.primaryImageTag,
-      'ThumbImageTag': ?instance.thumbImageTag,
-      'ThumbImageItemId': ?instance.thumbImageItemId,
-      'BackdropImageTag': ?instance.backdropImageTag,
-      'BackdropImageItemId': ?instance.backdropImageItemId,
-      'Type': ?baseItemKindNullableToJson(instance.type),
-      'IsFolder': ?instance.isFolder,
-      'RunTimeTicks': ?instance.runTimeTicks,
-      'MediaType': ?mediaTypeNullableToJson(instance.mediaType),
-      'StartDate': ?instance.startDate?.toIso8601String(),
-      'EndDate': ?instance.endDate?.toIso8601String(),
-      'Series': ?instance.series,
-      'Status': ?instance.status,
-      'Album': ?instance.album,
-      'AlbumId': ?instance.albumId,
-      'AlbumArtist': ?instance.albumArtist,
-      'Artists': ?instance.artists,
-      'SongCount': ?instance.songCount,
-      'EpisodeCount': ?instance.episodeCount,
-      'ChannelId': ?instance.channelId,
-      'ChannelName': ?instance.channelName,
-      'PrimaryImageAspectRatio': ?instance.primaryImageAspectRatio,
-    };
-
-SearchHintResult _$SearchHintResultFromJson(Map<String, dynamic> json) =>
-    SearchHintResult(
-      searchHints:
-          (json['SearchHints'] as List<dynamic>?)
-              ?.map((e) => SearchHint.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
-      totalRecordCount: (json['TotalRecordCount'] as num?)?.toInt(),
-    );
-
-Map<String, dynamic> _$SearchHintResultToJson(SearchHintResult instance) =>
-    <String, dynamic>{
-      'SearchHints': ?instance.searchHints?.map((e) => e.toJson()).toList(),
-      'TotalRecordCount': ?instance.totalRecordCount,
-    };
-
 SeekRequestDto _$SeekRequestDtoFromJson(Map<String, dynamic> json) =>
     SeekRequestDto(positionTicks: (json['PositionTicks'] as num?)?.toInt());
 
 Map<String, dynamic> _$SeekRequestDtoToJson(SeekRequestDto instance) =>
     <String, dynamic>{'PositionTicks': ?instance.positionTicks};
-
-SendCommand _$SendCommandFromJson(Map<String, dynamic> json) => SendCommand(
-  groupId: json['GroupId'] as String?,
-  playlistItemId: json['PlaylistItemId'] as String?,
-  when: json['When'] == null ? null : DateTime.parse(json['When'] as String),
-  positionTicks: (json['PositionTicks'] as num?)?.toInt(),
-  command: sendCommandTypeNullableFromJson(json['Command']),
-  emittedAt: json['EmittedAt'] == null
-      ? null
-      : DateTime.parse(json['EmittedAt'] as String),
-);
-
-Map<String, dynamic> _$SendCommandToJson(SendCommand instance) =>
-    <String, dynamic>{
-      'GroupId': ?instance.groupId,
-      'PlaylistItemId': ?instance.playlistItemId,
-      'When': ?instance.when?.toIso8601String(),
-      'PositionTicks': ?instance.positionTicks,
-      'Command': ?sendCommandTypeNullableToJson(instance.command),
-      'EmittedAt': ?instance.emittedAt?.toIso8601String(),
-    };
 
 SeriesInfo _$SeriesInfoFromJson(Map<String, dynamic> json) => SeriesInfo(
   name: json['Name'] as String?,
@@ -5049,154 +2938,6 @@ Map<String, dynamic> _$SeriesInfoRemoteSearchQueryToJson(
   'ItemId': ?instance.itemId,
   'SearchProviderName': ?instance.searchProviderName,
   'IncludeDisabledProviders': ?instance.includeDisabledProviders,
-};
-
-SeriesTimerCancelledMessage _$SeriesTimerCancelledMessageFromJson(
-  Map<String, dynamic> json,
-) => SeriesTimerCancelledMessage(
-  data: json['Data'] == null
-      ? null
-      : TimerEventInfo.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      SeriesTimerCancelledMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$SeriesTimerCancelledMessageToJson(
-  SeriesTimerCancelledMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-SeriesTimerCreatedMessage _$SeriesTimerCreatedMessageFromJson(
-  Map<String, dynamic> json,
-) => SeriesTimerCreatedMessage(
-  data: json['Data'] == null
-      ? null
-      : TimerEventInfo.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      SeriesTimerCreatedMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$SeriesTimerCreatedMessageToJson(
-  SeriesTimerCreatedMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-SeriesTimerInfoDto _$SeriesTimerInfoDtoFromJson(Map<String, dynamic> json) =>
-    SeriesTimerInfoDto(
-      id: json['Id'] as String?,
-      type: json['Type'] as String?,
-      serverId: json['ServerId'] as String?,
-      externalId: json['ExternalId'] as String?,
-      channelId: json['ChannelId'] as String?,
-      externalChannelId: json['ExternalChannelId'] as String?,
-      channelName: json['ChannelName'] as String?,
-      channelPrimaryImageTag: json['ChannelPrimaryImageTag'] as String?,
-      programId: json['ProgramId'] as String?,
-      externalProgramId: json['ExternalProgramId'] as String?,
-      name: json['Name'] as String?,
-      overview: json['Overview'] as String?,
-      startDate: json['StartDate'] == null
-          ? null
-          : DateTime.parse(json['StartDate'] as String),
-      endDate: json['EndDate'] == null
-          ? null
-          : DateTime.parse(json['EndDate'] as String),
-      serviceName: json['ServiceName'] as String?,
-      priority: (json['Priority'] as num?)?.toInt(),
-      prePaddingSeconds: (json['PrePaddingSeconds'] as num?)?.toInt(),
-      postPaddingSeconds: (json['PostPaddingSeconds'] as num?)?.toInt(),
-      isPrePaddingRequired: json['IsPrePaddingRequired'] as bool?,
-      parentBackdropItemId: json['ParentBackdropItemId'] as String?,
-      parentBackdropImageTags:
-          (json['ParentBackdropImageTags'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-      isPostPaddingRequired: json['IsPostPaddingRequired'] as bool?,
-      keepUntil: keepUntilNullableFromJson(json['KeepUntil']),
-      recordAnyTime: json['RecordAnyTime'] as bool?,
-      skipEpisodesInLibrary: json['SkipEpisodesInLibrary'] as bool?,
-      recordAnyChannel: json['RecordAnyChannel'] as bool?,
-      keepUpTo: (json['KeepUpTo'] as num?)?.toInt(),
-      recordNewOnly: json['RecordNewOnly'] as bool?,
-      days: dayOfWeekListFromJson(json['Days'] as List?),
-      dayPattern: dayPatternNullableFromJson(json['DayPattern']),
-      imageTags: json['ImageTags'] as Map<String, dynamic>?,
-      parentThumbItemId: json['ParentThumbItemId'] as String?,
-      parentThumbImageTag: json['ParentThumbImageTag'] as String?,
-      parentPrimaryImageItemId: json['ParentPrimaryImageItemId'] as String?,
-      parentPrimaryImageTag: json['ParentPrimaryImageTag'] as String?,
-    );
-
-Map<String, dynamic> _$SeriesTimerInfoDtoToJson(SeriesTimerInfoDto instance) =>
-    <String, dynamic>{
-      'Id': ?instance.id,
-      'Type': ?instance.type,
-      'ServerId': ?instance.serverId,
-      'ExternalId': ?instance.externalId,
-      'ChannelId': ?instance.channelId,
-      'ExternalChannelId': ?instance.externalChannelId,
-      'ChannelName': ?instance.channelName,
-      'ChannelPrimaryImageTag': ?instance.channelPrimaryImageTag,
-      'ProgramId': ?instance.programId,
-      'ExternalProgramId': ?instance.externalProgramId,
-      'Name': ?instance.name,
-      'Overview': ?instance.overview,
-      'StartDate': ?instance.startDate?.toIso8601String(),
-      'EndDate': ?instance.endDate?.toIso8601String(),
-      'ServiceName': ?instance.serviceName,
-      'Priority': ?instance.priority,
-      'PrePaddingSeconds': ?instance.prePaddingSeconds,
-      'PostPaddingSeconds': ?instance.postPaddingSeconds,
-      'IsPrePaddingRequired': ?instance.isPrePaddingRequired,
-      'ParentBackdropItemId': ?instance.parentBackdropItemId,
-      'ParentBackdropImageTags': ?instance.parentBackdropImageTags,
-      'IsPostPaddingRequired': ?instance.isPostPaddingRequired,
-      'KeepUntil': ?keepUntilNullableToJson(instance.keepUntil),
-      'RecordAnyTime': ?instance.recordAnyTime,
-      'SkipEpisodesInLibrary': ?instance.skipEpisodesInLibrary,
-      'RecordAnyChannel': ?instance.recordAnyChannel,
-      'KeepUpTo': ?instance.keepUpTo,
-      'RecordNewOnly': ?instance.recordNewOnly,
-      'Days': dayOfWeekListToJson(instance.days),
-      'DayPattern': ?dayPatternNullableToJson(instance.dayPattern),
-      'ImageTags': ?instance.imageTags,
-      'ParentThumbItemId': ?instance.parentThumbItemId,
-      'ParentThumbImageTag': ?instance.parentThumbImageTag,
-      'ParentPrimaryImageItemId': ?instance.parentPrimaryImageItemId,
-      'ParentPrimaryImageTag': ?instance.parentPrimaryImageTag,
-    };
-
-SeriesTimerInfoDtoQueryResult _$SeriesTimerInfoDtoQueryResultFromJson(
-  Map<String, dynamic> json,
-) => SeriesTimerInfoDtoQueryResult(
-  items:
-      (json['Items'] as List<dynamic>?)
-          ?.map((e) => SeriesTimerInfoDto.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  totalRecordCount: (json['TotalRecordCount'] as num?)?.toInt(),
-  startIndex: (json['StartIndex'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$SeriesTimerInfoDtoQueryResultToJson(
-  SeriesTimerInfoDtoQueryResult instance,
-) => <String, dynamic>{
-  'Items': ?instance.items?.map((e) => e.toJson()).toList(),
-  'TotalRecordCount': ?instance.totalRecordCount,
-  'StartIndex': ?instance.startIndex,
 };
 
 ServerConfiguration _$ServerConfigurationFromJson(
@@ -5393,57 +3134,6 @@ Map<String, dynamic> _$ServerConfigurationToJson(
   'EnableLegacyAuthorization': ?instance.enableLegacyAuthorization,
 };
 
-ServerDiscoveryInfo _$ServerDiscoveryInfoFromJson(Map<String, dynamic> json) =>
-    ServerDiscoveryInfo(
-      address: json['Address'] as String?,
-      id: json['Id'] as String?,
-      name: json['Name'] as String?,
-      endpointAddress: json['EndpointAddress'] as String?,
-    );
-
-Map<String, dynamic> _$ServerDiscoveryInfoToJson(
-  ServerDiscoveryInfo instance,
-) => <String, dynamic>{
-  'Address': ?instance.address,
-  'Id': ?instance.id,
-  'Name': ?instance.name,
-  'EndpointAddress': ?instance.endpointAddress,
-};
-
-ServerRestartingMessage _$ServerRestartingMessageFromJson(
-  Map<String, dynamic> json,
-) => ServerRestartingMessage(
-  messageId: json['MessageId'] as String?,
-  messageType:
-      ServerRestartingMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$ServerRestartingMessageToJson(
-  ServerRestartingMessage instance,
-) => <String, dynamic>{
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-ServerShuttingDownMessage _$ServerShuttingDownMessageFromJson(
-  Map<String, dynamic> json,
-) => ServerShuttingDownMessage(
-  messageId: json['MessageId'] as String?,
-  messageType:
-      ServerShuttingDownMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$ServerShuttingDownMessageToJson(
-  ServerShuttingDownMessage instance,
-) => <String, dynamic>{
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
 SessionInfoDto _$SessionInfoDtoFromJson(
   Map<String, dynamic> json,
 ) => SessionInfoDto(
@@ -5550,58 +3240,6 @@ Map<String, dynamic> _$SessionInfoDtoToJson(
   'SupportedCommands': generalCommandTypeListToJson(instance.supportedCommands),
 };
 
-SessionsMessage _$SessionsMessageFromJson(Map<String, dynamic> json) =>
-    SessionsMessage(
-      data:
-          (json['Data'] as List<dynamic>?)
-              ?.map((e) => SessionInfoDto.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
-      messageId: json['MessageId'] as String?,
-      messageType:
-          SessionsMessage.sessionMessageTypeMessageTypeNullableFromJson(
-            json['MessageType'],
-          ),
-    );
-
-Map<String, dynamic> _$SessionsMessageToJson(SessionsMessage instance) =>
-    <String, dynamic>{
-      'Data': ?instance.data?.map((e) => e.toJson()).toList(),
-      'MessageId': ?instance.messageId,
-      'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-    };
-
-SessionsStartMessage _$SessionsStartMessageFromJson(
-  Map<String, dynamic> json,
-) => SessionsStartMessage(
-  data: json['Data'] as String?,
-  messageType:
-      SessionsStartMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$SessionsStartMessageToJson(
-  SessionsStartMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-SessionsStopMessage _$SessionsStopMessageFromJson(Map<String, dynamic> json) =>
-    SessionsStopMessage(
-      messageType:
-          SessionsStopMessage.sessionMessageTypeMessageTypeNullableFromJson(
-            json['MessageType'],
-          ),
-    );
-
-Map<String, dynamic> _$SessionsStopMessageToJson(
-  SessionsStopMessage instance,
-) => <String, dynamic>{
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
 SessionUserInfo _$SessionUserInfoFromJson(Map<String, dynamic> json) =>
     SessionUserInfo(
       userId: json['UserId'] as String?,
@@ -5613,178 +3251,6 @@ Map<String, dynamic> _$SessionUserInfoToJson(SessionUserInfo instance) =>
       'UserId': ?instance.userId,
       'UserName': ?instance.userName,
     };
-
-SetChannelMappingDto _$SetChannelMappingDtoFromJson(
-  Map<String, dynamic> json,
-) => SetChannelMappingDto(
-  providerId: json['ProviderId'] as String,
-  tunerChannelId: json['TunerChannelId'] as String,
-  providerChannelId: json['ProviderChannelId'] as String,
-);
-
-Map<String, dynamic> _$SetChannelMappingDtoToJson(
-  SetChannelMappingDto instance,
-) => <String, dynamic>{
-  'ProviderId': instance.providerId,
-  'TunerChannelId': instance.tunerChannelId,
-  'ProviderChannelId': instance.providerChannelId,
-};
-
-SetPlaylistItemRequestDto _$SetPlaylistItemRequestDtoFromJson(
-  Map<String, dynamic> json,
-) => SetPlaylistItemRequestDto(
-  playlistItemId: json['PlaylistItemId'] as String?,
-);
-
-Map<String, dynamic> _$SetPlaylistItemRequestDtoToJson(
-  SetPlaylistItemRequestDto instance,
-) => <String, dynamic>{'PlaylistItemId': ?instance.playlistItemId};
-
-SetRepeatModeRequestDto _$SetRepeatModeRequestDtoFromJson(
-  Map<String, dynamic> json,
-) => SetRepeatModeRequestDto(
-  mode: groupRepeatModeNullableFromJson(json['Mode']),
-);
-
-Map<String, dynamic> _$SetRepeatModeRequestDtoToJson(
-  SetRepeatModeRequestDto instance,
-) => <String, dynamic>{'Mode': ?groupRepeatModeNullableToJson(instance.mode)};
-
-SetShuffleModeRequestDto _$SetShuffleModeRequestDtoFromJson(
-  Map<String, dynamic> json,
-) => SetShuffleModeRequestDto(
-  mode: groupShuffleModeNullableFromJson(json['Mode']),
-);
-
-Map<String, dynamic> _$SetShuffleModeRequestDtoToJson(
-  SetShuffleModeRequestDto instance,
-) => <String, dynamic>{'Mode': ?groupShuffleModeNullableToJson(instance.mode)};
-
-SongInfo _$SongInfoFromJson(Map<String, dynamic> json) => SongInfo(
-  name: json['Name'] as String?,
-  originalTitle: json['OriginalTitle'] as String?,
-  path: json['Path'] as String?,
-  metadataLanguage: json['MetadataLanguage'] as String?,
-  metadataCountryCode: json['MetadataCountryCode'] as String?,
-  providerIds: json['ProviderIds'] as Map<String, dynamic>?,
-  year: (json['Year'] as num?)?.toInt(),
-  indexNumber: (json['IndexNumber'] as num?)?.toInt(),
-  parentIndexNumber: (json['ParentIndexNumber'] as num?)?.toInt(),
-  premiereDate: json['PremiereDate'] == null
-      ? null
-      : DateTime.parse(json['PremiereDate'] as String),
-  isAutomated: json['IsAutomated'] as bool?,
-  albumArtists:
-      (json['AlbumArtists'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  album: json['Album'] as String?,
-  artists:
-      (json['Artists'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      [],
-);
-
-Map<String, dynamic> _$SongInfoToJson(SongInfo instance) => <String, dynamic>{
-  'Name': ?instance.name,
-  'OriginalTitle': ?instance.originalTitle,
-  'Path': ?instance.path,
-  'MetadataLanguage': ?instance.metadataLanguage,
-  'MetadataCountryCode': ?instance.metadataCountryCode,
-  'ProviderIds': ?instance.providerIds,
-  'Year': ?instance.year,
-  'IndexNumber': ?instance.indexNumber,
-  'ParentIndexNumber': ?instance.parentIndexNumber,
-  'PremiereDate': ?instance.premiereDate?.toIso8601String(),
-  'IsAutomated': ?instance.isAutomated,
-  'AlbumArtists': ?instance.albumArtists,
-  'Album': ?instance.album,
-  'Artists': ?instance.artists,
-};
-
-SpecialViewOptionDto _$SpecialViewOptionDtoFromJson(
-  Map<String, dynamic> json,
-) => SpecialViewOptionDto(
-  name: json['Name'] as String?,
-  id: json['Id'] as String?,
-);
-
-Map<String, dynamic> _$SpecialViewOptionDtoToJson(
-  SpecialViewOptionDto instance,
-) => <String, dynamic>{'Name': ?instance.name, 'Id': ?instance.id};
-
-StartupConfigurationDto _$StartupConfigurationDtoFromJson(
-  Map<String, dynamic> json,
-) => StartupConfigurationDto(
-  serverName: json['ServerName'] as String?,
-  uICulture: json['UICulture'] as String?,
-  metadataCountryCode: json['MetadataCountryCode'] as String?,
-  preferredMetadataLanguage: json['PreferredMetadataLanguage'] as String?,
-);
-
-Map<String, dynamic> _$StartupConfigurationDtoToJson(
-  StartupConfigurationDto instance,
-) => <String, dynamic>{
-  'ServerName': ?instance.serverName,
-  'UICulture': ?instance.uICulture,
-  'MetadataCountryCode': ?instance.metadataCountryCode,
-  'PreferredMetadataLanguage': ?instance.preferredMetadataLanguage,
-};
-
-StartupRemoteAccessDto _$StartupRemoteAccessDtoFromJson(
-  Map<String, dynamic> json,
-) => StartupRemoteAccessDto(
-  enableRemoteAccess: json['EnableRemoteAccess'] as bool,
-  enableAutomaticPortMapping: json['EnableAutomaticPortMapping'] as bool,
-);
-
-Map<String, dynamic> _$StartupRemoteAccessDtoToJson(
-  StartupRemoteAccessDto instance,
-) => <String, dynamic>{
-  'EnableRemoteAccess': instance.enableRemoteAccess,
-  'EnableAutomaticPortMapping': instance.enableAutomaticPortMapping,
-};
-
-StartupUserDto _$StartupUserDtoFromJson(Map<String, dynamic> json) =>
-    StartupUserDto(
-      name: json['Name'] as String?,
-      password: json['Password'] as String?,
-    );
-
-Map<String, dynamic> _$StartupUserDtoToJson(StartupUserDto instance) =>
-    <String, dynamic>{'Name': ?instance.name, 'Password': ?instance.password};
-
-SubtitleOptions _$SubtitleOptionsFromJson(Map<String, dynamic> json) =>
-    SubtitleOptions(
-      skipIfEmbeddedSubtitlesPresent:
-          json['SkipIfEmbeddedSubtitlesPresent'] as bool?,
-      skipIfAudioTrackMatches: json['SkipIfAudioTrackMatches'] as bool?,
-      downloadLanguages:
-          (json['DownloadLanguages'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-      downloadMovieSubtitles: json['DownloadMovieSubtitles'] as bool?,
-      downloadEpisodeSubtitles: json['DownloadEpisodeSubtitles'] as bool?,
-      openSubtitlesUsername: json['OpenSubtitlesUsername'] as String?,
-      openSubtitlesPasswordHash: json['OpenSubtitlesPasswordHash'] as String?,
-      isOpenSubtitleVipAccount: json['IsOpenSubtitleVipAccount'] as bool?,
-      requirePerfectMatch: json['RequirePerfectMatch'] as bool?,
-    );
-
-Map<String, dynamic> _$SubtitleOptionsToJson(
-  SubtitleOptions instance,
-) => <String, dynamic>{
-  'SkipIfEmbeddedSubtitlesPresent': ?instance.skipIfEmbeddedSubtitlesPresent,
-  'SkipIfAudioTrackMatches': ?instance.skipIfAudioTrackMatches,
-  'DownloadLanguages': ?instance.downloadLanguages,
-  'DownloadMovieSubtitles': ?instance.downloadMovieSubtitles,
-  'DownloadEpisodeSubtitles': ?instance.downloadEpisodeSubtitles,
-  'OpenSubtitlesUsername': ?instance.openSubtitlesUsername,
-  'OpenSubtitlesPasswordHash': ?instance.openSubtitlesPasswordHash,
-  'IsOpenSubtitleVipAccount': ?instance.isOpenSubtitleVipAccount,
-  'RequirePerfectMatch': ?instance.requirePerfectMatch,
-};
 
 SubtitleProfile _$SubtitleProfileFromJson(Map<String, dynamic> json) =>
     SubtitleProfile(
@@ -5803,27 +3269,6 @@ Map<String, dynamic> _$SubtitleProfileToJson(SubtitleProfile instance) =>
       'Language': ?instance.language,
       'Container': ?instance.container,
     };
-
-SyncPlayCommandMessage _$SyncPlayCommandMessageFromJson(
-  Map<String, dynamic> json,
-) => SyncPlayCommandMessage(
-  data: json['Data'] == null
-      ? null
-      : SendCommand.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      SyncPlayCommandMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$SyncPlayCommandMessageToJson(
-  SyncPlayCommandMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
 
 SyncPlayGroupDoesNotExistUpdate _$SyncPlayGroupDoesNotExistUpdateFromJson(
   Map<String, dynamic> json,
@@ -5879,27 +3324,6 @@ Map<String, dynamic> _$SyncPlayGroupLeftUpdateToJson(
   'GroupId': ?instance.groupId,
   'Data': ?instance.data,
   'Type': ?groupUpdateTypeNullableToJson(instance.type),
-};
-
-SyncPlayGroupUpdateMessage _$SyncPlayGroupUpdateMessageFromJson(
-  Map<String, dynamic> json,
-) => SyncPlayGroupUpdateMessage(
-  data: json['Data'] == null
-      ? null
-      : GroupUpdate.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      SyncPlayGroupUpdateMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$SyncPlayGroupUpdateMessageToJson(
-  SyncPlayGroupUpdateMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
 };
 
 SyncPlayLibraryAccessDeniedUpdate _$SyncPlayLibraryAccessDeniedUpdateFromJson(
@@ -6231,220 +3655,6 @@ Map<String, dynamic> _$TaskTriggerInfoToJson(TaskTriggerInfo instance) =>
       'MaxRuntimeTicks': ?instance.maxRuntimeTicks,
     };
 
-ThemeMediaResult _$ThemeMediaResultFromJson(Map<String, dynamic> json) =>
-    ThemeMediaResult(
-      items:
-          (json['Items'] as List<dynamic>?)
-              ?.map((e) => BaseItemDto.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
-      totalRecordCount: (json['TotalRecordCount'] as num?)?.toInt(),
-      startIndex: (json['StartIndex'] as num?)?.toInt(),
-      ownerId: json['OwnerId'] as String?,
-    );
-
-Map<String, dynamic> _$ThemeMediaResultToJson(ThemeMediaResult instance) =>
-    <String, dynamic>{
-      'Items': ?instance.items?.map((e) => e.toJson()).toList(),
-      'TotalRecordCount': ?instance.totalRecordCount,
-      'StartIndex': ?instance.startIndex,
-      'OwnerId': ?instance.ownerId,
-    };
-
-TimerCancelledMessage _$TimerCancelledMessageFromJson(
-  Map<String, dynamic> json,
-) => TimerCancelledMessage(
-  data: json['Data'] == null
-      ? null
-      : TimerEventInfo.fromJson(json['Data'] as Map<String, dynamic>),
-  messageId: json['MessageId'] as String?,
-  messageType:
-      TimerCancelledMessage.sessionMessageTypeMessageTypeNullableFromJson(
-        json['MessageType'],
-      ),
-);
-
-Map<String, dynamic> _$TimerCancelledMessageToJson(
-  TimerCancelledMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-TimerCreatedMessage _$TimerCreatedMessageFromJson(Map<String, dynamic> json) =>
-    TimerCreatedMessage(
-      data: json['Data'] == null
-          ? null
-          : TimerEventInfo.fromJson(json['Data'] as Map<String, dynamic>),
-      messageId: json['MessageId'] as String?,
-      messageType:
-          TimerCreatedMessage.sessionMessageTypeMessageTypeNullableFromJson(
-            json['MessageType'],
-          ),
-    );
-
-Map<String, dynamic> _$TimerCreatedMessageToJson(
-  TimerCreatedMessage instance,
-) => <String, dynamic>{
-  'Data': ?instance.data?.toJson(),
-  'MessageId': ?instance.messageId,
-  'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-};
-
-TimerEventInfo _$TimerEventInfoFromJson(Map<String, dynamic> json) =>
-    TimerEventInfo(
-      id: json['Id'] as String?,
-      programId: json['ProgramId'] as String?,
-    );
-
-Map<String, dynamic> _$TimerEventInfoToJson(TimerEventInfo instance) =>
-    <String, dynamic>{'Id': ?instance.id, 'ProgramId': ?instance.programId};
-
-TimerInfoDto _$TimerInfoDtoFromJson(Map<String, dynamic> json) => TimerInfoDto(
-  id: json['Id'] as String?,
-  type: json['Type'] as String?,
-  serverId: json['ServerId'] as String?,
-  externalId: json['ExternalId'] as String?,
-  channelId: json['ChannelId'] as String?,
-  externalChannelId: json['ExternalChannelId'] as String?,
-  channelName: json['ChannelName'] as String?,
-  channelPrimaryImageTag: json['ChannelPrimaryImageTag'] as String?,
-  programId: json['ProgramId'] as String?,
-  externalProgramId: json['ExternalProgramId'] as String?,
-  name: json['Name'] as String?,
-  overview: json['Overview'] as String?,
-  startDate: json['StartDate'] == null
-      ? null
-      : DateTime.parse(json['StartDate'] as String),
-  endDate: json['EndDate'] == null
-      ? null
-      : DateTime.parse(json['EndDate'] as String),
-  serviceName: json['ServiceName'] as String?,
-  priority: (json['Priority'] as num?)?.toInt(),
-  prePaddingSeconds: (json['PrePaddingSeconds'] as num?)?.toInt(),
-  postPaddingSeconds: (json['PostPaddingSeconds'] as num?)?.toInt(),
-  isPrePaddingRequired: json['IsPrePaddingRequired'] as bool?,
-  parentBackdropItemId: json['ParentBackdropItemId'] as String?,
-  parentBackdropImageTags:
-      (json['ParentBackdropImageTags'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      [],
-  isPostPaddingRequired: json['IsPostPaddingRequired'] as bool?,
-  keepUntil: keepUntilNullableFromJson(json['KeepUntil']),
-  status: recordingStatusNullableFromJson(json['Status']),
-  seriesTimerId: json['SeriesTimerId'] as String?,
-  externalSeriesTimerId: json['ExternalSeriesTimerId'] as String?,
-  runTimeTicks: (json['RunTimeTicks'] as num?)?.toInt(),
-  programInfo: json['ProgramInfo'] == null
-      ? null
-      : BaseItemDto.fromJson(json['ProgramInfo'] as Map<String, dynamic>),
-);
-
-Map<String, dynamic> _$TimerInfoDtoToJson(TimerInfoDto instance) =>
-    <String, dynamic>{
-      'Id': ?instance.id,
-      'Type': ?instance.type,
-      'ServerId': ?instance.serverId,
-      'ExternalId': ?instance.externalId,
-      'ChannelId': ?instance.channelId,
-      'ExternalChannelId': ?instance.externalChannelId,
-      'ChannelName': ?instance.channelName,
-      'ChannelPrimaryImageTag': ?instance.channelPrimaryImageTag,
-      'ProgramId': ?instance.programId,
-      'ExternalProgramId': ?instance.externalProgramId,
-      'Name': ?instance.name,
-      'Overview': ?instance.overview,
-      'StartDate': ?instance.startDate?.toIso8601String(),
-      'EndDate': ?instance.endDate?.toIso8601String(),
-      'ServiceName': ?instance.serviceName,
-      'Priority': ?instance.priority,
-      'PrePaddingSeconds': ?instance.prePaddingSeconds,
-      'PostPaddingSeconds': ?instance.postPaddingSeconds,
-      'IsPrePaddingRequired': ?instance.isPrePaddingRequired,
-      'ParentBackdropItemId': ?instance.parentBackdropItemId,
-      'ParentBackdropImageTags': ?instance.parentBackdropImageTags,
-      'IsPostPaddingRequired': ?instance.isPostPaddingRequired,
-      'KeepUntil': ?keepUntilNullableToJson(instance.keepUntil),
-      'Status': ?recordingStatusNullableToJson(instance.status),
-      'SeriesTimerId': ?instance.seriesTimerId,
-      'ExternalSeriesTimerId': ?instance.externalSeriesTimerId,
-      'RunTimeTicks': ?instance.runTimeTicks,
-      'ProgramInfo': ?instance.programInfo?.toJson(),
-    };
-
-TimerInfoDtoQueryResult _$TimerInfoDtoQueryResultFromJson(
-  Map<String, dynamic> json,
-) => TimerInfoDtoQueryResult(
-  items:
-      (json['Items'] as List<dynamic>?)
-          ?.map((e) => TimerInfoDto.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  totalRecordCount: (json['TotalRecordCount'] as num?)?.toInt(),
-  startIndex: (json['StartIndex'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$TimerInfoDtoQueryResultToJson(
-  TimerInfoDtoQueryResult instance,
-) => <String, dynamic>{
-  'Items': ?instance.items?.map((e) => e.toJson()).toList(),
-  'TotalRecordCount': ?instance.totalRecordCount,
-  'StartIndex': ?instance.startIndex,
-};
-
-TrailerInfo _$TrailerInfoFromJson(Map<String, dynamic> json) => TrailerInfo(
-  name: json['Name'] as String?,
-  originalTitle: json['OriginalTitle'] as String?,
-  path: json['Path'] as String?,
-  metadataLanguage: json['MetadataLanguage'] as String?,
-  metadataCountryCode: json['MetadataCountryCode'] as String?,
-  providerIds: json['ProviderIds'] as Map<String, dynamic>?,
-  year: (json['Year'] as num?)?.toInt(),
-  indexNumber: (json['IndexNumber'] as num?)?.toInt(),
-  parentIndexNumber: (json['ParentIndexNumber'] as num?)?.toInt(),
-  premiereDate: json['PremiereDate'] == null
-      ? null
-      : DateTime.parse(json['PremiereDate'] as String),
-  isAutomated: json['IsAutomated'] as bool?,
-);
-
-Map<String, dynamic> _$TrailerInfoToJson(TrailerInfo instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'OriginalTitle': ?instance.originalTitle,
-      'Path': ?instance.path,
-      'MetadataLanguage': ?instance.metadataLanguage,
-      'MetadataCountryCode': ?instance.metadataCountryCode,
-      'ProviderIds': ?instance.providerIds,
-      'Year': ?instance.year,
-      'IndexNumber': ?instance.indexNumber,
-      'ParentIndexNumber': ?instance.parentIndexNumber,
-      'PremiereDate': ?instance.premiereDate?.toIso8601String(),
-      'IsAutomated': ?instance.isAutomated,
-    };
-
-TrailerInfoRemoteSearchQuery _$TrailerInfoRemoteSearchQueryFromJson(
-  Map<String, dynamic> json,
-) => TrailerInfoRemoteSearchQuery(
-  searchInfo: json['SearchInfo'] == null
-      ? null
-      : TrailerInfo.fromJson(json['SearchInfo'] as Map<String, dynamic>),
-  itemId: json['ItemId'] as String?,
-  searchProviderName: json['SearchProviderName'] as String?,
-  includeDisabledProviders: json['IncludeDisabledProviders'] as bool?,
-);
-
-Map<String, dynamic> _$TrailerInfoRemoteSearchQueryToJson(
-  TrailerInfoRemoteSearchQuery instance,
-) => <String, dynamic>{
-  'SearchInfo': ?instance.searchInfo?.toJson(),
-  'ItemId': ?instance.itemId,
-  'SearchProviderName': ?instance.searchProviderName,
-  'IncludeDisabledProviders': ?instance.includeDisabledProviders,
-};
-
 TranscodingInfo _$TranscodingInfoFromJson(Map<String, dynamic> json) =>
     TranscodingInfo(
       audioCodec: json['AudioCodec'] as String?,
@@ -6603,23 +3813,6 @@ Map<String, dynamic> _$TrickplayOptionsToJson(
   'ProcessThreads': ?instance.processThreads,
 };
 
-TunerChannelMapping _$TunerChannelMappingFromJson(Map<String, dynamic> json) =>
-    TunerChannelMapping(
-      name: json['Name'] as String?,
-      providerChannelName: json['ProviderChannelName'] as String?,
-      providerChannelId: json['ProviderChannelId'] as String?,
-      id: json['Id'] as String?,
-    );
-
-Map<String, dynamic> _$TunerChannelMappingToJson(
-  TunerChannelMapping instance,
-) => <String, dynamic>{
-  'Name': ?instance.name,
-  'ProviderChannelName': ?instance.providerChannelName,
-  'ProviderChannelId': ?instance.providerChannelId,
-  'Id': ?instance.id,
-};
-
 TunerHostInfo _$TunerHostInfoFromJson(Map<String, dynamic> json) =>
     TunerHostInfo(
       id: json['Id'] as String?,
@@ -6717,51 +3910,6 @@ Map<String, dynamic> _$UpdateLibraryOptionsDtoToJson(
   'LibraryOptions': ?instance.libraryOptions?.toJson(),
 };
 
-UpdateMediaPathRequestDto _$UpdateMediaPathRequestDtoFromJson(
-  Map<String, dynamic> json,
-) => UpdateMediaPathRequestDto(
-  name: json['Name'] as String,
-  pathInfo: MediaPathInfo.fromJson(json['PathInfo'] as Map<String, dynamic>),
-);
-
-Map<String, dynamic> _$UpdateMediaPathRequestDtoToJson(
-  UpdateMediaPathRequestDto instance,
-) => <String, dynamic>{
-  'Name': instance.name,
-  'PathInfo': instance.pathInfo.toJson(),
-};
-
-UpdatePlaylistDto _$UpdatePlaylistDtoFromJson(
-  Map<String, dynamic> json,
-) => UpdatePlaylistDto(
-  name: json['Name'] as String?,
-  ids: (json['Ids'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
-  users:
-      (json['Users'] as List<dynamic>?)
-          ?.map(
-            (e) => PlaylistUserPermissions.fromJson(e as Map<String, dynamic>),
-          )
-          .toList() ??
-      [],
-  isPublic: json['IsPublic'] as bool?,
-);
-
-Map<String, dynamic> _$UpdatePlaylistDtoToJson(UpdatePlaylistDto instance) =>
-    <String, dynamic>{
-      'Name': ?instance.name,
-      'Ids': ?instance.ids,
-      'Users': ?instance.users?.map((e) => e.toJson()).toList(),
-      'IsPublic': ?instance.isPublic,
-    };
-
-UpdatePlaylistUserDto _$UpdatePlaylistUserDtoFromJson(
-  Map<String, dynamic> json,
-) => UpdatePlaylistUserDto(canEdit: json['CanEdit'] as bool?);
-
-Map<String, dynamic> _$UpdatePlaylistUserDtoToJson(
-  UpdatePlaylistUserDto instance,
-) => <String, dynamic>{'CanEdit': ?instance.canEdit};
-
 UpdateUserItemDataDto _$UpdateUserItemDataDtoFromJson(
   Map<String, dynamic> json,
 ) => UpdateUserItemDataDto(
@@ -6810,24 +3958,6 @@ Map<String, dynamic> _$UpdateUserPasswordToJson(UpdateUserPassword instance) =>
       'CurrentPw': ?instance.currentPw,
       'NewPw': ?instance.newPw,
       'ResetPassword': ?instance.resetPassword,
-    };
-
-UploadSubtitleDto _$UploadSubtitleDtoFromJson(Map<String, dynamic> json) =>
-    UploadSubtitleDto(
-      language: json['Language'] as String,
-      format: json['Format'] as String,
-      isForced: json['IsForced'] as bool,
-      isHearingImpaired: json['IsHearingImpaired'] as bool,
-      data: json['Data'] as String,
-    );
-
-Map<String, dynamic> _$UploadSubtitleDtoToJson(UploadSubtitleDto instance) =>
-    <String, dynamic>{
-      'Language': instance.language,
-      'Format': instance.format,
-      'IsForced': instance.isForced,
-      'IsHearingImpaired': instance.isHearingImpaired,
-      'Data': instance.data,
     };
 
 UserConfiguration _$UserConfigurationFromJson(Map<String, dynamic> json) =>
@@ -6922,23 +4052,6 @@ Map<String, dynamic> _$UserDataChangeInfoToJson(UserDataChangeInfo instance) =>
     <String, dynamic>{
       'UserId': ?instance.userId,
       'UserDataList': ?instance.userDataList?.map((e) => e.toJson()).toList(),
-    };
-
-UserDeletedMessage _$UserDeletedMessageFromJson(Map<String, dynamic> json) =>
-    UserDeletedMessage(
-      data: json['Data'] as String?,
-      messageId: json['MessageId'] as String?,
-      messageType:
-          UserDeletedMessage.sessionMessageTypeMessageTypeNullableFromJson(
-            json['MessageType'],
-          ),
-    );
-
-Map<String, dynamic> _$UserDeletedMessageToJson(UserDeletedMessage instance) =>
-    <String, dynamic>{
-      'Data': ?instance.data,
-      'MessageId': ?instance.messageId,
-      'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
     };
 
 UserDto _$UserDtoFromJson(Map<String, dynamic> json) => UserDto(
@@ -7162,25 +4275,6 @@ Map<String, dynamic> _$UserPolicyToJson(
   ),
 };
 
-UserUpdatedMessage _$UserUpdatedMessageFromJson(Map<String, dynamic> json) =>
-    UserUpdatedMessage(
-      data: json['Data'] == null
-          ? null
-          : UserDto.fromJson(json['Data'] as Map<String, dynamic>),
-      messageId: json['MessageId'] as String?,
-      messageType:
-          UserUpdatedMessage.sessionMessageTypeMessageTypeNullableFromJson(
-            json['MessageType'],
-          ),
-    );
-
-Map<String, dynamic> _$UserUpdatedMessageToJson(UserUpdatedMessage instance) =>
-    <String, dynamic>{
-      'Data': ?instance.data?.toJson(),
-      'MessageId': ?instance.messageId,
-      'MessageType': ?sessionMessageTypeNullableToJson(instance.messageType),
-    };
-
 UtcTimeResponse _$UtcTimeResponseFromJson(Map<String, dynamic> json) =>
     UtcTimeResponse(
       requestReceptionTime: json['RequestReceptionTime'] == null
@@ -7196,20 +4290,6 @@ Map<String, dynamic> _$UtcTimeResponseToJson(UtcTimeResponse instance) =>
       'RequestReceptionTime': ?instance.requestReceptionTime?.toIso8601String(),
       'ResponseTransmissionTime': ?instance.responseTransmissionTime
           ?.toIso8601String(),
-    };
-
-ValidatePathDto _$ValidatePathDtoFromJson(Map<String, dynamic> json) =>
-    ValidatePathDto(
-      validateWritable: json['ValidateWritable'] as bool?,
-      path: json['Path'] as String?,
-      isFile: json['IsFile'] as bool?,
-    );
-
-Map<String, dynamic> _$ValidatePathDtoToJson(ValidatePathDto instance) =>
-    <String, dynamic>{
-      'ValidateWritable': ?instance.validateWritable,
-      'Path': ?instance.path,
-      'IsFile': ?instance.isFile,
     };
 
 VersionInfo _$VersionInfoFromJson(Map<String, dynamic> json) => VersionInfo(
@@ -7267,32 +4347,6 @@ Map<String, dynamic> _$VirtualFolderInfoToJson(VirtualFolderInfo instance) =>
       'RefreshProgress': ?instance.refreshProgress,
       'RefreshStatus': ?instance.refreshStatus,
     };
-
-WebSocketMessage _$WebSocketMessageFromJson(Map<String, dynamic> json) =>
-    WebSocketMessage();
-
-Map<String, dynamic> _$WebSocketMessageToJson(WebSocketMessage instance) =>
-    <String, dynamic>{};
-
-XbmcMetadataOptions _$XbmcMetadataOptionsFromJson(Map<String, dynamic> json) =>
-    XbmcMetadataOptions(
-      userId: json['UserId'] as String?,
-      releaseDateFormat: json['ReleaseDateFormat'] as String?,
-      saveImagePathsInNfo: json['SaveImagePathsInNfo'] as bool?,
-      enablePathSubstitution: json['EnablePathSubstitution'] as bool?,
-      enableExtraThumbsDuplication:
-          json['EnableExtraThumbsDuplication'] as bool?,
-    );
-
-Map<String, dynamic> _$XbmcMetadataOptionsToJson(
-  XbmcMetadataOptions instance,
-) => <String, dynamic>{
-  'UserId': ?instance.userId,
-  'ReleaseDateFormat': ?instance.releaseDateFormat,
-  'SaveImagePathsInNfo': ?instance.saveImagePathsInNfo,
-  'EnablePathSubstitution': ?instance.enablePathSubstitution,
-  'EnableExtraThumbsDuplication': ?instance.enableExtraThumbsDuplication,
-};
 
 BaseItemDto$ImageBlurHashes _$BaseItemDto$ImageBlurHashesFromJson(
   Map<String, dynamic> json,

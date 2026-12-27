@@ -16,6 +16,12 @@ The first command checks local JMS ancestry, the GPLv3 license, the matching upd
 
 JMS can choose individual changes from Fladder. It has no release requirement to merge the latest Fladder branch. Retain copyright notices and attribution when adapting changes. The Dart package name, native namespaces and existing storage keys remain compatible with installed clients.
 
+## Jellyfin client
+
+`swagger/jellyfin-open-api.json` contains the Jellyfin 10.11.2 operations used by the generated JMS client, including their schema dependencies. Handwritten HTTP requests and WebSocket handlers are maintained separately. For the full specification, see `swagger/jellyfin-open-api.json` at commit `f3ec2df465a62eebd5f0d356d0061cd2c5753761`.
+
+When adding a call, copy the operation and its transitive schema references from the matching full specification. Preserve the operation ID, parameters, security and response types. Run `dart run build_runner build` with the locked dependencies, review the generated changes and run analysis and tests. Check standalone DTOs and enum conversions as well as endpoints when updating the schema.
+
 ## Building JMS
 
 Use the SDK selected by `.fvmrc` and keep `pubspec.lock`. Android requires JDK 21 and `platforms;android-37.0`, build-tools 35.0.0, NDK 27.0.12077973 and CMake 3.22.1. SDK tools are installed locally for this workspace under `.jms-tools`.
