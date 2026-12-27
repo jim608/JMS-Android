@@ -15,6 +15,9 @@ import 'package:http/testing.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jms/models/items/album_model.dart';
+import 'package:jms/models/items/artist_model.dart';
+import 'package:jms/models/items/audio_model.dart';
 import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/sync/smart_download_provider.dart';
@@ -100,6 +103,19 @@ class _Notifier extends SyncNotifier {
 
   @override
   Future<int> updateItem(SyncedItem item) => database.insertItem(item);
+}
+
+class _MediaProbe extends _Notifier {
+  _MediaProbe(super.ref, super.mobileDirectory, super.database, this.start);
+
+  final Future<bool?> Function(String) start;
+  @override
+  Future<bool?> syncFile(
+    SyncedItem syncItem,
+    bool skipDownload, {
+    TranscodeDownloadModel? transcodeModel,
+    TranscodeMusicDownloadModel? musicTranscodeModel,
+  }) => start(syncItem.id);
 }
 
 class _QueueProbe extends _Notifier {
@@ -216,6 +232,56 @@ class _SeasonApi extends _Api {
 
   @override
   Future<Response<TrickPlayModel>?> getTrickPlay({required ItemBaseModel? item, int? width, required Ref ref}) async => null;
+}
+
+class _CatalogApi extends _Api {
+  final seasons = <BaseItemDto>[];
+  final episodes = <BaseItemDto>[];
+  final children = <String, List<ItemBaseModel>>{};
+  final reads = <String?>[];
+  final listReads = <String>[];
+  final gate = Completer<void>();
+  String? hold;
+  bool incomplete = false;
+  int active = 0;
+  int peak = 0;
+
+  @override
+  Future<Response<BaseItemDto>> usersUserIdItemsItemIdGetBaseItem({String? itemId}) async {
+    active++;
+    if (active > peak) peak = active;
+    try {
+      if (itemId == hold) await gate.future;
+      await Future<void>.delayed(Duration.zero);
+      return await super.usersUserIdItemsItemIdGetBaseItem(itemId: itemId);
+    } finally {
+      active--;
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    final args = invocation.namedArguments;
+    switch (invocation.memberName) {
+      case #itemsGet:
+      case #playlistsPlaylistIdItemsGet:
+        final parent = (args[#parentId] ?? args[#playlistId]) as String;
+        listReads.add(parent);
+        return Future.value(Response(http.Response('', 200), ServerQueryResult(items: children[parent]!)));
+      case #showsSeriesIdSeasonsGet:
+        return Future.value(Response(http.Response('', 200), BaseItemDtoQueryResult(items: seasons)));
+      case #showsSeriesIdEpisodesGet:
+        final season = args[#seasonId] as String?;
+        reads.add(season);
+        final matches = episodes.where((row) => season == null || row.seasonId == season).toList();
+        final rows = incomplete && season == null ? matches.take(1).toList() : matches;
+        return Future.value(
+          Response(http.Response('', 200), BaseItemDtoQueryResult(items: rows, totalRecordCount: matches.length)),
+        );
+      default:
+        return super.noSuchMethod(invocation);
+    }
+  }
 }
 
 class _Api extends Fake implements JellyService {
@@ -766,6 +832,57 @@ void main() {
     expect(result.map((e) => e.id), ['first', 'last', ...roots.map((r) => r.id)]);
   });
 
+  test('a metadata read cannot migrate to another account and back while SQLite is busy', () async {
+    await prepareSync([]);
+    const dto = BaseItemDto(id: 'pending', name: 'Pending', type: BaseItemKind.audio);
+    final original = container.read(userProvider)!;
+    final check = expectLater(notifier.createSyncItem(dto), throwsStateError);
+    setAccount(original.copyWith(id: 'other'));
+    setAccount(original);
+    await check;
+    expect(await Directory(path.join(directory.path, 'pending')).exists(), isFalse);
+  });
+
+  test('metadata never creates an item under a stale parent or outside the account', () async {
+    await prepareSync([]);
+    const dto = BaseItemDto(id: 'child', name: 'Child', type: BaseItemKind.audio);
+    for (final (owner, folder) in [('other', directory.path), ('user', sandbox.path)]) {
+      final stale = item.copyWith(userId: owner, path: path.join(folder, item.id));
+      await expectLater(notifier.createSyncItem(dto, parent: stale), throwsStateError);
+      expect(await stale.directory.exists(), isFalse);
+    }
+    await expectLater(notifier.createSyncItem(dto.copyWith(id: 'child/nested')), throwsStateError);
+    expect(await Directory(path.join(directory.path, 'child')).exists(), isFalse);
+  });
+
+  test('refresh never replaces a download with a different title returned for the requested ID', () async {
+    await prepareSync([]);
+    const original = BaseItemDto(id: 'track', name: 'Track', type: BaseItemKind.audio);
+    final row = await notifier.createSyncItem(original);
+    await database.insertItem(row);
+    final before = await row.dataFile.readAsString();
+    service.details['track'] = original.copyWith(id: 'different', name: 'Wrong title');
+    await notifier.refreshSyncItem(row);
+    expect(await row.dataFile.readAsString(), before);
+    expect(await notifier.getSyncedItem('different'), isNull);
+  });
+
+  test('a damaged offline title or overlay cannot hide other downloads', () async {
+    await prepareSync([]);
+    for (final text in ['', '{', 'null', '{"mediaSources":42}', '{"container":false}']) {
+      await item.overlayFile.writeAsString(text);
+      expect(item.createItemModel(ref)?.id, 'movie');
+      expect(item.data?.id, 'movie');
+      expect(item.isTranscoded, isFalse);
+    }
+    await item.overlayFile.delete();
+    for (final text in ['{', '[]', '{"Id":"unrelated","Type":"Audio"}']) {
+      await item.dataFile.writeAsString(text);
+      expect(item.data, isNull);
+      expect(item.createItemModel(ref), isNull);
+    }
+  });
+
   test('metadata preparation publishes no partial root before the caller commits', () async {
     await prepareSync([]);
     await container.read(clientSettingsProvider.notifier).setSyncPath(directory.path);
@@ -973,6 +1090,143 @@ void main() {
     expect(api.requestedDetails, ['show', 'season', 'ep2']);
     expect(downloader.enqueuedIds,['ep2']);
     expect(await next.videoFile.readAsBytes(),[1,2,3]);
+  });
+
+  test('a delayed series import cannot follow the same account back to another login', () async {
+    final api = _CatalogApi()..hold = 'show';
+    await prepareSync([], api: api);
+    const show = BaseItemDto(id: 'show', name: 'Series', type: BaseItemKind.series);
+    api.details['show'] = show;
+    final original = container.read(userProvider)!;
+    final request = notifier.syncSeries(SeriesModel.fromBaseDto(show, null));
+    setAccount(original.copyWith(id: 'other'));
+    setAccount(original);
+    api.gate.complete();
+    expect(await request, isNull);
+    expect(await notifier.getSyncedItem('show'), isNull);
+    expect(await Directory(path.join(directory.path, 'show')).exists(), isFalse);
+    expect(api.reads, isEmpty);
+  });
+
+  for (final incomplete in [false, true]) {
+    test('series catalogue uses one complete response and keeps every season (partial: $incomplete)', () async {
+      final api = _CatalogApi()..incomplete = incomplete;
+      await prepareSync([], api: api);
+      const show = BaseItemDto(id: 'show', name: 'Series', type: BaseItemKind.series);
+      api.details['show'] = show;
+      for (var i = 0; i < 12; i++) {
+        api.seasons.add(BaseItemDto(id: 's$i', type: BaseItemKind.season, parentId: 'show', indexNumber: i));
+        api.episodes.add(
+          BaseItemDto(
+            id: 'ep$i',
+            type: BaseItemKind.episode,
+            seasonId: 's$i',
+            seriesId: 'show',
+            parentIndexNumber: i,
+            indexNumber: 1,
+          ),
+        );
+      }
+      final row = await notifier.syncSeries(SeriesModel.fromBaseDto(show, null));
+      expect(row?.id, 'show');
+      for (var i = 0; i < 12; i++) {
+        final episode = await notifier.getSyncedItem('ep$i');
+        expect(episode?.parentId, 's$i');
+        expect(episode?.data?.seriesId, 'show');
+      }
+      expect(api.reads, incomplete ? [null, for (var i = 0; i < 12; i++) 's$i'] : [null]);
+    });
+  }
+
+  for (final artist in [true, false]) {
+    test('album tracks are prepared once in bounded parallel reads (artist: $artist)', () async {
+      final api = _CatalogApi();
+      await prepareSync([], api: api);
+      const band = BaseItemDto(id: 'band', name: 'Band', type: BaseItemKind.musicartist);
+      const album = BaseItemDto(id: 'record', name: 'Album', parentId: 'band', type: BaseItemKind.musicalbum);
+      api.details.addAll({'band': band, 'record': album});
+      api.children['band'] = [AlbumModel.fromBaseDto(album, null), AlbumModel.fromBaseDto(album, null)];
+      final songs = <AudioModel>[];
+      for (var i = 0; i < 12; i++) {
+        final dto = BaseItemDto(id: 'song$i', albumId: 'record', type: BaseItemKind.audio, path: '/a/$i.flac');
+        api.details[dto.id!] = dto;
+        songs.add(AudioModel.fromBaseDto(dto, null));
+      }
+      api.children['record'] = [...songs, ...songs.reversed];
+      final row = artist
+          ? await notifier.syncArtist(ArtistModel.fromBaseDto(band, null), skipDownload: true)
+          : await notifier.syncAlbum(AlbumModel.fromBaseDto(album, null), skipDownload: true);
+      expect(row?.id, artist ? 'band' : 'record');
+      expect((await notifier.getSyncedItem('record'))?.parentId, 'band');
+      for (final song in songs) {
+        expect((await notifier.getSyncedItem(song.id))?.parentId, 'record');
+      }
+      expect(api.requestedDetails, unorderedEquals(api.details.keys));
+      expect(api.listReads, [if (artist) 'band', 'record']);
+      expect(api.peak, inInclusiveRange(2, 4));
+    });
+  }
+
+  test('a playlist downloads each title once and retains repeats with one artist and album lookup', () async {
+    final api = _CatalogApi();
+    await prepareSync([], api: api);
+    const list = BaseItemDto(id: 'mix', type: BaseItemKind.playlist);
+    const album = BaseItemDto(id: 'album', parentId: 'band', type: BaseItemKind.musicalbum);
+    const band = BaseItemDto(id: 'band', type: BaseItemKind.musicartist);
+    const one = BaseItemDto(id: 'one', albumId: 'album', type: BaseItemKind.audio, path: '/a/1.flac');
+    const two = BaseItemDto(id: 'two', albumId: 'album', type: BaseItemKind.audio, path: '/a/2.flac');
+    api.details.addAll({
+      for (final data in [list, album, band, one, two]) data.id!: data,
+    });
+    api.children['mix'] = [
+      for (final data in [two, one, two]) AudioModel.fromBaseDto(data, null),
+    ];
+    final calls = <String>[];
+    final probe = _MediaProbe(ref, sandbox, database, (id) async {
+      calls.add(id);
+      return true;
+    });
+    addTearDown(probe.dispose);
+    final mix = await probe.syncPlaylist(PlaylistModel.fromBaseDto(list, null));
+    expect(await mix!.getPlaylistChildIdsAsync(), ['two', 'one', 'two']);
+    expect(calls, ['two', 'one']);
+    expect(api.requestedDetails, unorderedEquals(api.details.keys));
+  });
+
+  test('bulk music downloads report a prepared album without waiting for every transfer', () async {
+    final api = _CatalogApi();
+    await prepareSync([], api: api);
+    const album = BaseItemDto(id: 'album', type: BaseItemKind.musicalbum);
+    api.details['album'] = album;
+    api.children['album'] = List.generate(7, (index) {
+      final dto = BaseItemDto(id: 'piece$index', albumId: 'album', type: BaseItemKind.audio, path: '/a/$index.flac');
+      api.details[dto.id!] = dto;
+      return AudioModel.fromBaseDto(dto, null);
+    });
+    final first = Completer<void>();
+    final all = Completer<void>();
+    final gate = Completer<void>();
+    final sent = <String>[];
+    final probe = _MediaProbe(ref, sandbox, database, (id) async {
+      sent.add(id);
+      if (!first.isCompleted) first.complete();
+      await gate.future;
+      if (id == 'piece2') throw const SocketException('unavailable');
+      if (id == 'piece6') all.complete();
+      return true;
+    });
+    addTearDown(probe.dispose);
+    final task = probe.syncAlbum(AlbumModel.fromBaseDto(album, null));
+    try {
+      await first.future.timeout(const Duration(seconds: 2));
+      final album = await task.timeout(const Duration(seconds: 1));
+      expect(album?.id, 'album');
+      expect(sent.length, inInclusiveRange(1, 3));
+    } finally {
+      gate.complete();
+    }
+    await all.future.timeout(const Duration(seconds: 2));
+    expect(sent, [for (var i = 0; i < 7; i++) 'piece$i']);
   });
 
   test('a season waits for episode one to enqueue before a faster second episode', () async {

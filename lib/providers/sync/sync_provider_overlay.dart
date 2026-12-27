@@ -7,14 +7,23 @@ import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/models/syncing/transcode_download_model.dart';
 import 'package:jms/models/syncing/transcode_music_download_model.dart';
+import 'package:jms/providers/sync/sync_provider_media.dart';
 import 'package:jms/providers/sync_provider.dart';
+
+Future<void> _saveOverlay(SyncedItem row, Map<String, dynamic> data, bool Function()? current) async {
+  if (current?.call() == false) return;
+  if (!await replaceOfflineAsset(row.overlayFile, utf8.encode(jsonEncode(data)), current) && current?.call() != false) {
+    throw StateError('Unable to save offline playback options.');
+  }
+}
 
 extension SyncOverlayHelpers on SyncNotifier {
   Future<void> writeOverlayFile(
     SyncedItem syncItem,
     TranscodeDownloadModel transcodeModel,
-    List<SubStreamModel> subtitles,
-  ) async {
+    List<SubStreamModel> subtitles, {
+    bool Function()? current,
+  }) async {
     if (!syncItem.dataFile.existsSync()) return;
 
     if (!transcodeModel.enabled) {
@@ -50,10 +59,10 @@ extension SyncOverlayHelpers on SyncNotifier {
             'mediaSources': [overlaySource.toJson()],
           };
 
-          await syncItem.overlayFile.writeAsString(jsonEncode(overlay));
+          await _saveOverlay(syncItem, overlay, current);
         }
       } else {
-        if (syncItem.overlayFile.existsSync()) {
+        if (current?.call() != false && syncItem.overlayFile.existsSync()) {
           await syncItem.overlayFile.delete();
         }
       }
@@ -123,17 +132,18 @@ extension SyncOverlayHelpers on SyncNotifier {
       'mediaSources': [overlaySource.toJson()],
     };
 
-    await syncItem.overlayFile.writeAsString(jsonEncode(overlay));
+    await _saveOverlay(syncItem, overlay, current);
   }
 
   Future<void> writeMusicOverlayFile(
     SyncedItem syncItem,
-    TranscodeMusicDownloadModel transcodeModel,
-  ) async {
+    TranscodeMusicDownloadModel transcodeModel, {
+    bool Function()? current,
+  }) async {
     if (!syncItem.dataFile.existsSync()) return;
 
     if (!transcodeModel.enabled) {
-      if (syncItem.overlayFile.existsSync()) {
+      if (current?.call() != false && syncItem.overlayFile.existsSync()) {
         await syncItem.overlayFile.delete();
       }
       return;
@@ -170,23 +180,20 @@ extension SyncOverlayHelpers on SyncNotifier {
       'mediaSources': [overlaySource.toJson()],
     };
 
-    await syncItem.overlayFile.writeAsString(jsonEncode(overlay));
+    await _saveOverlay(syncItem, overlay, current);
   }
 
   Future<void> writePlaylistChildrenOverlay(
     SyncedItem syncItem,
-    List<String> childIds,
-  ) async {
-    final existing = syncItem.overlayFile.existsSync()
-        ? (jsonDecode(await syncItem.overlayFile.readAsString()) as Map<String, dynamic>)
-        : <String, dynamic>{};
-
+    List<String> childIds, {
+    bool Function()? current,
+  }) async {
     final overlay = {
-      ...existing,
+      ...?syncItem.offlineOverlay,
       'playlistChildIds': childIds,
     };
 
-    await syncItem.overlayFile.writeAsString(jsonEncode(overlay));
+    await _saveOverlay(syncItem, overlay, current);
   }
 
   static int? _calculateWidth(int? originalWidth, int? originalHeight, int targetHeight) {

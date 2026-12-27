@@ -83,11 +83,16 @@ abstract class SyncedItem with _$SyncedItem {
     return [];
   }
 
-  bool get isTranscoded {
-    if (!overlayFile.existsSync()) return false;
-    final overlay = jsonDecode(overlayFile.readAsStringSync()) as Map<String, dynamic>;
-    return overlay['isTranscoded'] == true;
+  Map<String, dynamic>? get offlineOverlay {
+    try {
+      if (overlayFile.existsSync()) return jsonDecode(overlayFile.readAsStringSync()) as Map<String, dynamic>;
+    } catch (_) {
+      // A missing or interrupted sidecar must not hide the original title.
+    }
+    return null;
   }
+
+  bool get isTranscoded => offlineOverlay?['isTranscoded'] == true;
 
   LyricDto? get lyrics {
     if (!lyricsFile.existsSync()) return null;
@@ -98,15 +103,26 @@ abstract class SyncedItem with _$SyncedItem {
     }
   }
 
-  BaseItemDto? get data {
-    if (!dataFile.existsSync()) return null;
-    BaseItemDto dto = BaseItemDto.fromJson(jsonDecode(dataFile.readAsStringSync()));
-    if (overlayFile.existsSync()) {
-      final overlay = jsonDecode(overlayFile.readAsStringSync()) as Map<String, dynamic>;
-      dto = _applyOverlay(dto, overlay);
+  BaseItemDto? get _metadata {
+    final BaseItemDto dto;
+    try {
+      if (!dataFile.existsSync()) return null;
+      dto = BaseItemDto.fromJson(jsonDecode(dataFile.readAsStringSync()));
+      if (dto.id != id) return null;
+    } catch (_) {
+      return null;
     }
-    return dto.copyWith(userData: UserData.toDto(userData), path: videoFile.existsSync() ? videoFile.path : '');
+    final overlay = offlineOverlay;
+    if (overlay == null) return dto;
+    try {
+      return _applyOverlay(dto, overlay);
+    } catch (_) {
+      return dto;
+    }
   }
+
+  BaseItemDto? get data =>
+      _metadata?.copyWith(userData: UserData.toDto(userData), path: videoFile.existsSync() ? videoFile.path : '');
 
   static BaseItemDto _applyOverlay(BaseItemDto dto, Map<String, dynamic> overlay) {
     final container = overlay['container'] as String?;
@@ -154,12 +170,8 @@ abstract class SyncedItem with _$SyncedItem {
   }
 
   ItemBaseModel? createItemModel(Ref ref) {
-    if (!dataFile.existsSync()) return null;
-    BaseItemDto itemDto = BaseItemDto.fromJson(jsonDecode(dataFile.readAsStringSync()));
-    if (overlayFile.existsSync()) {
-      final overlay = jsonDecode(overlayFile.readAsStringSync()) as Map<String, dynamic>;
-      itemDto = _applyOverlay(itemDto, overlay);
-    }
+    final itemDto = _metadata;
+    if (itemDto == null) return null;
     final itemModel = ItemBaseModel.fromBaseDto(itemDto, ref);
     if (itemModel is PhotoModel) {
       final hasLocalFile = videoFile.existsSync();

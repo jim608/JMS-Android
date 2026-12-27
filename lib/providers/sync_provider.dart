@@ -426,45 +426,48 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Stream<SyncedItem?> watchItem(String id) => _db.watchItem(id);
 
   Future<SyncedItem> refreshSyncItem(SyncedItem item) async {
-    final epoch = _offlineAccountEpoch;
-    bool currentAccount() => mounted && epoch == _offlineAccountEpoch && ref.read(userProvider)?.id == item.userId;
+    final catalog = _OfflineCatalog(this);
+    bool currentAccount() => catalog.current && catalog.owner == item.userId;
     if (!currentAccount()) return item;
     ref.invalidate(syncFileLengthProvider);
     if (ref.read(offlineStateProvider)) return await getSyncedItem(item.id) ?? item;
     final itemsToSync = [item, ...await getNestedChildren(item)];
     for (final itemToSync in itemsToSync) {
       if (!currentAccount() || ref.read(offlineStateProvider)) break;
-      final itemResponse = await api.usersUserIdItemsItemIdGetBaseItem(
-        itemId: itemToSync.id,
-      );
-      if (itemResponse.statusCode == 202 || !currentAccount()) break;
-      final itemModel = ItemBaseModel.fromBaseDto(itemResponse.bodyOrThrow, ref);
-      if (!await itemToSync.directory.exists()) continue;
+      final response = await ref.read(jellyApiProvider).usersUserIdItemsItemIdGetBaseItem(itemId: itemToSync.id);
+      if (response.statusCode == 202 || !currentAccount()) break;
+      final data = response.body;
+      if (!response.isSuccessful || data == null || data.id != itemToSync.id) continue;
       final parentId = itemToSync.parentId;
       final parent = parentId == null ? null : await getSyncedItem(parentId);
-      final metadata = await _syncItemData(parent, itemModel, itemResponse.bodyOrThrow, directory: itemToSync.directory);
+      final metadata = await catalog.prepare(data, parent: parent, existing: itemToSync);
       if (!currentAccount()) break;
-      await _db.refreshMetadata(itemToSync, metadata.copyWith(
-        userData: UserData.determineLastUserData([itemToSync.userData, itemModel.userData]),
-      ));
+      if (metadata == null) continue;
+      await _db.refreshMetadata(
+        itemToSync,
+        metadata.copyWith(userData: UserData.determineLastUserData([itemToSync.userData, metadata.userData])),
+      );
     }
     return currentAccount() ? await getSyncedItem(item.id) ?? item : item;
   }
 
   Future<void> addSyncItem(BuildContext? context, ItemBaseModel item) async {
+    final epoch = _offlineAccountEpoch;
+    if (context == null) return;
+    bool current() => mounted && epoch == _offlineAccountEpoch && context.mounted;
     try {
-      if (context == null) return;
-
       if (saveDirectory == null) {
         final selectedDirectory = await pickSyncDirectory(dialogTitle: context.localized.syncSelectDownloadsFolder);
-        if (selectedDirectory?.isEmpty == true && context.mounted) {
+        if (!current()) return;
+        if (selectedDirectory == null || selectedDirectory.isEmpty) {
           JmsSnack.show(context.localized.syncNoFolderSetup, context: context);
           return;
         }
-        ref.read(clientSettingsProvider.notifier).setSyncPath(selectedDirectory);
+        await ref.read(clientSettingsProvider.notifier).setSyncPath(selectedDirectory);
+        if (!current()) return;
       }
 
-      if (context.mounted) {
+      if (current()) {
         JmsSnack.show(context.localized.syncAddItemForSyncing(item.detailedName(context.localized) ?? "Unknown"),
             context: context);
       }
@@ -481,7 +484,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
         PhotoAlbumModel album => await syncPhotoAlbum(album.id),
         _ => null
       };
-      if (context.mounted) {
+      if (current()) {
         JmsSnack.show(
             newSync != null
                 ? context.localized.startedSyncingItem(item.detailedName(context.localized) ?? "Unknown")
@@ -490,10 +493,10 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
       }
 
       return;
-    } catch (e) {
-      log('Error adding sync item: ${e.toString()}');
-      if (context?.mounted == true) {
-        JmsSnack.show(context!.localized.somethingWentWrong, context: context);
+    } catch (_) {
+      log('Could not add the item to downloads.');
+      if (current()) {
+        JmsSnack.show(context.localized.somethingWentWrong, context: context);
       }
     }
   }
@@ -548,6 +551,26 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     return type == FileSystemEntityType.directory || type == FileSystemEntityType.notFound;
   }
 
+  Future<bool> _ownedFolder(String root, String user, String id, String folder, Set<String> checked) async {
+    final account = path.join(root, subPath, user);
+    if (!validOfflineId(user) ||
+        !validOfflineId(id) ||
+        !path.isWithin(account, folder) ||
+        path.basename(folder) != id ||
+        path.split(folder).contains('..')) {
+      return false;
+    }
+    var prefix = root;
+    for (final part in path.split(path.relative(folder, from: root))) {
+      prefix = path.join(prefix, part);
+      if (!checked.contains(prefix)) {
+        if (!await _plainFolder(prefix)) return false;
+        checked.add(prefix);
+      }
+    }
+    return true;
+  }
+
   // The database may outlive a path change. Verify every existing ancestor
   // once per batch and reject links (including a redirected Synced folder).
   Future<bool> _ownsDownloads(List<SyncedItem> rows, String? root, bool Function() current) async {
@@ -568,20 +591,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
               path.basename(file) != file)) {
         return false;
       }
-      final folder = item.directory.path;
-      final account = path.join(root, subPath, item.userId);
-      if (!validOfflineId(item.userId) ||
-          !validOfflineId(item.id) ||
-          !path.isWithin(account, folder) ||
-          path.basename(folder) != item.id ||
-          path.split(folder).contains('..')) {
-        return false;
-      }
-      var pathSoFar = root;
-      for (final part in path.split(path.relative(folder, from: root))) {
-        pathSoFar = path.join(pathSoFar, part);
-        if (checked.add(pathSoFar) && !await _plainFolder(pathSoFar)) return false;
-      }
+      if (!await _ownedFolder(root, item.userId, item.id, item.directory.path, checked)) return false;
     }
     return current();
   }
@@ -866,11 +876,11 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     );
 
     if (isAudioItem) {
-      await writeMusicOverlayFile(syncItem, effectiveMusicTranscodeModel);
+      await writeMusicOverlayFile(syncItem, effectiveMusicTranscodeModel, current: isCurrentAccount);
       if (!isCurrentAccount()) return null;
       await _saveSyncedLyrics(syncItem);
     } else {
-      await writeOverlayFile(syncItem, effectiveTranscodeModel, subtitles);
+      await writeOverlayFile(syncItem, effectiveTranscodeModel, subtitles, current: isCurrentAccount);
     }
 
     if (!isCurrentAccount()) return null;
@@ -1048,6 +1058,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   }
 
   bool _clearing = false;
+  int _catalogRevision = 0;
 
   Future<bool> removeAllSyncedData({bool allAccounts = true}) async {
     final owner = _db.userId;
@@ -1063,6 +1074,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
         !preparing() && current() && await _plainFolder(parent.path) && await _plainFolder(target.path) && current();
 
     _clearing = true;
+    _catalogRevision++;
     try {
       if (!await valid()) return false;
       final pending = ref.read(activeDownloadTasksProvider).where((task) => inside(task.directory)).toList();
@@ -1191,41 +1203,212 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   }
 }
 
-extension SyncNotifierHelpers on SyncNotifier {
-  Future<SyncedItem> createSyncItem(BaseItemDto response, {SyncedItem? parent}) async {
-    final ItemBaseModel item = ItemBaseModel.fromBaseDto(response, ref);
+// All rows and files in one import belong to the same account and folder.
+// Never let an earlier request resume in a later login, even for the same ID.
+class _OfflineCatalog {
+  _OfflineCatalog(this.sync)
+    : epoch = sync._offlineAccountEpoch,
+      revision = sync._catalogRevision,
+      owner = sync._db.userId,
+      root = sync.savePath;
 
-    final syncItem = await getSyncedItem(item.id) ?? await _syncItemData(parent, item, response);
+  final SyncNotifier sync;
+  final int epoch;
+  final int revision;
+  final String owner;
+  final String? root;
+  final _checked = <String>{};
+  Directory? _account;
 
-    return syncItem.copyWith(
-      fileSize: syncItem.fileSize ?? response.mediaSources?.firstOrNull?.size ?? 0,
-      videoFileName: syncItem.videoFileName ?? response.path?.universalBasename ?? "",
-    );
+  bool get current =>
+      !sync._clearing &&
+      sync._catalogRevision == revision &&
+      sync._currentLibrary(epoch, owner) &&
+      root != null &&
+      path.isAbsolute(root!) &&
+      sync.savePath == root;
+
+  JellyService get api => sync.ref.read(jellyApiProvider);
+  final _parents = <String, SyncedItem>{};
+
+  Future<BaseItemDto?> details(String? id) async {
+    if (!current || !validOfflineId(id)) return null;
+    final response = await api.usersUserIdItemsItemIdGetBaseItem(itemId: id);
+    final data = response.body;
+    return response.isSuccessful && data != null && data.id == id && accepts(data) ? data : null;
   }
 
-  Future<SyncedItem> _syncItemData(SyncedItem? parent, ItemBaseModel item, BaseItemDto response, {Directory? directory}) async {
-    final Directory? parentDirectory = parent?.directory;
+  Future<SyncedItem?> parent(String? id, {bool album = false}) async {
+    if (!current || id == null) return null;
+    if (_parents[id] case final saved?) return saved;
+    final data = await details(id);
+    if (data == null) return null;
+    final artist = album ? await parent(data.parentId) : null;
+    final row = await prepare(data, parent: artist);
+    if (row == null || !current) return null;
+    await sync._db.insertItem(row);
+    return _parents[id] = row;
+  }
 
-    directory ??= await Directory(path.joinAll([(parentDirectory ?? saveDirectory)?.path ?? "", item.id])).create(recursive: true);
+  static const fields = [
+    ItemFields.mediastreams,
+    ItemFields.mediasources,
+    ItemFields.overview,
+    ItemFields.path,
+    ItemFields.parentid,
+    ItemFields.sortname,
+  ];
 
-    File dataFile = File(path.joinAll([directory.path, 'data.json']));
-    await dataFile.writeAsString(jsonEncode(response.toJson()));
-    final imageData = switch (item) {
-      AudioModel _ => _audioImageDataFromParent(parent: parent, directory: directory),
-      PhotoModel photo => await saveImageData(photo.thumbnail, directory),
-      _ => await saveImageData(item.images, directory),
-    };
+  Future<Iterable<String>> children(String id, BaseItemKind kind) async {
+    if (!current) return const [];
+    final result = await api.itemsGet(
+      parentId: id,
+      includeItemTypes: [kind],
+      recursive: false,
+      enableUserData: true,
+      fields: fields,
+    );
+    return result.body?.items.map((e) => e.id).toSet() ?? const <String>{};
+  }
 
-    SyncedItem syncItem = SyncedItem(
-      id: item.id,
+  // Limit metadata and artwork fan-out. Future.wait keeps server ordering.
+  Future<List<SyncedItem>> rows<T>(Iterable<T> items, Future<SyncedItem?> Function(T) build) async {
+    final output = <SyncedItem>[];
+    for (final group in items.slices(4)) {
+      if (!current) return const [];
+      output.addAll((await Future.wait(group.map(build))).nonNulls);
+    }
+    return output;
+  }
+
+  Future<void> enqueue(Iterable<SyncedItem> items, Future<bool?> Function(SyncedItem) start) async {
+    for (final group in items.slices(3)) {
+      if (!current) return;
+      await Future.wait(
+        group.map((row) async {
+          if (!current) return;
+          try {
+            await start(row);
+          } catch (_) {
+            log('Could not prepare one offline download.');
+          }
+        }),
+      );
+    }
+  }
+
+  Future<bool> commit(Iterable<SyncedItem> items) async {
+    if (!current) return false;
+    await sync._db.insertMultipleEntries(items.toList());
+    return current;
+  }
+
+  Future<Map<String?, List<BaseItemDto>>?> seriesEpisodes(String id, List<ItemFields> fields) async {
+    if (!current) return null;
+    try {
+      // A truncated list or unsupported request falls back to individual seasons.
+      const limit = 200;
+      final response = await api.showsSeriesIdEpisodesGet(
+        seriesId: id,
+        fields: fields,
+        isMissing: false,
+        enableUserData: true,
+        limit: limit,
+        allowOfflineFallback: false,
+      );
+      final page = response.body;
+      final episodes = page?.items;
+      if (!current ||
+          !response.isSuccessful ||
+          episodes == null ||
+          page?.totalRecordCount != episodes.length ||
+          (page?.startIndex ?? 0) != 0 ||
+          episodes.isEmpty ||
+          episodes.any((e) => e.seasonId == null || (e.seriesId != null && e.seriesId != id))) {
+        return null;
+      }
+      return groupBy(episodes, (e) => e.seasonId);
+    } on Exception {
+      return null;
+    } on StateError {
+      return null;
+    }
+  }
+
+  bool accepts(BaseItemDto data) {
+    if (!current || !validOfflineId(data.id)) return false;
+    final server = sync.ref.read(userProvider)?.credentials.serverId;
+    return data.serverId?.isNotEmpty != true || server == null || server.isEmpty || data.serverId == server;
+  }
+
+  Future<bool> owns(SyncedItem row) async =>
+      current &&
+      row.userId == owner &&
+      !row.markedForDelete &&
+      row.path != null &&
+      await sync._ownedFolder(root!, owner, row.id, row.path!, _checked) &&
+      current;
+
+  Future<SyncedItem?> prepare(BaseItemDto data, {SyncedItem? parent, SyncedItem? existing}) async {
+    if (!accepts(data) || (parent != null && !await owns(parent))) return null;
+    final id = data.id!;
+    if (existing == null) {
+      final cached = await sync.getSyncedItem(id);
+      if (!current) return null;
+      if (cached != null) return await owns(cached) ? _withFile(cached, data) : null;
+    } else if (existing.id != id || !await owns(existing)) {
+      return null;
+    }
+    final item = ItemBaseModel.fromBaseDto(data, sync.ref);
+    if (item.id != id) return null;
+    final account = path.join(root!, sync.subPath, owner);
+    final target = existing?.path ?? path.join(parent?.path ?? account, id);
+    if (!await sync._ownedFolder(root!, owner, id, target, _checked) || !current) return null;
+    if (existing == null) {
+      _account ??= sync.saveDirectory;
+      if (_account == null || !path.equals(account, _account!.path)) return null;
+    }
+    final directory = Directory(target);
+    if (existing == null) {
+      await directory.create(recursive: true);
+    } else if (!await directory.exists()) {
+      return null;
+    }
+    if (!current) return null;
+    final images = item is AudioModel
+        ? sync._audioImageDataFromParent(parent: parent, directory: directory)
+        : await sync.saveImageData(
+            item is PhotoModel ? item.thumbnail : item.images,
+            directory,
+            current: () => current,
+          );
+    if (!current) return null;
+    final row = SyncedItem(
+      id: id,
       parentId: parent?.id,
-      sortName: response.sortName,
-      fImages: imageData,
-      userId: ref.read(userProvider)?.id ?? "",
-      path: directory.path,
+      sortName: data.sortName,
+      fImages: images,
+      userId: owner,
+      path: target,
       userData: item.userData,
     );
-    return syncItem;
+    if (!await replaceOfflineAsset(row.dataFile, utf8.encode(jsonEncode(data.toJson())), () => current) || !current) {
+      return null;
+    }
+    return existing == null ? _withFile(row, data) : row;
+  }
+
+  SyncedItem _withFile(SyncedItem item, BaseItemDto data) => item.copyWith(
+    fileSize: item.fileSize ?? data.mediaSources?.firstOrNull?.size ?? 0,
+    videoFileName: item.videoFileName ?? data.path?.universalBasename ?? '',
+  );
+}
+
+extension SyncNotifierHelpers on SyncNotifier {
+  Future<SyncedItem> createSyncItem(BaseItemDto response, {SyncedItem? parent}) async {
+    final row = await _OfflineCatalog(this).prepare(response, parent: parent);
+    if (row == null) throw StateError('The offline item is no longer available in this library.');
+    return row;
   }
 
   ImagesData? _audioImageDataFromParent({required SyncedItem? parent, required Directory directory}) {
@@ -1256,22 +1439,15 @@ extension SyncNotifierHelpers on SyncNotifier {
     bool skipDownload = false,
     TranscodeDownloadModel? transcodeModel,
   }) async {
-    final response = await api.usersUserIdItemsItemIdGetBaseItem(
-      itemId: item.id,
-    );
-
-    final itemBaseModel = response.body;
-    if (itemBaseModel == null) return null;
-
-    SyncedItem syncItem = await createSyncItem(itemBaseModel);
-
-    if (!syncItem.directory.existsSync()) return null;
-
-    await _db.insertItem(syncItem);
-
-    await syncFile(syncItem, skipDownload, transcodeModel: transcodeModel);
-
-    return syncItem;
+    final catalog = _OfflineCatalog(this);
+    final data = await catalog.details(item.id);
+    if (data == null) return null;
+    final movie = await catalog.prepare(data);
+    if (movie == null || !catalog.current) return null;
+    await _db.insertItem(movie);
+    if (!catalog.current) return null;
+    await syncFile(movie, skipDownload, transcodeModel: transcodeModel);
+    return catalog.current ? movie : null;
   }
 
   Future<SyncedItem?> syncAudio(
@@ -1279,50 +1455,29 @@ extension SyncNotifierHelpers on SyncNotifier {
     bool skipDownload = false,
     SyncedItem? parent,
     TranscodeMusicDownloadModel? musicTranscodeModel,
-  }) async {
-    final existingSyncedItem = await getSyncedItem(item.id);
-    if (existingSyncedItem != null && existingSyncedItem.videoFile.existsSync()) {
-      return existingSyncedItem;
+  }) => _song(_OfflineCatalog(this), item, skipDownload, musicTranscodeModel, parent);
+
+  Future<SyncedItem?> _song(
+    _OfflineCatalog catalog,
+    AudioModel item,
+    bool skip,
+    TranscodeMusicDownloadModel? format, [
+    SyncedItem? parent,
+  ]) async {
+    if (!catalog.current) return null;
+    final local = await getSyncedItem(item.id);
+    if (local != null && await catalog.owns(local) && await local.videoFile.exists()) {
+      return catalog.current ? local : null;
     }
-
-    final response = await api.usersUserIdItemsItemIdGetBaseItem(
-      itemId: item.id,
-    );
-
-    final itemBaseModel = response.body;
-    if (itemBaseModel == null) return null;
-
-    SyncedItem? albumParent = parent;
-    if (albumParent == null && itemBaseModel.albumId != null) {
-      final albumResponse = await api.usersUserIdItemsItemIdGetBaseItem(
-        itemId: itemBaseModel.albumId!,
-      );
-      if (albumResponse.body != null) {
-        SyncedItem? artistItem;
-        if (albumResponse.body!.parentId != null) {
-          final artistResponse = await api.usersUserIdItemsItemIdGetBaseItem(
-            itemId: albumResponse.body!.parentId!,
-          );
-          if (artistResponse.body != null) {
-            artistItem = await createSyncItem(artistResponse.bodyOrThrow);
-            await _db.insertItem(artistItem);
-          }
-        }
-        final albumItem = await createSyncItem(albumResponse.bodyOrThrow, parent: artistItem);
-        await _db.insertItem(albumItem);
-        albumParent = albumItem;
-      }
-    }
-
-    SyncedItem syncItem = await createSyncItem(itemBaseModel, parent: albumParent);
-
-    if (!syncItem.directory.existsSync()) return null;
-
-    await _db.insertItem(syncItem);
-
-    await syncFile(syncItem, skipDownload, musicTranscodeModel: musicTranscodeModel);
-
-    return syncItem;
+    final data = await catalog.details(item.id);
+    if (data == null) return null;
+    final album = parent ?? await catalog.parent(data.albumId, album: true);
+    final song = await catalog.prepare(data, parent: album);
+    if (song == null || !catalog.current) return null;
+    await _db.insertItem(song);
+    if (!catalog.current) return null;
+    await syncFile(song, skip, musicTranscodeModel: format);
+    return catalog.current ? song : null;
   }
 
   Future<SyncedItem?> syncAlbum(
@@ -1330,152 +1485,53 @@ extension SyncNotifierHelpers on SyncNotifier {
     bool skipDownload = false,
     SyncedItem? parent,
     TranscodeMusicDownloadModel? musicTranscodeModel,
-  }) async {
-    final response = await api.usersUserIdItemsItemIdGetBaseItem(
-      itemId: item.id,
-    );
-
-    final itemBaseModel = response.body;
-    if (itemBaseModel == null) return null;
-
-    SyncedItem? artistItem = parent;
-    if (artistItem == null && itemBaseModel.parentId != null) {
-      final artistResponse = await api.usersUserIdItemsItemIdGetBaseItem(
-        itemId: itemBaseModel.parentId!,
-      );
-      if (artistResponse.body != null) {
-        artistItem = await createSyncItem(artistResponse.bodyOrThrow);
-        await _db.insertItem(artistItem);
-      }
-    }
-
-    final albumItem = await createSyncItem(itemBaseModel, parent: artistItem);
-    if (!albumItem.directory.existsSync()) return null;
-
-    final tracksResponse = await api.itemsGet(
-      parentId: item.id,
-      includeItemTypes: [BaseItemKind.audio],
-      recursive: false,
-      enableUserData: true,
-      fields: [
-        ItemFields.mediastreams,
-        ItemFields.mediasources,
-        ItemFields.overview,
-        ItemFields.path,
-        ItemFields.parentid,
-        ItemFields.sortname,
-      ],
-    );
-
-    final tracks = tracksResponse.body?.items ?? [];
-
-    final Map<String, SyncedItem> newItems = {albumItem.id: albumItem};
-    final Map<String, SyncedItem> itemsToDownload = {};
-
-    for (var i = 0; i < tracks.length; i++) {
-      final track = tracks[i];
-      final trackDto = await api.usersUserIdItemsItemIdGetBaseItem(itemId: track.id);
-      if (trackDto.body == null) continue;
-      final syncedTrack = await createSyncItem(trackDto.bodyOrThrow, parent: albumItem);
-      newItems[syncedTrack.id] = syncedTrack;
-      if (!await syncedTrack.videoFile.exists()) {
-        itemsToDownload[syncedTrack.id] = syncedTrack;
-      }
-    }
-
-    await _db.insertMultipleEntries(newItems.values.toList());
-
-    if (!skipDownload) {
-      for (var i = 0; i < itemsToDownload.length; i++) {
-        final track = itemsToDownload.values.elementAt(i);
-        syncFile(track, false, musicTranscodeModel: musicTranscodeModel);
-      }
-    }
-
-    return albumItem;
-  }
+  }) => _musicLibrary(item, skipDownload, musicTranscodeModel, parent);
 
   Future<SyncedItem?> syncArtist(
     ArtistModel item, {
     bool skipDownload = false,
     TranscodeMusicDownloadModel? musicTranscodeModel,
-  }) async {
-    final response = await api.usersUserIdItemsItemIdGetBaseItem(
-      itemId: item.id,
-    );
+  }) => _musicLibrary(item, skipDownload, musicTranscodeModel, null);
 
-    final itemBaseModel = response.body;
-    if (itemBaseModel == null) return null;
-
-    final artistItem = await createSyncItem(itemBaseModel);
-    if (!artistItem.directory.existsSync()) return null;
-
-    final albumsResponse = await api.itemsGet(
-      parentId: item.id,
-      includeItemTypes: [BaseItemKind.musicalbum],
-      recursive: false,
-      enableUserData: true,
-      fields: [
-        ItemFields.mediastreams,
-        ItemFields.mediasources,
-        ItemFields.overview,
-        ItemFields.path,
-        ItemFields.parentid,
-        ItemFields.sortname,
-      ],
-    );
-
-    final albums = albumsResponse.body?.items ?? [];
-
-    final Map<String, SyncedItem> newItems = {artistItem.id: artistItem};
-    final Map<String, SyncedItem> itemsToDownload = {};
-
-    for (var i = 0; i < albums.length; i++) {
-      final album = albums[i];
-      final albumDto = await api.usersUserIdItemsItemIdGetBaseItem(itemId: album.id);
-      if (albumDto.body == null) continue;
-      final syncedAlbum = await createSyncItem(albumDto.bodyOrThrow, parent: artistItem);
-      newItems[syncedAlbum.id] = syncedAlbum;
-
-      final tracksResponse = await api.itemsGet(
-        parentId: album.id,
-        includeItemTypes: [BaseItemKind.audio],
-        recursive: false,
-        enableUserData: true,
-        fields: [
-          ItemFields.mediastreams,
-          ItemFields.mediasources,
-          ItemFields.overview,
-          ItemFields.path,
-          ItemFields.parentid,
-          ItemFields.sortname,
-        ],
-      );
-
-      final tracks = tracksResponse.body?.items ?? [];
-
-      for (var j = 0; j < tracks.length; j++) {
-        final track = tracks[j];
-        final trackDto = await api.usersUserIdItemsItemIdGetBaseItem(itemId: track.id);
-        if (trackDto.body == null) continue;
-        final syncedTrack = await createSyncItem(trackDto.bodyOrThrow, parent: syncedAlbum);
-        newItems[syncedTrack.id] = syncedTrack;
-        if (!await syncedTrack.videoFile.exists()) {
-          itemsToDownload[syncedTrack.id] = syncedTrack;
-        }
+  Future<SyncedItem?> _musicLibrary(
+    ItemBaseModel item,
+    bool skip,
+    TranscodeMusicDownloadModel? format,
+    SyncedItem? parent,
+  ) async {
+    final catalog = _OfflineCatalog(this);
+    final data = await catalog.details(item.id);
+    if (data == null) return null;
+    final artist = item is ArtistModel;
+    if (!artist) parent ??= await catalog.parent(data.parentId);
+    final root = await catalog.prepare(data, parent: parent);
+    if (root == null || !catalog.current) return null;
+    final items = {root.id: root};
+    final queue = <SyncedItem>[];
+    final albums = artist ? await catalog.children(root.id, BaseItemKind.musicalbum) : [root.id];
+    for (final id in albums) {
+      if (!catalog.current) return null;
+      var album = root;
+      if (artist) {
+        final dto = await catalog.details(id);
+        if (dto == null) continue;
+        final entry = await catalog.prepare(dto, parent: root);
+        if (entry == null) continue;
+        items[id] = album = entry;
+      }
+      final songs = await catalog.children(id, BaseItemKind.audio);
+      final tracks = await catalog.rows(songs.where((song) => !items.containsKey(song)), (song) async {
+        final track = await catalog.details(song);
+        return track == null ? null : catalog.prepare(track, parent: album);
+      });
+      for (final track in tracks) {
+        items[track.id] = track;
+        if (!skip && !await track.videoFile.exists()) queue.add(track);
       }
     }
-
-    await _db.insertMultipleEntries(newItems.values.toList());
-
-    if (!skipDownload) {
-      for (var i = 0; i < itemsToDownload.length; i++) {
-        final track = itemsToDownload.values.elementAt(i);
-        syncFile(track, false, musicTranscodeModel: musicTranscodeModel);
-      }
-    }
-
-    return artistItem;
+    if (!await catalog.commit(items.values)) return null;
+    unawaited(catalog.enqueue(queue, (track) => syncFile(track, false, musicTranscodeModel: format)));
+    return root;
   }
 
   Future<SyncedItem?> syncPlaylist(
@@ -1483,42 +1539,31 @@ extension SyncNotifierHelpers on SyncNotifier {
     bool skipDownload = false,
     TranscodeMusicDownloadModel? musicTranscodeModel,
   }) async {
-    final response = await api.usersUserIdItemsItemIdGetBaseItem(
-      itemId: item.id,
-    );
-
-    final itemBaseModel = response.body;
-    if (itemBaseModel == null) return null;
-
-    final playlistItem = await createSyncItem(itemBaseModel);
-    if (!playlistItem.directory.existsSync()) return null;
-
-    await _db.insertItem(playlistItem);
-
-    final tracksResponse = await api.playlistsPlaylistIdItemsGet(
+    final catalog = _OfflineCatalog(this);
+    final data = await catalog.details(item.id);
+    if (data == null) return null;
+    final playlist = await catalog.prepare(data);
+    if (playlist == null || !catalog.current) return null;
+    await _db.insertItem(playlist);
+    if (!catalog.current) return null;
+    final response = await catalog.api.playlistsPlaylistIdItemsGet(
       playlistId: item.id,
       enableUserData: true,
-      fields: [
-        ItemFields.mediastreams,
-        ItemFields.mediasources,
-        ItemFields.overview,
-        ItemFields.path,
-        ItemFields.parentid,
-        ItemFields.sortname,
-      ],
+      fields: _OfflineCatalog.fields,
     );
-
-    final playlistTracks = tracksResponse.body?.items.whereType<AudioModel>().toList() ?? [];
-
-    final childIds = playlistTracks.map((e) => e.id).whereType<String>().toList();
-
-    for (final track in playlistTracks) {
-      await syncAudio(track, skipDownload: skipDownload, musicTranscodeModel: musicTranscodeModel);
+    final tracks = response.body?.items.whereType<AudioModel>();
+    if (tracks == null || !response.isSuccessful) return null;
+    // Download once, but retain repeated songs and their exact order for playback.
+    final ids = <String>[];
+    final seen = <String>{};
+    for (final song in tracks) {
+      if (!catalog.current) return null;
+      ids.add(song.id);
+      if (seen.add(song.id)) await _song(catalog, song, skipDownload, musicTranscodeModel);
     }
-
-    await writePlaylistChildrenOverlay(playlistItem, childIds);
-
-    return playlistItem;
+    if (!catalog.current) return null;
+    await writePlaylistChildrenOverlay(playlist, ids, current: () => catalog.current);
+    return catalog.current ? playlist : null;
   }
 
   Future<SyncedItem?> syncSeries(
@@ -1527,141 +1572,106 @@ extension SyncNotifierHelpers on SyncNotifier {
     EpisodeModel? episode,
     TranscodeDownloadModel? transcodeModel,
   }) async {
-    final response = await api.usersUserIdItemsItemIdGetBaseItem(
-      itemId: item.id,
-    );
-
-    List<SyncedItem> newItems = [];
-
-    SyncedItem seriesItem = await createSyncItem(response.bodyOrThrow);
-    newItems.add(seriesItem);
-    if (!seriesItem.directory.existsSync()) return null;
-
-    final seasonsResponse = await api.showsSeriesIdSeasonsGet(
+    final catalog = _OfflineCatalog(this);
+    final data = await catalog.details(item.id);
+    if (data == null) return null;
+    final series = await catalog.prepare(data);
+    if (series == null || !catalog.current) return null;
+    const fields = [
+      ..._OfflineCatalog.fields,
+      ItemFields.mediasourcecount,
+      ItemFields.airtime,
+      ItemFields.datecreated,
+      ItemFields.datelastmediaadded,
+      ItemFields.datelastrefreshed,
+      ItemFields.seasonuserdata,
+      ItemFields.externalurls,
+      ItemFields.genres,
+      ItemFields.chapters,
+      ItemFields.trickplay,
+    ];
+    final response = await catalog.api.showsSeriesIdSeasonsGet(
       seriesId: item.id,
       isMissing: false,
       enableUserData: true,
-      fields: [
-        ItemFields.mediastreams,
-        ItemFields.mediasources,
-        ItemFields.overview,
-        ItemFields.mediasourcecount,
-        ItemFields.airtime,
-        ItemFields.datecreated,
-        ItemFields.datelastmediaadded,
-        ItemFields.datelastrefreshed,
-        ItemFields.sortname,
-        ItemFields.seasonuserdata,
-        ItemFields.externalurls,
-        ItemFields.genres,
-        ItemFields.parentid,
-        ItemFields.path,
-        ItemFields.chapters,
-        ItemFields.trickplay,
-      ],
+      fields: fields,
     );
-
-    final seasons = seasonsResponse.body?.items ?? [];
-
-    for (var i = 0; i < seasons.length; i++) {
-      final newSeason = seasons[i];
-      final syncedSeason = await createSyncItem(newSeason, parent: seriesItem);
-      newItems.add(syncedSeason);
-      final episodesResponse = await api.showsSeriesIdEpisodesGet(
-        isMissing: false,
-        enableUserData: true,
-        fields: [
-          ItemFields.mediastreams,
-          ItemFields.mediasources,
-          ItemFields.overview,
-          ItemFields.mediasourcecount,
-          ItemFields.airtime,
-          ItemFields.datecreated,
-          ItemFields.datelastmediaadded,
-          ItemFields.datelastrefreshed,
-          ItemFields.sortname,
-          ItemFields.seasonuserdata,
-          ItemFields.externalurls,
-          ItemFields.genres,
-          ItemFields.parentid,
-          ItemFields.path,
-          ItemFields.chapters,
-          ItemFields.trickplay,
-        ],
-        seasonId: newSeason.id,
-        seriesId: seriesItem.id,
-      );
-
-      final episodes = episodesResponse.body?.items?.where((ep) => ep.seasonId == newSeason.id).toList() ?? [];
-
-      newItems.addAll(await Future.wait(episodes.map((ep) => createSyncItem(ep, parent: syncedSeason))));
+    final seasons = response.body?.items ?? const <BaseItemDto>[];
+    final grouped = seasons.length > 1 ? await catalog.seriesEpisodes(item.id, fields) : null;
+    final items = {series.id: series};
+    for (final dto in seasons) {
+      if (!catalog.current) return null;
+      if (items.containsKey(dto.id) || (dto.seriesId != null && dto.seriesId != series.id)) continue;
+      final parent = await catalog.prepare(dto, parent: series);
+      if (parent == null || !catalog.current) return null;
+      items[parent.id] = parent;
+      final episodes =
+          grouped?[parent.id] ??
+          (await catalog.api.showsSeriesIdEpisodesGet(
+            seriesId: series.id,
+            seasonId: parent.id,
+            fields: fields,
+            isMissing: false,
+            enableUserData: true,
+          )).body?.items ??
+          const <BaseItemDto>[];
+      final unique = {
+        for (final ep in episodes)
+          if (ep.seasonId == parent.id &&
+              (ep.seriesId == null || ep.seriesId == series.id) &&
+              !items.containsKey(ep.id))
+            ep.id: ep,
+      };
+      for (final row in await catalog.rows(unique.values, (ep) => catalog.prepare(ep, parent: parent))) {
+        items[row.id] = row;
+      }
     }
-
-    await _db.insertMultipleEntries(newItems);
-
+    if (!await catalog.commit(items.values)) return null;
     if (episode != null) {
-      final target = newItems.firstWhereOrNull((entry) => entry.id == episode.id);
+      final target = items[episode.id];
       if (target != null) await syncFile(target, false, transcodeModel: transcodeModel);
     } else if (season != null) {
       final children = await getChildren(season.id);
+      if (!catalog.current) return null;
       await queueDownloads(children.where((entry) => entry.itemModel is EpisodeModel), transcodeModel: transcodeModel);
     }
-
-    return seriesItem;
+    return catalog.current ? series : null;
   }
 
   Future<SyncedItem?> syncPhotoAlbum(String? albumId, {PhotoModel? photo}) async {
-    if (albumId == null || albumId.isEmpty) return null;
-
-    final albumResponse = await api.usersUserIdItemsItemIdGetBaseItem(itemId: albumId);
-    final albumDto = albumResponse.body;
-    if (albumDto == null) return null;
-
-    final albumSyncItem = await createSyncItem(albumDto);
-    if (!albumSyncItem.directory.existsSync()) return null;
-
-    final List<String> photoIds;
+    final catalog = _OfflineCatalog(this);
+    final data = await catalog.details(albumId);
+    if (data == null) return null;
+    final album = await catalog.prepare(data);
+    if (album == null || !catalog.current) return null;
+    final Iterable<String> ids;
     if (photo != null) {
-      photoIds = [photo.id];
+      ids = [photo.id];
     } else {
-      final childrenResponse = await api.itemsGet(
-        parentId: albumId,
-        includeItemTypes: [
-          BaseItemKind.photo,
-          BaseItemKind.video,
-        ],
+      final response = await catalog.api.itemsGet(
+        parentId: album.id,
+        includeItemTypes: [BaseItemKind.photo, BaseItemKind.video],
         recursive: true,
       );
-      photoIds = childrenResponse.body?.items.whereType<PhotoModel>().map((e) => e.id).toList() ?? [];
+      ids = response.body?.items.whereType<PhotoModel>().map((e) => e.id).toSet() ?? const <String>{};
     }
-
-    final Map<String, SyncedItem> newItems = {albumSyncItem.id: albumSyncItem};
-    final Map<String, SyncedItem> itemsToDownload = {};
-
-    for (final photoId in photoIds) {
-      final photoResponse = await api.usersUserIdItemsItemIdGetBaseItem(itemId: photoId);
-      final photoDto = photoResponse.body;
-      if (photoDto == null) continue;
-      final photoSyncItem = _withPhotoFileName(await createSyncItem(photoDto, parent: albumSyncItem), photoDto);
-      newItems[photoSyncItem.id] = photoSyncItem;
-      if (!await photoSyncItem.videoFile.exists()) {
-        itemsToDownload[photoSyncItem.id] = photoSyncItem;
-      }
-    }
-
-    await _db.insertMultipleEntries(newItems.values.toList());
-
-    for (final photoItem in itemsToDownload.values) {
-      syncPhotoFile(photoItem);
-    }
-
-    return albumSyncItem;
+    final photos = await catalog.rows(ids, (id) async {
+      final dto = await catalog.details(id);
+      if (dto == null) return null;
+      final row = await catalog.prepare(dto, parent: album);
+      return row == null ? null : _withPhotoFileName(row, dto);
+    });
+    if (!await catalog.commit([album, ...photos])) return null;
+    unawaited(catalog.enqueue(photos, syncPhotoFile));
+    return catalog.current ? album : null;
   }
 
   SyncedItem _withPhotoFileName(SyncedItem item, BaseItemDto dto) {
     if (item.videoFileName?.isNotEmpty == true) return item;
     final container = dto.container?.split(',').firstOrNull?.trim();
-    final extension = container?.isNotEmpty == true ? container! : (dto.type == BaseItemKind.video ? 'mp4' : 'jpg');
+    final extension = container != null && RegExp(r'^[A-Za-z0-9]{1,16}$').hasMatch(container)
+        ? container
+        : (dto.type == BaseItemKind.video ? 'mp4' : 'jpg');
     return item.copyWith(videoFileName: '${item.id}.$extension');
   }
 

@@ -48,7 +48,7 @@ Future<Set<String>> _saveImages(Directory directory, Map<String, String> files, 
         for (final name in entry.value) {
           if (current?.call() == false) return;
           final file = File(path.join(directory.path, name));
-          if (valid && await _replaceAsset(file, response.bodyBytes, current)) {
+          if (valid && await replaceOfflineAsset(file, response.bodyBytes, current)) {
             saved.add(name);
           } else if (await file.stat() case FileStat(type: FileSystemEntityType.file, size: > 0)) {
             saved.add(name);
@@ -61,7 +61,7 @@ Future<Set<String>> _saveImages(Directory directory, Map<String, String> files, 
 }
 
 // Never truncate an existing attachment when storage fills up mid-write.
-Future<bool> _replaceAsset(File file, List<int> data, bool Function()? current) async {
+Future<bool> replaceOfflineAsset(File file, List<int> data, bool Function()? current) async {
   final staged = File('${file.path}.$jellyId.part');
   var published = false;
   try {
@@ -103,7 +103,7 @@ extension SyncMediaHelpers on SyncNotifier {
         if (response.statusCode != 200 || response.bodyBytes.isEmpty) continue;
         final ext = subtitleExtension(track.codec);
         final file = File(path.join(directory.path, 'subtitle-${track.index}-$index.$ext'));
-        if (await _replaceAsset(file, response.bodyBytes, current)) {
+        if (await replaceOfflineAsset(file, response.bodyBytes, current)) {
           result[index] = track.copyWith(url: () => file.path, isExternal: true);
         }
       } on Exception {
@@ -126,7 +126,7 @@ extension SyncMediaHelpers on SyncNotifier {
     };
   }
 
-  Future<ImagesData?> saveImageData(ImagesData? data, Directory saveDirectory) async {
+  Future<ImagesData?> saveImageData(ImagesData? data, Directory saveDirectory, {bool Function()? current}) async {
     if (data == null || !saveDirectory.existsSync()) return data;
     final files = {
       if (data.primary case final primary?) 'primary.jpg': primary,
@@ -138,7 +138,11 @@ extension SyncMediaHelpers on SyncNotifier {
       final safe = RegExp(r'^[A-Za-z0-9_-]{0,100}$').hasMatch(key) && names.add(key.toLowerCase());
       files[safe ? 'backdrop-$key.jpg' : 'backdrop.$index.jpg'] = item;
     }
-    final saved = await _saveImages(saveDirectory, {for (final file in files.entries) file.key: file.value.path});
+    final saved = await _saveImages(
+      saveDirectory,
+      {for (final file in files.entries) file.key: file.value.path},
+      current: current,
+    );
     ImageData? local(String name) => saved.contains(name) ? files[name]?.copyWith(path: name) : null;
     return data.copyWith(
       primary: () => local('primary.jpg'),
