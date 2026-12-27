@@ -138,6 +138,7 @@ class PlaylistAudioQueueSource extends PlaybackQueueSource {
   // The playlist endpoint counts photos and videos as rows. The audio player
   // asks for the next track number. Remember the last successful translation.
   var _cursor = (row: 0, track: 0);
+  String? _lastPageEntry;
 
   @override
   bool get supportsRefill => true;
@@ -183,6 +184,7 @@ class PlaylistAudioQueueSource extends PlaybackQueueSource {
       _rotation = total != null && total > 0 ? _seed % total : 0;
     }
     final rotation = _rotation ?? 0;
+    var lastEntry = start >= _cursor.track ? _lastPageEntry : null;
     (String?, String, int, String?, String)? previous;
     final tracks = <AudioModel>[];
     while (tracks.length < length && (total == null || row < total)) {
@@ -192,7 +194,17 @@ class PlaylistAudioQueueSource extends PlaybackQueueSource {
       if (total != null) size = min(size, min(total - row, total - offset));
       final result = await page(offset, size);
       if ((result.totalRecordCount ?? 0) > 0) total ??= result.totalRecordCount;
-      if (result.items.isEmpty) break;
+      // A response may be capped even when more songs exist. Only an empty
+      // response ends an uncounted list, never a short, partly consumed page.
+      if (result.items.isEmpty) {
+        if (row > 0) total ??= row;
+        break;
+      }
+      final entry = result.items.first.playlistId;
+      if (entry != null && entry.isNotEmpty && entry == lastEntry && result.startIndex != offset) {
+        throw StateError('Playlist did not advance');
+      }
+      lastEntry = entry;
       if (total == null) {
         // A non-paging response with no declared size must not loop forever.
         final first = result.items.first, last = result.items.last;
@@ -207,10 +219,10 @@ class PlaylistAudioQueueSource extends PlaybackQueueSource {
         track++;
         if (tracks.length == length) break;
       }
-      if (total == null && result.items.length < size) total = row;
     }
     if (track >= _cursor.track) {
       _cursor = (row: row, track: track);
+      _lastPageEntry = lastEntry;
       _total = total;
     }
     if (shuffle) tracks.shuffle(Random(_seed + start));

@@ -92,13 +92,55 @@ class LibraryMediaPages<T extends ItemBaseModel> {
       throw StateError('Library page unavailable');
     });
 
+    // A proxy may cap Limit below the requested window. Advance by the
+    // actual rows returned and keep each continuation under the same limiter.
+    Future<List<T>> rows(int parent, int offset, int size) async {
+      final items = <T>[];
+      var known = _counts?[parent];
+      do {
+        final cursor = offset + items.length;
+        final remaining = size - items.length;
+        final page = await request(parent, cursor, remaining);
+        final values = page.items;
+        if (values.isEmpty || size == 0) {
+          if (direct) {
+            if (size == 0) {
+              known ??= page.totalRecordCount;
+            } else {
+              final count = page.totalRecordCount;
+              known = items.isEmpty && (count ?? 0) > 0 ? min(cursor, count!) : cursor;
+            }
+          }
+          break;
+        }
+        if (((page.startIndex ?? 0) > 0 && page.startIndex != cursor) ||
+            (items.isNotEmpty && values.first.id == items.first.id && page.startIndex != cursor)) {
+          throw StateError('Library page did not advance');
+        }
+        final before = items.length;
+        items.addAll(values.take(remaining).whereType<T>());
+        if (items.length - before != min(values.length, remaining)) throw StateError('Unexpected library media');
+        if (direct) {
+          final end = offset + items.length;
+          if (known == null || known < end) {
+            known = (page.totalRecordCount ?? 0) >= end ? page.totalRecordCount : null;
+          }
+          if (known == end) break;
+        }
+      } while (items.length < size);
+      if (direct) {
+        _counts = known == null ? null : [known];
+      } else if (items.length != size) {
+        // A concurrent removal changed the plan. Retry with fresh counts.
+        _counts = null;
+        throw StateError('Library changed while loading');
+      }
+      return items;
+    }
+
     if (direct) {
-      final page = await request(0, start, limit);
-      final items = page.items.whereType<T>().toList();
-      final end = start + items.length;
-      final known = _counts?.single ?? page.totalRecordCount;
-      if (known != null && known >= end) _counts ??= [known];
-      final total = known != null && known >= end ? known : (items.length == limit ? end + 1 : end);
+      final items = await rows(0, start, limit);
+      final total = _counts?.single ?? (start + items.length + (limit > 0 && items.length == limit ? 1 : 0));
       return (items: items, totalCount: total);
     }
 
@@ -118,8 +160,7 @@ class LibraryMediaPages<T extends ItemBaseModel> {
       final plan = _PagePlan(counts, offset, length);
       final pages = List<List<T>?>.filled(counts.length, null);
       Future<void> fill(int i) async {
-        final page = await request(i, plan.starts[i], plan.lengths[i]);
-        pages[i] = page.items.whereType<T>().toList();
+        pages[i] = await rows(i, plan.starts[i], plan.lengths[i]);
       }
 
       await Future.wait([
@@ -130,13 +171,7 @@ class LibraryMediaPages<T extends ItemBaseModel> {
       final result = <T>[];
       for (final source in plan.order) {
         final index = cursors[source]++;
-        final rows = pages[source]!;
-        if (index >= rows.length) {
-          // A concurrent removal changed the plan. Retry with fresh counts.
-          _counts = null;
-          throw StateError('Library changed while loading');
-        }
-        result.add(rows[index]);
+        result.add(pages[source]![index]);
       }
       return result;
     }

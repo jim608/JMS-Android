@@ -26,7 +26,8 @@ class _Server extends Fake implements JellyService {
   final bool music;
   final calls = <Map<Symbol, dynamic>>[];
   int pending = 0, peak = 0;
-  bool fail = false, missingCount = false;
+  bool fail = false, missingCount = false, ignoresOffset = false;
+  int? cap;
   int countReads = 0;
   Completer<void>? gate;
   List<String> get ids => [for (int i = 0; i < sizes.length; i++) '$i'];
@@ -50,9 +51,9 @@ class _Server extends Fake implements JellyService {
       if (fail) return Response(http.Response('', 403), null);
       final p = int.parse(args[#parentId] as String? ?? '0');
       final limit = args[#limit] as int;
-      final from = args[#startIndex] as int? ?? 0;
+      final from = ignoresOffset ? 0 : (args[#startIndex] as int? ?? 0);
       if (limit == 0) countReads++;
-      final to = min(sizes[p], from + limit);
+      final to = min(sizes[p], from + min(limit, cap ?? limit));
       final items = <ItemBaseModel>[];
       for (int j = from; j < to; j++) {
         final dto = BaseItemDto(id: '$p/$j', name: 'Item $p-$j');
@@ -78,6 +79,7 @@ class _PlaylistServer extends Fake implements JellyService {
   _PlaylistServer(this.content);
   final List<ItemBaseModel> content;
   final calls = <(int, int)>[];
+  int? cap;
   bool fail = false, missingCount = false, ignoresOffset = false;
   T read<T>(Object _) => this as T;
   @override
@@ -89,7 +91,7 @@ class _PlaylistServer extends Fake implements JellyService {
     calls.add((start, limit));
     if (calls.length > 10) throw StateError('runaway');
     final data = ServerQueryResult(
-      items: content.skip(ignoresOffset ? 0 : start).take(limit).toList(),
+      items: content.skip(ignoresOffset ? 0 : start).take(min(limit, cap ?? limit)).toList(),
       totalRecordCount: missingCount ? null : content.length,
       startIndex: ignoresOffset ? 0 : start,
     );
@@ -170,6 +172,42 @@ void main() {
     expect(fake.calls.length, lessThanOrEqualTo(4));
   });
 
+  for (final shuffle in [false, true]) {
+    test('countless mixed playlists keep the tail of a partial page, shuffle $shuffle', () async {
+      final fake = _PlaylistServer([_image(0), _entry(1), _entry(2), _entry(3)])..missingCount = true;
+      final source = PlaylistAudioQueueSource(playlistId: 'p', limit: 2, shuffle: shuffle);
+      final head = await source.fetchQueue(fake.read);
+      final tail = await source.fetchQueue(fake.read, startIndex: 2);
+      expect(head.map((e) => e.playlistId), unorderedEquals(['entry-1', 'entry-2']));
+      expect(tail.map((e) => e.playlistId), ['entry-3']);
+      expect(await source.fetchQueue(fake.read, startIndex: 3), isEmpty);
+      expect(fake.calls.length, lessThanOrEqualTo(6));
+    });
+  }
+
+  test('a short server page is not the end of a playlist without a count', () async {
+    final fake = _PlaylistServer(List.generate(6, _entry))
+      ..missingCount = true
+      ..cap = 2;
+    final source = PlaylistAudioQueueSource(playlistId: 'p', limit: 4, shuffle: false);
+    final first = await source.fetchQueue(fake.read);
+    final last = await source.fetchQueue(fake.read, startIndex: first.length);
+    expect(first.map((e) => e.playlistId), ['entry-0', 'entry-1', 'entry-2', 'entry-3']);
+    expect(last.map((e) => e.playlistId), ['entry-4', 'entry-5']);
+    expect(fake.calls.map((e) => e.$1), [0, 2, 4, 6]);
+  });
+
+  test('playlist entries repeated across page boundaries are rejected if the offset was ignored', () async {
+    final fake = _PlaylistServer(List.generate(7, _entry))
+      ..missingCount = true
+      ..ignoresOffset = true;
+    final source = PlaylistAudioQueueSource(playlistId: 'p', limit: 2, shuffle: false);
+    expect(await source.fetchQueue(fake.read), hasLength(2));
+    await expectLater(source.fetchQueue(fake.read, startIndex: 2), throwsStateError);
+    fake.ignoresOffset = false;
+    expect((await source.fetchQueue(fake.read, startIndex: 2)).map((e) => e.playlistId), ['entry-2', 'entry-3']);
+  });
+
   test('shuffled playlist pages retain every occurrence including the same track twice', () async {
     final fake = _PlaylistServer([
       for (int i = 0; i < 18; i++)
@@ -232,6 +270,42 @@ void main() {
         }
         expect(results, unorderedEquals(expected));
         expect(fake.calls.where((a) => (a[#sortBy] as List?)?.contains(ItemSortBy.random) == true), isEmpty);
+      });
+      for (final sources in [1, 2]) {
+        test('fills a $sources-source range when the server caps the size per request', () async {
+          final fake = _Server(List.filled(sources, 8), music: music)
+            ..cap = 2
+            ..missingCount = sources == 1;
+          final photos = fake.photos(6);
+          final tracks = fake.tracks(6);
+          final expected = _rounds(fake.sizes);
+          for (var offset = 0; offset < expected.length; offset += 6) {
+            if (music) {
+              final rows = await tracks.fetchQueue(fake.read, startIndex: offset);
+              expect(rows.map((e) => e.id), expected.skip(offset).take(6));
+            } else {
+              final page = await photos.fetchPhotos(fake.read, startIndex: offset);
+              expect(page.items.map((e) => e.id), expected.skip(offset).take(6));
+              if (offset + 6 >= expected.length) expect(page.totalCount, expected.length);
+            }
+          }
+          expect(fake.peak, lessThanOrEqualTo(6));
+          expect(fake.calls.length, lessThanOrEqualTo(sources == 1 ? 5 : 12));
+        });
+      }
+
+      test('an ignored continuation cannot fill a page with duplicate rows', () async {
+        final fake = _Server([8], music: music)
+          ..cap = 2
+          ..ignoresOffset = true;
+        final tracks = fake.tracks(6);
+        final photos = fake.photos(6);
+        Future<Object> fetch() async =>
+            music ? await tracks.fetchQueue(fake.read) : await photos.fetchPhotos(fake.read);
+        await expectLater(fetch(), throwsStateError);
+        expect(fake.calls, hasLength(2));
+        fake.ignoresOffset = false;
+        await fetch();
       });
       test('one source uses one round trip and no metadata preflight', () async {
         final fake = _Server([20], music: music);
@@ -318,6 +392,16 @@ void main() {
     expect(fake.calls, hasLength(6));
     fake.fail = false;
     expect((await queue.fetchPhotos(fake.read)).totalCount, 54);
+  });
+
+  test('a shortened album invalidates its old count instead of displaying empty slots', () async {
+    final fake = _Server([7]);
+    final source = fake.photos(3);
+    expect((await source.fetchPhotos(fake.read)).totalCount, 7);
+    fake.sizes[0] = 4;
+    final last = await source.fetchPhotos(fake.read, startIndex: 3);
+    expect(last.items.single.id, '0/3');
+    expect(last.totalCount, 4);
   });
 
   test('a direct album without a reported total still fetches the last page', () async {
