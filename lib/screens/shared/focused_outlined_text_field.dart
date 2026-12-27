@@ -50,7 +50,7 @@ class FocusedOutlinedTextField extends ConsumerStatefulWidget {
 
 class FocuesOutlinedTextFieldState extends ConsumerState<FocusedOutlinedTextField> {
   late FocusNode focusNode = FocusNode();
-  late bool previousFocus = focusNode.hasFocus;
+  bool previousFocus = false;
 
   @override
   void initState() {
@@ -61,6 +61,12 @@ class FocuesOutlinedTextFieldState extends ConsumerState<FocusedOutlinedTextFiel
         widget.onFocus?.call(focusNode.hasFocus);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    focusNode.dispose();
+    super.dispose();
   }
 
   @override

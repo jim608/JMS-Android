@@ -4,54 +4,49 @@ import 'package:material_ui/material_ui.dart';
 Future<DateTime?> showAdaptiveDatePicker(
   BuildContext context, {
   DateTime? initialDateTime,
+  bool useCalendar = false,
 }) async {
-  final ThemeData theme = Theme.of(context);
-  if (theme.platform == TargetPlatform.iOS) {
-    return _buildCupertinoDatePicker(
-      context,
-      initialDateTime: initialDateTime,
+  final initial = initialDateTime ?? DateTime.now();
+  var date = DateTime(initial.year, initial.month, initial.day);
+  final DateTime? result;
+  if (!useCalendar && Theme.of(context).platform == TargetPlatform.iOS) {
+    result = await showModalBottomSheet<DateTime>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(date),
+                child: Text(MaterialLocalizations.of(context).okButtonLabel),
+              ),
+            ),
+            Flexible(
+              child: SizedBox(
+                height: 216,
+                child: CupertinoDatePicker(
+                  mode: CupertinoDatePickerMode.date,
+                  initialDateTime: date,
+                  dateOrder: DatePickerDateOrder.ymd,
+                  maximumYear: 9999,
+                  onDateTimeChanged: (value) => date = value,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   } else {
-    return _buildMaterialDatePicker(
-      context,
-      initialDateTime: initialDateTime,
+    result = await showDatePicker(
+      context: context,
+      initialDate: date,
+      firstDate: DateTime(1),
+      lastDate: DateTime(9999, 12, 31),
     );
   }
-}
-
-Future<DateTime?> _buildCupertinoDatePicker(
-  BuildContext context, {
-  DateTime? initialDateTime,
-}) async {
-  DateTime? newDate;
-  showModalBottomSheet(
-    context: context,
-    builder: (BuildContext builder) {
-      return Container(
-        height: MediaQuery.of(context).copyWith().size.height / 3,
-        color: Theme.of(context).colorScheme.surface,
-        child: CupertinoDatePicker(
-          onDateTimeChanged: (value) {
-            newDate = value;
-          },
-          initialDateTime: initialDateTime,
-          dateOrder: DatePickerDateOrder.ymd,
-        ),
-      );
-    },
-  );
-  return newDate;
-}
-
-Future<DateTime?> _buildMaterialDatePicker(
-  BuildContext context, {
-  DateTime? initialDateTime,
-}) async {
-  final DateTime? picked = await showDatePicker(
-    context: context,
-    initialDate: initialDateTime ?? DateTime.now(),
-    firstDate: DateTime(2000),
-    lastDate: DateTime(2025),
-  );
-  return picked;
+  // Metadata contains timestamps. Editing a calendar day must preserve its time and UTC flag.
+  return result == null ? null : initial.copyWith(year: result.year, month: result.month, day: result.day);
 }

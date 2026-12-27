@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:jms/models/items/images_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:jms/models/item_editing_model.dart';
 import 'package:jms/providers/edit_item_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
-import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
 import 'package:jms/screens/shared/file_picker.dart';
-import 'package:jms/util/custom_cache_manager.dart';
+import 'package:jms/util/image_sizing.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -23,223 +23,219 @@ class EditImageContent extends ConsumerStatefulWidget {
 }
 
 class _EditImageContentState extends ConsumerState<EditImageContent> {
-  bool loading = false;
-
-  Future<void> loadAll() async {
-    setState(() {
-      loading = true;
-    });
-    await ref.read(editItemProvider.notifier).fetchRemoteImages(type: widget.type);
-    setState(() {
-      loading = false;
-    });
-  }
+  bool _loading = true;
+  bool _failed = false;
+  int _request = 0;
+  ImageType get type => widget.type;
+  late final _editor = ref.read(editItemProvider.notifier);
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => loadAll());
+    Future.microtask(() {
+      if (mounted) _load();
+    });
+  }
+
+  Future<void> _load() async {
+    final request = ++_request;
+    if (!_loading) setState(() => _loading = true);
+    final ok = await _editor.fetchRemoteImages(type: type);
+    if (mounted && request == _request) {
+      setState(() {
+        _loading = false;
+        _failed = !ok;
+      });
+    }
+  }
+
+  Future<void> _delete(EditingImageModel image) async {
+    final l = context.localized;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.editorDelete),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.delete),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    final ok = await _editor.deleteImage(type, image);
+    if (mounted && !ok) JmsSnack.show(l.somethingWentWrong, context: context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final posterSize = MediaQuery.sizeOf(context).width /
-        (AdaptiveLayout.poster(context).gridRatio *
-            ref.watch(clientSettingsProvider.select((value) => value.posterSize)));
-    final decimal = posterSize - posterSize.toInt();
-    final includeAllImages = ref.watch(editItemProvider.select((value) => value.includeAllImages));
-    final images = ref.watch(editItemProvider.select((value) => switch (widget.type) {
-          ImageType.backdrop => value.backdrop.images,
-          ImageType.logo => value.logo.images,
-          ImageType.primary || _ => value.primary.images,
-        }));
-
-    final customImages = ref.watch(editItemProvider.select((value) => switch (widget.type) {
-          ImageType.backdrop => value.backdrop.customImages,
-          ImageType.logo => value.logo.customImages,
-          ImageType.primary || _ => value.primary.customImages,
-        }));
-
-    final selectedImage = ref.watch(editItemProvider.select((value) => switch (widget.type) {
-          ImageType.logo => value.logo.selected,
-          ImageType.primary => value.primary.selected,
-          _ => null,
-        }));
-
-    final serverImages = ref.watch(editItemProvider.select((value) => switch (widget.type) {
-          ImageType.logo => value.logo.serverImages,
-          ImageType.primary => value.primary.serverImages,
-          ImageType.backdrop => value.backdrop.serverImages,
-          _ => null,
-        }));
-
-    final selections = ref.watch(editItemProvider.select((value) => switch (widget.type) {
-          ImageType.backdrop => value.backdrop.selection,
-          _ => [],
-        }));
-
-    Widget buildImageCard(dynamic image, {required bool isServerImage, required bool isSelected}) {
-      final tooltipMessage =
-          isServerImage ? "Server image" : "${image.providerName} - ${image.language} \n${image.width}x${image.height}";
-
-      Future<void> showDeleteDialog() async {
-        await showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text("Delete image"),
-            content: const Text("Deleting is permanent are you sure?"),
-            actions: [
-              ElevatedButton(onPressed: () => Navigator.of(context).pop(), child: const Text("Cancel")),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  foregroundColor: Theme.of(context).colorScheme.onError,
-                  iconColor: Theme.of(context).colorScheme.onError,
-                ),
-                onPressed: () async {
-                  await ref.read(editItemProvider.notifier).deleteImage(widget.type, image);
-                  Navigator.of(context).pop();
-                },
-                child: const Text("Delete"),
-              )
-            ],
-          ),
-        );
-      }
-
-      return Tooltip(
-        message: tooltipMessage,
-        child: FocusButton(
-          onTap: () => ref.read(editItemProvider.notifier).selectImage(widget.type, isServerImage ? null : image),
-          onLongPress: isServerImage
-              ? () async {
-                  await showDeleteDialog();
-                }
-              : null,
-          onSecondaryTapDown: isServerImage
-              ? (details) async {
-                  await showDeleteDialog();
-                }
-              : null,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              AspectRatio(
-                aspectRatio: image.ratio,
-                child: Container(
-                  foregroundDecoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                        color: isServerImage
-                            ? Theme.of(context).colorScheme.primary
-                            : isSelected
-                                ? Colors.white
-                                : Colors.transparent,
-                        width: 4,
-                        strokeAlign: BorderSide.strokeAlignInside),
-                  ),
-                  child: Card(
-                    color: isSelected ? Theme.of(context).colorScheme.onPrimary : null,
-                    child: isServerImage
-                        ? CachedNetworkImage(
-                            cacheKey: image.hashCode.toString(),
-                            imageUrl: image.url ?? "",
-                            cacheManager: CustomCacheManager.instance,
-                          )
-                        : (image.imageData != null
-                            ? Image(image: Image.memory(image.imageData!).image)
-                            : CachedNetworkImage(
-                                imageUrl: image.url ?? "",
-                                cacheManager: CustomCacheManager.instance,
-                              )),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final allImageCards = [
-      ...?serverImages?.map((image) {
-        final selected = selectedImage == null;
-        return buildImageCard(image, isServerImage: true, isSelected: selected);
-      }),
-      ...([...customImages, ...images].map((image) {
-        final selected = switch (widget.type) {
-          ImageType.backdrop => selections.contains(image),
-          _ => selectedImage == image,
-        };
-        return buildImageCard(image, isServerImage: false, isSelected: selected);
-      }))
-    ];
-    final hintLabel = switch (AdaptiveLayout.inputDeviceOf(context)) {
-      InputDevice.touch || InputDevice.dPad => context.localized.metadataImageLongPressTouch,
-      InputDevice.pointer => context.localized.metadataImageLongPressClick,
-    };
-    return Column(
-      children: [
-        SizedBox(
-          height: 80,
-          child: FilePickerBar(
-            multipleFiles: switch (widget.type) {
-              ImageType.backdrop => true,
-              _ => false,
-            },
-            extensions: JmsFile.imageTypes,
-            urlPicked: (url) {
-              final newFile = EditingImageModel(providerName: "Custom(URL)", url: url);
-              ref.read(editItemProvider.notifier).addCustomImages(widget.type, [newFile]);
-            },
-            onFilesPicked: (file) {
-              final newFiles = file.map(
-                (e) => EditingImageModel(
-                  providerName: "Custom(${e.name})",
-                  imageData: e.data,
-                ),
-              );
-              ref.read(editItemProvider.notifier).addCustomImages(widget.type, newFiles);
-            },
-          ),
-        ),
-        SettingsListTile(
-          label: const Text("Include all languages"),
-          trailing: Switch(
-            value: includeAllImages,
-            onChanged: (value) {
-              ref.read(editItemProvider.notifier).setIncludeImages(value);
-              loadAll();
-            },
-          ),
-        ),
-        Text(
-          hintLabel,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        Flexible(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Stack(
+    final l = context.localized;
+    final (group, all, unavailable) = ref.watch(
+      editItemProvider.select((s) => (s.imagesFor(type), s.includeAllImages, s.imagesUnavailable)),
+    );
+    final size =
+        AdaptiveLayout.poster(context).gridRatio * ref.watch(clientSettingsProvider.select((s) => s.posterSize));
+    final hint = AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer
+        ? l.metadataImageLongPressClick
+        : l.metadataImageLongPressTouch;
+    final existing = group.serverImages;
+    final selected = group.pending.toSet();
+    final extras = group.customImages;
+    final images = group.images;
+    // Keep selections visible if the language filter hides a previous result.
+    final orphan = selected.isEmpty
+        ? const <EditingImageModel>[]
+        : (Set.of(selected)
+                ..removeAll(extras)
+                ..removeAll(images))
+              .toList();
+    final count = existing.length + orphan.length + extras.length + images.length;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.all(12),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              spacing: 8,
               children: [
-                GridView(
-                  shrinkWrap: true,
-                  scrollDirection: Axis.vertical,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    mainAxisSpacing: (8 * decimal) + 8,
-                    crossAxisSpacing: (8 * decimal) + 8,
-                    childAspectRatio: 1.0,
-                    crossAxisCount: posterSize.toInt().clamp(1, double.maxFinite).toInt(),
+                FilePickerBar(
+                  multipleFiles: type == ImageType.backdrop,
+                  extensions: JmsFile.imageTypes,
+                  urlPicked: (url) => _editor.addCustomImages(type, [EditingImageModel(providerName: l.url, url: url)]),
+                  onFilesPicked: (files) => _editor.addCustomImages(
+                    type,
+                    files.map((file) => EditingImageModel(providerName: file.name, imageData: file.data)),
                   ),
-                  children: allImageCards,
                 ),
-                if (loading) const Center(child: CircularProgressIndicator(strokeCap: StrokeCap.round)),
-                if (!loading && allImageCards.isEmpty) Center(child: Text("No ${widget.type.value}s found"))
+                Row(
+                  children: [
+                    Expanded(child: Text(l.anyLanguage)),
+                    Semantics(
+                      label: l.anyLanguage,
+                      child: Switch(
+                        value: all,
+                        onChanged: (value) {
+                          _editor.setIncludeImages(value);
+                          _load();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                if (existing.isNotEmpty) Text(hint, style: Theme.of(context).textTheme.bodyMedium),
+                if (unavailable) ...[
+                  Text(l.editorImageLoad),
+                  TextButton(onPressed: _editor.refreshArtwork, child: Text(l.retry)),
+                ],
+                if (_loading)
+                  const LinearProgressIndicator()
+                else if (_failed)
+                  TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(l.retry))
+                else if (count == 0 && !unavailable)
+                  Text(l.noResults),
               ],
             ),
           ),
         ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          sliver: SliverGrid.builder(
+            itemCount: count,
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: size.isFinite ? size.clamp(96, 640).toDouble() : 160,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+            ),
+            itemBuilder: (context, index) {
+              final offset = index - existing.length;
+              final onServer = offset < 0;
+              final image = onServer
+                  ? existing[index]
+                  : offset < extras.length
+                  ? extras[offset]
+                  : offset < extras.length + orphan.length
+                  ? orphan[offset - extras.length]
+                  : images[offset - extras.length - orphan.length];
+              return _tile(image, onServer, onServer ? group.selected == null : selected.contains(image));
+            },
+          ),
+        ),
       ],
+    );
+  }
+
+  Widget _tile(EditingImageModel image, bool server, bool selected) {
+    final l = context.localized;
+    final label = server
+        ? l.editorImage
+        : [
+            image.providerName,
+            image.language,
+            if (image.width > 0) '${image.width} × ${image.height}',
+          ].where((s) => s.isNotEmpty).join(' · ');
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      child: Tooltip(
+        message: label,
+        child: FocusButton(
+          onTap: () => _editor.selectImage(type, server ? null : image),
+          onLongPress: server ? () => _delete(image) : null,
+          onSecondaryTapDown: server ? (_) => _delete(image) : null,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(width: selected ? 3 : 1, color: selected ? colors.primary : colors.outlineVariant),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final bytes = image.imageData;
+                      final url = image.url ?? '';
+                      final size = ImageRequestSize.fromConstraints(context, box);
+                      if (bytes == null && !validWebLink(url)) return const Icon(Icons.broken_image_outlined);
+                      final ImageProvider provider = bytes != null
+                          ? MemoryImage(bytes)
+                          : ImageData(path: url, key: server ? image.providerName : '').imageProvider;
+                      return Image(
+                        image: ResizeImage(
+                          provider,
+                          width: size.width,
+                          height: size.height,
+                          policy: ResizeImagePolicy.fit,
+                        ),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              if (selected)
+                PositionedDirectional(
+                  top: 4,
+                  end: 4,
+                  child: CircleAvatar(
+                    radius: 13,
+                    backgroundColor: colors.primary,
+                    child: Icon(Icons.check, size: 18, color: colors.onPrimary),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

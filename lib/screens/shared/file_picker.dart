@@ -1,6 +1,6 @@
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:iconsax_plus/iconsax_plus.dart';
-import 'package:jms/providers/api_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
 import 'package:jms/screens/shared/outlined_text_field.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:flutter/foundation.dart';
@@ -15,19 +15,9 @@ class JmsFile {
   final String name;
   final String? path;
   final Uint8List? data;
-  JmsFile({
-    required this.name,
-    this.path,
-    this.data,
-  });
+  JmsFile({required this.name, this.path, this.data});
 
-  static final Set<String> imageTypes = {
-    "png",
-    "jpg",
-    "jpeg",
-    "webp",
-    "gif",
-  };
+  static final Set<String> imageTypes = {"png", "jpg", "jpeg", "webp", "gif"};
 
   @override
   String toString() => 'JmsFile(name: $name, path: $path, data: ${data?.length})';
@@ -53,148 +43,153 @@ class FilePickerBar extends ConsumerStatefulWidget {
 }
 
 class _FilePickerBarState extends ConsumerState<FilePickerBar> {
-  final TextEditingController controller = TextEditingController();
-  bool dragStart = false;
-  bool inputField = false;
+  final controller = TextEditingController();
+  bool dragStart = false, inputField = false, invalid = false, loading = false;
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void _submit(String value) {
+    final url = value.trim();
+    if (!validWebLink(url)) {
+      setState(() => invalid = true);
+      return;
+    }
+    widget.urlPicked?.call(url);
+    controller.clear();
+    setState(() => inputField = invalid = false);
+  }
+
+  Future<void> _read({List<DropItem>? drop}) async {
+    if (loading) return;
+    setState(() {
+      dragStart = false;
+      loading = true;
+    });
+    bool hasTemporaryFiles = false;
+    try {
+      final files = <({String name, String? path, Future<Uint8List> Function() read})>[];
+      if (drop != null) {
+        for (final item in drop) {
+          files.add((name: item.name, path: item.path, read: item.readAsBytes));
+        }
+      } else {
+        final extensions = widget.extensions.toList();
+        final picked = widget.multipleFiles
+            ? await FilePicker.pickFiles(allowedExtensions: extensions, type: FileType.custom)
+            : [?await FilePicker.pickFile(allowedExtensions: extensions, type: FileType.custom)];
+        hasTemporaryFiles = picked.isNotEmpty;
+        if (!mounted) return;
+        for (final item in picked) {
+          files.add((name: item.name, path: kIsWeb ? null : item.path, read: item.readAsBytes));
+        }
+      }
+      if (files.isEmpty) return;
+      final result = <JmsFile>[];
+      for (final file in widget.multipleFiles ? files : [files.last]) {
+        final ext = p.extension(file.name).toLowerCase();
+        if (widget.extensions.isNotEmpty && (ext.length < 2 || !widget.extensions.contains(ext.substring(1)))) continue;
+        final bytes = await file.read();
+        if (!mounted) return;
+        if (bytes.isNotEmpty) result.add(JmsFile(name: file.name, path: file.path, data: bytes));
+      }
+      if (result.isEmpty) throw const FormatException();
+      widget.onFilesPicked?.call(result);
+    } catch (_) {
+      if (mounted) JmsSnack.show(context.localized.somethingWentWrong, context: context);
+    } finally {
+      if (hasTemporaryFiles &&
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
+        try {
+          await FilePicker.clearTemporaryFiles();
+        } catch (_) {
+          // The bytes have already been copied. Cache maintenance must not resubmit an upload.
+        }
+      }
+      if (mounted) setState(() => loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final offColor = Theme.of(context).colorScheme.secondaryContainer;
-    final onColor = Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.7);
-    final contentColor = Theme.of(context).colorScheme.onSecondaryContainer;
+    final theme = Theme.of(context);
+    final l = context.localized;
+    final offColor = theme.colorScheme.secondaryContainer;
+    final onColor = offColor.withValues(alpha: 0.70);
     return DropTarget(
-      enable: !inputField,
-      onDragEntered: (details) => setState(() => dragStart = true),
-      onDragDone: (details) async {
-        if (widget.multipleFiles) {
-          List<JmsFile> newFiles = [];
-          await Future.forEach(details.files, (element) async {
-            if (widget.extensions.contains(p.extension(element.path).substring(1))) {
-              newFiles.add(
-                JmsFile(
-                  name: element.name,
-                  path: element.path,
-                  data: await element.readAsBytes(),
-                ),
-              );
-            }
-          });
-          widget.onFilesPicked?.call(newFiles);
-        } else {
-          final file = details.files.lastOrNull;
-          if (file != null) {
-            widget.onFilesPicked?.call([
-              JmsFile(
-                name: file.name,
-                path: file.path,
-                data: await file.readAsBytes(),
-              )
-            ]);
-          }
-        }
-      },
-      onDragExited: (details) => setState(() => dragStart = false),
+      enable: !inputField && !loading,
+      onDragEntered: (_) => setState(() => dragStart = true),
+      onDragDone: (details) => _read(drop: details.files),
+      onDragExited: (_) => setState(() => dragStart = false),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 50, minWidth: 50),
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: Colors.grey,
+          borderRadius: BorderRadius.circular(16),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
-            end: Alignment(widget.stripesAngle, -0),
-            stops: [0.0, 0.5, 0.5, 1],
+            end: Alignment(widget.stripesAngle, 0),
+            stops: const [0, 0.5, 0.5, 1],
             colors: [offColor, offColor, onColor, onColor],
             tileMode: TileMode.repeated,
           ),
         ),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          child: inputField
-              ? OutlinedTextField(
-                  controller: controller,
-                  autoFocus: true,
-                  onSubmitted: (value) {
-                    if (_parseUrl(value)) {
-                      widget.urlPicked?.call(value);
-                    }
-                    controller.text = "";
-                    setState(() => inputField = false);
-                  },
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    if (AdaptiveLayout.of(context).isDesktop || kIsWeb)
-                      Row(
-                        children: [
-                          Text(
-                            widget.multipleFiles ? "drop multiple file(s)" : "drop a file",
-                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: contentColor),
-                          ),
-                          const SizedBox(width: 12),
-                          Icon(
-                            IconsaxPlusBold.folder_add,
-                            color: contentColor,
-                          )
-                        ],
-                      ),
-                    TextButton(
-                      onPressed: () => setState(() => inputField = true),
-                      child: Text(
-                        "enter a url",
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: contentColor),
-                      ),
+        child: loading
+            ? const Center(child: CircularProgressIndicator.adaptive())
+            : inputField
+            ? Column(
+                children: [
+                  OutlinedTextField(
+                    label: l.url,
+                    controller: controller,
+                    autoFocus: true,
+                    keyboardType: TextInputType.url,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: _submit,
+                    errorText: invalid ? l.invalidUrl : null,
+                    onChanged: (_) {
+                      if (invalid) setState(() => invalid = false);
+                    },
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton(onPressed: () => setState(() => inputField = invalid = false), child: Text(l.cancel)),
+                      FilledButton(onPressed: () => _submit(controller.text), child: Text(l.editorAdd)),
+                    ],
+                  ),
+                ],
+              )
+            : Wrap(
+                alignment: WrapAlignment.spaceEvenly,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  if (AdaptiveLayout.of(context).isDesktop || kIsWeb)
+                    Text(
+                      l.editorDrop,
+                      style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSecondaryContainer),
                     ),
-                    FilledButton(
-                      onPressed: dragStart
-                          ? null
-                          : () async {
-                              final extensions = widget.extensions.toList();
-                              final List<PlatformFile> files = widget.multipleFiles
-                                  ? await FilePicker.pickFiles(allowedExtensions: extensions, type: FileType.custom)
-                                  : [
-                                      ?await FilePicker.pickFile(
-                                              allowedExtensions: extensions, type: FileType.custom)
-                                    ];
-                              if (files.isNotEmpty) {
-                                List<JmsFile> newFiles = [];
-                                await Future.forEach(files, (element) async {
-                                  newFiles.add(
-                                    JmsFile(
-                                      name: element.name,
-                                      path: element.path,
-                                      data: await element.readAsBytes(),
-                                    ),
-                                  );
-                                });
-                                widget.onFilesPicked?.call(newFiles);
-                              }
-                              FilePicker.clearTemporaryFiles();
-                            },
-                      child: Text(
-                        widget.multipleFiles ? "file(s) picker" : "file picker",
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              color: Theme.of(context).colorScheme.onPrimary,
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
-        ),
+                  TextButton(onPressed: () => setState(() => inputField = true), child: Text(l.url)),
+                  FilledButton(
+                    onPressed: dragStart ? null : () => _read(),
+                    child: Text(widget.multipleFiles ? l.editorFiles : l.editorFile),
+                  ),
+                ],
+              ),
       ),
     );
   }
 }
 
-bool _parseUrl(String url) {
-  if (url.isEmpty) {
-    return false;
-  }
-  if (!Uri.parse(url).isAbsolute) {
-    return false;
-  }
-
-  if (!hasHttpScheme(url)) {
-    return false;
-  }
-  return true;
+bool validWebLink(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      (uri.scheme == 'https' || uri.scheme == 'http') &&
+      uri.host.isNotEmpty &&
+      !url.contains(RegExp(r'\s'));
 }

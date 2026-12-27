@@ -154,7 +154,7 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
               if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad) return;
               Future.microtask(() async {
                 await Future.delayed(const Duration(milliseconds: 125));
-                _wrapperFocus.requestFocus();
+                if (mounted) _wrapperFocus.requestFocus();
               });
             }
           : null,
