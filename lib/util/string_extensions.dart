@@ -1,16 +1,9 @@
 import 'package:path/path.dart' as path;
 
-import 'package:jms/models/items/item_shared_models.dart';
-
 extension StringExtensions on String {
   String capitalize() {
     if (isEmpty) return '';
     return "${this[0].toUpperCase()}${substring(1).toLowerCase()}";
-  }
-
-  String rtrim([String? chars]) {
-    var pattern = chars != null ? RegExp('[$chars]+\$') : RegExp(r'\s+$');
-    return replaceAll(pattern, '');
   }
 
   String maxLength({int limitTo = 75}) {
@@ -73,23 +66,5 @@ extension StringExtensions on String {
   String get universalBasename {
     final parts = split(RegExp(r'[\\/]+'));
     return parts.where((s) => s.isNotEmpty).lastOrNull ?? '';
-  }
-}
-
-extension ListExtensions on List<String> {
-  String flatString({int count = 3}) {
-    return take(3).map((e) => e.capitalize()).join(" | ");
-  }
-}
-
-extension GenreExtensions on List<GenreItems> {
-  String flatString({int count = 3}) {
-    return take(3).map((e) => e.name.capitalize()).join(" | ");
-  }
-}
-
-extension StringListExtension on List<String?> {
-  String get detailsTitle {
-    return nonNulls.join(" ● ");
   }
 }

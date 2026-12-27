@@ -24,8 +24,6 @@ class ControlPanelScreen extends ConsumerStatefulWidget {
 
 class _ControlPanelScreenState extends ConsumerState<ControlPanelScreen> {
   final scrollController = JmsSmoothScrollController();
-  final minVerticalPadding = 20.0;
-  late LayoutMode lastAdaptiveLayout = AdaptiveLayout.layoutModeOf(context);
 
   @override
   Widget build(BuildContext context) {

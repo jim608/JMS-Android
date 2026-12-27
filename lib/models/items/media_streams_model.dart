@@ -75,32 +75,6 @@ class MediaStreamsModel {
     return parts.isEmpty ? null : parts.join(' ');
   }
 
-  Widget? audioIcon(
-    BuildContext context,
-    Function()? onTap,
-  ) {
-    final audioStream = audioStreams.firstWhereOrNull((element) => element.isDefault) ?? audioStreams.firstOrNull;
-    if (audioStream == null) return null;
-    return DefaultVideoInformationBox(
-      onTap: onTap,
-      child: Text(
-        audioStream.title,
-      ),
-    );
-  }
-
-  Widget subtitleIcon(
-    BuildContext context,
-    Function()? onTap,
-  ) {
-    return DefaultVideoInformationBox(
-      onTap: onTap,
-      child: Icon(
-        subStreams.isNotEmpty ? Icons.subtitles_rounded : Icons.subtitles_off_outlined,
-      ),
-    );
-  }
-
   static MediaStreamsModel fromMediaStreamsList(
     List<dto.MediaSourceInfo>? mediaSource,
     Ref ref,

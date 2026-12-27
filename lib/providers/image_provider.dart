@@ -17,10 +17,6 @@ class ImageNotifier {
     required this.ref,
   });
 
-  String get currentServerUrl {
-    return ref.read(serverUrlProvider) ?? "";
-  }
-
   String getUserImageUrl(String id) {
     final typeValue = ImageType.primary.value ?? 'Primary';
     return buildServerUrl(ref, pathSegments: ['Users', id, 'Images', typeValue]);

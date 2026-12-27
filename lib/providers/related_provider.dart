@@ -17,8 +17,6 @@ class RelatedNotifier {
 
   late final JellyService api = ref.read(jellyApiProvider);
 
-  late final String currentServerUrl = ref.read(serverUrlProvider) ?? "";
-
   Future<Response<List<ItemBaseModel>>> relatedContent(String itemId) async {
     final related = await api.itemsItemIdSimilarGet(itemId: itemId, limit: 50);
     List<ItemBaseModel> posters = related.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];

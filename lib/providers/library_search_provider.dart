@@ -14,7 +14,6 @@ import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/boxset_model.dart';
 import 'package:jms/models/collection_types.dart';
 import 'package:jms/models/item_base_model.dart';
-import 'package:jms/models/items/folder_model.dart';
 import 'package:jms/models/items/item_shared_models.dart';
 import 'package:jms/models/items/photo_queue_source.dart';
 import 'package:jms/models/items/photos_model.dart';
@@ -794,65 +793,6 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     return true;
   }
 
-  Future<List<PhotoModel>> fetchGallery({bool shuffle = false}) async {
-    try {
-      List<ItemBaseModel> itemsToPlay = [];
-
-      if (state.selectedPosters.isNotEmpty) {
-        itemsToPlay = shuffle ? state.selectedPosters.shuffled() : state.selectedPosters;
-      } else {
-        itemsToPlay = await _loadAllItems(shuffle: shuffle);
-      }
-
-      List<PhotoModel> albumItems = [];
-
-      if (!state.filters.types.included.containsAny([FladderItemType.video, FladderItemType.photo]) &&
-          state.filters.recursive == true) {
-        for (var album in itemsToPlay.where(
-          (element) => element is PhotoAlbumModel || element is FolderModel,
-        )) {
-          try {
-            final fetchedAlbumContent = await api.itemsGet(
-              parentId: album.id,
-              includeItemTypes: state.filters.types.included.map((e) => e.dtoKind).expand((e) => e).toList(),
-              recursive: true,
-              fields: {
-                ItemFields.genres,
-                ItemFields.parentid,
-                ItemFields.tags,
-                ItemFields.datecreated,
-                ItemFields.datelastmediaadded,
-                ItemFields.overview,
-                ItemFields.originaltitle,
-                ItemFields.customrating,
-                ItemFields.primaryimageaspectratio,
-              }.toList(),
-              isFavorite: state.filters.favourites,
-              filters: state.filters.itemFilters.included,
-              sortBy: shuffle ? [ItemSortBy.random] : null,
-            );
-            albumItems.addAll(fetchedAlbumContent.body?.items.whereType<PhotoModel>() ?? []);
-          } catch (e) {
-            log('Unable to load album (${e.runtimeType})');
-          }
-        }
-      }
-
-      final galleryItems = itemsToPlay.whereType<PhotoModel>().toList();
-
-      if (shuffle) {
-        albumItems = albumItems.random();
-      }
-
-      final allItems = {...albumItems.whereType<PhotoModel>(), ...galleryItems}.toList();
-
-      return allItems;
-    } catch (e) {
-      log('Unable to load gallery (${e.runtimeType})');
-    }
-    return [];
-  }
-
   Future<void> viewGallery(BuildContext context, WidgetRef ref, {PhotoModel? selected, bool shuffle = false}) async {
     List<PhotoModel> allItems = state.activePosters.whereType<PhotoModel>().toList();
     if (allItems.isNotEmpty) {
@@ -929,10 +869,6 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     }
   }
 
-  void updateEverything() {
-    state = state.copyWith();
-  }
-
   void loadModel(LibraryFiltersModel model) {
     state = state.copyWith(
       filters: state.filters.loadModel(model.filter),
@@ -953,10 +889,6 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
           state,
         ),
       );
-
-  void updateFilterName(LibraryFiltersModel model) {
-    ref.read(filterProvider.notifier).saveFilter(model);
-  }
 
   void updateFilter(LibraryFiltersModel model) {
     ref.read(filterProvider.notifier).saveFilter(

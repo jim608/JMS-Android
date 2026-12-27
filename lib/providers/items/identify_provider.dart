@@ -64,10 +64,6 @@ class IdentifyModel {
   }
 }
 
-final simpleProviderProvider = StateProvider<String>((ref) {
-  return "";
-});
-
 final identifyProvider = StateNotifierProvider.autoDispose.family<IdentifyNotifier, IdentifyModel, String>((ref, id) {
   return IdentifyNotifier(ref, id);
 });

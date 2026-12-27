@@ -41,15 +41,4 @@ extension ListExtensions on List<Widget> {
       );
     }).toList();
   }
-
-  List<Widget> addSize({double? width, double? height}) {
-    return map((e) {
-      if (e is Expanded || e is Spacer || e is Flexible) return e;
-      return SizedBox(
-        width: width,
-        height: height,
-        child: e,
-      );
-    }).toList();
-  }
 }

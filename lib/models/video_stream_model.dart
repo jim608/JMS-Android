@@ -7,10 +7,8 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/items/chapters_model.dart';
-import 'package:jms/models/items/item_stream_model.dart';
 import 'package:jms/models/items/media_segments_model.dart';
 import 'package:jms/models/items/media_streams_model.dart';
-import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -34,60 +32,6 @@ enum PlaybackType {
         PlaybackType.transcode => context.localized.playbackTypeTranscode,
         PlaybackType.tv => context.localized.playbackTypeTV,
       };
-}
-
-class VideoPlayback {
-  final List<ItemStreamModel> queue;
-  final ItemStreamModel? currentItem;
-  final SyncedItem? currentSyncedItem;
-  final VideoStream? currentStream;
-  VideoPlayback({
-    required this.queue,
-    this.currentItem,
-    this.currentSyncedItem,
-    this.currentStream,
-  });
-
-  List<SubStreamModel> get subStreams => currentStream?.mediaStreamsModel?.subStreams ?? [];
-  List<AudioStreamModel> get audioStreams => currentStream?.mediaStreamsModel?.audioStreams ?? [];
-
-  ItemStreamModel? get previousVideo {
-    final int currentIndex = queue.indexWhere((element) => element.id == currentItem?.id);
-    if (currentIndex > 0) {
-      return queue[currentIndex - 1];
-    }
-    return null;
-  }
-
-  ItemStreamModel? get nextVideo {
-    final int currentIndex = queue.indexWhere((element) => element.id == currentItem?.id);
-    if ((currentIndex + 1) < queue.length) {
-      return queue[currentIndex + 1];
-    }
-    return null;
-  }
-
-  VideoPlayback copyWith({
-    List<ItemStreamModel>? queue,
-    ItemStreamModel? currentItem,
-    SyncedItem? currentSyncedItem,
-    VideoStream? currentStream,
-  }) {
-    return VideoPlayback(
-      queue: queue ?? this.queue,
-      currentItem: currentItem ?? this.currentItem,
-      currentSyncedItem: currentSyncedItem ?? this.currentSyncedItem,
-      currentStream: currentStream ?? this.currentStream,
-    );
-  }
-
-  VideoPlayback clear() {
-    return VideoPlayback(
-      queue: queue,
-      currentItem: null,
-      currentStream: null,
-    );
-  }
 }
 
 class VideoStream {

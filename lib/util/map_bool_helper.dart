@@ -11,8 +11,6 @@ extension MapExtensions<T> on Map<T, bool> {
 
   List<T> get included => [for (final e in entries) if (e.value) e.key];
 
-  List<T> get notIncluded => [for (final e in entries) if (!e.value) e.key];
-
   Map<T, bool> get enabledFirst => {
         for (final e in entries) if (e.value) e.key: true,
         for (final e in entries) if (!e.value) e.key: false,

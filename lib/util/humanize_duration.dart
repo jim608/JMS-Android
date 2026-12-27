@@ -31,10 +31,6 @@ extension DurationExtensions on Duration? {
     return result.isNotEmpty ? result : null;
   }
 
-  String get simpleTime {
-    return toString().split('.').first.padLeft(8, "0");
-  }
-
   String toLogicalDuration(BuildContext context) {
     if (this == null) return '';
     final duration = this!;

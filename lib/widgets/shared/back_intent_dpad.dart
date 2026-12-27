@@ -58,7 +58,3 @@ class BackIntentDpad extends StatelessWidget {
     );
   }
 }
-
-class BackIntent extends Intent {
-  const BackIntent();
-}

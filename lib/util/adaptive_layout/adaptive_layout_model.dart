@@ -4,41 +4,6 @@ import 'package:jms/screens/home_screen.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/poster_defaults.dart';
 
-class LayoutPoints {
-  final double start;
-  final double end;
-  final ViewSize type;
-  LayoutPoints({
-    required this.start,
-    required this.end,
-    required this.type,
-  });
-
-  LayoutPoints copyWith({
-    double? start,
-    double? end,
-    ViewSize? type,
-  }) {
-    return LayoutPoints(
-      start: start ?? this.start,
-      end: end ?? this.end,
-      type: type ?? this.type,
-    );
-  }
-
-  @override
-  String toString() => 'LayoutPoints(start: $start, end: $end, type: $type)';
-
-  @override
-  bool operator ==(covariant LayoutPoints other) {
-    if (identical(this, other)) return true;
-    return other.start == start && other.end == end && other.type == type;
-  }
-
-  @override
-  int get hashCode => start.hashCode ^ end.hashCode ^ type.hashCode;
-}
-
 @immutable
 class AdaptiveLayoutModel {
   final ViewSize viewSize;

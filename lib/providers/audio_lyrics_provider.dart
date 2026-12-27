@@ -131,17 +131,6 @@ class AudioLyricsTimelineBuilder {
     );
   }
 
-  static List<SyncedLyricLine> buildTimeline(
-    LyricDto? body, {
-    Duration? trackDuration,
-  }) {
-    final parsed = parseSyncedLines(body);
-    return injectInstrumentalGaps(
-      parsed,
-      trackDuration: trackDuration,
-    );
-  }
-
   static List<SyncedLyricLine> _parseLines(
     List<LyricLine> lines, {
     required int offsetMs,

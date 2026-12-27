@@ -40,8 +40,6 @@ class _MediaBannerState extends ConsumerState<MediaBanner> {
   bool interacting = false;
   int currentPage = 0;
   double dragOffset = 0;
-  double dragIntensity = 1;
-  double slidePosition = 1;
 
   late final RestartableTimer timer = RestartableTimer(const Duration(seconds: 8), () => nextSlide());
 
@@ -283,48 +281,5 @@ class _MediaBannerState extends ConsumerState<MediaBanner> {
         ],
       ),
     );
-  }
-
-  void animateToTarget(int nextIndex) {
-    int step = currentPage < nextIndex ? 1 : -1;
-    void updateItem(int item) {
-      Future.delayed(Duration(milliseconds: 64 ~/ ((currentPage - nextIndex).abs() / 3)), () {
-        setState(() {
-          currentPage = item;
-        });
-
-        if (currentPage != nextIndex) {
-          updateItem(item + step);
-        }
-      });
-      timer.reset();
-    }
-
-    updateItem(currentPage + step);
-  }
-}
-
-class RoundedTrackShape extends RoundedRectSliderTrackShape {
-  @override
-  void paint(PaintingContext context, Offset offset,
-      {required RenderBox parentBox,
-      required SliderThemeData sliderTheme,
-      required Animation<double> enableAnimation,
-      required TextDirection textDirection,
-      required Offset thumbCenter,
-      Offset? secondaryOffset,
-      bool isDiscrete = false,
-      bool isEnabled = false,
-      double additionalActiveTrackHeight = 0}) {
-    super.paint(context, offset,
-        parentBox: parentBox,
-        sliderTheme: sliderTheme,
-        enableAnimation: enableAnimation,
-        textDirection: textDirection,
-        thumbCenter: thumbCenter,
-        secondaryOffset: secondaryOffset,
-        isDiscrete: isDiscrete,
-        isEnabled: isEnabled,
-        additionalActiveTrackHeight: additionalActiveTrackHeight);
   }
 }
