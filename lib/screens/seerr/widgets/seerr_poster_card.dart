@@ -1,24 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:jms/models/items/images_models.dart';
 import 'package:jms/models/seerr/seerr_dashboard_model.dart';
-import 'package:jms/providers/seerr_user_provider.dart';
-import 'package:jms/routes/auto_router.gr.dart';
-import 'package:jms/screens/seerr/widgets/seerr_request_popup.dart';
+import 'package:jms/screens/seerr/widgets/seerr_card_button.dart';
 import 'package:jms/seerr/seerr_models.dart';
-import 'package:jms/theme.dart';
-import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/jms_image.dart';
-import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/shared/clickable_text.dart';
-import 'package:jms/widgets/shared/item_actions.dart';
-import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
 class SeerrPosterCard extends ConsumerWidget {
   final SeerrDashboardPosterModel poster;
@@ -34,131 +25,63 @@ class SeerrPosterCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final radius = JmsTheme.smallShape.borderRadius;
-
-    ImageData? image = poster.images.primary;
-    image ??= poster.images.backDrop?.lastOrNull;
-
-    final user = ref.watch(seerrUserProvider);
-    final canRequest = user?.canRequestMedia(isTv: poster.type == SeerrMediaType.tvshow) ?? true;
-
-    final baseItemModel = poster.itemBaseModel;
-
-    void openRequestDetails() {
-      context.router.push(
-        SeerrDetailsRoute(
-          mediaType: poster.type == SeerrMediaType.tvshow ? 'tvshow' : 'movie',
-          tmdbId: poster.tmdbId,
-          poster: poster,
-        ),
-      );
-    }
-
-    void handleTapAction() {
-      if (baseItemModel != null) {
-        baseItemModel.navigateTo(context);
-      } else {
-        openRequestDetails();
-      }
-    }
-
-    final List<ItemAction> itemActions = [
-      if (poster.hasDisplayStatus || poster.id.isNotEmpty)
-        ItemActionButton(
-          icon: const Icon(IconsaxPlusBold.folder_open),
-          label: Text(context.localized.manageRequest),
-          action: openRequestDetails,
-        ),
-      if (!poster.hasDisplayStatus && canRequest)
-        ItemActionButton(
-          icon: const Icon(IconsaxPlusBold.add),
-          label: Text(context.localized.request),
-          action: () => openSeerrRequestPopup(context, poster),
-        ),
-      if (baseItemModel != null)
-        ItemActionButton(
-          icon: Icon(baseItemModel.type.icon),
-          label: Text(context.localized.showDetails),
-          action: () => baseItemModel.navigateTo(context),
-        ),
-    ];
+    final image = poster.images.primary ?? poster.images.backDrop?.lastOrNull;
 
     Widget content = Column(
       mainAxisSize: MainAxisSize.max,
       children: [
         Expanded(
-          child: FocusButton(
-            onTap: handleTapAction,
+          child: seerrCardButton(
+            context,
+            ref,
+            poster,
             onFocusChanged: onFocusChanged,
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: radius,
-                color: Theme.of(context).colorScheme.surfaceContainer,
-              ),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: radius,
-                border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-              ),
-              clipBehavior: Clip.hardEdge,
-              child: JmsImage(
-                image: image,
-                placeHolder: Center(
-                  child: Text(
-                    poster.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
+            child: JmsImage(
+              image: image,
+              placeHolder: Center(
+                child: Text(
+                  poster.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium,
                 ),
               ),
             ),
-            onSecondaryTapDown: (details) => _showContextMenu(context, itemActions, ref, details.globalPosition),
-            onLongPress: () => _showBottomSheet(context, itemActions, ref),
-            focusedOverlays: [
-              if (!poster.hasDisplayStatus &&
-                  canRequest &&
-                  AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.all(8.0),
+            requestShortcut: (request) => Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    onPressed: request,
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Expanded(
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            onPressed: () => openSeerrRequestPopup(context, poster),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  IconsaxPlusBold.add_square,
+                        Icon(IconsaxPlusBold.add_square, color: Theme.of(context).colorScheme.onPrimary, size: 21),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            context.localized.request,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   color: Theme.of(context).colorScheme.onPrimary,
-                                  size: 21,
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  context.localized.request,
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        color: Theme.of(context).colorScheme.onPrimary,
-                                      ),
-                                ),
-                              ],
-                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-            ],
+              ),
+            ),
             overlays: [
               if (poster.hasDisplayStatus)
                 Align(
@@ -236,28 +159,5 @@ class SeerrPosterCard extends ConsumerWidget {
     }
 
     return content;
-  }
-
-  void _showBottomSheet(BuildContext context, List<ItemAction> itemActions, WidgetRef ref) {
-    showBottomSheetPill(
-      context: context,
-      content: (scrollContext, scrollController) => ListView(
-        shrinkWrap: true,
-        controller: scrollController,
-        children: itemActions.listTileItems(scrollContext, useIcons: true),
-      ),
-    );
-  }
-
-  Future<void> _showContextMenu(
-      BuildContext context, List<ItemAction> itemActions, WidgetRef ref, Offset globalPos) async {
-    final position = RelativeRect.fromLTRB(globalPos.dx, globalPos.dy, globalPos.dx, globalPos.dy);
-    await showMenu(
-      context: context,
-      position: position,
-      items: itemActions.popupMenuItems(
-        useIcons: true,
-      ),
-    );
   }
 }
