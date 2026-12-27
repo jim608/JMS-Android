@@ -194,6 +194,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ready and resume filters preserve day, show episode counts and can be cleared', (tester) async {
+    await mount(tester, width: 320);
+    await tester.tap(find.text('Ready · 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilot'), findsNothing);
+    expect(find.text('Double bill'), findsOneWidget);
+    expect(find.text('Finale'), findsNothing);
+    expect(find.byIcon(Icons.play_circle_outline), findsOneWidget);
+    await tester.tap(find.text('Sun'));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching episodes'), findsOneWidget);
+    await tester.tap(find.text('Clear filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Double bill'), findsNothing);
+    expect(find.text('Finale'), findsOneWidget);
+    await tester.tap(find.text('Show full week'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Resume · 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Double bill'));
+    expect(opened, ['2']);
+    expect(find.text('Pilot'), findsNothing);
+    await tester.tap(find.byTooltip('Next week'));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching episodes'), findsOneWidget);
+    await tester.tap(find.text('Clear filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Upcoming'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long agenda builds visible cards and keeps the last playable', (tester) async {
+    await mount(tester, width: 390);
+    tracker.calendars['a'] = FollowCalendar([
+      for (int i = 1; i <= 120; i++) FollowEpisode('a', 'batch-$i', 1, i, i, DateTime(2026, 12, 30), true, 'Sample $i'),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ViewingWeek(tracker: tracker, now: now, loading: false, onOpen: opened.add),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sample 1'), findsOneWidget);
+    expect(find.text('Sample 120'), findsNothing);
+    expect(find.text('Available').evaluate().length, lessThan(16));
+    await tester.scrollUntilVisible(find.text('Sample 120'), 500, maxScrolls: 60);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sample 120'));
+    expect(opened, ['batch-120']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a missing response does not look like an empty schedule', (tester) async {
     await tracker.store.toggle('offline');
     await mount(tester);

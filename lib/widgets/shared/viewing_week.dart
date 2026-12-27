@@ -9,18 +9,30 @@ import 'package:jms/services/viewing_activity.dart';
 import 'package:jms/util/jms_image.dart';
 
 class ViewingWeek extends StatefulWidget {
-  const ViewingWeek({super.key, required this.tracker, required this.now, required this.onOpen, required this.loading});
+  const ViewingWeek({
+    super.key,
+    required this.tracker,
+    required this.now,
+    required this.onOpen,
+    required this.loading,
+    this.footer = const [],
+  });
 
   final SeriesTracker tracker;
   final DateTime now;
   final ValueChanged<String> onOpen;
   final bool loading;
+  final List<Widget> footer;
 
   @override
   State<ViewingWeek> createState() => _ViewingWeekState();
 }
 
+enum _Filter { ready, resume }
+
 class _ViewingWeekState extends State<ViewingWeek> {
+  final _schedule = FollowSchedule();
+  _Filter? _filter;
   DateTime? _anchor;
   int? _selected;
   bool get zh => Localizations.localeOf(context).languageCode == 'zh';
@@ -34,6 +46,7 @@ class _ViewingWeekState extends State<ViewingWeek> {
   void didUpdateWidget(ViewingWeek oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.tracker, widget.tracker)) {
+      _filter = null;
       _anchor = null;
       _selected = null;
     }
@@ -133,39 +146,57 @@ class _ViewingWeekState extends State<ViewingWeek> {
     );
   }
 
-  Widget _episode(FollowEpisode e, bool wide) {
+  Widget _episode(FollowEpisode e, bool wide, {bool horizontal = false}) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final date = e.date!;
-    final upcoming = e.hasAirTime ? date.isAfter(widget.now) : date.isAfter(DateUtils.dateOnly(widget.now));
-    final progress = e.progress.floor().clamp(0, 100);
-    final (status, color) = switch ((e.available, e.played, upcoming)) {
-      (true, true, _) => (t('已觀看', 'Watched'), colors.onSurfaceVariant),
-      (true, false, _) when progress > 0 => (t('看到 $progress%', '$progress% watched'), colors.primary),
-      (true, false, _) => (t('已上架', 'Available'), colors.primary),
-      (false, _, true) when e.hasAirTime => (airCountdown(date, widget.now, chinese: zh), colors.tertiary),
-      (false, _, true) => (t('即將播出', 'Upcoming'), colors.tertiary),
-      (false, _, false) when !e.hasAirTime && DateUtils.isSameDay(date, widget.now) => (
-        t('今日排播', 'Expected today'),
+    final progress = e.percent;
+    final (status, color, icon) = switch (e.stateAt(widget.now)) {
+      EpisodeState.watched => (t('已觀看', 'Watched'), colors.onSurfaceVariant, Icons.check_circle_outline),
+      EpisodeState.started => (t('看到 $progress%', '$progress% watched'), colors.primary, Icons.play_circle_outline),
+      EpisodeState.ready => (t('已上架', 'Available'), colors.primary, Icons.play_arrow_rounded),
+      EpisodeState.upcoming => (
+        e.hasAirTime ? airCountdown(date, widget.now, chinese: zh) : t('即將播出', 'Upcoming'),
         colors.tertiary,
+        Icons.schedule,
       ),
-      (false, _, false) => (t('尚未上架', 'Unavailable'), colors.error),
+      EpisodeState.today => (t('今日排播・時間未定', 'Expected today · Time TBD'), colors.tertiary, Icons.today_outlined),
+      EpisodeState.unavailable => (t('尚未上架', 'Unavailable'), colors.error, Icons.pending_outlined),
+      EpisodeState.undated => (t('日期未定', 'Date TBD'), colors.onSurfaceVariant, Icons.event_busy_outlined),
     };
     final name = widget.tracker.names[e.series] ?? e.label;
-    final details = Column(
+    final title = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
         if (e.label.isNotEmpty && name != e.label)
           Text(e.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
-        const SizedBox(height: 5),
-        Text(e.code, style: theme.textTheme.labelMedium),
-        if (e.hasAirTime) Text(TimeOfDay.fromDateTime(date).format(context), style: theme.textTheme.bodySmall),
+      ],
+    );
+    final info = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          children: [
+            Text(e.code, style: theme.textTheme.labelMedium),
+            if (e.hasAirTime) Text(TimeOfDay.fromDateTime(date).format(context), style: theme.textTheme.bodySmall),
+          ],
+        ),
         const SizedBox(height: 3),
-        Text(
-          status,
-          style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.bold),
+        Row(
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                status,
+                style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
         ),
         if (e.available && !e.played && progress > 0)
           Padding(
@@ -174,6 +205,15 @@ class _ViewingWeekState extends State<ViewingWeek> {
           ),
       ],
     );
+    final details = horizontal
+        ? Row(
+            children: [
+              Expanded(flex: 3, child: title),
+              const SizedBox(width: 16),
+              Expanded(flex: 2, child: info),
+            ],
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 5), info]);
     final poster = _Poster(series: e.series);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -192,7 +232,7 @@ class _ViewingWeekState extends State<ViewingWeek> {
                   )
                 : Row(
                     children: [
-                      SizedBox(width: 60, child: poster),
+                      SizedBox(width: horizontal ? 44 : 60, child: poster),
                       const SizedBox(width: 12),
                       Expanded(child: details),
                     ],
@@ -210,40 +250,74 @@ class _ViewingWeekState extends State<ViewingWeek> {
     final tracker = widget.tracker;
     final ids = tracker.store.ids;
     final incomplete = ids.any((id) => tracker.failures.contains(id) || !tracker.calendars.containsKey(id));
-    final episodes = FollowCalendar([for (final id in ids) ...?tracker.calendars[id]?.entries]).week(first);
+    final episodes = _schedule.week(first, ids, tracker.calendars);
     final groups = List.generate(7, (_) => <FollowEpisode>[]);
+    var ready = 0, started = 0;
     for (final episode in episodes) {
+      final state = episode.stateAt(widget.now);
+      final resume = state == EpisodeState.started;
+      final playable = resume || state == EpisodeState.ready;
+      if (playable) ready += episode.episodeCount;
+      if (resume) started += episode.episodeCount;
+      if ((_filter == _Filter.ready && !playable) || (_filter == _Filter.resume && !resume)) continue;
       groups[episode.date!.weekday - 1].add(episode);
     }
 
+    Widget filter(_Filter type, String label) => FilterChip(
+      selected: _filter == type,
+      onSelected: (value) => setState(() => _filter = value ? type : null),
+      label: Text(label),
+    );
     return LayoutBuilder(
       builder: (context, bounds) {
         final wide = bounds.maxWidth >= 7 * 124 * MediaQuery.textScalerOf(context).scale(14) / 14;
         final selected = wide ? null : _selected;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        final empty = selected == null ? groups.every((g) => g.isEmpty) : groups[selected].isEmpty;
+        final filters = episodes.isEmpty && _filter == null
+            ? null
+            : Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  filter(_Filter.ready, t('可看 · $ready', 'Ready · $ready')),
+                  filter(_Filter.resume, t('繼續看 · $started', 'Resume · $started')),
+                ],
+              );
+        final inline = bounds.maxWidth >= 640 * MediaQuery.textScalerOf(context).scale(14) / 14;
+        Widget dayRow(Widget Function(int) build) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _navigation(first, days.last),
+            for (var i = 0; i < days.length; i++) ...[
+              if (i > 0) SizedBox(width: wide ? 8 : 3),
+              Expanded(child: build(i)),
+            ],
+          ],
+        );
+        return ListView(
+          padding: EdgeInsets.zero,
+          shrinkWrap: !bounds.hasBoundedHeight,
+          children: [
+            if (inline && filters != null)
+              Row(
+                children: [
+                  Expanded(child: _navigation(first, days.last)),
+                  const SizedBox(width: 12),
+                  Flexible(child: filters),
+                ],
+              )
+            else ...[
+              _navigation(first, days.last),
+              if (filters != null) filters,
+            ],
             const SizedBox(height: 4),
             if (widget.loading) const LinearProgressIndicator(),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < days.length; i++) ...[
-                  if (i > 0) SizedBox(width: wide ? 8 : 3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _day(days[i], groups[i], wide),
-                        if (wide)
-                          for (final e in groups[i]) _episode(e, true),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            dayRow((i) => _day(days[i], groups[i], wide)),
+            if (wide)
+              for (var row = 0; groups.any((g) => row < g.length); row++)
+                Builder(
+                  builder: (_) =>
+                      dayRow((i) => row < groups[i].length ? _episode(groups[i][row], true) : const SizedBox.shrink()),
+                ),
             if (selected != null)
               Align(
                 alignment: AlignmentDirectional.centerEnd,
@@ -263,7 +337,11 @@ class _ViewingWeekState extends State<ViewingWeek> {
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
                   ),
-                  for (final e in groups[i]) _episode(e, false),
+                  for (final e in groups[i])
+                    Builder(
+                      key: ValueKey((e.series, e.id)),
+                      builder: (_) => _episode(e, false, horizontal: inline),
+                    ),
                 ],
             if (!widget.loading && incomplete)
               Padding(
@@ -273,7 +351,17 @@ class _ViewingWeekState extends State<ViewingWeek> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               )
-            else if (!widget.loading && (episodes.isEmpty || (selected != null && groups[selected].isEmpty)))
+            else if (!widget.loading && empty && _filter != null)
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  Text(t('沒有符合的集數', 'No matching episodes')),
+                  TextButton(onPressed: () => setState(() => _filter = null), child: Text(t('清除篩選', 'Clear filter'))),
+                ],
+              )
+            else if (!widget.loading && empty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 child: Text(
@@ -283,6 +371,7 @@ class _ViewingWeekState extends State<ViewingWeek> {
                   textAlign: TextAlign.center,
                 ),
               ),
+            ...widget.footer,
           ],
         );
       },

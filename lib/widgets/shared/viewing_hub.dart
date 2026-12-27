@@ -265,26 +265,37 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     ],
   );
 
-  List<Widget> _calendar(SeriesTracker tracker) {
+  Widget _calendar(SeriesTracker tracker) {
     final store = tracker.store;
     final ids = store.ids;
     final now = DateTime.now();
-    return [
-      if (ids.isEmpty) ...[
-        const SizedBox(height: 24),
-        const Icon(Icons.notifications_none_rounded, size: 44),
-        Padding(
-          padding: const EdgeInsets.all(18),
-          child: Text(
-            t(
-              '在影集詳情點鈴鐺，就能在這裡查看每週更新、上架提醒與可能缺集。',
-              'Tap the bell on a series to see its weekly schedule, arrivals and possible gaps.',
+    if (ids.isEmpty) {
+      return ListView(
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        children: [
+          const SizedBox(height: 24),
+          const Icon(Icons.notifications_none_rounded, size: 44),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Text(
+              t(
+                '在影集詳情點鈴鐺，就能在這裡查看每週更新、上架提醒與可能缺集。',
+                'Tap the bell on a series to see its weekly schedule, arrivals and possible gaps.',
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
           ),
-        ),
-      ] else ...[
-        ViewingWeek(tracker: tracker, now: now, loading: loading, onOpen: _open),
+        ],
+      );
+    }
+    return ViewingWeek(
+      key: ObjectKey(tracker),
+      tracker: tracker,
+      now: now,
+      loading: loading,
+      onOpen: _open,
+      footer: [
         const Divider(height: 30),
         if (!kIsWeb)
           SwitchListTile(
@@ -304,7 +315,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             ),
           ],
         ),
-        for (final id in ids) _series(tracker, id, now),
+        for (final id in ids) Builder(key: ValueKey(id), builder: (_) => _series(tracker, id, now)),
         Text(
           t(
             '依伺服器播出日期與集數判斷。在首頁開啟期間檢查新集。',
@@ -313,14 +324,16 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
-    ];
+    );
   }
 
   Widget _series(SeriesTracker tracker, String id, DateTime now) {
     final list = tracker.calendars[id];
-    final gaps = list?.gaps(now) ?? <EpisodeGap>[];
+    final gaps = tracker.failures.contains(id) ? <EpisodeGap>[] : list?.gaps(now) ?? <EpisodeGap>[];
     final arrivals = tracker.store.arrivals(id);
-    final newItems = list?.entries.where((e) => arrivals.contains(e.id)).map((e) => e.code).toList() ?? [];
+    final newItems = arrivals.isEmpty
+        ? const <String>[]
+        : list?.entries.where((e) => arrivals.contains(e.id)).take(6).map((e) => e.code).toList() ?? const <String>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -330,7 +343,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
           subtitle: Text(
             [
               if (tracker.failures.contains(id)) t('暫時無法更新', 'Could not refresh'),
-              if (newItems.isNotEmpty) t('新上架 ', 'New ') + newItems.take(6).join(', '),
+              if (newItems.isNotEmpty) t('新上架 ', 'New ') + newItems.join(', '),
               if (gaps.isNotEmpty) t('可能缺集 ', 'Possible gaps ') + gaps.take(8).map((gap) => gap.code).join(', '),
               if (gaps.isEmpty && newItems.isEmpty && list != null && !tracker.failures.contains(id))
                 t('沒有新集', 'No new episodes'),
@@ -347,7 +360,7 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
             },
           ),
         ),
-        if (gaps.isNotEmpty && !tracker.failures.contains(id))
+        if (gaps.isNotEmpty)
           TextButton.icon(
             onPressed: loading ? null : () => _reportGap(tracker, id, gaps),
             icon: const Icon(Icons.report_outlined),
@@ -583,21 +596,21 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
               ],
             ),
             Flexible(
-              child: SingleChildScrollView(
-                key: ValueKey(stats),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: tracker == null || activity == null
-                        ? [Text(t('請登入並關閉隱私模式。', 'Sign in and turn off private mode.'))]
-                        : stats
-                        ? _statistics(activity)
-                        : _calendar(tracker),
-                  ),
-                ),
-              ),
+              child: !stats && tracker != null && activity != null
+                  ? _calendar(tracker)
+                  : SingleChildScrollView(
+                      key: ValueKey(stats),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: tracker == null || activity == null
+                              ? [Text(t('請登入並關閉隱私模式。', 'Sign in and turn off private mode.'))]
+                              : _statistics(activity),
+                        ),
+                      ),
+                    ),
             ),
             Align(
               alignment: AlignmentDirectional.centerEnd,

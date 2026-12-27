@@ -4,9 +4,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:jms/models/items/series_model.dart';
 
-import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/jellyfin/enum_models.dart' show ItemLocation;
+import 'package:jms/models/items/series_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/offline_playback_model.dart';
 import 'package:jms/providers/api_provider.dart';
@@ -138,6 +138,9 @@ final viewingActivityProvider = Provider<ViewingActivity?>((ref) {
 final seriesTrackerProvider = Provider<SeriesTracker?>((ref) {
   final scope = ref.watch(_scope);
   if (scope == null) return null;
+  // Keep the persisted follows, but never carry over in-flight work or
+  // episode metadata after a new login or a server address change.
+  ref.watch(userProvider.select((user) => user?.credentials));
   return SeriesTracker(ref, FollowStore(ref.read(sharedPreferencesProvider), 'jms.follows.$scope'));
 });
 
@@ -217,30 +220,34 @@ class SeriesTracker {
         return 0;
       }
       final entries = <FollowEpisode>[];
+      final seen = <String>{};
       String? name;
       for (final dto in data) {
-        if (dto.seriesId != series || dto.id?.isNotEmpty != true) {
+        final id = dto.id;
+        if (dto.seriesId != series || id == null || id.isEmpty || !seen.add(id)) {
           failures.add(series);
           return 0;
         }
-        final item = EpisodeModel.fromBaseDto(dto, null);
-        if (item.seriesName?.isNotEmpty == true) name = item.seriesName;
-        final broadcast = FollowEpisode.broadcast(item.dateAired, dto.airTime);
+        // Only the fields rendered on the schedule are needed. Avoid building
+        // overview, chapter, image and media-stream models for every episode.
+        if (dto.seriesName?.isNotEmpty == true) name = dto.seriesName;
+        final broadcast = FollowEpisode.broadcast(dto.premiereDate, dto.airTime);
         final ticks = dto.runTimeTicks ?? 0;
         final progress = dto.userData?.playedPercentage ??
-            (ticks > 0 ? item.userData.playbackPositionTicks * 100 / ticks : 0.0);
+            (ticks > 0 ? (dto.userData?.playbackPositionTicks ?? 0) * 100 / ticks : 0.0);
+        final number = dto.indexNumber ?? 0;
         entries.add(
           FollowEpisode(
             series,
-            item.id,
-            item.season,
-            item.episode,
-            item.episodeEnd ?? item.episode,
+            id,
+            dto.parentIndexNumber ?? 0,
+            number,
+            dto.indexNumberEnd ?? number,
             broadcast.date,
-            item.status == EpisodeStatus.available,
-            item.name,
+            ItemLocation.fromDto(dto.locationType) == ItemLocation.filesystem,
+            dto.name ?? '',
             hasAirTime: broadcast.timed,
-            played: item.userData.played,
+            played: dto.userData?.played ?? false,
             progress: progress.isFinite ? progress.clamp(0.0, 100.0) : 0.0,
           ),
         );
@@ -248,7 +255,7 @@ class SeriesTracker {
       final count = await store.update(series, entries);
       if (!current()) return 0;
       if (name != null) names[series] = name;
-      calendars[series] = FollowCalendar(entries);
+      calendars[series] = FollowCalendar(List.unmodifiable(entries));
       failures.remove(series);
       _updatedAt[series] = _now();
       return count;

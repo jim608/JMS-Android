@@ -126,9 +126,24 @@ class ViewingActivity {
   }
 }
 
+/// Date-only entries become overdue on the next civil day. A playable copy
+/// takes precedence over future or incomplete metadata from the server.
+enum EpisodeState { ready, started, watched, upcoming, today, unavailable, undated }
+
 class FollowEpisode {
-  const FollowEpisode(this.series, this.id, this.season, this.number, this.end, this.date, this.available, this.label,
-      {this.played = false, this.progress = 0, this.hasAirTime = false});
+  const FollowEpisode(
+    this.series,
+    this.id,
+    this.season,
+    this.number,
+    this.end,
+    this.date,
+    this.available,
+    this.label, {
+    this.played = false,
+    this.progress = 0,
+    this.hasAirTime = false,
+  });
   final String series, id, label;
   final int season, number, end;
   final DateTime? date;
@@ -136,6 +151,19 @@ class FollowEpisode {
   final double progress;
   int get episodeCount => end > number ? end - number + 1 : 1;
   String get code => end > number ? 'S$season · E$number–$end' : 'S$season · E$number';
+
+  int get percent => progress.isFinite && progress > 0 ? progress.floor().clamp(1, 100) : 0;
+  EpisodeState stateAt(DateTime now) {
+    if (available) {
+      if (played) return EpisodeState.watched;
+      return percent > 0 ? EpisodeState.started : EpisodeState.ready;
+    }
+    final when = date;
+    if (when == null) return EpisodeState.undated;
+    if (hasAirTime) return when.isAfter(now) ? EpisodeState.upcoming : EpisodeState.unavailable;
+    if (when.year == now.year && when.month == now.month && when.day == now.day) return EpisodeState.today;
+    return when.isAfter(now) ? EpisodeState.upcoming : EpisodeState.unavailable;
+  }
 
   // Jellyfin also sends a date alone as midnight UTC. Keep that calendar
   // day in every time zone, without claiming that midnight is an air time.
@@ -186,13 +214,15 @@ class FollowCalendar {
     final start = DateTime(firstDay.year, firstDay.month, firstDay.day);
     final end = DateTime(start.year, start.month, start.day + 7);
     return entries.where((e) => e.date != null && !e.date!.isBefore(start) && e.date!.isBefore(end)).toList()
-      ..sort((a, b) {
-        final time = a.date!.compareTo(b.date!);
-        if (time != 0) return time;
-        final series = a.series.compareTo(b.series);
-        if (series != 0) return series;
-        return a.season != b.season ? a.season.compareTo(b.season) : a.number.compareTo(b.number);
-      });
+      ..sort(_compare);
+  }
+
+  static int _compare(FollowEpisode a, FollowEpisode b) {
+    final time = a.date!.compareTo(b.date!);
+    if (time != 0) return time;
+    final series = a.series.compareTo(b.series);
+    if (series != 0) return series;
+    return a.season != b.season ? a.season.compareTo(b.season) : a.number.compareTo(b.number);
   }
 
   /// Show explicit past missing episodes and interior numbering gaps. Never
@@ -203,24 +233,67 @@ class FollowCalendar {
     final gaps = <EpisodeGap>[];
     final bySeason = <int, List<FollowEpisode>>{};
     for (final e in entries) {
-      if (e.season <= 0 || e.number <= 0 || (e.date?.isAfter(now) ?? false)) continue;
-      (bySeason[e.season] ??= []).add(e);
+      if (e.season > 0 && e.number > 0) (bySeason[e.season] ??= []).add(e);
     }
-    for (final episodes in bySeason.values) {
-      episodes.sort((a, b) => a.number.compareTo(b.number));
-      int? last;
-      for (final e in episodes) {
-        if (last != null && e.number > last + 1) {
-          final from = last + 1, to = e.number - 1;
-          gaps.add((season: e.season, first: from, last: to));
+    for (final season in bySeason.keys.toList()..sort()) {
+      final coverage = <FollowEpisode>[];
+      int? first;
+      var last = 0;
+      for (final e in bySeason[season]!) {
+        final missing = e.stateAt(now) == EpisodeState.unavailable;
+        if (e.available || missing) {
+          first = math.min(first ?? e.number, e.number);
+          last = math.max(last, math.max(e.number, e.end));
         }
-        if (!e.available && e.date != null && (last == null || e.number > last)) {
-          gaps.add((season: e.season, first: e.number, last: math.max(e.number, e.end)));
-        }
-        last = math.max(last ?? 0, math.max(e.number, e.end));
+        // Unknown release dates and future slots cannot justify a report.
+        if (!missing) coverage.add(e);
       }
+      if (first == null) continue;
+      // Subtract the union of known ranges without expanding large episode
+      // numbers. A local combined file can cover several virtual entries.
+      var next = first;
+      for (final e in coverage..sort((a, b) => a.number.compareTo(b.number))) {
+        if (next > last || e.number > last) break;
+        if (e.number > next) gaps.add((season: season, first: next, last: e.number - 1));
+        next = math.max(next, math.max(e.number, e.end) + 1);
+      }
+      if (next <= last) gaps.add((season: season, first: next, last: last));
     }
     return gaps;
+  }
+}
+
+/// Scoped to one open schedule. Incoming pages add only their own entries.
+/// Removing or replacing any immutable calendar invalidates the day index.
+class FollowSchedule {
+  final _sources = <String, FollowCalendar>{};
+  final _byDay = <int, List<FollowEpisode>>{};
+
+  static int _day(DateTime d) => d.year * 512 + d.month * 32 + d.day;
+  List<FollowEpisode> week(DateTime first, Set<String> ids, Map<String, FollowCalendar> calendars) {
+    for (final id in _sources.keys) {
+      if (!ids.contains(id) || !identical(_sources[id], calendars[id])) {
+        _byDay.clear();
+        _sources.clear();
+        break;
+      }
+    }
+    if (ids.length != _sources.length) {
+      for (final id in ids) {
+        final calendar = calendars[id];
+        if (calendar == null || _sources.containsKey(id)) continue;
+        _sources[id] = calendar;
+        for (final episode in calendar.entries) {
+          final date = episode.date;
+          if (date != null) (_byDay[_day(date.toLocal())] ??= []).add(episode);
+        }
+      }
+    }
+    return <FollowEpisode>[
+      // UTC is used only for normalizing *calendar labels*. No time-zone
+      // offset lookup is needed for each of the seven days.
+      for (var i = 0; i < 7; i++) ...?_byDay[_day(DateTime.utc(first.year, first.month, first.day + i))],
+    ]..sort(FollowCalendar._compare);
   }
 }
 
@@ -250,10 +323,15 @@ class FollowStore {
     final known = store.getStringList('$key.seen.$series')?.toSet();
     final current = list.where((e) => e.available && e.series == series && e.id.isNotEmpty).map((e) => e.id).toSet();
     final added = known == null ? <String>{} : current.difference(known);
-    final unread = arrivals(series).intersection(current)..addAll(added);
-    await store.setStringList('$key.seen.$series', {...?known, ...current}.toList());
-    if (!ids.contains(series)) return 0;
-    await store.setStringList('$key.new.$series', unread.toList());
+    final previous = arrivals(series);
+    final unread = previous.intersection(current)..addAll(added);
+    if (known == null || added.isNotEmpty) {
+      await store.setStringList('$key.seen.$series', {...?known, ...current}.toList());
+      if (!ids.contains(series)) return 0;
+    }
+    if (added.isNotEmpty || previous.length != unread.length) {
+      await store.setStringList('$key.new.$series', unread.toList());
+    }
     return added.length;
   }
 }

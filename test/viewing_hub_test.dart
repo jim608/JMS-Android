@@ -11,10 +11,14 @@ void main() {
   testWidgets('pinning is scoped, bounded, reversible and restored in order', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [homePinsProvider.overrideWith((ref) => HomePins(prefs, 'one'))],
-      child: const MaterialApp(home: Scaffold(body: PinSeriesButton(id: 'demo'))),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [homePinsProvider.overrideWith((ref) => HomePins(prefs, 'one'))],
+        child: const MaterialApp(
+          home: Scaffold(body: PinSeriesButton(id: 'demo')),
+        ),
+      ),
+    );
     await tester.tap(find.byTooltip('Pin to Home'));
     await tester.pumpAndSettle();
     expect(prefs.getStringList('one'), ['demo']);
@@ -35,6 +39,35 @@ void main() {
     expect(prefs.getStringList('one'), isEmpty);
     expect(await HomePins(null, '').toggle('private'), isFalse);
   });
+  testWidgets('landscape shows the first episode progress without a scroll', (tester) async {
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final store = FollowStore(prefs, 'demo');
+    await store.toggle('show');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          viewingActivityProvider.overrideWithValue(ViewingActivity(prefs, 'viewing')),
+          seriesTrackerProvider.overrideWith(
+            (ref) => _Demo(ref, store)
+              ..names['show'] = 'Show'
+              ..calendars['show'] = FollowCalendar([
+                FollowEpisode('show', 'ep1', 1, 1, 1, DateTime.now(), true, 'Pilot', progress: 53, hasAirTime: true),
+              ]),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: ViewingHub())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final viewport = tester.getRect(find.byType(ListView));
+    expect(tester.getRect(find.text('53% watched')).bottom, lessThanOrEqualTo(viewport.bottom));
+    expect(tester.getRect(find.byType(LinearProgressIndicator)).bottom, lessThanOrEqualTo(viewport.bottom));
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('a possible gap opens a picker without sending anything', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -46,17 +79,21 @@ void main() {
     final store = FollowStore(prefs, 'follow');
     await store.toggle('show');
     await store.setAlerts(true);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        viewingActivityProvider.overrideWithValue(activity),
-        seriesTrackerProvider.overrideWith((ref) => _Demo(ref, store)
-          ..calendars['show'] = const FollowCalendar([
-            FollowEpisode('show', 'e1', 1, 1, 1, null, true, 'Start'),
-            FollowEpisode('show', 'e3', 1, 3, 3, null, true, 'Finale'),
-          ])),
-      ],
-      child: const MaterialApp(home: Scaffold(body: ViewingHub())),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          viewingActivityProvider.overrideWithValue(activity),
+          seriesTrackerProvider.overrideWith(
+            (ref) => _Demo(ref, store)
+              ..calendars['show'] = const FollowCalendar([
+                FollowEpisode('show', 'e1', 1, 1, 1, null, true, 'Start'),
+                FollowEpisode('show', 'e3', 1, 3, 3, null, true, 'Finale'),
+              ]),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: ViewingHub())),
+      ),
+    );
     await tester.pumpAndSettle();
     final alerts = find.byType(Switch);
     if (kIsWeb) {

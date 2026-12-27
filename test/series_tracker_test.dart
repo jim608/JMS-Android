@@ -23,13 +23,13 @@ class _User extends User {
   @override
   AccountModel? build() => null;
 
-  void signIn(String id) {
+  void signIn(String id, {String token = ''}) {
     state = AccountModel(
       id: id,
       name: 'Test',
       avatar: '',
       lastUsed: DateTime.utc(2026),
-      credentials: CredentialsModel(serverId: 'server'),
+      credentials: CredentialsModel(serverId: 'server', token: token),
       incognitoMode: false,
     );
   }
@@ -47,6 +47,7 @@ class _Episodes implements JellyService {
   final paused = <String, Completer<void>>{};
   final failures = <String>{};
   final partial = <String>{};
+  final duplicate = <String>{};
   int active = 0;
   int peak = 0;
 
@@ -72,7 +73,7 @@ class _Episodes implements JellyService {
         dto.BaseItemDtoQueryResult(
           totalRecordCount: partial.contains(series) ? 3 : 2,
           items: [
-            for (final n in [1, 3])
+            for (final n in [1, duplicate.contains(series) ? 1 : 3])
               dto.BaseItemDto(
                 id: '$series-$n',
                 seriesId: series,
@@ -179,6 +180,30 @@ void main() {
     expect(service.requests, ['a', 'a', 'a']);
   });
 
+  test('a new login for the same account discards the in-flight snapshot but preserves follows', () async {
+    await tracker.store.toggle('a');
+    service.paused['a'] = Completer<void>();
+    final first = tracker.refresh(all: true);
+    user.signIn('one', token: 'second');
+    final other = container.read(seriesTrackerProvider)!;
+    service.paused['a']!.complete();
+    await first;
+    expect(other, isNot(same(tracker)));
+    expect(other.store.ids, {'a'});
+    expect(other.calendars, isEmpty);
+    expect(tracker.calendars, isEmpty);
+  });
+
+  test('duplicate episode IDs cannot replace a complete snapshot or produce a missing report', () async {
+    await tracker.store.toggle('a');
+    await tracker.refresh(all: true);
+    final previous = tracker.calendars['a'];
+    service.duplicate.add('a');
+    await tracker.refreshSeries('a');
+    expect(tracker.failures, {'a'});
+    expect(tracker.calendars['a'], same(previous));
+  });
+
   test('a new account cannot consume old in-flight, queued or cached results', () async {
     for (final id in ['a', 'b', 'c', 'd']) {
       await tracker.store.toggle(id);
@@ -201,6 +226,30 @@ void main() {
     expect(other.calendars.keys, ['a']);
   });
 
+  testWidgets('a long following list paints the visible rows and can reach the last one without refetch', (
+    tester,
+  ) async {
+    final ids = List.generate(80, (i) => 'test-$i');
+    await prefs.setStringList(tracker.store.key, ids);
+    await tracker.refresh(all: true);
+    expect(service.requests, hasLength(ids.length));
+    service.requests.clear();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ViewingHub())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Show test-0'), findsOneWidget);
+    expect(find.text('Show test-79'), findsNothing);
+    expect(find.byTooltip('Unfollow series').evaluate().length, lessThan(15));
+    await tester.scrollUntilVisible(find.text('Show test-79'), 420, maxScrolls: 50);
+    await tester.pumpAndSettle();
+    expect(find.text('Show test-79'), findsOneWidget);
+    expect(service.requests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('the hub shows fast series while loading, reuses them on reopen and allows manual refresh', (
     tester,
   ) async {
@@ -217,6 +266,11 @@ void main() {
     expect(find.text('Show slow'), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     service.paused['slow']!.complete();
+    await tester.pumpAndSettle();
+    // The completed result is in the model immediately. Its row lives in a
+    // lazy viewport, so reach it through the same scroll gesture as a user.
+    expect(tracker.calendars.keys, unorderedEquals(['fast', 'slow']));
+    await tester.scrollUntilVisible(find.text('Show slow'), 100, maxScrolls: 5);
     await tester.pumpAndSettle();
     expect(find.text('Show slow'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
