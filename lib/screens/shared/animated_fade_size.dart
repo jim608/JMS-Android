@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-class AnimatedFadeSize extends ConsumerWidget {
+class AnimatedFadeSize extends StatelessWidget {
   final Duration duration;
   final Widget child;
   final Alignment alignment;
@@ -14,7 +12,8 @@ class AnimatedFadeSize extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    if (duration == Duration.zero || MediaQuery.disableAnimationsOf(context)) return child;
     return AnimatedSize(
       duration: duration,
       alignment: alignment,

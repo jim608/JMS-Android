@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:developer';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:jms/screens/shared/animated_fade_size.dart';
+import 'package:jms/widgets/shared/async_button_state.dart';
 
 class FilledButtonAwait extends StatefulWidget {
   final FutureOr<dynamic> Function()? onPressed;
@@ -12,92 +11,22 @@ class FilledButtonAwait extends StatefulWidget {
 
   final bool _tonal;
 
-  const FilledButtonAwait({
-    required this.onPressed,
-    this.style,
-    required this.child,
-    super.key,
-  }) : _tonal = false;
+  const FilledButtonAwait({required this.onPressed, this.style, required this.child, super.key}) : _tonal = false;
 
-  const FilledButtonAwait.tonal({
-    required this.onPressed,
-    this.style,
-    required this.child,
-    super.key,
-  }) : _tonal = true;
+  const FilledButtonAwait.tonal({required this.onPressed, this.style, required this.child, super.key}) : _tonal = true;
 
   @override
   State<FilledButtonAwait> createState() => FilledButtonAwaitState();
 }
 
-class FilledButtonAwaitState extends State<FilledButtonAwait> {
-  bool loading = false;
-
+class FilledButtonAwaitState extends State<FilledButtonAwait> with AsyncButtonState {
   @override
   Widget build(BuildContext context) {
-    const duration = Duration(milliseconds: 250);
-    const iconSize = 24.0;
-    if (widget._tonal) {
-      return FilledButton.tonal(
-          style: widget.style,
-          onPressed: loading || widget.onPressed == null
-              ? null
-              : () async {
-                  setState(() => loading = true);
-                  try {
-                    await widget.onPressed?.call();
-                  } catch (e) {
-                    log(e.toString());
-                  } finally {
-                    if (mounted) setState(() => loading = false);
-                  }
-                },
-          child: AnimatedFadeSize(
-            duration: duration,
-            child: loading
-                ? Opacity(
-                    opacity: 0.75,
-                    child: SizedBox(
-                      width: iconSize,
-                      height: iconSize,
-                      child: CircularProgressIndicator(
-                        strokeCap: StrokeCap.round,
-                        color: widget.style?.foregroundColor?.resolve({WidgetState.hovered}),
-                      ),
-                    ),
-                  )
-                : widget.child,
-          ));
-    }
-    return FilledButton(
-        style: widget.style,
-        onPressed: loading || widget.onPressed == null
-            ? null
-            : () async {
-                setState(() => loading = true);
-                try {
-                  await widget.onPressed?.call();
-                } catch (e) {
-                  log(e.toString());
-                } finally {
-                  if (mounted) setState(() => loading = false);
-                }
-              },
-        child: AnimatedFadeSize(
-          duration: duration,
-          child: loading
-              ? Opacity(
-                  opacity: 0.75,
-                  child: SizedBox(
-                    width: iconSize,
-                    height: iconSize,
-                    child: CircularProgressIndicator(
-                      strokeCap: StrokeCap.round,
-                      color: widget.style?.foregroundColor?.resolve({WidgetState.hovered}),
-                    ),
-                  ),
-                )
-              : widget.child,
-        ));
+    final button = widget._tonal ? FilledButton.tonal : FilledButton.new;
+    return button(
+      style: widget.style,
+      onPressed: action(widget.onPressed),
+      child: content(widget.child, widget.style?.foregroundColor?.resolve({WidgetState.hovered})),
+    );
   }
 }
