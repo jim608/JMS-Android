@@ -21,6 +21,9 @@ class UpdateSource {
   Uri get releases => Uri.https(
       'api.github.com', '/repos/$owner/$repo/releases', {'per_page': '$pageSize'});
 
+  Uri get latestStable =>
+      Uri.https('api.github.com', '/repos/$owner/$repo/releases/latest');
+
   bool ownsAsset(Uri uri) =>
       valid &&
       uri.scheme == 'https' &&

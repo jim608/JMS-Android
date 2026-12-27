@@ -21,13 +21,21 @@ void main() {
   final requests = <Uri>[];
   setUp(requests.clear);
 
-  UpdateChecker makeChecker(List<dynamic> page, {List<dynamic>? older, int? broken, int? incompatible}) {
+  UpdateChecker makeChecker(
+    List<dynamic> page, {
+    List<dynamic>? older,
+    int? broken,
+    int? incompatible,
+    Object? latest,
+    int latestStatus = 200,
+  }) {
     final checker = UpdateChecker(
       source: fixture.source,
       client: MockClient((request) async {
         final uri = request.url;
         requests.add(uri);
         if (uri.host == 'api.github.com') {
+          if (uri.path.endsWith('/latest')) return http.Response(jsonEncode(latest), latestStatus);
           if (uri.queryParameters.containsKey('page')) {
             if (older == null) return http.Response('missing', 404);
             return http.Response(jsonEncode(older), 200);
@@ -45,6 +53,80 @@ void main() {
     addTearDown(checker.close);
     return checker;
   }
+
+  test('a stable release pushed off the page by previews is still checked with its own manifest', () async {
+    final checker = makeChecker(
+      [for (int i = 30; i > 10; i--) entry(i, preview: true)],
+      latest: entry(9),
+      older: [entry(9), entry(7), entry(5), entry(99, preview: true)],
+    );
+    final result = await checker.check(fixture.device);
+    expect(result.status, UpdateStatus.available);
+    expect(requests.take(2).map((uri) => uri.toString()), [
+      fixture.source.releases.toString(),
+      'https://api.github.com/repos/fixture-owner/jms-fixture/releases/latest',
+    ]);
+    final stable = result.release!;
+    expect(stable.apkUrl.pathSegments[4], 'v9');
+    expect(requests.where((uri) => uri.host == 'github.com'), hasLength(1));
+    expect(stable.hasOlderNotes, isTrue);
+    final notes = await checker.loadUpdateNotes(stable, fixture.device, prerelease: false);
+    expect(notes.map((n) => n.versionCode), [2009, 2007]);
+    expect(stable.manifest.versionCode, 2009);
+  });
+
+  test('stable fallback must not offer an older, equal, malformed or incompatible update', () async {
+    final previews = [for (int i = 30; i > 10; i--) entry(i, preview: true)];
+    for (final (value, status) in [
+      (entry(5), UpdateStatus.current),
+      (entry(4), UpdateStatus.ahead),
+      (entry(6), UpdateStatus.incompatible),
+      (entry(9), UpdateStatus.incomplete),
+      (entry(7, preview: true), UpdateStatus.incomplete),
+      (entry(8, draft: true), UpdateStatus.incomplete),
+      (<String, dynamic>{}, UpdateStatus.incomplete),
+      ([entry(7)], UpdateStatus.incomplete),
+      (entry(8)..['tag_name'] = 'vBad', UpdateStatus.incomplete),
+    ]) {
+      final result = await makeChecker(previews, latest: value, broken: 9, incompatible: 6).check(fixture.device);
+      expect(result.status, status);
+      expect(result.release, isNull);
+    }
+  });
+
+  test('stable not published, API denied and rate limited are separate outcomes after a full preview page', () async {
+    final previews = List.generate(20, (i) => entry(i + 10, preview: true));
+    for (final (status, expected) in [
+      (404, UpdateStatus.noRelease),
+      (403, UpdateStatus.sourceUnavailable),
+      (429, UpdateStatus.rateLimited),
+    ]) {
+      final checker = makeChecker(previews, latestStatus: status);
+      expect((await checker.check(fixture.device)).status, expected);
+      if (status == 429) {
+        final n = requests.length;
+        expect((await checker.check(fixture.device)).status, expected);
+        expect(requests, hasLength(n));
+      }
+    }
+  });
+
+  test('short pages, preview users and a visible stable version never perform the stable fallback', () async {
+    final older = List.generate(19, (i) => entry(i + 10, preview: true));
+    expect((await makeChecker(older, latest: entry(9)).check(fixture.device)).status, UpdateStatus.noRelease);
+    expect(
+      (await makeChecker([...older, entry(8)], latest: entry(14)).check(fixture.device)).release!.manifest.versionCode,
+      2008,
+    );
+    expect(
+      (await makeChecker([
+        ...older,
+        entry(30, preview: true),
+      ], latest: entry(99)).check(fixture.device, prerelease: true)).release!.manifest.versionCode,
+      2030,
+    );
+    expect(requests.any((uri) => uri.path.endsWith('/latest')), isFalse);
+  });
 
   test('version gaps collect only compatible, newer, published releases without changing the download', () async {
     final checker = makeChecker([

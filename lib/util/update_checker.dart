@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:jms/util/brand.dart';
@@ -217,7 +218,16 @@ class UpdateChecker {
     _busy = true;
     try {
       final response = await _json(source.releases, api: true);
-      final candidates = _candidates(response, prerelease);
+      var candidates = _candidates(response, prerelease);
+      if (!prerelease && candidates.isEmpty && response.length == _pageSize) {
+        // A busy preview channel can push every stable release off page one.
+        // Only the same repository's designated release may fill that gap.
+        final latest = await _json(source.latestStable, api: true);
+        candidates = _candidates([latest], false);
+        if (candidates.isEmpty) {
+          throw const UpdateFailure(UpdateStatus.incomplete);
+        }
+      }
       if (candidates.isEmpty) {
         return const UpdateCheckResult(UpdateStatus.noRelease);
       }
@@ -327,7 +337,7 @@ class UpdateChecker {
       throw const UpdateFailure(UpdateStatus.incomplete);
     }
     final manifest = UpdateManifest.parse(
-      await _json(_assetUri(metadata), maxBytes: 65536, remember: remember),
+      await _json(_assetUri(metadata), maxBytes: 65536, asset: metadata, remember: remember),
       platform: device.platform,
     );
     final apk = _asset(assets, manifest.assetName);
@@ -372,8 +382,8 @@ class UpdateChecker {
       ..sort((a, b) => b.versionCode.compareTo(a.versionCode)),
   );
 
-  // Only the first page selects the installer. Older notes are optional, and
-  // must not evict the checker's cached manifests or change that selection.
+  // Older notes are optional. They must not evict cached manifests or
+  // replace the installer selected by the initial check.
   Future<List<UpdateNote>> loadUpdateNotes(
     ReleaseInfo release,
     UpdateDevice device, {
@@ -479,8 +489,23 @@ class UpdateChecker {
   }
 
   Future<dynamic> _json(Uri uri,
-      {bool api = false, bool remember = true, int maxBytes = 2 * 1024 * 1024}) async {
+      {bool api = false, bool remember = true, int maxBytes = 2 * 1024 * 1024, Map<String,dynamic>? asset}) async {
     final key = uri.toString();
+    final digest = asset?['digest'];
+    // Always revalidate the release list. Only reuse manifest bytes that match
+    // the newly advertised digest and length, never a version or URL alone.
+    bool matches(List<int> data) =>
+        data.length == asset?['size'] && 'sha256:${sha256.convert(data)}' == digest;
+    final cached = cache[key];
+    final bodyText = cached is Map ? cached['body'] : null;
+    if (digest != null) {
+      if (digest is! String || !RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(digest)) {
+        throw const UpdateFailure(UpdateStatus.incomplete);
+      }
+      if (bodyText is String && bodyText.length <= maxBytes && matches(utf8.encode(bodyText))) {
+        return jsonDecode(bodyText);
+      }
+    }
     var target = uri;
     for (var attempt = 0; attempt < 6; attempt++) {
       final abort = Completer<void>();
@@ -494,16 +519,17 @@ class UpdateChecker {
           request.headers['Accept'] = 'application/vnd.github+json';
           request.headers['X-GitHub-Api-Version'] = '2022-11-28';
         }
-        final cached = cache[key];
-        if (cached is Map && cached['etag'] is String) {
+        if (digest == null && cached is Map && cached['etag'] is String) {
           request.headers['If-None-Match'] = cached['etag'];
         }
         final response = await client.send(request).timeout(timeout);
-        if (response.statusCode == 304 &&
-            cached is Map &&
-            cached['body'] is String) {
+        if (response.statusCode == 304 && digest == null && bodyText is String &&
+            request.headers.containsKey('If-None-Match')) {
           await response.stream.drain<void>().timeout(timeout);
-          return jsonDecode(cached['body'] as String);
+          if (bodyText.length > maxBytes || utf8.encode(bodyText).length > maxBytes) {
+            throw const UpdateFailure(UpdateStatus.incomplete);
+          }
+          return jsonDecode(bodyText);
         }
         final limited = response.statusCode == 429 ||
             (response.statusCode == 403 &&
@@ -524,6 +550,9 @@ class UpdateChecker {
             response.statusCode == 403 ||
             response.statusCode == 404) {
           await response.stream.listen(null).cancel();
+          if (response.statusCode == 404 && api && uri == source.latestStable) {
+            throw const UpdateFailure(UpdateStatus.noRelease);
+          }
           throw UpdateFailure(
               api ? UpdateStatus.sourceUnavailable : UpdateStatus.incomplete);
         }
@@ -551,6 +580,9 @@ class UpdateChecker {
             throw const UpdateFailure(UpdateStatus.incomplete);
           }
           bytes.addAll(chunk);
+        }
+        if (digest != null && !matches(bytes)) {
+          throw const UpdateFailure(UpdateStatus.incomplete);
         }
         final body = utf8.decode(bytes);
         final decoded = jsonDecode(body);

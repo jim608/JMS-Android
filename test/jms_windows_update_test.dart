@@ -47,6 +47,45 @@ ReleaseInfo desktopRelease([Map<String, dynamic>? metadata]) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Windows stable checks still find the designated installer after twenty previews', () async {
+    final meta = desktopManifest();
+    Map<String, dynamic> asset(String name, int size) => {
+      'name': name,
+      'state': 'uploaded',
+      'size': size,
+      'browser_download_url': 'https://github.com/${desktopSource.identity}/releases/download/v16/$name',
+    };
+    final stable = {
+      'draft': false,
+      'prerelease': false,
+      'tag_name': 'v16',
+      'published_at': '2026-09-27T00:00:00Z',
+      'body': 'Stable update',
+      'assets': [
+        asset('update.json', 1000),
+        asset(meta['installer']['name'], installerBytes.length),
+        asset('JMS-source.zip', 200),
+      ],
+    };
+    final calls = <Uri>[];
+    final checker = UpdateChecker(
+      source: desktopSource,
+      client: MockClient((request) async {
+        final uri = request.url;
+        calls.add(uri);
+        if (uri.host != 'api.github.com') return http.Response(jsonEncode(meta), 200);
+        if (uri.path.endsWith('/latest')) return http.Response(jsonEncode(stable), 200);
+        return http.Response(jsonEncode(List.filled(20, {'draft': false, 'prerelease': true})), 200);
+      }),
+    );
+    addTearDown(checker.close);
+    final result = await checker.check(desktopDevice);
+    expect(result.status, UpdateStatus.available);
+    expect(result.release!.manifest.platform, 'windows-x64');
+    expect(calls, hasLength(3));
+    expect(calls[1].toString(), 'https://api.github.com/repos/${desktopSource.identity}/releases/latest');
+  });
+
   late Directory temp;
   late WindowsUpdateBridge bridge;
   var installedCode = 15;

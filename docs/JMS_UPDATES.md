@@ -56,8 +56,10 @@ M13 補充：本機候選建置與對外發布分開。可先執行 `scripts/bui
 - 更新器拒絕將 Fladder 當成 JMS 更新來源。保留原始專案的署名與授權，版本與來源檢查見 [JMS Git 與發布規範](JMS_GIT_WORKFLOW.md)。
 - 以下為手機更新紀錄。來源設定使用 config/jms_updates.json 的 owner、repo，不要填 URL、Token 或私人庫。建置時寫入 Dart defines 並納入 build ID。
 - `.6` 不支援執行時填 owner/repo。`.7` 由集中設定編入已確認來源，須手動安裝一次（不卸載、不清資料）；日後新版本才可走 feed。沒有第二套更新器。
-- 首版只支援 ARM64 完整 APK，預設排除 draft/prerelease；測試版開關預設關閉。取 Releases list API 最近 20 筆中最大的相容整数 versionCode，正式版本須保留在此範圍。不支援 AAB/split-only。
-- update.json、APK、source 必須為同一 release 的 uploaded assets。不完整資料拒絕，不拼接其他 release。200 空清單表示已連線但本頻道無發布版本；401/403/404 表示不存在或無權限；403 的限流 header／429 表示限流。均不報「最新版」。
+- 手機支援 ARM64 完整 APK。測試版開關預設關閉，所有頻道都會排除草稿。更新器先讀取最近 20 筆公開發行，按相容的 versionCode 選擇最高版本，保留同版、舊版及平台檢查。不支援 AAB 或只含分割 APK 的發行。
+- 穩定頻道若讀滿 20 筆且整頁沒有正式版，才查同一倉庫的 [GitHub 最新正式版](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)。拒絕草稿、預發行及格式不符的回應。此補查回傳 404 代表目前找不到正式版，不能把測試版當正式版。已選定的安裝檔不受後續載入舊版說明影響。
+- 確認更新時一定會聯絡發行清單端點。GitHub 提供[附件摘要](https://github.blog/changelog/2025-06-03-releases-now-expose-digests-for-release-assets/)時，更新器會重新核對同網址更新描述檔的大小和 SHA-256。符合才可重用，否則重新下載並檢查。不接受格式錯誤或內容不符的摘要。舊附件未提供摘要時，沿用 ETag 條件查詢。每次都重新檢查來源、標籤、裝置相容性和附件資訊。
+- update.json、APK、source 必須是同一發行的已上傳附件。不完整資料拒絕，不拼接其他發行。清單端點傳回空陣列代表已連線但本頻道沒有版本。清單的 401、403、404 代表不存在或無權限，有限流標頭的 403 及 429 代表限流。這些結果都不會報成已是最新版。
 
 ## 本機命令（不發布）
 
