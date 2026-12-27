@@ -63,6 +63,17 @@ void main() {
     await following.toggle('s');
     expect(await following.update('s', [ep(3)]), 0);
   });
+  test('an acknowledgement during refresh cannot bring back earlier arrivals', () async {
+    final store = FollowStore(prefs, 'current');
+    await store.toggle('s');
+    await store.update('s', [ep(1)]);
+    await store.update('s', [ep(1), ep(2)]);
+    expect(store.arrivals('s'), {'e2'});
+    final loading = store.update('s', [ep(1), ep(2), ep(3)]);
+    await store.acknowledge('s');
+    expect(await loading, 1);
+    expect(store.arrivals('s'), {'e3'});
+  });
   test('countdown and gaps respect future releases and range boundaries', () {
     final now = DateTime(2026, 12, 6);
     final gaps = FollowCalendar([

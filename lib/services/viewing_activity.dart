@@ -326,6 +326,11 @@ class FollowStore {
     final known = store.getStringList('$key.seen.$series')?.toSet();
     final current = list.where((e) => e.available && e.series == series && e.id.isNotEmpty).map((e) => e.id).toSet();
     final added = known == null ? <String>{} : current.difference(known);
+    if (known == null || added.isNotEmpty) {
+      await store.setStringList('$key.seen.$series', {...?known, ...current}.toList());
+      if (!ids.contains(series)) return 0;
+    }
+    // The user may have acknowledged the previous alerts while the baseline was saved.
     final previous = arrivals(series);
     final unread = previous.intersection(current)..addAll(added);
     // A missing location neither announces an arrival nor clears an unread
@@ -334,10 +339,6 @@ class FollowStore {
       for (final e in list) {
         if (!e.availabilityKnown && e.series == series && previous.contains(e.id)) unread.add(e.id);
       }
-    }
-    if (known == null || added.isNotEmpty) {
-      await store.setStringList('$key.seen.$series', {...?known, ...current}.toList());
-      if (!ids.contains(series)) return 0;
     }
     if (added.isNotEmpty || previous.length != unread.length) {
       await store.setStringList('$key.new.$series', unread.toList());
