@@ -25,6 +25,11 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.87" date="2026-12-28" type="development">
+      <description>
+        <p>Explore daily, weekly and monthly viewing patterns. Filter the episode schedule by availability, navigate large libraries with fewer requests and review folder changes before applying them.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.86" date="2026-12-27" type="development">
       <description>
         <p>Browse a weekly episode schedule and a yearly recap of your Jellyfin history. This update also improves chapter navigation, library operations and playback queue handling.</p>

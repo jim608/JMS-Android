@@ -1,3 +1,25 @@
+# JMS 0.12.1-jms.87
+
+## Added
+
+- Explore daily, weekly and monthly trends in your 2026 recap, including active dates, longest streak and favourite viewing times.
+- Select a day or the full week from the date range menu in Following. Filter episodes by availability or resume progress.
+
+## Changed
+
+- Reduced repeated reads on the home screen, in search, in the live TV guide and in offline libraries. Large lists load posters and queue entries on demand.
+- Administrators can review folder additions and removals before applying them. JMS checks each change against the server.
+
+## Fixed
+
+- Fixed incorrect selection of repeated songs in playlists and stopped stale responses from updating the screen after account changes.
+- Kept chapter previews clear of the title and skip buttons while seeking in portrait mode. Ambient light pauses extra sampling when the picture is hidden.
+
+## Update notes
+
+- Jellyfin viewing hours are estimates based on the last play date, runtime and resume position. Each item counts once. Replays can move an item to another year.
+- The Android ARM64 prerelease uses version code 2098 and updates .86 in place.
+
 # JMS 0.12.1-jms.86
 
 ## Added

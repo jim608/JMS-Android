@@ -1,7 +1,7 @@
 {
-  "versionNames": ["0.12.0-jms.60", "0.12.0-jms.61", "0.12.0-jms.62", "0.12.1-jms.63", "0.12.1-jms.64", "0.12.1-jms.65", "0.12.1-jms.66", "0.12.1-jms.69", "0.12.1-jms.70", "0.12.1-jms.71", "0.12.1-jms.72", "0.12.1-jms.73", "0.12.1-jms.74", "0.12.1-jms.76", "0.12.1-jms.78", "0.12.1-jms.79", "0.12.1-jms.81", "0.12.1-jms.82", "0.12.1-jms.83", "0.12.1-jms.84", "0.12.1-jms.85", "0.12.1-jms.86"],
+  "versionNames": ["0.12.0-jms.60", "0.12.0-jms.61", "0.12.0-jms.62", "0.12.1-jms.63", "0.12.1-jms.64", "0.12.1-jms.65", "0.12.1-jms.66", "0.12.1-jms.69", "0.12.1-jms.70", "0.12.1-jms.71", "0.12.1-jms.72", "0.12.1-jms.73", "0.12.1-jms.74", "0.12.1-jms.76", "0.12.1-jms.78", "0.12.1-jms.79", "0.12.1-jms.81", "0.12.1-jms.82", "0.12.1-jms.83", "0.12.1-jms.84", "0.12.1-jms.85", "0.12.1-jms.86", "0.12.1-jms.87"],
   "inputs": {
-    "pubspec.lock": "3ccc0ec938437ae6fb0d02d87ec30771bb291105158644cace00ff8896e00e91",
+    "pubspec.lock": "fb8baba188c033f64be93e18fb9f86a3c995abaad092a5e3552c487692ea001c",
     "Dockerfile.linux": "c2b06e0c48e92a547438c087631195d4831034203b080e4562aca2407fbc7657",
     "linux/CMakeLists.txt": "bfec6164904c496e332b510ae89ac1378025ba3860db04730fd72a92727e5c60",
     "linux/flutter/generated_plugins.cmake": "6c9d9cc5b9df1dfd57bba759f0885fdcf21c33add9b1a8fbe8cfd541520f2735"
