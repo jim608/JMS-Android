@@ -12,37 +12,23 @@ import 'package:jms/util/interface_motion.dart';
 
 ColorScheme? generateDynamicColourSchemes(ColorScheme? theme, DynamicSchemeVariant dynamicSchemeVariant) {
   if (theme == null) return null;
-  var base = ColorScheme.fromSeed(
+  final base = ColorScheme.fromSeed(
     seedColor: theme.primary,
     dynamicSchemeVariant: dynamicSchemeVariant,
     brightness: theme.brightness,
   );
 
-  var newScheme = _insertAdditionalColours(base);
-
-  return newScheme.harmonized();
+  return base.harmonized();
 }
 
-ColorScheme _insertAdditionalColours(ColorScheme scheme) => scheme.copyWith(
-      surface: scheme.surface,
-      surfaceDim: scheme.surfaceDim,
-      surfaceBright: scheme.surfaceBright,
-      surfaceContainerLowest: scheme.surfaceContainerLowest,
-      surfaceContainerLow: scheme.surfaceContainerLow,
-      surfaceContainer: scheme.surfaceContainer,
-      surfaceContainerHigh: scheme.surfaceContainerHigh,
-      surfaceContainerHighest: scheme.surfaceContainerHighest,
-    );
-
 class JmsTheme {
-  static RoundedRectangleBorder get smallShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
-  static RoundedRectangleBorder get defaultShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
-  static RoundedRectangleBorder get largeShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(32));
-
-  static BoxDecoration get defaultPosterDecoration => BoxDecoration(
-        borderRadius: JmsTheme.smallShape.borderRadius,
-        border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-      );
+  static RoundedRectangleBorder get smallShape => const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12)));
+  static RoundedRectangleBorder get defaultShape => const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16)));
+  static RoundedRectangleBorder get largeShape => const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(32)));
+  static final defaultPosterDecoration = BoxDecoration(
+    borderRadius: smallShape.borderRadius,
+    border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+  );
 
   static ThemeData theme(ColorScheme? colorScheme, DynamicSchemeVariant dynamicSchemeVariant, {
     Locale? locale,
@@ -212,9 +198,9 @@ class JmsTheme {
     );
   }
 
-  static ColorScheme defaultScheme(Brightness brightness) {
-    return ColorScheme.fromSeed(seedColor: ColorThemes.fladder.color, brightness: brightness);
-  }
+  static final _defaultLight = ColorThemes.fladder.schemeLight;
+  static final _defaultDark = ColorThemes.fladder.schemeDark;
+  static ColorScheme defaultScheme(Brightness brightness) => brightness == Brightness.dark ? _defaultDark : _defaultLight;
 
   /// Apply Chinese system font to a light theme (for Windows, macOS, Android, iOS)
   static ThemeData applyChineseFontToTheme({

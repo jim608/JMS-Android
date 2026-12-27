@@ -27,7 +27,6 @@ import 'package:jms/util/deep_link_helper.dart';
 import 'package:jms/util/diagnostic_navigation.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/popup_back_gesture.dart';
-import 'package:jms/util/themes_data.dart';
 import 'package:jms/widgets/media_query_scaler.dart';
 import 'package:jms/widgets/pip_lifecycle_controller.dart';
 import 'package:jms/widgets/shared/adaptive_color.dart';
@@ -64,7 +63,8 @@ class Main extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(diagnosticsProvider);
+    // Keep the diagnostics service alive without rebuilding the router on each settings change.
+    ref.watch(diagnosticsProvider.notifier);
     ref.watch(jmsEntrySettingsProvider);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       ref.watch(androidDiagnosticsBridgeProvider);
@@ -95,17 +95,13 @@ class _JmsApp extends ConsumerWidget {
         ref.watch(clientSettingsProvider.select((value) => value.amoledBlack));
     final mouseDrag = ref.watch(
         clientSettingsProvider.select((value) => value.mouseDragSupport));
-    final language = ref.watch(clientSettingsProvider.select((value) =>
-        value.selectedLocale ??
-        WidgetsBinding.instance.platformDispatcher.locale));
-    final scrollBehaviour = const MaterialScrollBehavior();
-    final amoledOverwrite = amoledBlack ? Colors.black : null;
+    final locale = ref.watch(clientSettingsProvider.select((value) => value.selectedLocale));
+    const scrollBehaviour = MaterialScrollBehavior();
 
     return AdaptiveColor(
-      child: (darkTheme, lightTheme) => ThemesData(
-        light: lightTheme,
-        dark: darkTheme,
-        child: MaterialApp.router(
+      child: (darkTheme, lightTheme) {
+        final language = locale ?? WidgetsBinding.instance.platformDispatcher.locale;
+        return MaterialApp.router(
           title: "JMS",
           theme: lightTheme,
           scrollBehavior: scrollBehaviour.copyWith(
@@ -137,16 +133,18 @@ class _JmsApp extends ConsumerWidget {
             ),
           ),
           debugShowCheckedModeBanner: false,
-          darkTheme: darkTheme.copyWith(
-            scaffoldBackgroundColor: amoledOverwrite,
-            cardColor: amoledOverwrite,
-            canvasColor: amoledOverwrite,
-            colorScheme: darkTheme.colorScheme.copyWith(
-              surface: amoledOverwrite,
-              surfaceContainerHighest: amoledOverwrite,
-              surfaceContainerLow: amoledOverwrite,
-            ),
-          ),
+          darkTheme: !amoledBlack
+              ? darkTheme
+              : darkTheme.copyWith(
+                  scaffoldBackgroundColor: Colors.black,
+                  cardColor: Colors.black,
+                  canvasColor: Colors.black,
+                  colorScheme: darkTheme.colorScheme.copyWith(
+                    surface: Colors.black,
+                    surfaceContainerHighest: Colors.black,
+                    surfaceContainerLow: Colors.black,
+                  ),
+                ),
           themeMode: themeMode,
           routerConfig: autoRouter.config(
             deepLinkBuilder: (deepLink) => deepLinkBuilder(deepLink.uri),
@@ -158,8 +156,8 @@ class _JmsApp extends ConsumerWidget {
                       AdaptiveLayout.of(context).controllerMode),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
