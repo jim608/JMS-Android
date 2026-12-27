@@ -1,10 +1,10 @@
-import 'dart:developer';
+import 'dart:async';
 import 'dart:io';
-
-import 'package:flutter/widgets.dart';
 
 import 'package:archive/archive_io.dart';
 import 'package:chopper/chopper.dart';
+import 'package:extended_image/extended_image.dart' show clearMemoryImageCache;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/book_model.dart';
 import 'package:jms/providers/api_provider.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 
@@ -20,171 +21,185 @@ class BookViewerModel {
   final bool loading;
   final List<String> pages;
   final int currentPage;
-  BookViewerModel({
-    this.book,
-    this.loading = false,
-    this.pages = const [],
-    this.currentPage = 0,
-  });
+  const BookViewerModel({this.book, this.loading = false, this.pages = const [], this.currentPage = 0});
 
   int get clampedCurrentPage => currentPage.clamp(0, pages.length);
-
-  BookViewerModel copyWith({
-    ValueGetter<BookModel?>? book,
-    bool? loading,
-    List<String>? pages,
-    int? currentPage,
-  }) {
-    return BookViewerModel(
-      book: book != null ? book.call() : this.book,
-      loading: loading ?? this.loading,
-      pages: pages ?? this.pages,
-      currentPage: currentPage ?? this.currentPage,
-    );
-  }
 }
 
 final bookViewerProvider = StateNotifierProvider<BookViewerNotifier, BookViewerModel>((ref) {
+  ref.watch(userProvider.select((user) => (user?.id, user?.credentials)));
+  ref.watch(serverUrlProvider);
   return BookViewerNotifier(ref);
 });
 
 class BookViewerNotifier extends StateNotifier<BookViewerModel> {
-  BookViewerNotifier(this.ref) : super(BookViewerModel());
-
-  final Ref ref;
-
-  late Directory savedDirectory;
-
-  late final JellyService api = ref.read(jellyApiProvider);
-
-  Future<List<String>?> fetchBook(BookModel? book) async {
-    final oldState = state.copyWith();
-    state = state.copyWith(loading: true, book: () => book, currentPage: 0);
-
-    //Stop and cleanup old state
-    await _stopPlaybackOldState(oldState);
-
-    if (state.book == null) return null;
-    try {
-      final response = await api.itemsItemIdDownloadGet(itemId: state.book?.id);
-
-      final bookDirectory = state.book?.id;
-
-      String tempDir = (await getTemporaryDirectory()).path;
-      savedDirectory = Directory('$tempDir/$bookDirectory');
-      await savedDirectory.create();
-      File bookFile = File('${savedDirectory.path}/archive.book');
-      await bookFile.writeAsBytes(response.bodyBytes);
-
-      final inputStream = InputFileStream(bookFile.path);
-      final archive = ZipDecoder().decodeStream(inputStream);
-
-      final List<String> imagesPath = [];
-      for (var file in archive.files) {
-        //filter out files with image extension
-        if (file.isFile && _isImageFile(file.name)) {
-          final path = '${savedDirectory.path}/Pages/${file.name}';
-          final outputStream = OutputFileStream('${savedDirectory.path}/Pages/${file.name}');
-          file.writeContent(outputStream);
-          imagesPath.add(path);
-          outputStream.close();
-        }
-      }
-      state = state.copyWith(pages: imagesPath, loading: false);
-      await inputStream.close();
-      await bookFile.delete();
-      return imagesPath;
-    } catch (e) {
-      log(e.toString());
-      state = state.copyWith(loading: false);
-    }
-    return null;
+  BookViewerNotifier(this.ref) : super(const BookViewerModel()) {
+    // Entering private mode also cancels queued writes from a closing chapter.
+    ref.listen(incognitoModeProvider, (_, enabled) {
+      if (enabled && ref.read(userProvider)?.incognitoMode == null) _privacyEpoch++;
+    });
+    ref.listen(userProvider.select((user) => user?.incognitoMode), (_, override) {
+      if (override ?? ref.read(incognitoModeProvider)) _privacyEpoch++;
+    });
   }
 
-  //Simple file checker
-  bool _isImageFile(String filePath) {
-    final imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'tif', 'webp'];
-    final fileExtension = filePath.toLowerCase().split('.').last;
-    return imageExtensions.contains(fileExtension);
+  final Ref ref;
+  late final JellyService api = ref.read(jellyApiProvider);
+  Directory? _directory;
+  int _revision = 0;
+  int _privacyEpoch = 0;
+  int? _publicAt;
+  Future<List<String>?>? _opening;
+  Future<Response?>? _saving;
+
+  Future<List<String>?> fetchBook(BookModel? book) {
+    if (book == null) return stopPlayback().then((_) => null);
+    if (state.loading && state.book?.id == book.id && _opening != null) return _opening!;
+    final previous = _replace(BookViewerModel(book: book, loading: true));
+    return _opening = _open(book, _revision, previous);
+  }
+
+  Future<List<String>?> _open(BookModel book, int revision, Future<Response?> previous) async {
+    bool current() => mounted && _revision == revision;
+    Directory? pending;
+    try {
+      final response = await api.itemsItemIdDownloadGet(itemId: book.id);
+      if (!current() || !response.isSuccessful || response.bodyBytes.isEmpty) return null;
+      final temp = await getTemporaryDirectory();
+      if (!current()) return null;
+      pending = await temp.createTemp('jms-reader-');
+      if (!current()) return null;
+      final pages = await compute(_extractPages, (pending.path, response.bodyBytes));
+      if (!current() || pages.isEmpty) return null;
+      _directory = pending;
+      pending = null;
+      state = BookViewerModel(book: book, pages: pages);
+      return pages;
+    } catch (_) {
+      return null;
+    } finally {
+      if (current()) {
+        _opening = null;
+        if (state.loading) state = BookViewerModel(book: book);
+      }
+      if (pending != null) await _remove(pending);
+      // A slow save may finish after the new pages are displayed.
+      await previous;
+    }
   }
 
   Future<Response?> updatePlayback(int page) async {
-    if (state.book == null) return null;
-    if (page == state.currentPage) return null;
-    state = state.copyWith(currentPage: page);
-    return await api.sessionsPlayingStoppedPost(
-      body: PlaybackStopInfo(
-        itemId: state.book?.id,
-        mediaSourceId: state.book?.id,
-        positionTicks: state.clampedCurrentPage * 10000,
-      ),
-    );
+    if (state.pages.isEmpty) return null;
+    final value = page.clamp(0, state.pages.length);
+    if (value == state.currentPage) return null;
+    state = BookViewerModel(book: state.book, pages: state.pages, currentPage: value);
+    if (_publicAt != _privacyEpoch) return null;
+    return _saving ??= _saveProgress(_revision);
   }
 
-  Future<Response?> _stopPlaybackOldState(BookViewerModel oldState) async {
-    if (oldState.book == null) return null;
-
-    if (oldState.clampedCurrentPage < oldState.pages.length && oldState.pages.isNotEmpty) {
-      await ref.read(userProvider.notifier).markAsPlayed(false, oldState.book?.id ?? "");
-    }
-
-    final response = await api.sessionsPlayingStoppedPost(
-        body: PlaybackStopInfo(
-      itemId: oldState.book?.id,
-      mediaSourceId: oldState.book?.id,
-      positionTicks: oldState.clampedCurrentPage * 10000,
-    ));
-
-    if (oldState.clampedCurrentPage >= oldState.pages.length && oldState.pages.isNotEmpty) {
-      await ref.read(userProvider.notifier).markAsPlayed(true, oldState.book?.id ?? "");
-    }
-
-    await _cleanUp();
-    return response;
-  }
-
-  Future<Response?> stopPlayback() async {
-    if (state.book == null) return null;
-
-    if (state.clampedCurrentPage < state.pages.length && state.pages.isNotEmpty) {
-      await ref.read(userProvider.notifier).markAsPlayed(false, state.book?.id ?? "");
-    }
-
-    final response = await api.sessionsPlayingStoppedPost(
-        body: PlaybackStopInfo(
-      itemId: state.book?.id,
-      mediaSourceId: state.book?.id,
-      positionTicks: state.clampedCurrentPage * 10000,
-    ));
-
-    if (state.clampedCurrentPage >= state.pages.length && state.pages.isNotEmpty) {
-      await ref.read(userProvider.notifier).markAsPlayed(true, state.book?.id ?? "");
-    }
-
-    await _cleanUp();
-    return response;
-  }
-
-  Future<void> _cleanUp() async {
+  // Serialize progress for the same book and skip intermediate pages when a
+  // reader turns several pages faster than Jellyfin can acknowledge them.
+  Future<Response?> _saveProgress(int revision) async {
     try {
-      for (var i = 0; i < state.pages.length; i++) {
-        final file = File(state.pages[i]);
-        if (file.existsSync()) {
-          await file.delete();
-        }
+      while (mounted && _revision == revision && _publicAt == _privacyEpoch) {
+        final page = state;
+        final result = await _report(page);
+        if (!mounted || page.currentPage == state.currentPage) return result;
       }
-      final directoryExists = await savedDirectory.exists();
-      if (directoryExists) {
-        await savedDirectory.delete(recursive: true);
-      }
-    } catch (e) {
-      log(e.toString());
+      return null;
+    } finally {
+      if (_revision == revision) _saving = null;
     }
   }
 
-  void setPage(double value) => state = state.copyWith(currentPage: value.toInt());
+  bool get _canReport => mounted && !ref.read(incognitoProvider);
 
-  void setBook(BookModel book) => state = state.copyWith(
-        book: () => book,
+  Future<Response?> _report(BookViewerModel page) async {
+    if (!_canReport) return null;
+    try {
+      return await api.sessionsPlayingStoppedPost(
+        body: PlaybackStopInfo(
+          itemId: page.book!.id,
+          mediaSourceId: page.book!.id,
+          positionTicks: page.clampedCurrentPage * 10000,
+        ),
       );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Response?> stopPlayback() => _replace(const BookViewerModel());
+
+  Future<Response?> _replace(BookViewerModel next) async {
+    final old = state;
+    final directory = _directory;
+    final saving = _saving;
+    final oldEpoch = _publicAt;
+    _publicAt = next.book != null && !ref.read(incognitoProvider) ? _privacyEpoch : null;
+    _revision++;
+    _directory = null;
+    _opening = null;
+    _saving = null;
+    state = next;
+    if (directory == null) return null;
+    final cleanup = _remove(directory);
+    try {
+      await saving;
+      bool canFinish() => oldEpoch == _privacyEpoch && _canReport && old.book?.id != state.book?.id;
+      if (old.currentPage == 0 || !canFinish()) return null;
+      final complete = old.clampedCurrentPage == old.pages.length;
+      final id = old.book!.id;
+      if (!complete) await ref.read(userProvider.notifier).markAsPlayed(false, id);
+      if (!canFinish()) return null;
+      final response = await _report(old);
+      if (complete && canFinish()) await ref.read(userProvider.notifier).markAsPlayed(true, id);
+      return response;
+    } catch (_) {
+      return null;
+    } finally {
+      await cleanup;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_directory case final directory?) unawaited(_remove(directory));
+    super.dispose();
+  }
+
+  Future<void> _remove(Directory directory) async {
+    clearMemoryImageCache(directory.path);
+    try {
+      await directory.delete(recursive: true);
+    } on FileSystemException {
+      // Temporary storage can also be reclaimed by the OS.
+    }
+  }
+}
+
+// Never use a server ID or the archive's directory layout as an output path.
+// Numbered files retain archive order and share one bounded image cache.
+List<String> _extractPages((String, Uint8List) input) {
+  const images = {'jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'tif', 'webp'};
+  final archive = ZipDecoder().decodeBytes(input.$2);
+  final pages = <String>[];
+  try {
+    for (final entry in archive.files) {
+      if (!entry.isFile || entry.isSymbolicLink || entry.size == 0) continue;
+      final extension = entry.name.split('.').last.toLowerCase();
+      if (!images.contains(extension)) continue;
+      final path = '${input.$1}/${pages.length}.$extension';
+      final output = OutputFileStream(path);
+      try {
+        entry.writeContent(output);
+        pages.add(path);
+      } finally {
+        output.closeSync();
+      }
+    }
+    return pages;
+  } finally {
+    archive.clearSync();
+  }
 }

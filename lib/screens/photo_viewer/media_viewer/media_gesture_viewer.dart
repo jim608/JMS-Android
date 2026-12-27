@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -124,8 +123,7 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
 
   late Object _currentKey = widget.itemKey(widget.initialItem);
   Object? _pendingKey;
-  int _lastIndex = 0;
-  late List<Object> _keys = _keysOf(widget.items);
+  int _index = 0;
   late final _pageController = PageController(initialPage: _index);
   late final _sheet = AnimationController(vsync: this);
   late final _dismiss = AnimationController.unbounded(vsync: this);
@@ -137,20 +135,20 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
   bool _sideInfoOpen = false;
   double _sheetHeight = 1;
   Timer? _overlayTimer;
-
-  int get _index => math.max(0, _keys.indexOf(_currentKey));
+  bool _notifyScheduled = false;
 
   T get _current => widget.items[_index];
 
   bool get _infoOpen => widget.sideInfo ? _sideInfoOpen : _sheet.value > 0;
 
-  List<Object> _keysOf(List<T> items) => [for (final item in items) widget.itemKey(item)];
+  int _find(Object key) => widget.items.indexWhere((item) => widget.itemKey(item) == key);
 
   @override
   void initState() {
     super.initState();
     widget.controller?._viewer = this;
-    _lastIndex = _index;
+    _index = math.max(0, _find(_currentKey));
+    if (widget.items.isNotEmpty) _currentKey = widget.itemKey(_current);
     _notifyCurrent();
   }
 
@@ -161,37 +159,53 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
       oldWidget.controller?._viewer = null;
       widget.controller?._viewer = this;
     }
-    final keys = _keysOf(widget.items);
-    if (listEquals(keys, _keys)) return;
-    _keys = keys;
-    if (keys.isEmpty) return;
-    final previous = _currentKey;
-    if (_pendingKey case final pending? when keys.contains(pending)) {
-      _currentKey = pending;
-      _pendingKey = null;
-    } else if (!keys.contains(_currentKey)) {
-      _currentKey = keys[math.min(_lastIndex, keys.length - 1)];
+    if (widget.sideInfo != oldWidget.sideInfo) {
+      final open = _sideInfoOpen || _sheet.value > 0;
+      _sideInfoOpen = widget.sideInfo && open;
+      _sheet.value = !widget.sideInfo && open ? 1 : 0;
     }
+    if (widget.items.isEmpty) return;
+    final pending = _pendingKey == null ? -1 : _find(_pendingKey!);
+    // Normal overlay, progress and pagination updates leave the active slot
+    // intact. Only a missing or moved key needs a search through the album.
+    if (pending < 0 && _index < widget.items.length && widget.itemKey(_current) == _currentKey) return;
+    final target = pending >= 0 ? pending : _find(_currentKey);
+    if (pending >= 0) _pendingKey = null;
+    final previous = _currentKey;
+    _index = target < 0 ? math.min(_index, widget.items.length - 1) : target;
+    _currentKey = widget.itemKey(_current);
     _jumpToCurrent();
-    if (_currentKey != previous) _notifyCurrent();
+    if (previous != _currentKey) {
+      _zoomed = false;
+      _notifyCurrent();
+    }
   }
 
   void _jumpToCurrent() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_pageController.hasClients && _pageController.page?.round() != _index) _pageController.jumpToPage(_index);
-      });
+    if (mounted && widget.items.isNotEmpty && _pageController.hasClients && _pageController.page?.round() != _index) {
+      _pageController.jumpToPage(_index);
+    }
+  });
 
-  void _notifyCurrent() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.items.isNotEmpty) widget.onItemChanged?.call(_current);
-      });
+  void _notifyCurrent() {
+    if (_notifyScheduled) return;
+    _notifyScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _notifyScheduled = false;
+      if (mounted && widget.items.isNotEmpty) widget.onItemChanged?.call(_current);
+    });
+  }
 
   @override
   void show(Object key) {
-    if (!_keys.contains(key)) {
-      _pendingKey = key;
-      return;
-    }
-    if (key == _currentKey) return;
-    setState(() => _currentKey = key);
+    final index = _find(key);
+    _pendingKey = index < 0 ? key : null;
+    if (index < 0 || key == _currentKey) return;
+    setState(() {
+      _index = index;
+      _currentKey = key;
+      _zoomed = false;
+    });
     _jumpToCurrent();
     _notifyCurrent();
   }
@@ -209,10 +223,14 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
   }
 
   void _onPageChanged(int index) {
+    if (index < 0 || index >= widget.items.length) return;
     final item = widget.items[index];
-    _lastIndex = index;
+    final key = widget.itemKey(item);
+    if (_index == index && _currentKey == key) return;
     setState(() {
-      _currentKey = widget.itemKey(item);
+      _pendingKey = null;
+      _index = index;
+      _currentKey = key;
       _zoomed = false;
     });
     widget.onItemChanged?.call(item);
@@ -315,11 +333,11 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
   }
 
   Map<ShortcutActivator, VoidCallback> get _shortcuts => {
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () => goBy(1),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => goBy(-1),
-        const SingleActivator(LogicalKeyboardKey.keyI): toggleInfo,
-        const SingleActivator(LogicalKeyboardKey.escape): close,
-      };
+    const SingleActivator(LogicalKeyboardKey.arrowRight): () => goBy(1),
+    const SingleActivator(LogicalKeyboardKey.arrowLeft): () => goBy(-1),
+    const SingleActivator(LogicalKeyboardKey.keyI): toggleInfo,
+    const SingleActivator(LogicalKeyboardKey.escape): close,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -353,105 +371,106 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
   }
 
   Widget _stage(T current) => LayoutBuilder(
-        builder: (context, constraints) {
-          _sheetHeight = math.min(constraints.maxHeight * _sheetHeightFraction, _sheetMaxHeight);
-          final dragsEnabled = !widget.usesPointer && !_zoomed && !_multiTouch;
-          final infoBuilder = widget.infoBuilder;
-          final overlayBuilder = widget.overlayBuilder;
-          return Listener(
-            onPointerDown: _onPointerDown,
-            onPointerUp: _onPointerEnd,
-            onPointerCancel: _onPointerEnd,
-            child: MouseRegion(
-              onHover: _onPointerHover,
-              child: AnimatedBuilder(
-                animation: Listenable.merge([_sheet, _dismiss]),
-                builder: (context, _) {
-                  final sheet = _sheet.value;
-                  final dismiss = _dismiss.value;
-                  final dismissProgress = (dismiss / constraints.maxHeight).clamp(0.0, 1.0);
-                  final fitScale = 1 - sheet * _sheetHeight / constraints.maxHeight;
-                  final overlayVisible = _overlayVisible && sheet == 0 && dismiss == 0;
-                  return Stack(
-                    children: [
-                      Positioned.fill(
-                        child: ColoredBox(
-                            color: widget.background.withValues(alpha: widget.background.a * (1 - dismissProgress))),
-                      ),
-                      Positioned.fill(
-                        child: GestureDetector(
-                          onVerticalDragUpdate: dragsEnabled ? _onVerticalDragUpdate : null,
-                          onVerticalDragEnd: dragsEnabled ? _onVerticalDragEnd : null,
-                          child: Transform.translate(
-                            offset: Offset(0, dismiss),
-                            child: Transform.scale(
-                              scale: 1 - dismissProgress * _dismissShrink,
-                              child: Transform.scale(
-                                alignment: Alignment.topCenter,
-                                scale: fitScale,
-                                child: _pager(overlayVisible),
-                              ),
-                            ),
+    builder: (context, constraints) {
+      _sheetHeight = math.min(constraints.maxHeight * _sheetHeightFraction, _sheetMaxHeight);
+      final dragsEnabled = !widget.usesPointer && !_zoomed && !_multiTouch;
+      final infoBuilder = widget.infoBuilder;
+      final overlayBuilder = widget.overlayBuilder;
+      return Listener(
+        onPointerDown: _onPointerDown,
+        onPointerUp: _onPointerEnd,
+        onPointerCancel: _onPointerEnd,
+        child: MouseRegion(
+          onHover: _onPointerHover,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_sheet, _dismiss]),
+            builder: (context, _) {
+              final sheet = _sheet.value;
+              final dismiss = _dismiss.value;
+              final dismissProgress = (dismiss / constraints.maxHeight).clamp(0.0, 1.0);
+              final fitScale = 1 - sheet * _sheetHeight / constraints.maxHeight;
+              final overlayVisible = _overlayVisible && sheet == 0 && dismiss == 0;
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: widget.background.withValues(alpha: widget.background.a * (1 - dismissProgress)),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onVerticalDragUpdate: dragsEnabled ? _onVerticalDragUpdate : null,
+                      onVerticalDragEnd: dragsEnabled ? _onVerticalDragEnd : null,
+                      child: Transform.translate(
+                        offset: Offset(0, dismiss),
+                        child: Transform.scale(
+                          scale: 1 - dismissProgress * _dismissShrink,
+                          child: Transform.scale(
+                            alignment: Alignment.topCenter,
+                            scale: fitScale,
+                            child: _pager(overlayVisible),
                           ),
                         ),
                       ),
-                      if (overlayBuilder != null)
-                        Positioned.fill(
-                          child: overlayBuilder(
-                            context,
-                            current,
-                            MediaOverlay(
-                              index: _index,
-                              count: widget.items.length,
-                              visible: overlayVisible,
-                              infoOpen: _infoOpen,
-                            ),
-                          ),
+                    ),
+                  ),
+                  if (overlayBuilder != null)
+                    Positioned.fill(
+                      child: overlayBuilder(
+                        context,
+                        current,
+                        MediaOverlay(
+                          index: _index,
+                          count: widget.items.length,
+                          visible: overlayVisible,
+                          infoOpen: _infoOpen,
                         ),
-                      if (!widget.sideInfo && sheet > 0 && infoBuilder != null)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          height: _sheetHeight,
-                          bottom: -(1 - sheet) * _sheetHeight,
-                          child: GestureDetector(
-                            onVerticalDragUpdate: widget.usesPointer ? null : _onVerticalDragUpdate,
-                            onVerticalDragEnd: widget.usesPointer ? null : _onVerticalDragEnd,
-                            child: infoBuilder(context, current, MediaInfoPlacement.sheet),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          );
-        },
+                      ),
+                    ),
+                  if (!widget.sideInfo && sheet > 0 && infoBuilder != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      height: _sheetHeight,
+                      bottom: -(1 - sheet) * _sheetHeight,
+                      child: GestureDetector(
+                        onVerticalDragUpdate: widget.usesPointer ? null : _onVerticalDragUpdate,
+                        onVerticalDragEnd: widget.usesPointer ? null : _onVerticalDragEnd,
+                        child: infoBuilder(context, current, MediaInfoPlacement.sheet),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
       );
+    },
+  );
 
   Widget _pager(bool overlayVisible) => PageView.builder(
-        controller: _pageController,
-        physics: _zoomed || _multiTouch ? const NeverScrollableScrollPhysics() : null,
-        allowImplicitScrolling: true,
-        itemCount: widget.items.length,
-        onPageChanged: _onPageChanged,
-        itemBuilder: (context, index) {
-          final item = widget.items[index];
-          final key = widget.itemKey(item);
-          final active = key == _currentKey;
-          return KeyedSubtree(
-            key: ValueKey(key),
-            child: widget.pageBuilder(
-              context,
-              item,
-              MediaPage(
-                active: active,
-                overlayVisible: overlayVisible,
-                onTap: _onTap,
-                onZoomChanged: active ? (zoomed) => setState(() => _zoomed = zoomed) : null,
-              ),
-            ),
-          );
-        },
+    controller: _pageController,
+    physics: _zoomed || _multiTouch ? const NeverScrollableScrollPhysics() : null,
+    allowImplicitScrolling: true,
+    itemCount: widget.items.length,
+    onPageChanged: _onPageChanged,
+    itemBuilder: (context, index) {
+      final item = widget.items[index];
+      final key = widget.itemKey(item);
+      final active = key == _currentKey;
+      return KeyedSubtree(
+        key: ValueKey(key),
+        child: widget.pageBuilder(
+          context,
+          item,
+          MediaPage(
+            active: active,
+            overlayVisible: overlayVisible,
+            onTap: _onTap,
+            onZoomChanged: active ? (zoomed) => setState(() => _zoomed = zoomed) : null,
+          ),
+        ),
       );
+    },
+  );
 }

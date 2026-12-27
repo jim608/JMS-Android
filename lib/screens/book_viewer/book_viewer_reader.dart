@@ -32,11 +32,7 @@ class BookViewerReader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    double? initScale({
-      required Size imageSize,
-      required Size size,
-      double? initialScale,
-    }) {
+    double? initScale({required Size imageSize, required Size size, double? initialScale}) {
       final double n1 = imageSize.height / imageSize.width;
       final double n2 = size.height / size.width;
       if (n1 > n2) {
@@ -70,7 +66,7 @@ class BookViewerReader extends ConsumerWidget {
       },
       child: ExtendedImage.file(
         fit: BoxFit.contain,
-        imageCacheName: pages[index - 1],
+        imageCacheName: File(pages[index - 1]).parent.path,
         mode: ExtendedImageMode.gesture,
         initGestureConfigHandler: (state) {
           double? initialScale = !bookViewSettings.keepPageZoom
@@ -82,10 +78,13 @@ class BookViewerReader extends ConsumerWidget {
 
           if (state.extendedImageInfo != null) {
             initialScale = initScale(
-                size: MediaQuery.sizeOf(context),
-                initialScale: initialScale,
-                imageSize: Size(
-                    state.extendedImageInfo!.image.width.toDouble(), state.extendedImageInfo!.image.height.toDouble()));
+              size: MediaQuery.sizeOf(context),
+              initialScale: initialScale,
+              imageSize: Size(
+                state.extendedImageInfo!.image.width.toDouble(),
+                state.extendedImageInfo!.image.height.toDouble(),
+              ),
+            );
           }
 
           return GestureConfig(

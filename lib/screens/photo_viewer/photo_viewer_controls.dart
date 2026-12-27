@@ -10,7 +10,7 @@ import 'package:jms/models/items/photos_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/settings/photo_view_settings_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
-import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/input_handler.dart';
 import 'package:jms/util/list_padding.dart';
@@ -26,7 +26,7 @@ class PhotoViewerControls extends ConsumerStatefulWidget {
   final int itemCount;
   final bool loadingMoreItems;
   final int currentIndex;
-  final ValueChanged<PhotoModel> onPhotoChanged;
+  final Future<void> Function(PhotoModel photo) onFavourite;
   final Function() openOptions;
   final VoidCallback onNext;
   final VoidCallback onPrevious;
@@ -41,7 +41,7 @@ class PhotoViewerControls extends ConsumerStatefulWidget {
     required this.onAdvance,
     required this.loadingMoreItems,
     required this.openOptions,
-    required this.onPhotoChanged,
+    required this.onFavourite,
     required this.itemCount,
     required this.currentIndex,
     this.totalPhotoCount,
@@ -56,10 +56,11 @@ class PhotoViewerControls extends ConsumerStatefulWidget {
 class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with WindowListener {
   final Throttler throttler = Throttler(duration: const Duration(milliseconds: 130));
 
-  final controller = TextEditingController();
   late final timerController = RestartableTimerController(
-      ref.read(photoViewSettingsProvider).timer, const Duration(milliseconds: 32),
-      onTimeout: () => widget.onAdvance());
+    ref.read(photoViewSettingsProvider).timer,
+    const Duration(milliseconds: 32),
+    onTimeout: () => widget.onAdvance(),
+  );
 
   @override
   void initState() {
@@ -100,6 +101,7 @@ class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with
 
     final padding = MediaQuery.of(context).padding;
     final totalItemCount = widget.totalPhotoCount ?? widget.itemCount;
+    final favourite = widget.photo.userData.isFavourite;
     return FocusScope(
       autofocus: true,
       child: PopScope(
@@ -117,11 +119,7 @@ class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with
                 widthFactor: 1,
                 child: Container(
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: gradient,
-                    ),
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: gradient),
                   ),
                   child: Padding(
                     padding: EdgeInsets.only(top: widget.padding.top),
@@ -130,8 +128,9 @@ class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with
                       children: [
                         if (AdaptiveLayout.of(context).isDesktop) const SizedBox(height: 25),
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12)
-                              .add(EdgeInsets.only(left: padding.left, right: padding.right)),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                          ).add(EdgeInsets.only(left: padding.left, right: padding.right)),
                           child: Row(
                             mainAxisSize: MainAxisSize.max,
                             children: [
@@ -146,56 +145,62 @@ class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with
                                   child: Text(
                                     widget.photo.name,
                                     maxLines: 2,
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(8),
-                                          color: Theme.of(context).colorScheme.onPrimary),
-                                      child: SquareProgressIndicator(
-                                        value: widget.currentIndex / (totalItemCount - 1),
-                                        borderRadius: 7,
-                                        clockwise: false,
-                                        color: Theme.of(context).colorScheme.primary,
-                                      ),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(9),
-                                    child: Row(
-                                      children: [
-                                        Text(
-                                          "${widget.currentIndex + 1} / ",
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.copyWith(fontWeight: FontWeight.bold),
-                                        ),
-                                        if (widget.loadingMoreItems)
-                                          const SizedBox.square(
-                                            dimension: 16,
-                                            child: CircularProgressIndicator(
-                                              strokeCap: StrokeCap.round,
-                                            ),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Stack(
+                                    children: [
+                                      Positioned.fill(
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(8),
+                                            color: Theme.of(context).colorScheme.onPrimary,
                                           ),
-                                        Text(
-                                          "$totalItemCount",
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.copyWith(fontWeight: FontWeight.bold),
+                                          child: SquareProgressIndicator(
+                                            value: totalItemCount <= 1
+                                                ? 1
+                                                : (widget.currentIndex / (totalItemCount - 1)).clamp(0.0, 1.0),
+                                            borderRadius: 7,
+                                            clockwise: false,
+                                            color: Theme.of(context).colorScheme.primary,
+                                          ),
                                         ),
-                                      ].addInBetween(const SizedBox(width: 6)),
-                                    ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(9),
+                                        child: Row(
+                                          children: [
+                                            Text(
+                                              "${widget.currentIndex + 1} / ",
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                                            ),
+                                            if (widget.loadingMoreItems)
+                                              const SizedBox.square(
+                                                dimension: 16,
+                                                child: CircularProgressIndicator(strokeCap: StrokeCap.round),
+                                              ),
+                                            Text(
+                                              "$totalItemCount",
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                                            ),
+                                          ].addInBetween(const SizedBox(width: 6)),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                               if (AdaptiveLayout.of(context).isDesktop) ...[
                                 const SizedBox(width: 8),
@@ -227,26 +232,27 @@ class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Padding(
-                          padding:
-                              const EdgeInsets.all(8.0).add(EdgeInsets.only(left: padding.left, right: padding.right)),
+                          padding: const EdgeInsets.all(
+                            8.0,
+                          ).add(EdgeInsets.only(left: padding.left, right: padding.right)),
                           child: Row(
                             children: [
-                              ElevatedIconButton(
-                                onPressed: widget.openOptions,
-                                icon: IconsaxPlusLinear.more_square,
-                              ),
+                              ElevatedIconButton(onPressed: widget.openOptions, icon: IconsaxPlusLinear.more_square),
                               const Spacer(),
-                              SelectableIconButton(
-                                onPressed: markAsFavourite,
-                                selected: false,
-                                icon:
-                                    widget.photo.userData.isFavourite ? IconsaxPlusBold.heart : IconsaxPlusLinear.heart,
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .onPrimary
-                                    .harmonizeWith(Colors.red)
-                                    .withValues(alpha: 0.25),
-                                iconColor: widget.photo.userData.isFavourite ? Colors.red : null,
+                              Semantics(
+                                label: favourite ? context.localized.removeAsFavorite : context.localized.addAsFavorite,
+                                toggled: favourite,
+                                child: SelectableIconButton(
+                                  key: ValueKey(widget.photo.id),
+                                  onPressed: () => widget.onFavourite(widget.photo),
+                                  selected: favourite,
+                                  icon: IconsaxPlusLinear.heart,
+                                  selectedIcon: IconsaxPlusBold.heart,
+                                  backgroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimary.harmonizeWith(Colors.red).withValues(alpha: .25),
+                                  iconColor: favourite ? Colors.red : null,
+                                ),
                               ),
                               ProgressFloatingButton(
                                 controller: timerController,
@@ -260,7 +266,7 @@ class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with
                               ),
                             ].addPadding(const EdgeInsets.symmetric(horizontal: 8)),
                           ),
-                        )
+                        ),
                       ],
                     ),
                   ),
@@ -291,35 +297,17 @@ class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with
         ref.read(photoViewSettingsProvider.notifier).update((state) => state.copyWith(mute: !state.mute));
         return true;
       case VideoHotKeys.seekForward:
-        throttler.run(widget.onNext);
-        return true;
-      case VideoHotKeys.seekBack:
-        throttler.run(widget.onPrevious);
-        return true;
       case VideoHotKeys.nextVideo:
-        throttler.run(widget.onNext);
-        return true;
-      case VideoHotKeys.prevVideo:
-        throttler.run(widget.onPrevious);
-        return true;
       case VideoHotKeys.nextChapter:
         throttler.run(widget.onNext);
         return true;
+      case VideoHotKeys.seekBack:
+      case VideoHotKeys.prevVideo:
       case VideoHotKeys.prevChapter:
         throttler.run(widget.onPrevious);
         return true;
       default:
         return false;
     }
-  }
-
-  Future<void> markAsFavourite() async {
-    final response =
-        await ref.read(userProvider.notifier).setAsFavorite(!widget.photo.userData.isFavourite, widget.photo.id);
-
-    if (response?.isSuccessful == false) return;
-
-    widget.onPhotoChanged(widget.photo
-        .copyWith(userData: widget.photo.userData.copyWith(isFavourite: !widget.photo.userData.isFavourite)));
   }
 }

@@ -15,10 +15,7 @@ ImageProvider photoImageProvider(String? path) {
   if (imagePath.isNotEmpty && !imagePath.startsWith("http")) {
     return FileImage(File(imagePath));
   }
-  return CachedNetworkImageProvider(
-    imagePath,
-    cacheManager: CustomCacheManager.instance,
-  );
+  return CachedNetworkImageProvider(imagePath, cacheManager: CustomCacheManager.instance);
 }
 
 class PhotoViewerPage extends StatefulWidget {
@@ -40,7 +37,12 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     (info, _) {
       final size = Size(info.image.width.toDouble(), info.image.height.toDouble());
       info.dispose();
-      if (mounted) setState(() => _contentSize = size);
+      if (mounted && (_failed || _contentSize != size)) {
+        setState(() {
+          _contentSize = size;
+          _failed = false;
+        });
+      }
     },
     onError: (_, _) {
       if (mounted) setState(() => _failed = true);
@@ -58,7 +60,12 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   @override
   void didUpdateWidget(PhotoViewerPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.photo.images?.primary?.path != widget.photo.images?.primary?.path) _resolve();
+    if (oldWidget.photo.images?.primary?.path != widget.photo.images?.primary?.path) {
+      _contentSize = null;
+      _failed = false;
+      _attempt++;
+      _resolve();
+    }
   }
 
   @override
@@ -75,7 +82,9 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   }
 
   Future<void> _retry() async {
+    final attempt = _attempt;
     await _image.evict();
+    if (!mounted || _attempt != attempt) return;
     _stream?.removeListener(_listener);
     _stream = null;
     setState(() {
@@ -111,17 +120,16 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
             frameBuilder: (context, child, frame, synchronous) => AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
               switchInCurve: Curves.easeOut,
-              layoutBuilder: (current, previous) => Stack(
-                fit: StackFit.expand,
-                children: [...previous, ?current],
-              ),
+              layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
               child: synchronous || frame != null ? KeyedSubtree(key: const ValueKey(true), child: child) : thumbnail,
             ),
             errorBuilder: (_, _, _) => thumbnail,
           ),
         ),
         if (_contentSize == null && !_failed)
-          const IgnorePointer(child: Center(child: CircularProgressIndicator(strokeCap: StrokeCap.round))),
+          const IgnorePointer(
+            child: Center(child: CircularProgressIndicator(strokeCap: StrokeCap.round)),
+          ),
         if (_failed)
           Center(
             child: Card(
@@ -130,15 +138,9 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      context.localized.failedToLoadImage,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
+                    Text(context.localized.failedToLoadImage, style: Theme.of(context).textTheme.bodyLarge),
                     const SizedBox(height: 6),
-                    FilledButton.tonal(
-                      onPressed: _retry,
-                      child: Text(context.localized.retry),
-                    )
+                    FilledButton.tonal(onPressed: _retry, child: Text(context.localized.retry)),
                   ],
                 ),
               ),

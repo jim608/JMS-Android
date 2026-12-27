@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:developer';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -35,31 +35,26 @@ class PhotoViewerScreen extends ConsumerStatefulWidget {
   final List<PhotoModel>? items;
   final String? selected;
   final PhotoQueueSource? photoQueueSource;
-  const PhotoViewerScreen({
-    this.items,
-    @QueryParam("selectedId") this.selected,
-    this.photoQueueSource,
-    super.key,
-  });
+  const PhotoViewerScreen({this.items, @QueryParam("selectedId") this.selected, this.photoQueueSource, super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _PhotoViewerScreenState();
 }
 
 class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with WidgetsBindingObserver {
-  late List<PhotoModel> photos = widget.items ?? [];
-  late int currentPage = math.max(0, photos.indexWhere((value) => value.id == widget.selected));
-  late final PhotoModel initialPhoto = photos[currentPage];
+  final photos = <PhotoModel>[];
+  final _indices = <String, int>{};
+  final _saving = <String>{};
+  final _removed = <String>{};
   final viewer = MediaViewerController();
+  int currentPage = 0;
+  int _album = 0;
   bool toolbarHover = false;
-
-  late final double topPadding = MediaQuery.of(context).viewPadding.top;
-  late final double bottomPadding = MediaQuery.of(context).viewPadding.bottom;
   int _totalPhotoCount = 0;
   int _nextFetchStartIndex = 0;
   bool _isFetchingMore = false;
   bool _isFetchDepleted = false;
-  final Set<String> _loadedPhotoIds = {};
+  bool _failed = false;
 
   static const int _fetchThreshold = 5;
 
@@ -69,11 +64,13 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
   void didChangeAppLifecycleState(AppLifecycleState state) async {
     switch (state) {
       case AppLifecycleState.resumed:
-        SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: Colors.transparent,
-          systemNavigationBarDividerColor: Colors.transparent,
-        ));
+        SystemChrome.setSystemUIOverlayStyle(
+          const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarDividerColor: Colors.transparent,
+          ),
+        );
       default:
         break;
     }
@@ -83,14 +80,50 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _totalPhotoCount = photos.length;
-    _nextFetchStartIndex = photos.length;
-    _loadedPhotoIds.addAll(photos.map((p) => p.id));
-    WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
-      if (!mounted) return;
-      _windowTitleNotifier = ref.read(windowTitleProvider.notifier);
-      await _fetchMorePhotos();
+    _openAlbum();
+    ref.listenManual(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) {
+      _windowTitleNotifier?.removeTitle(this);
+      setState(() => _openAlbum(clear: true));
     });
+  }
+
+  @override
+  void didUpdateWidget(PhotoViewerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photoQueueSource != widget.photoQueueSource || !listEquals(oldWidget.items, widget.items)) {
+      _openAlbum();
+    } else if (oldWidget.selected != widget.selected && widget.selected != null) {
+      viewer.show(widget.selected!);
+    }
+  }
+
+  void _openAlbum({bool clear = false}) {
+    final album = ++_album;
+    photos.clear();
+    _indices.clear();
+    _saving.clear();
+    _removed.clear();
+    _failed = false;
+    _isFetchingMore = false;
+    _isFetchDepleted = clear;
+    if (clear) return;
+    _append(widget.items ?? const []);
+    _totalPhotoCount = photos.length;
+    _nextFetchStartIndex = widget.items?.length ?? 0;
+    currentPage = _indices[widget.selected] ?? 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || album != _album) return;
+      _windowTitleNotifier = ref.read(windowTitleProvider.notifier);
+      unawaited(_fetchMorePhotos());
+    });
+  }
+
+  void _append(List<PhotoModel> items) {
+    for (final item in items) {
+      if (_indices.containsKey(item.id) || _removed.contains(item.id)) continue;
+      _indices[item.id] = photos.length;
+      photos.add(item);
+    }
   }
 
   @override
@@ -101,19 +134,29 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
   }
 
   Future<void> removePhoto(ItemBaseModel photo) async {
+    if (!mounted) return;
+    final index = _indices[photo.id];
+    if (index == null) return;
     if (photos.length == 1) {
       Navigator.of(context).pop();
     } else {
       setState(() {
-        photos.remove(photo);
+        photos.removeAt(index);
+        _removed.add(photo.id);
+        _indices.remove(photo.id);
+        for (var i = index; i < photos.length; i++) {
+          _indices[photos[i].id] = i;
+        }
+        _totalPhotoCount--;
+        if (index < currentPage || currentPage == photos.length) currentPage--;
       });
     }
   }
 
   void _onPhotoChanged(PhotoModel photo) {
-    final index = photos.indexWhere((value) => value.id == photo.id);
-    if (index == -1) return;
-    setState(() => currentPage = index);
+    final index = _indices[photo.id];
+    if (index == null) return;
+    if (currentPage != index) setState(() => currentPage = index);
     cacheNeighbors(index, 3);
     if (photos.length - index <= _fetchThreshold) {
       unawaited(_fetchMorePhotos());
@@ -134,14 +177,19 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
         child: Scaffold(
           backgroundColor: Colors.black,
           appBar: photos.isEmpty
-              ? JmsAppBar(
-                  automaticallyImplyLeading: true,
-                  isDesktop: AdaptiveLayout.of(context).isDesktop,
-                )
+              ? JmsAppBar(automaticallyImplyLeading: true, isDesktop: AdaptiveLayout.of(context).isDesktop)
               : null,
           body: photos.isEmpty
               ? Center(
-                  child: Text(context.localized.noItemsToShow),
+                  child: _isFetchingMore
+                      ? const CircularProgressIndicator()
+                      : _failed
+                      ? FilledButton.icon(
+                          onPressed: _fetchMorePhotos,
+                          icon: const Icon(Icons.refresh),
+                          label: Text(context.localized.retry),
+                        )
+                      : Text(context.localized.noItemsToShow),
                 )
               : Stack(
                   children: [
@@ -152,18 +200,16 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
                               key: Key(currentPhoto!.id),
                               opacity: 0.7,
                               child: SizedBox.expand(
-                                child: Image(
-                                  fit: BoxFit.cover,
-                                  image: BlurHashImage(imageHash),
-                                ),
+                                child: Image(fit: BoxFit.cover, image: BlurHashImage(imageHash)),
                               ),
                             )
                           : const SizedBox.expand(),
                     ),
                     MediaGestureViewer<PhotoModel>(
+                      key: ValueKey(_album),
                       items: photos,
                       itemKey: (photo) => photo.id,
-                      initialItem: initialPhoto,
+                      initialItem: photos[currentPage],
                       controller: viewer,
                       usesPointer: usesPointer,
                       sideInfo: AdaptiveLayout.viewSizeOf(context) != ViewSize.phone,
@@ -191,27 +237,24 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
         }
       },
       child: switch (photo.internalType) {
-        FladderItemType.video => page.active
-            ? SimpleVideoPlayer(
-                onTapped: page.onTap,
-                showOverlay: page.overlayVisible,
-                video: photo,
-              )
-            : Image(
-                fit: BoxFit.contain,
-                image: photoImageProvider(photo.thumbnail?.primary?.path),
-              ),
+        FladderItemType.video =>
+          page.active
+              ? SimpleVideoPlayer(onTapped: page.onTap, showOverlay: page.overlayVisible, video: photo)
+              : Image(fit: BoxFit.contain, image: photoImageProvider(photo.thumbnail?.primary?.path)),
         _ => PhotoViewerPage(photo: photo, page: page),
       },
     );
   }
 
   Widget _info(BuildContext context, PhotoModel photo, MediaInfoPlacement placement) {
+    final album = _album;
     final panel = PhotoViewerInfoPanel(
       photo: photo,
       asSheet: placement == MediaInfoPlacement.sheet,
       onClose: viewer.toggleInfo,
-      onRemove: removePhoto,
+      onRemove: (item) {
+        if (album == _album) removePhoto(item);
+      },
     );
     if (placement == MediaInfoPlacement.sheet) return panel;
     return SafeArea(
@@ -232,7 +275,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
             duration: const Duration(milliseconds: 500),
             opacity: overlay.visible ? 1 : 0,
             child: PhotoViewerControls(
-              padding: EdgeInsets.only(top: topPadding, bottom: bottomPadding),
+              padding: MediaQuery.viewPaddingOf(context),
               currentIndex: overlay.index,
               itemCount: overlay.count,
               loadingMoreItems: _isFetchingMore,
@@ -243,16 +286,20 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
               photo: currentPhoto,
               toggleOverlay: (value) => viewer.showOverlay(visible: value ?? !overlay.visible),
               openOptions: viewer.toggleInfo,
-              onPhotoChanged: (photo) {
-                setState(() {
-                  int index = photos.indexOf(currentPhoto);
-                  photos.remove(currentPhoto);
-                  photos.insert(index, photo);
-                });
-              },
+              onFavourite: markAsFavourite,
             ),
           ),
         ),
+        if (_failed && overlay.visible)
+          PositionedDirectional(
+            end: 12,
+            top: MediaQuery.viewPaddingOf(context).top + 100,
+            child: IconButton.filledTonal(
+              onPressed: _fetchMorePhotos,
+              tooltip: context.localized.retry,
+              icon: const Icon(Icons.refresh),
+            ),
+          ),
         if (AdaptiveLayout.of(context).isDesktop && !overlay.infoOpen) ...{
           Align(
             alignment: Alignment.centerRight,
@@ -267,8 +314,9 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
                     width: 50,
                     height: MediaQuery.sizeOf(context).height * 0.5,
                     child: IconButton.filledTonal(
-                      style:
-                          IconButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                      style: IconButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
                       onPressed: viewer.next,
                       icon: const Icon(IconsaxPlusBold.arrow_right_1),
                     ),
@@ -290,8 +338,9 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
                     width: 50,
                     height: MediaQuery.sizeOf(context).height * 0.5,
                     child: IconButton.filledTonal(
-                      style:
-                          IconButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                      style: IconButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
                       onPressed: viewer.previous,
                       icon: const Icon(IconsaxPlusBold.arrow_left),
                     ),
@@ -313,23 +362,14 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.5),
-                      Colors.black.withValues(alpha: 0),
-                    ],
+                    colors: [Colors.black.withValues(alpha: 0.5), Colors.black.withValues(alpha: 0)],
                   ),
                 ),
                 height: 45,
                 child: MouseRegion(
                   onEnter: (event) => setState(() => toolbarHover = true),
                   onExit: (event) => setState(() => toolbarHover = false),
-                  child: const Column(
-                    children: [
-                      DefaultTitleBar(
-                        brightness: Brightness.dark,
-                      ),
-                    ],
-                  ),
+                  child: const Column(children: [DefaultTitleBar(brightness: Brightness.dark)]),
                 ),
               ),
             ),
@@ -353,49 +393,59 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
   }
 
   Future<void> markAsFavourite(PhotoModel photo, {bool? value}) async {
-    await ref.read(userProvider.notifier).setAsFavorite(value ?? !photo.userData.isFavourite, photo.id);
-
-    setState(() {
-      int index = photos.indexOf(photo);
-      photos.remove(photo);
-      photos.insert(
-          index, photo.copyWith(userData: photo.userData.copyWith(isFavourite: value ?? !photo.userData.isFavourite)));
-    });
+    final id = photo.id;
+    final desired = value ?? !photo.userData.isFavourite;
+    final album = _album;
+    if (!_saving.add(id)) return;
+    try {
+      final response = await ref.read(userProvider.notifier).setAsFavorite(desired, id);
+      if (!mounted || album != _album || response?.isSuccessful != true) return;
+      final index = _indices[id];
+      if (index == null) return;
+      final current = photos[index];
+      setState(() => photos[index] = current.copyWith(userData: current.userData.copyWith(isFavourite: desired)));
+    } catch (_) {
+      // Keep the last confirmed status on a dropped connection.
+    } finally {
+      if (album == _album) _saving.remove(id);
+    }
   }
 
   Future<void> _fetchMorePhotos() async {
-    if (_isFetchingMore || _isFetchDepleted || widget.photoQueueSource == null) return;
-    setState(() => _isFetchingMore = true);
+    final source = widget.photoQueueSource;
+    if (_isFetchingMore || _isFetchDepleted || source == null) return;
+    final album = _album;
+    bool current() => mounted && album == _album;
+    setState(() {
+      _isFetchingMore = true;
+      _failed = false;
+    });
     try {
-      final result = await widget.photoQueueSource!.fetchPhotos(
-        ref.read,
-        startIndex: _nextFetchStartIndex,
-      );
-      if (!mounted) return;
-      final newPhotos = result.items.where((p) => !_loadedPhotoIds.contains(p.id)).toList();
-      _loadedPhotoIds.addAll(result.items.map((p) => p.id));
+      final result = await source.fetchPhotos(<T>(provider) {
+        if (!current()) throw StateError('Album closed');
+        return ref.read(provider);
+      }, startIndex: _nextFetchStartIndex);
+      if (!current()) return;
+      _append(result.items);
       _nextFetchStartIndex += result.items.length;
-      setState(() {
-        _totalPhotoCount = result.totalCount;
-        photos.addAll(newPhotos);
-        if (result.items.isEmpty || _nextFetchStartIndex >= result.totalCount) {
-          _isFetchDepleted = true;
-        }
-      });
-    } catch (e, stackTrace) {
-      log('Photo queue fetch error: $e\n$stackTrace');
+      _isFetchDepleted = result.items.isEmpty || _nextFetchStartIndex >= result.totalCount;
+      _totalPhotoCount = photos.length + (_isFetchDepleted ? 0 : result.totalCount - _nextFetchStartIndex);
+    } catch (_) {
+      if (current()) _failed = true;
     } finally {
-      if (mounted) setState(() => _isFetchingMore = false);
+      if (current()) setState(() => _isFetchingMore = false);
     }
   }
 
   void cacheNeighbors(int index, int range) {
     final fullRange = AdaptiveLayout.of(context).isDesktop && !ref.read(lowResourceModeProvider) ? 2 : 0;
+    final paths = <String?>{};
     for (var i = math.max(0, index - range); i <= math.min(photos.length - 1, index + range); i++) {
-      precacheImage(photoImageProvider(photos[i].thumbnail?.primary?.path), context);
-      if ((i - index).abs() <= fullRange) {
-        precacheImage(photoImageProvider(photos[i].images?.primary?.path), context);
-      }
+      paths.add(photos[i].thumbnail?.primary?.path);
+      if ((i - index).abs() <= fullRange) paths.add(photos[i].images?.primary?.path);
+    }
+    for (final path in paths.nonNulls) {
+      if (path.isNotEmpty) unawaited(precacheImage(photoImageProvider(path), context));
     }
   }
 }
