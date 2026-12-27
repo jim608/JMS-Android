@@ -19,6 +19,7 @@ import 'package:jms/models/seerr_credentials_model.dart';
 import 'package:jms/models/settings/home_settings_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/image_provider.dart';
+import 'package:jms/providers/incognito_mode_provider.dart';
 import 'package:jms/providers/jms_entry_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
@@ -382,25 +383,22 @@ class User extends _$User {
   }
 
   void addSearchQuery(String value) {
-    if (value.isEmpty) return;
-    final newList = state?.searchQueryHistory.toList() ?? [];
-    if (newList.contains(value)) {
-      newList.remove(value);
-    }
-    newList.add(value);
-    userState = state?.copyWith(searchQueryHistory: newList);
+    final user = state;
+    final query = value.trim();
+    if (user == null || query.isEmpty || (user.incognitoMode ?? ref.read(incognitoModeProvider))) return;
+    final history = user.searchQueryHistory;
+    if (history.isNotEmpty && history.last == query) return;
+    userState = user.copyWith(searchQueryHistory: [...history.where((item) => item != query), query]);
   }
 
   void removeSearchQuery(String value) {
-    userState = state?.copyWith(
-      searchQueryHistory: state?.searchQueryHistory ?? []
-        ..remove(value)
-        ..take(50),
-    );
+    final user = state;
+    if (user == null || !user.searchQueryHistory.contains(value)) return;
+    userState = user.copyWith(searchQueryHistory: user.searchQueryHistory.where((item) => item != value).toList());
   }
 
   void clearSearchQuery() {
-    userState = state?.copyWith(searchQueryHistory: []);
+    if (state?.searchQueryHistory.isNotEmpty == true) userState = state!.copyWith(searchQueryHistory: const []);
   }
 
   Future<void> logoutUser() async {

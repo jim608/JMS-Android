@@ -224,10 +224,12 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
                           inputAction: widget.textInputAction,
                           searchQuery: widget.searchQuery,
                           onChanged: () {
-                            widget.onChanged?.call(controller.text);
+                            if (mounted) widget.onChanged?.call(controller.text);
                           },
                         );
+                        if (!mounted) return;
                         widget.onSubmitted?.call(controller.text);
+                        if (!mounted) return;
                         setState(() {
                           keyboardFocus = false;
                         });

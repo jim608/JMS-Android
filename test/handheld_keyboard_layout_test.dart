@@ -149,6 +149,43 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  testWidgets('a burst of remote keys requests only the final input and clearing cancels pending work', (tester) async {
+    final calls = <String>[];
+    final controller = await _open(tester, size: const Size(1280, 800), scale: 1, search: (query) {
+      calls.add(query);
+      return ['match $query'];
+    });
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(controller.text, 'aaa');
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pumpAndSettle();
+    expect(calls, ['aaa']);
+    expect(find.text('match aaa'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(find.text('match aaa'), findsNothing);
+    await tester.tap(find.text('CLEAR'));
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(calls, ['aaa']);
+  });
+
+  testWidgets('errors are contained and the next key can still find suggestions', (tester) async {
+    await _open(tester, size: const Size(1280, 800), scale: 1, search: (query) async {
+      if (query == 'a') throw Exception('network');
+      return ['recovered'];
+    });
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(tester.takeException(), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pumpAndSettle();
+    expect(find.text('recovered'), findsOneWidget);
+  });
+
   testWidgets('backspace is safe on empty input and removes a whole character', (tester) async {
     final controller = await _open(tester, size: const Size(800, 500), scale: 1, search: (_) => [], initial: '🌊');
     final erase = find.byIcon(Icons.backspace_rounded);

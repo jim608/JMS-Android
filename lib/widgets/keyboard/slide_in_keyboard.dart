@@ -166,37 +166,48 @@ class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
   final FocusNode internalTextField = FocusNode();
   final FocusNode keyboardOpenFocusNode = FocusNode();
 
-  Future<void> _updateSuggestions(String text) async {
+  Timer? _debounce;
+  String? _lastTerm;
+
+  void _updateSuggestions() {
     final search = widget.searchQuery;
     if (search == null) return;
+    final input = widget.controller.value;
+    final text = input.composing.isCollapsed ? input.text.trim() : '';
+    if (_lastTerm == text) return;
+    _lastTerm = text;
     final revision = ++_searchRevision;
-    if (text.isEmpty) {
-      searchQueryResults.value = const [];
-      return;
-    }
-    final values = await search(text);
-    if (!mounted || revision != _searchRevision || widget.controller.text != text) {
-      return;
-    }
-    searchQueryResults.value = values;
+    _debounce?.cancel();
+    searchQueryResults.value = const [];
+    if (text.isEmpty) return;
+    _debounce = Timer(const Duration(milliseconds: 180), () async {
+      if (!mounted || revision != _searchRevision || ModalRoute.isCurrentOf(context) == false) return;
+      try {
+        final values = await search(text);
+        if (mounted && revision == _searchRevision) searchQueryResults.value = values;
+      } catch (_) {
+        // Suggestions are optional. Keep the keyboard and manual submission usable.
+        if (mounted && revision == _searchRevision) _lastTerm = null;
+      }
+    });
   }
 
   void _replaceInput(String value) {
     widget.controller.text = value;
     widget.onChanged();
-    _updateSuggestions(value);
   }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((value) {
-      if (mounted) _updateSuggestions(widget.controller.text);
-    });
+    widget.controller.addListener(_updateSuggestions);
+    _updateSuggestions();
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    widget.controller.removeListener(_updateSuggestions);
     scope.dispose();
     internalTextField.dispose();
     keyboardOpenFocusNode.dispose();
@@ -232,15 +243,12 @@ class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
                           keyboardType: widget.keyboardType,
                           textInputAction: widget.keyboardActionType,
                           obscureText: widget.keyboardType == TextInputType.visiblePassword,
-                          onChanged: (value) {
-                            widget.onChanged();
-                            _updateSuggestions(value);
-                          },
-                          onSubmitted: (value) {
+                          onChanged: (_) => widget.onChanged(),
+                          onSubmitted: (_) {
                             internalTextField.unfocus();
                             keyboardOpenFocusNode.requestFocus();
                             widget.onChanged();
-                            _updateSuggestions(value);
+                            _updateSuggestions();
                           },
                           decoration: const InputDecoration(
                             border: InputBorder.none,

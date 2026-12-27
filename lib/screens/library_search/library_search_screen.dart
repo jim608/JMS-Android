@@ -33,7 +33,6 @@ import 'package:jms/screens/playlists/add_to_playlists.dart';
 import 'package:jms/screens/shared/animated_fade_size.dart';
 import 'package:jms/screens/shared/nested_scaffold.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
-import 'package:jms/util/debouncer.dart';
 import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:jms/util/list_padding.dart';
@@ -94,13 +93,9 @@ class LibrarySearchScreen extends ConsumerStatefulWidget {
 }
 
 class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
-  final Debouncer debouncer = Debouncer(const Duration(seconds: 1));
   final GlobalKey<RefreshIndicatorState> refreshKey = GlobalKey<RefreshIndicatorState>();
   final _searchFieldKey = GlobalKey();
   final ScrollController scrollController = JmsSmoothScrollController();
-  late double lastScale = 0;
-
-  bool loadOnStart = false;
 
   Key get uniqueKey => Key(widget.savedFilterId == null
       ? widget.types?.isNotEmpty == true
@@ -122,23 +117,29 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((value) {
-      initLibrary();
+    scrollController.addListener(scrollPosition);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) initLibrary();
     });
   }
 
   Future<void> initLibrary() async {
     await refreshKey.currentState?.show();
+    if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
     SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.edgeToEdge,
       overlays: [],
     );
-    scrollController.addListener(() {
-      scrollPosition();
-    });
+  }
+
+  @override
+  void dispose() {
+    scrollController.dispose();
+    super.dispose();
   }
 
   void scrollPosition() {
+    if (!mounted || scrollController.positions.length != 1) return;
     if (scrollController.position.pixels > scrollController.position.maxScrollExtent * 0.65) {
       libraryProvider.loadMore();
     }
@@ -735,7 +736,6 @@ class LibraryAppBar extends ConsumerWidget {
         autoFocus: isEmptySearchScreen,
         key: uniqueKey,
         title: librarySearchResults.searchBarTitle(context),
-        debounceDuration: const Duration(seconds: 1),
         onItem: (value) async {
           await value.navigateTo(context);
           refreshKey.currentState?.show();

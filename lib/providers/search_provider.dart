@@ -8,7 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 final searchProvider = StateNotifierProvider<SearchNotifier, SearchModel>((ref) {
-  ref.watch(userProvider.select((user) => (user?.id, user?.credentials.serverId, user?.credentials.url)));
+  ref.watch(userProvider.select((user) => (user?.id, user?.credentials)));
+  ref.watch(serverUrlProvider);
   return SearchNotifier(ref);
 });
 

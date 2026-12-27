@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,7 +7,9 @@ import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/library_search_provider.dart';
+import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/screens/shared/outlined_text_field.dart';
@@ -41,18 +45,63 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
   SuggestionsController<ItemBaseModel> get suggestionsBoxController =>
       widget.suggestionsBoxController ?? _ownedSuggestions;
   final TextEditingController textEditingController = TextEditingController();
-  bool isEmpty = true;
+  late final Key _id = widget.key ?? UniqueKey();
+  late String _draft;
+  String? _waitingForCommit;
+  Completer<List<ItemBaseModel>?>? _pending;
+
+  bool get _composing => !textEditingController.value.composing.isCollapsed;
+
+  void _cancelPending() {
+    _pending?.complete(null);
+    _pending = null;
+  }
+
+  void _edit() {
+    final next = textEditingController.text;
+    if (_draft != next) {
+      final wasEmpty = _draft.isEmpty;
+      _draft = next;
+      _waitingForCommit = null;
+      _cancelPending();
+      final box = suggestionsBoxController;
+      box.error = null;
+      if (box.suggestions != null) box.suggestions = null;
+      if (wasEmpty != next.isEmpty) setState(() {});
+    }
+    // Some IMEs commit without changing the text. TypeAhead only observes
+    // text changes, so resume the one query that was deferred during input.
+    if (!_composing && _waitingForCommit == next) {
+      _waitingForCommit = null;
+      suggestionsBoxController.refresh();
+    }
+  }
+
+  Future<List<ItemBaseModel>?> _suggest(String pattern) async {
+    if (!mounted || pattern != _draft || pattern.trim().isEmpty) return null;
+    if (_composing) {
+      _waitingForCommit = pattern;
+      return null;
+    }
+    final cancel = _pending = Completer<List<ItemBaseModel>?>();
+    try {
+      return await Future.any([ref.read(librarySearchProvider(_id).notifier).fetchSuggestions(pattern), cancel.future]);
+    } finally {
+      if (identical(cancel, _pending)) _pending = null;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    final query = ref.read(librarySearchProvider(widget.key!).select((value) => value.filters.searchQuery));
-    textEditingController.text = query;
-    isEmpty = query.isEmpty;
+    _draft = ref.read(librarySearchProvider(_id)).filters.searchQuery;
+    textEditingController.text = _draft;
+    textEditingController.addListener(_edit);
   }
 
   @override
   void dispose() {
+    _cancelPending();
     textEditingController.dispose();
     _ownedSuggestions.dispose();
     super.dispose();
@@ -65,13 +114,18 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
     final useScreenWidth = !classic && MediaQuery.sizeOf(context).width < 600;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    ref.listen(librarySearchProvider(widget.key!).select((value) => value.filters.searchQuery), (previous, next) {
-      if (textEditingController.text != next) {
-        setState(() {
-          textEditingController.text = next;
-          isEmpty = next.isEmpty;
-        });
-      }
+    final provider = librarySearchProvider(_id);
+    void resetSession() {
+      _cancelPending();
+      _waitingForCommit = null;
+      suggestionsBoxController.close();
+      textEditingController.clear();
+    }
+
+    ref.listen(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) => resetSession());
+    ref.listen(serverUrlProvider, (_, _) => resetSession());
+    ref.listen(provider.select((value) => value.filters.searchQuery), (previous, next) {
+      if (_draft != next) textEditingController.text = next;
     });
     return Container(
       decoration: cinematic
@@ -82,7 +136,13 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
         constrainWidth: !useScreenWidth,
         offset: useScreenWidth ? const Offset(12, 6) : null,
         controller: textEditingController,
-        hideOnEmpty: isEmpty,
+        hideOnEmpty: _draft.isEmpty,
+        retainOnLoading: false,
+        errorBuilder: (context, _) => TextButton.icon(
+          onPressed: suggestionsBoxController.refresh,
+          icon: const Icon(Icons.refresh_rounded),
+          label: Text(context.localized.jmsSearchError),
+        ),
         emptyBuilder: (context) => Padding(
           padding: const EdgeInsets.all(8.0),
           child: Text("${context.localized.noSuggestionsFound}...", style: Theme.of(context).textTheme.titleMedium),
@@ -110,23 +170,19 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
           controller: controller,
           textInputAction: TextInputAction.search,
           onSubmitted: (value) {
-            widget.onSubmited?.call(value);
+            _cancelPending();
             suggestionsBoxController.close();
+            widget.onSubmited?.call(value.trim());
           },
-          onChanged: (value) {
-            setState(() {
-              isEmpty = value.isEmpty;
-            });
-          },
+          onChanged: widget.onChanged,
           searchQuery: (query) async {
-            if (query.isEmpty) return [];
-            if (widget.key != null) {
-              final items = await ref
-                  .read(librarySearchProvider(widget.key!).notifier)
-                  .fetchSuggestions(query, limit: 5);
+            if (!mounted || query.trim().isEmpty || _composing) return [];
+            try {
+              final items = await ref.read(librarySearchProvider(_id).notifier).fetchSuggestions(query, limit: 5);
               return items.map((e) => e.name).toList();
+            } catch (_) {
+              return [];
             }
-            return [];
           },
           placeHolder: widget.title ?? "${context.localized.search}...",
           decoration: InputDecoration(
@@ -138,12 +194,10 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
                 ? IconButton(
                     tooltip: context.localized.clear,
                     onPressed: () {
-                      widget.onSubmited?.call('');
-                      controller.text = '';
+                      controller.clear();
                       suggestionsBoxController.close();
-                      setState(() {
-                        isEmpty = true;
-                      });
+                      widget.onChanged?.call('');
+                      widget.onSubmited?.call('');
                     },
                     icon: const Icon(Icons.clear),
                   )
@@ -243,13 +297,7 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
             ),
           );
         },
-        suggestionsCallback: (pattern) async {
-          if (pattern.isEmpty) return [];
-          if (widget.key != null) {
-            return (await ref.read(librarySearchProvider(widget.key!).notifier).fetchSuggestions(pattern));
-          }
-          return [];
-        },
+        suggestionsCallback: _suggest,
       ),
     );
   }
