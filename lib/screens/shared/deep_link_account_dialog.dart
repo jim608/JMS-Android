@@ -9,15 +9,15 @@ Future<AccountModel?> showDeepLinkAccountDialog(
   required AccountModel currentUser,
   required List<AccountModel> accounts,
   bool linkedAccount = false,
+  required void Function(DialogRoute<AccountModel>) onRoute,
 }) {
-  return showDialog<AccountModel>(
+  final route = DialogRoute<AccountModel>(
     context: context,
-    builder: (context) => _DeepLinkAccountDialog(
-      currentUser: currentUser,
-      accounts: accounts,
-      linkedAccount: linkedAccount,
-    ),
+    builder: (context) =>
+        _DeepLinkAccountDialog(currentUser: currentUser, accounts: accounts, linkedAccount: linkedAccount),
   );
+  onRoute(route);
+  return Navigator.of(context, rootNavigator: true).push(route);
 }
 
 class _DeepLinkAccountDialog extends StatelessWidget {

@@ -15,6 +15,7 @@ import 'package:jms/localization_delegates.dart';
 import 'package:jms/providers/android_diagnostics_bridge.dart';
 import 'package:jms/providers/arguments_provider.dart';
 import 'package:jms/providers/crash_log_provider.dart';
+import 'package:jms/providers/deep_link_provider.dart';
 import 'package:jms/providers/diagnostics_provider.dart';
 import 'package:jms/providers/jms_entry_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
@@ -147,7 +148,11 @@ class _JmsApp extends ConsumerWidget {
                 ),
           themeMode: themeMode,
           routerConfig: autoRouter.config(
-            deepLinkBuilder: (deepLink) => deepLinkBuilder(deepLink.uri),
+            deepLinkBuilder: (link) => deepLinkBuilder(
+              link.uri,
+              initial: link.initial,
+              onScoped: ref.read(argumentsStateProvider).newWindow ? null : ref.read(deepLinkProvider.notifier).handle,
+            ),
             navigatorObservers: () => [
               DiagnosticNavigationObserver(ref.read(diagnosticsProvider)),
               PopupBackGestureObserver(),

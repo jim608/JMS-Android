@@ -5,10 +5,19 @@ import 'dart:developer';
 import 'package:auto_route/auto_route.dart' show DeepLink, PageRouteInfo;
 
 import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 
 const String deepLinkScheme = 'jms';
 
-FutureOr<DeepLink> deepLinkBuilder(Uri? payload) {
+bool _hasIdentity(Uri uri) => uri.queryParameters.containsKey('userId') || uri.queryParameters.containsKey('serverId');
+
+FutureOr<DeepLink> deepLinkBuilder(Uri? payload, {bool initial = true, void Function(Uri)? onScoped}) {
+  // Turning a notification into a bare route drops its owner. Defer it to
+  // the same guarded handler used by native app links, including on Web.
+  if (JmsTestProfilePolicy.enabled || payload != null && _hasIdentity(payload)) {
+    if (!JmsTestProfilePolicy.enabled && payload != null) onScoped?.call(payload);
+    return initial ? DeepLink.defaultPath : DeepLink.none;
+  }
   final route = payloadToRoute(payload);
   if (route != null) {
     return DeepLink.path(pageRouteInfoToPath(route));
@@ -49,6 +58,15 @@ class DeepLinkTarget {
 
     final userId = optional('userId');
     final serverId = optional('serverId');
+    if (_hasIdentity(uri) &&
+        (userId == null ||
+            userId.trim().isEmpty ||
+            serverId == null ||
+            serverId.trim().isEmpty ||
+            uri.queryParametersAll['userId']?.length != 1 ||
+            uri.queryParametersAll['serverId']?.length != 1)) {
+      return null;
+    }
 
     switch (segments[start]) {
       case 'login':
@@ -149,7 +167,7 @@ String buildAuthUrl(AuthLinkData data) {
 }
 
 PageRouteInfo? payloadToRoute(Uri? payload) {
-  if (payload == null) return null;
+  if (payload == null || _hasIdentity(payload)) return null;
 
   if (payload.path.contains('/login')) {
     final authLink = payload.queryParameters['authLink'];

@@ -485,56 +485,58 @@ class _LoginScreenCredentialsState
   bool emptyFields() => usernameController.text.isEmpty;
 }
 
-Future<void> loggedInGoToHome(BuildContext context, WidgetRef ref, {PageRouteInfo? redirect}) async {
+Future<void> loggedInGoToHome(BuildContext context, WidgetRef ref) async {
   ref.read(lockScreenActiveProvider.notifier).update((state) => false);
-  if (context.mounted) {
-    final router = context.router;
-    await router.replaceAll([const DashboardRoute()]);
-    if (redirect != null) await router.push(redirect);
+  if (context.mounted) await context.router.replaceAll([const DashboardRoute()]);
+}
+
+Future<void> tapLoggedInAccount(
+  BuildContext context,
+  AccountModel user,
+  WidgetRef ref, {
+  PageRouteInfo? redirect,
+  int? Function()? session,
+}) async {
+  // A deep link remains valid only while the selected account still exists
+  // and no other login, logout or lock occurred during the current step.
+  bool valid(int? revision) => context.mounted && (session == null || revision != null && session() == revision);
+  final original = session?.call();
+  if (!valid(original)) return;
+  final verified = switch (user.authMethod) {
+    Authentication.autoLogin || Authentication.none => true,
+    Authentication.biometrics => await AuthService.authenticateUser(context, user),
+    Authentication.passcode || Authentication.pattern => await verifyLocalCode(context, user),
+  };
+  if (!verified || !valid(original)) return;
+
+  // Save and recheck before clearing a still-usable login. The selected
+  // account may have disappeared while the preference store was busy.
+  final previous = ref.read(userProvider);
+  final updated = user.copyWith(lastUsed: DateTime.now());
+  await ref.read(sharedUtilityProvider).updateAccountInfo(updated);
+  if (!valid(original)) return;
+  final beforeSwitch = ref.read(userProvider);
+  if (beforeSwitch?.id != previous?.id || beforeSwitch?.credentials != previous?.credentials) return;
+
+  // switchUser retires the previous identity synchronously.
+  final clearing = ref.read(authProvider.notifier).switchUser();
+  final cleared = session?.call();
+  await clearing;
+  if (!valid(cleared) || ref.read(userProvider) != null) return;
+  ref.read(userProvider.notifier).updateUser(updated);
+  final active = session?.call();
+  if (!valid(active)) return;
+  await ensureLocalNetworkPermissions([user.credentials.url], context);
+  bool owner() {
+    if (!valid(active)) return false;
+    final current = ref.read(userProvider);
+    return current?.id == user.id && current?.credentials == user.credentials;
   }
-}
 
-Future<void> _handleLogin(
-    BuildContext context, AccountModel user, WidgetRef ref, {PageRouteInfo? redirect}) async {
-  await ref.read(authProvider.notifier).switchUser();
-  await ref.read(sharedUtilityProvider).updateAccountInfo(user.copyWith(
-        lastUsed: DateTime.now(),
-      ));
-  ref
-      .read(userProvider.notifier)
-      .updateUser(user.copyWith(lastUsed: DateTime.now()));
-
-  await ensureLocalNetworkPermissions(
-    [user.credentials.url],
-    context,
-  );
-
-  if (!context.mounted || ref.read(userProvider)?.credentials != user.credentials) return;
+  if (!owner()) return;
   unawaited(ref.read(authProvider.notifier).restoreSeerrSession(user));
-  await loggedInGoToHome(context, ref, redirect: redirect);
-}
-
-void tapLoggedInAccount(
-    BuildContext context, AccountModel user, WidgetRef ref, {PageRouteInfo? redirect}) async {
-  Future<void> loginFunction() => _handleLogin(context, user, ref, redirect: redirect);
-  switch (user.authMethod) {
-    case Authentication.autoLogin:
-      loginFunction();
-      break;
-    case Authentication.biometrics:
-      final authenticated = await AuthService.authenticateUser(context, user);
-      if (authenticated) {
-        loginFunction();
-      }
-      break;
-    case Authentication.passcode:
-    case Authentication.pattern:
-      if (await verifyLocalCode(context, user) && context.mounted) {
-        loginFunction();
-      }
-      break;
-    case Authentication.none:
-      loginFunction();
-      break;
+  await loggedInGoToHome(context, ref);
+  if (redirect != null && owner() && !ref.read(lockScreenActiveProvider)) {
+    await context.router.push(redirect);
   }
 }

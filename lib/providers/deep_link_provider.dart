@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:developer';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show DialogRoute;
 
 import 'package:jms/models/account_model.dart';
+import 'package:jms/providers/account_reset.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
@@ -16,6 +17,7 @@ import 'package:jms/screens/login/login_screen_credentials.dart';
 import 'package:jms/screens/shared/deep_link_account_dialog.dart';
 import 'package:jms/screens/shared/jms_notification_overlay.dart';
 import 'package:jms/util/deep_link_helper.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
 import 'package:jms/util/localization_helper.dart';
 
 final deepLinkProvider = NotifierProvider<DeepLinkNotifier, DeepLinkTarget?>(DeepLinkNotifier.new);
@@ -26,21 +28,36 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
 
   StackRouter? _router;
   WidgetRef? _widgetRef;
+  DialogRoute<AccountModel>? _chooser;
   bool _opening = false;
+  int _revision = 0;
   (Uri, DateTime)? _lastLink;
 
   @override
   DeepLinkTarget? build() {
-    ref.listen(userProvider.select((value) => value?.id), (_, _) => _openPending());
-    ref.listen(lockScreenActiveProvider, (_, _) => _openPending());
+    ref.onAccountReset(_retire);
+    ref.listen(userProvider.select((user) => (user?.id, user?.credentials)), (_, _) => _retire());
+    ref.listen(lockScreenActiveProvider, (_, _) => _retire());
     return null;
+  }
+
+  void _retire() {
+    _revision++;
+    final chooser = _chooser;
+    _chooser = null;
+    if (chooser != null) {
+      scheduleMicrotask(() {
+        if (chooser.isActive) chooser.navigator?.removeRoute(chooser);
+      });
+    }
+    _openPending();
   }
 
   void attach(StackRouter router, WidgetRef widgetRef) {
     _router?.removeListener(_openPending);
     _router = router..addListener(_openPending);
     _widgetRef = widgetRef;
-    _openPending();
+    _retire();
   }
 
   void detach(StackRouter router) {
@@ -48,6 +65,7 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
     router.removeListener(_openPending);
     _router = null;
     _widgetRef = null;
+    _retire();
   }
 
   void handleLink(String? link) {
@@ -56,16 +74,13 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
   }
 
   void handle(Uri? uri) {
+    if (!ref.mounted || JmsTestProfilePolicy.enabled) return;
     final now = DateTime.now();
     final last = _lastLink;
     if (uri != null && last != null && last.$1 == uri && now.difference(last.$2) < const Duration(seconds: 2)) return;
-    if (uri != null) _lastLink = (uri, now);
-
     final target = DeepLinkTarget.parse(uri);
-    if (target == null) {
-      log('Ignoring unsupported deep link: $uri');
-      return;
-    }
+    if (target == null) return;
+    if (uri != null) _lastLink = (uri, now);
     state = target;
     _openPending();
   }
@@ -80,123 +95,143 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
   }
 
   void _openPending() {
+    if (!ref.mounted || _opening) return;
     final target = state;
-    if (target == null || _opening || !_canOpen(target)) return;
-    state = null;
+    if (target == null || !_canOpen(target)) return;
+    final revision = _revision;
     _opening = true;
-    Future.microtask(() => _open(target)).whenComplete(() {
+    state = null;
+    Future.microtask(() => _open(target, revision)).whenComplete(() {
       _opening = false;
       _openPending();
     });
   }
 
-  Future<void> _open(DeepLinkTarget target) async {
-    final router = _router;
-    if (router == null) {
-      state = target;
-      return;
-    }
-
+  Future<void> _open(DeepLinkTarget target, int revision) async {
+    bool current() => ref.mounted && revision == _revision && _canOpen(target);
+    if (!current()) return;
+    final router = _router!;
     if (!target.requiresUser) {
       await router.replaceAll([target.route]);
       return;
     }
 
-    final currentUser = ref.read(userProvider);
-    if (currentUser == null) {
-      state = target;
-      return;
-    }
-
-    final otherAccounts = ref
-        .read(sharedUtilityProvider)
-        .getAccounts()
-        .where((account) => !_isSameAccount(account, currentUser))
-        .toList();
-
-    final linkedAccount = otherAccounts.firstWhereOrNull(
-      (account) =>
-          account.id == target.userId && (target.serverId == null || account.credentials.serverId == target.serverId),
-    );
-    if (linkedAccount != null) {
-      await _switchAccount(target, currentUser, [linkedAccount], linkedAccount: true);
-      return;
+    final user = ref.read(userProvider)!;
+    final saved = ref.read(sharedUtilityProvider).getAccounts();
+    final owned = target.userId != null;
+    if (owned) {
+      // A notification names a specific owner. Its item ID is not a share
+      // and can refer to unrelated media on another Jellyfin server.
+      bool matches(AccountModel account) =>
+          account.id == target.userId && account.credentials.serverId == target.serverId;
+      final owners = saved.where(matches).toList();
+      if (owners.length > 1 || !matches(user) && owners.isEmpty) {
+        _notFound(router);
+        return;
+      }
+      if (!matches(user)) {
+        await _switchAccount(target, user, owners, current);
+        return;
+      }
     }
 
     final itemId = target.itemId;
-    if (itemId == null || ref.read(offlineStateProvider) || await _currentUserCanOpen(itemId)) {
+    final canOpen = itemId == null || ref.read(offlineStateProvider) || await _currentUserCanOpen(itemId);
+    if (!current()) return;
+    if (canOpen) {
       await router.push(target.route);
       return;
     }
-
-    final candidates = otherAccounts.sortedBy<num>(
-      (account) => account.credentials.serverId == currentUser.credentials.serverId ? 0 : 1,
-    );
-    final access = await Future.wait(candidates.map((account) => _accountCanOpen(account, itemId)));
-    final accountsWithAccess = [
-      for (final (index, account) in candidates.indexed)
-        if (access[index]) account,
-    ];
-
-    if (accountsWithAccess.isEmpty) {
-      final context = router.navigatorKey.currentContext;
-      if (context != null && context.mounted) {
-        JmsSnack.show(context.localized.deepLinkItemNotFound, context: context);
-      }
+    if (owned) {
+      _notFound(router);
       return;
     }
 
-    await _switchAccount(target, currentUser, accountsWithAccess);
+    final candidates = saved
+        .where((account) => !account.sameIdentity(user))
+        .sortedBy<num>((account) => account.credentials.serverId == user.credentials.serverId ? 0 : 1);
+    final access = await Future.wait(candidates.map((account) => _accountCanOpen(account, itemId)));
+    if (!current()) return;
+    final available = ref.read(sharedUtilityProvider).getAccounts();
+    final accountsWithAccess = [
+      for (final (index, account) in candidates.indexed)
+        if (access[index] && _stillSaved(available, account)) account,
+    ];
+    if (accountsWithAccess.isEmpty) {
+      _notFound(router);
+      return;
+    }
+    await _switchAccount(target, user, accountsWithAccess, current);
+  }
+
+  void _notFound(StackRouter router) {
+    final context = router.navigatorKey.currentContext;
+    if (context != null && context.mounted) {
+      JmsSnack.show(context.localized.deepLinkItemNotFound, context: context);
+    }
+  }
+
+  bool _stillSaved(List<AccountModel> accounts, AccountModel selected) {
+    final saved = accounts.where(selected.sameIdentity).singleOrNull;
+    return saved != null &&
+        saved.credentials == selected.credentials &&
+        saved.authMethod == selected.authMethod &&
+        saved.localPin == selected.localPin;
   }
 
   Future<void> _switchAccount(
     DeepLinkTarget target,
-    AccountModel currentUser,
-    List<AccountModel> accounts, {
-    bool linkedAccount = false,
-  }) async {
-    final router = _router;
-    final context = router?.navigatorKey.currentContext;
-    if (router == null || context == null || !context.mounted) return;
+    AccountModel user,
+    List<AccountModel> accounts,
+    bool Function() current,
+  ) async {
+    final router = _router!;
+    final context = router.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
 
     final selected = await showDeepLinkAccountDialog(
       context,
-      currentUser: currentUser,
+      currentUser: user,
       accounts: accounts,
-      linkedAccount: linkedAccount,
+      linkedAccount: target.userId != null,
+      onRoute: (route) => _chooser = route,
     );
+    _chooser = null;
+    if (selected == null || !current() || !context.mounted) return;
+    int? session() {
+      if (!ref.mounted || _router != router || ref.read(lockScreenActiveProvider)) return null;
+      return _stillSaved(ref.read(sharedUtilityProvider).getAccounts(), selected) ? _revision : null;
+    }
 
-    final widgetRef = _widgetRef;
-    final loginContext = router.navigatorKey.currentContext;
-    if (selected == null || widgetRef == null || loginContext == null || !loginContext.mounted) return;
-
-    tapLoggedInAccount(loginContext, selected, widgetRef, redirect: target.route);
+    await tapLoggedInAccount(context, selected, _widgetRef!, redirect: target.route, session: session);
   }
 
   Future<bool> _currentUserCanOpen(String itemId) async {
     try {
-      final response =
-          await ref.read(jellyApiProvider).usersUserIdItemsItemIdGet(itemId: itemId).timeout(_accessTimeout);
+      final response = await ref
+          .read(jellyApiProvider)
+          .usersUserIdItemsItemIdGet(itemId: itemId)
+          .timeout(_accessTimeout);
       return response.isSuccessful && response.body != null;
-    } catch (e) {
-      log('Unable to check deep link access for current user: $e');
+    } catch (_) {
       return false;
     }
   }
 
   Future<bool> _accountCanOpen(AccountModel account, String itemId) async {
-    final api = createJellyfinApiForAccount(ref, account.credentials.url, account.credentials.header(ref));
+    final api = createJellyfinApiForAccount(
+      ref,
+      account.credentials.url,
+      account.credentials.header(ref),
+      privateLink: true,
+    );
     try {
       final response = await api.itemsItemIdGet(userId: account.id, itemId: itemId).timeout(_accessTimeout);
       return response.isSuccessful && response.body != null;
-    } catch (e) {
-      log('Unable to check deep link access for ${account.name}: $e');
+    } catch (_) {
       return false;
     } finally {
       api.client.dispose();
     }
   }
-
-  bool _isSameAccount(AccountModel a, AccountModel b) =>
-      a.id == b.id && a.credentials.serverId == b.credentials.serverId;
 }
