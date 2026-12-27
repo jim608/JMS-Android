@@ -184,6 +184,7 @@
   "jmsAmbientLegacy": "Ambient: legacy composition (comparison)",
   "jmsDiagnosticHelp": "Runtime readings, not configured defaults. Unknown means unavailable. Capture timings include GPU wait; close to stop diagnostics. Switching ambient mode does not change decoding.",
   "jmsPlainSubtitleHelp": "This preference applies to plain subtitles. ASS/SSA always uses native libass to preserve effects; saved preferences are retained.",
+  "jmsSubtitleControl": "{control, select, white{White} yellow{Yellow} black{Black} grey{Gray} transparent{Transparent} show{Show subtitle settings} hide{Hide subtitle settings} other{Color}}",
   "jmsSubtitleEncoding": "External subtitle encoding (MPV)",
   "jmsSubtitleEncodingHelp": "UTF-8 is preferred. If automatic detection is incorrect, choose the file's original encoding and reselect its subtitle track. Embedded subtitles are unaffected.",
   "jmsUpdatesUnavailable": "JMS updates are unavailable until a JMS release source is configured.",

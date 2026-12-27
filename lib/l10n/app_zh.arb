@@ -143,6 +143,7 @@
   "jmsAmbientLegacy": "环境光：旧合成路径（对照）",
   "jmsDiagnosticHelp": "以下为运行读值，非设置默认值；unknown 表示无法取得。捕获耗时包含 GPU 等待，关闭面板即停止诊断。切换环境光模式不改变解码。",
   "jmsPlainSubtitleHelp": "此偏好只控制普通字幕；ASS／SSA 固定使用原生 libass 保留特效，既有偏好设置不会删除。",
+    "jmsSubtitleControl": "{control, select, white{白色} yellow{黄色} black{黑色} grey{灰色} transparent{透明} show{显示字幕设置} hide{隐藏字幕设置} other{颜色}}",
     "jmsSubtitleEncoding": "外挂字幕编码（MPV）",
     "jmsSubtitleEncodingHelp": "优先使用 UTF-8。自动识别有误时，选择文件原始编码并重新选择字幕轨。内封字幕不受影响。",
     "jmsUpdatesUnavailable": "尚未配置 JMS 发布来源，已停用自动更新。",
