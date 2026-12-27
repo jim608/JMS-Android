@@ -383,20 +383,15 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
               leading: const Icon(Icons.video_collection_rounded),
               title: Text(context.localized.queue),
               onTap: () {
-                Navigator.of(context).pop();
+                final controls = ref.read(videoPlayerProvider.notifier);
                 ref.read(videoPlayerProvider).pause();
+                Navigator.of(context).pop();
                 showFullScreenItemQueue(
                   context,
                   items: playbackState?.queue ?? [],
                   currentItem: playbackState?.item,
-                  onSectionReorder: (section, oldIndex, newIndex) {
-                    return ref.read(videoPlayerProvider.notifier).reorderAudioQueueSection(
-                          section,
-                          oldIndex,
-                          newIndex,
-                        );
-                  },
-                  playSelected: ref.read(videoPlayerProvider.notifier).playAudioQueueItem,
+                  onSectionReorder: controls.reorderAudioQueueSection,
+                  playSelected: controls.playAudioQueueItem,
                 );
               },
             )

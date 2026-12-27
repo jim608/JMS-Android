@@ -3,8 +3,8 @@ part of 'media_control_wrapper.dart';
 extension AudioQueueHandler on MediaControlsWrapper {
   Future<void> _serial(Future<void> Function() op) {
     _pendingQueueOps++;
-    final next = _queueOps.then((_) => op()).catchError((Object error, StackTrace stackTrace) {
-      log('Queue operation error: $error\n$stackTrace');
+    final next = _queueOps.then((_) => op()).catchError((Object _) {
+      log('Queue operation failed.');
     }).whenComplete(() => _pendingQueueOps--);
     _queueOps = next;
     return next;
@@ -13,7 +13,9 @@ extension AudioQueueHandler on MediaControlsWrapper {
   Future<void> _updateQueueState(PlaybackQueueState Function(PlaybackQueueState) updater) => _serial(() async {
         final model = ref.read(playBackModel);
         if (model == null) return;
-        ref.read(playBackModel.notifier).update((_) => model.updatePlaybackQueue(updater(model.playbackQueue)));
+        final updated = updater(model.playbackQueue);
+        if (identical(updated, model.playbackQueue)) return;
+        ref.read(playBackModel.notifier).state = model.updatePlaybackQueue(updated);
         await _syncNext();
       });
 
@@ -85,13 +87,33 @@ extension AudioQueueHandler on MediaControlsWrapper {
     await _updateQueueState((qs) => qs.withRepeatMode(repeatMode));
   }
 
-  Future<void> removeAudioQueueItem(String itemId) => _updateQueueState((qs) => qs.removeItemById(itemId));
+  // A tap or a reorder can wait behind a track transition. Never interpret
+  // an old row index against the queue that happens to be active later.
+  Future<void> _editDisplayedQueue(PlaybackQueueState Function(PlaybackQueueState, String, bool) edit) {
+    final model = ref.read(playBackModel);
+    if (model == null) return Future.value();
+    bool wrapping() => ref.read(mediaPlaybackProvider).repeatMode == AudioRepeatMode.all;
+    final wrap = wrapping();
+    return _updateQueueState((queue) {
+      if (!identical(queue, model.playbackQueue) ||
+          model.item.id != ref.read(playBackModel)?.item.id ||
+          wrapping() != wrap) {
+        return queue;
+      }
+      return edit(queue, model.item.id, wrap);
+    });
+  }
 
-  Future<void> removeAudioQueueSectionItem(AudioQueueSection section, int sectionIndex) =>
-      _updateQueueState((qs) => qs.removeSectionItem(section, sectionIndex));
+  Future<void> removeAudioQueueItem(String itemId) =>
+      _editDisplayedQueue((queue, _, _) => queue.removeItemById(itemId));
 
-  Future<void> reorderAudioQueueSection(AudioQueueSection section, int oldIndex, int newIndex) =>
-      _updateQueueState((qs) => qs.reorderSection(section, oldIndex, newIndex));
+  Future<void> removeAudioQueueSectionItem(AudioQueueSection section, int sectionIndex) => _editDisplayedQueue(
+    (queue, current, wrap) => queue.removeSectionItem(section, sectionIndex, currentId: current, wrapAround: wrap),
+  );
+
+  Future<void> reorderAudioQueueSection(AudioQueueSection section, int oldIndex, int newIndex) => _editDisplayedQueue(
+    (queue, current, wrap) => queue.reorderSection(section, oldIndex, newIndex, currentId: current, wrapAround: wrap),
+  );
 
   List<ItemBaseModel> fullAudioQueue() {
     return ref.read(playBackModel)?.playbackQueue.queue ?? const <ItemBaseModel>[];
@@ -102,7 +124,7 @@ extension AudioQueueHandler on MediaControlsWrapper {
     await _updateQueueState((qs) => qs.addToNextUp(items));
   }
 
-  Future<void> clearTemporaryQueue() => _updateQueueState((qs) => qs.clearNextUp());
+  Future<void> clearTemporaryQueue() => _editDisplayedQueue((queue, _, _) => queue.clearNextUp());
 
   void _onAudioTrackCompleted() {
     final generation = _mpvGeneration;
@@ -303,9 +325,7 @@ extension AudioQueueHandler on MediaControlsWrapper {
 
   List<ItemBaseModel> audioQueueForDisplay({required bool wrapAround}) {
     final playbackModel = ref.read(playBackModel);
-    if (playbackModel == null || playbackModel.playbackQueue.queue.isEmpty) {
-      return const <ItemBaseModel>[];
-    }
+    if (playbackModel == null) return const <ItemBaseModel>[];
     return playbackModel.playbackQueue.queueForDisplay(playbackModel.item.id, wrapAround: wrapAround);
   }
 
@@ -362,8 +382,8 @@ extension AudioQueueHandler on MediaControlsWrapper {
       ref.read(playBackModel.notifier).update(
             (_) => currentModel.updatePlaybackQueue(currentModel.playbackQueue.appendToQueue(fetchedItems)),
           );
-    } catch (error, stackTrace) {
-      log('Audio queue refill failed: $error\n$stackTrace');
+    } catch (_) {
+      log('Audio queue refill failed.');
     } finally {
       ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(queueRefilling: false));
     }

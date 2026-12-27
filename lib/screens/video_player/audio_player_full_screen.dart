@@ -438,13 +438,7 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
                         onPressed: () {
                           showAudioQueueDialog(
                             context,
-                            onSectionReorder: (section, oldIndex, newIndex) {
-                              return ref.read(videoPlayerProvider.notifier).reorderAudioQueueSection(
-                                    section,
-                                    oldIndex,
-                                    newIndex,
-                                  );
-                            },
+                            onSectionReorder: ref.read(videoPlayerProvider.notifier).reorderAudioQueueSection,
                             playSelected: ref.read(videoPlayerProvider.notifier).playAudioQueueItem,
                           );
                         },

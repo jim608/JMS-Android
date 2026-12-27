@@ -236,8 +236,8 @@ class PlaybackQueueState {
   }
 
   PlaybackQueueState clearNextUp() {
-    if (nextUpQueue.isEmpty) return this;
-    return copyWith(nextUpQueue: const []);
+    if (_remainingCount == 0) return this;
+    return copyWith(nextUpQueue: playingFromNextUp ? _Queue([nextUpQueue.first]) : const []);
   }
 
   PlaybackQueueState jumpToItem(String itemId) {
@@ -279,33 +279,79 @@ class PlaybackQueueState {
   }
 
   PlaybackQueueState removeItemById(String itemId) {
-    final nextUpIdx = nextUpQueue.indexWhere((e) => e.id == itemId);
-    if (nextUpIdx >= 0) {
-      return copyWith(nextUpQueue: _Queue(List.of(nextUpQueue)..removeAt(nextUpIdx)));
+    final main = _index(itemId);
+    if (playingFromNextUp || mainQueueCurrentId != itemId) {
+      final index = nextUpQueue.indexWhere((item) => item.id == itemId);
+      if (index >= 0) return copyWith(nextUpQueue: _Queue(List.of(nextUpQueue)..removeAt(index)));
     }
-    final queueIdx = _index(itemId);
-    if (queueIdx < 0) return this;
-    final newQueue = List<ItemBaseModel>.from(queue)..removeAt(queueIdx);
-    final newOriginal = List<ItemBaseModel>.from(originalQueue)..removeWhere((e) => e.id == itemId);
-    if (newQueue.isEmpty) {
-      return copyWith(queue: const [], originalQueue: const []);
-    }
-    return copyWith(queue: _Queue(newQueue), originalQueue: _Queue(newOriginal));
+    return main < 0 ? this : _removeMain(main);
   }
 
-  PlaybackQueueState reorderSection(AudioQueueSection section, int oldIndex, int newIndex) {
-    if (section != AudioQueueSection.nextUp || nextUpQueue.length <= 1) return this;
-    final updated = List<ItemBaseModel>.from(nextUpQueue)..moveInPlace(oldIndex, newIndex);
-    return copyWith(nextUpQueue: _Queue(updated));
+  PlaybackQueueState _removeMain(int index) {
+    final remaining = _Queue(List.of(queue)..removeAt(index));
+    if (!shuffleEnabled) return copyWith(queue: remaining, originalQueue: remaining);
+
+    // The two orders share item instances. Never erase another playlist entry
+    // just because Jellyfin uses the same media ID for both occurrences.
+    final target = queue[index];
+    var original = originalQueue.indexWhere((item) => identical(item, target));
+    if (original < 0) {
+      original = originalQueue.indexWhere((item) => item.id == target.id && item.playlistId == target.playlistId);
+    }
+    return copyWith(
+      queue: remaining,
+      originalQueue: original < 0 ? originalQueue : _Queue(List.of(originalQueue)..removeAt(original)),
+    );
   }
 
-  PlaybackQueueState removeSectionItem(AudioQueueSection section, int sectionIndex) {
+  // Only rows *after* the playing item belong to an editable section. The
+  // existing section can continue at index zero when repeat-all is active.
+  (int, int) _sectionRange(AudioQueueSection section, String? currentId, bool? wrapAround) {
+    if (section == AudioQueueSection.nextUp) return (nextUpQueue.length - _remainingCount, _remainingCount);
+    final playing = currentId ?? mainQueueCurrentId;
+    if (playing == null) return (0, queue.length);
+    final position = playingFromNextUp ? -1 : _index(playing);
+    final start = position < 0 ? _afterAnchor : position + 1;
+    final wrap = wrapAround ?? repeatMode == AudioRepeatMode.all;
+    return (start, wrap && position >= 0 ? queue.length - 1 : queue.length - start);
+  }
+
+  PlaybackQueueState reorderSection(
+    AudioQueueSection section,
+    int oldIndex,
+    int newIndex, {
+    String? currentId,
+    bool? wrapAround,
+  }) {
+    final (start, count) = _sectionRange(section, currentId, wrapAround);
+    if (oldIndex == newIndex || oldIndex < 0 || newIndex < 0 || oldIndex >= count || newIndex >= count) return this;
     if (section == AudioQueueSection.nextUp) {
-      if (sectionIndex < 0 || sectionIndex >= nextUpQueue.length) return this;
-      return copyWith(nextUpQueue: _Queue(List.of(nextUpQueue)..removeAt(sectionIndex)));
+      return copyWith(nextUpQueue: _Queue(List.of(nextUpQueue)..moveInPlace(start + oldIndex, start + newIndex)));
     }
-    if (sectionIndex < 0 || sectionIndex >= queue.length) return this;
-    return removeItemById(queue[sectionIndex].id);
+    final updated = List.of(queue);
+    int slot(int index) => (start + index) % queue.length;
+    final step = oldIndex < newIndex ? 1 : -1;
+    for (var i = oldIndex; i != newIndex; i += step) {
+      updated[slot(i)] = queue[slot(i + step)];
+    }
+    updated[slot(newIndex)] = queue[slot(oldIndex)];
+    final result = _Queue(updated);
+    return copyWith(queue: result, originalQueue: shuffleEnabled ? originalQueue : result);
+  }
+
+  PlaybackQueueState removeSectionItem(
+    AudioQueueSection section,
+    int sectionIndex, {
+    String? currentId,
+    bool? wrapAround,
+  }) {
+    final (start, count) = _sectionRange(section, currentId, wrapAround);
+    if (sectionIndex < 0 || sectionIndex >= count) return this;
+    final index = start + sectionIndex;
+    if (section == AudioQueueSection.nextUp) {
+      return copyWith(nextUpQueue: _Queue(List.of(nextUpQueue)..removeAt(index)));
+    }
+    return _removeMain(index % queue.length);
   }
 
   int? nextUpCountInDisplay(String? currentPlayingId) {

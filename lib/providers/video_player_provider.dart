@@ -613,9 +613,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     await state.addToTemporaryQueue(items);
   }
 
-  Future<void> clearTemporaryQueue() async {
-    state.clearTemporaryQueue();
-  }
+  Future<void> clearTemporaryQueue() => state.clearTemporaryQueue();
 
   Future<void> removeAudioQueueItem(ItemBaseModel item) async {
     await state.removeAudioQueueItem(item.id);
