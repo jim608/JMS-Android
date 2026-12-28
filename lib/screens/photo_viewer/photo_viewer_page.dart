@@ -8,6 +8,7 @@ import 'package:jms/models/items/photos_model.dart';
 import 'package:jms/screens/photo_viewer/media_viewer/media_gesture_viewer.dart';
 import 'package:jms/screens/photo_viewer/media_viewer/zoomable_media.dart';
 import 'package:jms/util/custom_cache_manager.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 
 ImageProvider photoImageProvider(String? path) {
@@ -118,7 +119,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
             gaplessPlayback: true,
             filterQuality: FilterQuality.medium,
             frameBuilder: (context, child, frame, synchronous) => AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
+              duration: InterfaceMotion.of(context),
               switchInCurve: Curves.easeOut,
               layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
               child: synchronous || frame != null ? KeyedSubtree(key: const ValueKey(true), child: child) : thumbnail,

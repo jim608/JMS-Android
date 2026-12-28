@@ -42,8 +42,14 @@ class BookViewController extends ValueNotifier<bool> {
   void _step(int delta) {
     if (!pager.hasClients) return;
     _throttler.run(() {
+      if (pager.positions.length != 1) return;
+      final context = pager.position.context.storageContext;
       final target = (pager.page?.round() ?? 0) + delta;
-      pager.animateToPage(target, duration: const Duration(milliseconds: 125), curve: Curves.easeInCubic);
+      if (MediaQuery.disableAnimationsOf(context)) {
+        pager.jumpToPage(target);
+      } else {
+        pager.animateToPage(target, duration: InterfaceMotion.feedback, curve: InterfaceMotion.curve);
+      }
     });
   }
 

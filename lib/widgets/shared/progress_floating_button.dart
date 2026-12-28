@@ -149,16 +149,19 @@ class _ProgressFloatingButtonState extends State<ProgressFloatingButton> {
             fit: StackFit.expand,
             alignment: Alignment.center,
             children: [
-              StreamBuilder<Duration>(
-                stream: controller.timeLeft,
-                initialData: controller._timeLeft,
-                builder: (context, remaining) => SquareProgressIndicator(
-                  color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  borderRadius: 6,
-                  strokeWidth: 4,
-                  value: remaining.requireData.inMilliseconds / controller._duration.inMilliseconds,
+              // The parent owns the slideshow or autoplay deadline. Only the
+              // visible ring needs to subscribe to its 30 Hz progress stream.
+              if (TickerMode.valuesOf(context).enabled)
+                StreamBuilder<Duration>(
+                  stream: controller.timeLeft,
+                  initialData: controller._timeLeft,
+                  builder: (context, remaining) => SquareProgressIndicator(
+                    color: Theme.of(context).colorScheme.onSecondaryContainer,
+                    borderRadius: 6,
+                    strokeWidth: 4,
+                    value: remaining.requireData.inMilliseconds / controller._duration.inMilliseconds,
+                  ),
                 ),
-              ),
               Icon(active.requireData ? IconsaxPlusBold.pause : IconsaxPlusBold.play),
             ],
           ),

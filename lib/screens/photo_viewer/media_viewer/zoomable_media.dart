@@ -99,6 +99,7 @@ class _ZoomableMediaState extends State<ZoomableMedia> with SingleTickerProvider
   }
 
   void _animateTo(_ZoomView view, {Duration duration = _zoomDuration}) {
+    if (MediaQuery.disableAnimationsOf(context)) return _show(view);
     _animation.duration = duration;
     _animationStart = _view;
     _animationEnd = view;
@@ -145,6 +146,7 @@ class _ZoomableMediaState extends State<ZoomableMedia> with SingleTickerProvider
   }
 
   void _onScaleEnd(ScaleEndDetails details) {
+    if (MediaQuery.disableAnimationsOf(context)) return;
     final velocity = details.velocity.pixelsPerSecond;
     final speed = velocity.distance;
     if (!_zoomed || details.pointerCount > 0 || speed < _minFlingVelocity) return;

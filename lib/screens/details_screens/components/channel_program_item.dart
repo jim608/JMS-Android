@@ -9,6 +9,7 @@ import 'package:jms/models/items/channel_program.dart';
 import 'package:jms/screens/details_screens/components/overview_header.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -25,16 +26,35 @@ class ChannelProgramItem extends StatefulWidget {
   State<ChannelProgramItem> createState() => _ChannelProgramItemState();
 }
 
-class _ChannelProgramItemState extends State<ChannelProgramItem> with SingleTickerProviderStateMixin {
+class _ChannelProgramItemState extends State<ChannelProgramItem> {
   bool _expanded = false;
 
   Timer? _timer;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted) setState(() {});
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scheduleRefresh();
+  }
+
+  @override
+  void didUpdateWidget(ChannelProgramItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.program.startDate != widget.program.startDate || oldWidget.program.endDate != widget.program.endDate) {
+      _scheduleRefresh();
+    }
+  }
+
+  void _scheduleRefresh() {
+    _timer?.cancel();
+    if (!TickerMode.valuesOf(context).enabled) return;
+    final program = widget.program;
+    final delay = programRefreshDelay(program.startDate, program.endDate, DateTime.now());
+    if (delay == null) return;
+    _timer = Timer(delay, () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleRefresh();
     });
   }
 
@@ -147,7 +167,7 @@ class _ChannelProgramItemState extends State<ChannelProgramItem> with SingleTick
                     ],
                   ),
                   AnimatedSize(
-                    duration: const Duration(milliseconds: 250),
+                    duration: InterfaceMotion.of(context),
                     curve: Curves.easeInOut,
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
@@ -208,6 +228,16 @@ class _ChannelProgramItemState extends State<ChannelProgramItem> with SingleTick
   }
 }
 
+// The progress fill is only visible after the first whole second.
+Duration? programRefreshDelay(DateTime start, DateTime end, DateTime now) {
+  final first = start.add(const Duration(seconds: 1));
+  if (!end.isAfter(first) || !now.isBefore(end)) return null;
+  if (now.isBefore(first)) return first.difference(now);
+  const interval = Duration(minutes: 1);
+  final remaining = end.difference(now);
+  return remaining < interval ? remaining : interval;
+}
+
 double getTimeRemainingInPercentage(DateTime start, DateTime end) {
   final now = DateTime.now().toUtc();
   if (now.isBefore(start.toUtc())) {
@@ -216,6 +246,7 @@ double getTimeRemainingInPercentage(DateTime start, DateTime end) {
     return 1.0;
   } else {
     final totalDuration = end.toUtc().difference(start.toUtc()).inSeconds;
+    if (totalDuration <= 0) return 1.0;
     final elapsedDuration = now.difference(start.toUtc()).inSeconds;
     return elapsedDuration / totalDuration;
   }

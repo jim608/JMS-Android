@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'package:jms/util/interface_motion.dart';
 import 'package:flutter/services.dart';
 
 class MediaPage {
@@ -243,7 +245,9 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
     final current = _index;
     final target = wrap ? (current + delta) % count : (current + delta).clamp(0, count - 1);
     if (target == current) return;
-    if ((target - current).abs() > 1) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        widget.motion.page == Duration.zero ||
+        (target - current).abs() > 1) {
       _pageController.jumpToPage(target);
     } else {
       unawaited(_pageController.animateToPage(target, duration: widget.motion.page, curve: widget.motion.pageCurve));
@@ -275,8 +279,10 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
     unawaited(Navigator.of(context).maybePop());
   }
 
-  void _animateSheet({required bool open}) =>
-      unawaited(_sheet.animateTo(open ? 1 : 0, duration: widget.motion.sheet, curve: widget.motion.sheetCurve));
+  void _animateSheet({required bool open}) {
+    final duration = InterfaceMotion.resolve(context, widget.motion.sheet);
+    unawaited(_sheet.animateTo(open ? 1 : 0, duration: duration, curve: widget.motion.sheetCurve));
+  }
 
   void _onTap() {
     if (_sheet.value > 0) {
@@ -321,7 +327,8 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
       if (_dismiss.value > _dismissDistance || velocity > _flingVelocity * 3) {
         unawaited(Navigator.of(context).maybePop());
       } else {
-        unawaited(_dismiss.animateTo(0, duration: widget.motion.page, curve: widget.motion.pageCurve));
+        final duration = InterfaceMotion.resolve(context, widget.motion.page);
+        unawaited(_dismiss.animateTo(0, duration: duration, curve: widget.motion.pageCurve));
       }
       return;
     }
@@ -361,7 +368,7 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
   Widget _sidePanel(T current) {
     final infoBuilder = widget.infoBuilder;
     return AnimatedSize(
-      duration: widget.motion.sheet,
+      duration: InterfaceMotion.resolve(context, widget.motion.sheet),
       curve: widget.motion.pageCurve,
       alignment: Alignment.centerLeft,
       child: widget.sideInfo && _sideInfoOpen && infoBuilder != null

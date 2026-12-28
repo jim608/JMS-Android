@@ -17,6 +17,7 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/playback/screen_awake.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/duration_extensions.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/widgets/shared/jms_slider.dart';
 import 'package:jms/wrappers/players/base_player.dart';
@@ -177,7 +178,7 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
             ignoring: !widget.showOverlay,
             child: AnimatedOpacity(
               opacity: widget.showOverlay ? 1 : 0,
-              duration: const Duration(milliseconds: 250),
+              duration: InterfaceMotion.of(context),
               child: Stack(
                 fit: StackFit.expand,
                 children: [

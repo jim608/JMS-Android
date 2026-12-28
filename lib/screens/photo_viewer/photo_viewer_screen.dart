@@ -24,6 +24,7 @@ import 'package:jms/screens/photo_viewer/photo_viewer_page.dart';
 import 'package:jms/screens/photo_viewer/simple_video_player.dart';
 import 'package:jms/screens/shared/default_title_bar.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/themes_data.dart';
 import 'package:jms/widgets/navigation_scaffold/components/jms_app_bar.dart';
@@ -194,7 +195,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
               : Stack(
                   children: [
                     AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
+                      duration: InterfaceMotion.of(context),
                       child: theaterMode && imageHash != null
                           ? Opacity(
                               key: Key(currentPhoto!.id),
@@ -272,21 +273,27 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
         IgnorePointer(
           ignoring: !overlay.visible,
           child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 500),
+            duration: InterfaceMotion.of(context),
             opacity: overlay.visible ? 1 : 0,
-            child: PhotoViewerControls(
-              padding: MediaQuery.viewPaddingOf(context),
-              currentIndex: overlay.index,
-              itemCount: overlay.count,
-              loadingMoreItems: _isFetchingMore,
-              totalPhotoCount: _totalPhotoCount,
-              onNext: viewer.next,
-              onPrevious: viewer.previous,
-              onAdvance: viewer.advance,
-              photo: currentPhoto,
-              toggleOverlay: (value) => viewer.showOverlay(visible: value ?? !overlay.visible),
-              openOptions: viewer.toggleInfo,
-              onFavourite: markAsFavourite,
+            child: ExcludeFocus(
+              excluding: !overlay.visible,
+              child: TickerMode(
+                enabled: overlay.visible,
+                child: PhotoViewerControls(
+                  padding: MediaQuery.viewPaddingOf(context),
+                  currentIndex: overlay.index,
+                  itemCount: overlay.count,
+                  loadingMoreItems: _isFetchingMore,
+                  totalPhotoCount: _totalPhotoCount,
+                  onNext: viewer.next,
+                  onPrevious: viewer.previous,
+                  onAdvance: viewer.advance,
+                  photo: currentPhoto,
+                  toggleOverlay: (value) => viewer.showOverlay(visible: value ?? !overlay.visible),
+                  openOptions: viewer.toggleInfo,
+                  onFavourite: markAsFavourite,
+                ),
+              ),
             ),
           ),
         ),
@@ -305,7 +312,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
             alignment: Alignment.centerRight,
             child: HoverWidget(
               child: (visible) => AnimatedOpacity(
-                duration: const Duration(milliseconds: 500),
+                duration: InterfaceMotion.of(context),
                 opacity: visible ? 1 : 0,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -329,7 +336,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
             alignment: Alignment.centerLeft,
             child: HoverWidget(
               child: (visible) => AnimatedOpacity(
-                duration: const Duration(milliseconds: 500),
+                duration: InterfaceMotion.of(context),
                 opacity: visible ? 1 : 0,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -352,7 +359,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
         },
         if (AdaptiveLayout.of(context).isDesktop)
           AnimatedOpacity(
-            duration: const Duration(milliseconds: 500),
+            duration: InterfaceMotion.of(context),
             opacity: overlay.visible || toolbarHover ? 1 : 0,
             child: Align(
               alignment: Alignment.topCenter,
@@ -377,7 +384,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
         IgnorePointer(
           child: Align(
             child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 300),
+              duration: InterfaceMotion.of(context),
               opacity: overlay.visible || overlay.infoOpen ? 0 : 1,
               child: AnimatedVisibilityIcon(
                 key: Key(currentPhoto.id),
