@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert' show jsonDecode;
 
 import 'package:chopper/chopper.dart' show JsonConverter, Response;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,17 +38,19 @@ final viewingHistoryProvider = FutureProvider.autoDispose<ViewingHistory?>((ref)
   );
   // The private-link transport injects its own HTTP client into Chopper.
   // Close it on navigation or account change, even with a page in flight.
+  final processor = HistoryProcessor(libraryPath: const String.fromEnvironment('JMS_HISTORY_RUST_LIBRARY'));
   var closed = false;
   void close() {
     if (closed) return;
     closed = true;
+    processor.close();
     api.client.httpClient.close();
     api.client.dispose();
   }
 
   ref.onDispose(close);
   try {
-    final history = await ViewingHistory.load(api, account.$1, () => ref.mounted);
+    final history = await ViewingHistory.load(api, account.$1, () => ref.mounted, processor);
     if (!ref.mounted) return null;
     // A bounded reuse window for a completed snapshot. Never retain partial
     // requests or errors. Dependency changes and manual refresh still dispose it.
@@ -67,35 +68,14 @@ final viewingHistoryProvider = FutureProvider.autoDispose<ViewingHistory?>((ref)
 }, retry: (_, _) => null);
 
 // This converter is installed only on the history provider's private client.
-// Preserve the generated request, item kinds and user-data semantics without
-// decoding playback streams, artwork and chapters for every item in the library.
+// Pass through the raw response. Decoding here would block the UI before
+// the history worker could receive the bytes.
 class _HistoryPages extends JsonConverter {
   const _HistoryPages();
 
   @override
-  Object? tryDecodeJson(String data) => jsonDecode(data);
-
-  @override
   Future<Response<Body>> convertResponse<Body, Item>(Response response) async {
     if (Body != BaseItemDtoQueryResult) throw StateError('Unexpected history request');
-    final page = (await super.convertResponse(response)).body as Map<String, dynamic>;
-    final rows = page['Items'] as List;
-    final result = BaseItemDtoQueryResult(
-      totalRecordCount: (page['TotalRecordCount'] as num?)?.toInt(),
-      startIndex: (page['StartIndex'] as num?)?.toInt(),
-      items: [for (final row in rows) _item(row as Map<String, dynamic>)],
-    );
-    return response.copyWith<Body>(body: result as Body);
+    return Response<Body>(response.base, null);
   }
-
-  static BaseItemDto _item(Map<String, dynamic> row) => BaseItemDto(
-    id: row['Id'] as String?,
-    type: baseItemKindNullableFromJson(row['Type']),
-    name: row['Name'] as String?,
-    seriesId: row['SeriesId'] as String?,
-    seriesName: row['SeriesName'] as String?,
-    runTimeTicks: (row['RunTimeTicks'] as num?)?.toInt(),
-    genres: row['Genres'] == null ? const [] : List<String>.from(row['Genres'] as List),
-    userData: row['UserData'] == null ? null : UserItemDataDto.fromJson(row['UserData'] as Map<String, dynamic>),
-  );
 }

@@ -1,6 +1,15 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
+import 'dart:typed_data';
+
 import 'package:collection/collection.dart';
 
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+
+import 'history_native_stub.dart' if (dart.library.ffi) 'history_native.dart' as native;
+
+part 'history_processor.dart';
 
 enum ViewingScale { day, week, month }
 
@@ -86,7 +95,12 @@ class ViewingHistory {
   int get total => years.values.map((s) => s.total).sum;
   int get items => years.values.map((s) => s.episodes + s.movies).sum;
 
-  static Future<ViewingHistory> load(JellyfinOpenApi api, String userId, bool Function() current) async {
+  static Future<ViewingHistory> load(
+    JellyfinOpenApi api,
+    String userId,
+    bool Function() current,
+    HistoryProcessor processor,
+  ) async {
     void check() {
       if (userId.isEmpty || !current()) {
         throw StateError('Viewing account changed');
@@ -95,13 +109,11 @@ class ViewingHistory {
 
     // Jellyfin combines filters with AND. Request completed and resumable
     // videos separately and de-duplicate replays that appear in both lists.
-    final snapshot = _Snapshot();
     const limit = 200;
     for (final filter in [ItemFilter.isplayed, ItemFilter.isresumable]) {
       var start = 0;
       int? total;
-      final seen = <String>{};
-      Future<BaseItemDtoQueryResult> fetch(int offset) async {
+      Future<Uint8List> fetch(int offset) async {
         check();
         final response = await api
             .usersUserIdItemsGet(
@@ -121,18 +133,8 @@ class ViewingHistory {
             )
             .timeout(const Duration(seconds: 25));
         check();
-        final page = response.body;
-        final items = page?.items;
-        final count = page?.totalRecordCount;
-        if (response.statusCode != 200 ||
-            page == null ||
-            items == null ||
-            (page.startIndex ?? offset) != offset ||
-            (total != null && count != total) ||
-            (count != null && count < offset + items.length)) {
-          throw StateError('Incomplete viewing history');
-        }
-        return page;
+        if (response.statusCode != 200) throw StateError('Incomplete viewing history');
+        return response.bodyBytes;
       }
 
       // Probe one page. Only overlap requests with a known total and a
@@ -144,39 +146,40 @@ class ViewingHistory {
             ? [await fetch(start)]
             : await Future.wait([for (var i = 0; i < window; i++) fetch(start + i * limit)], eagerError: true);
         check();
-        for (final page in batch) {
-          total ??= page.totalRecordCount;
-          final items = page.items!;
-          if (items.isEmpty) {
+        final first = start;
+        var consume = true;
+        for (final (index, bytes) in batch.indexed) {
+          final page = await processor.addPage(
+            bytes,
+            offset: first + index * limit,
+            resumable: filter == ItemFilter.isresumable,
+            expectedTotal: total,
+            consume: consume,
+          );
+          check();
+          if (!consume) continue;
+          total ??= page.total;
+          if (page.length == 0) {
             if (total != null && start != total) throw StateError('Missing viewing history page');
             break pages;
           }
-          // Bulk marks can share a timestamp. Keep local-time conversion and
-          // the calendar breakdown once per exact instant within this page.
-          final times = <DateTime, DateTime>{};
-          for (final item in items) {
-            final id = item.id;
-            if (id == null || id.isEmpty || !seen.add(id)) {
-              throw StateError('Viewing history changed while paging');
-            }
-            snapshot.add(item, times);
-          }
-          start += items.length;
-          // A server can lower its cap mid-request. Ignore later pages at
-          // the old stride and continue at the first unconsumed row.
-          if (items.length != limit) {
-            window = 1;
-            break;
-          }
-          if (total != null) window = ((total - start + limit - 1) ~/ limit).clamp(1, 3);
+          start += page.length;
+          // If a proxy lowered its cap, validate the remaining responses but
+          // retry at the first unconsumed row instead of skipping a gap.
+          consume = page.length == limit;
+          window = !consume || total == null ? 1 : ((total - start + limit - 1) ~/ limit).clamp(1, 3);
         }
       }
     }
 
     // Episodes often lack genres. Fetch parent metadata in batches, never
     // once per episode. A missing parent must not discard playback history.
+    final parents = await processor.missingParents();
+    check();
     metadata:
-    for (final ids in snapshot.missingParents.toList().slices(40)) {
+    for (final slice in parents.slices(40)) {
+      // Avoid sending the backing list of every missing ID to the worker.
+      final ids = slice.toList(growable: false);
       var start = 0;
       try {
         while (start < ids.length) {
@@ -196,17 +199,9 @@ class ViewingHistory {
               .timeout(const Duration(seconds: 12));
           check();
           if (response.statusCode != 200) break metadata;
-          final page = response.body;
-          final items = page?.items;
-          if (items == null || items.isEmpty || (page?.startIndex ?? start) != start) break;
-          final before = snapshot.parents.length;
-          for (final item in items) {
-            if (item.type == BaseItemKind.series && ids.contains(item.id)) {
-              snapshot.parents.putIfAbsent(item.id!, () => (item.name, item.genres));
-            }
-          }
-          start += items.length;
-          if ((page?.totalRecordCount ?? start) <= start || before == snapshot.parents.length) break;
+          final next = await processor.addParents(response.bodyBytes, ids, start);
+          if (next == null) break;
+          start = next;
         }
       } catch (_) {
         // Malformed optional metadata must not erase valid playback data.
@@ -214,7 +209,9 @@ class ViewingHistory {
       }
     }
     check();
-    return snapshot.finish();
+    final history = await processor.finish();
+    check();
+    return history;
   }
 }
 
@@ -241,14 +238,13 @@ class _Snapshot {
       .map((v) => v.parent!)
       .toSet();
 
-  void add(BaseItemDto item, Map<DateTime, DateTime> times) {
-    final data = item.userData;
+  void add(_HistoryRow item, Map<DateTime, DateTime> times) {
     final episode = item.type == BaseItemKind.episode;
-    if (data == null || (!episode && item.type != BaseItemKind.movie)) return;
-    final completed = data.played == true;
-    final position = data.playbackPositionTicks ?? 0;
+    if (!episode && item.type != BaseItemKind.movie) return;
+    final completed = item.played == true;
+    final position = item.playbackPositionTicks ?? 0;
     if (!completed && position <= 0) return;
-    final played = data.lastPlayedDate;
+    final played = item.lastPlayedDate;
     final date = played == null ? null : times[played] ??= played.toLocal();
     final id = item.id!;
     if (date == null || date.year < 1900 || date.isAfter(now)) {
@@ -264,11 +260,11 @@ class _Snapshot {
       date: date,
       title: (episode ? item.seriesName : item.name)?.trim() ?? '',
       parent: episode && item.seriesId?.isNotEmpty == true ? item.seriesId : null,
-      genres: item.genres ?? const <String>[],
+      genres: item.genres,
       seconds: ticks > 0 ? ticks ~/ 10000000 : 0,
       completed: completed,
       episode: episode,
-      plays: data.playCount ?? 0,
+      plays: item.playCount ?? 0,
     );
   }
 
