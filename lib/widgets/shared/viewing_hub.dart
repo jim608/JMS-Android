@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:jms/models/items/series_model.dart';
 import 'package:jms/screens/seerr/seerr_report_dialog.dart';
@@ -474,6 +475,25 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
     );
   }
 
+  Widget _statisticsBody(List<Widget> children) {
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+    if (!kIsWeb || !stats || _local) return body;
+    // The browser defaults scroll by a line while leaving focus off screen.
+    // Give recap sections first chance to page through their own overflow,
+    // then move focus and reveal the adjacent section as on a TV.
+    return Shortcuts(
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.arrowDown): DirectionalFocusIntent(TraversalDirection.down),
+        SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(TraversalDirection.up),
+      },
+      child: body,
+    );
+  }
+
   List<Widget> _statistics(ViewingActivity activity, {required bool inline}) {
     final state = ref.watch(viewingHistoryProvider);
     final snapshot = state.isLoading || state.hasError ? null : state.value;
@@ -721,10 +741,8 @@ class _ViewingHubState extends ConsumerState<ViewingHub> {
                       key: ValueKey(stats),
                       child: SizedBox(
                         width: double.infinity,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: tracker == null || activity == null
+                        child: _statisticsBody(
+                          tracker == null || activity == null
                               ? [Text(t('請登入並關閉隱私模式。', 'Sign in and turn off private mode.'))]
                               : _statistics(activity, inline: short),
                         ),

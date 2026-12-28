@@ -1016,6 +1016,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(visited, containsAll([0, 1, 2, 3, 4]));
+      expect(selected.hasPrimaryFocus, isFalse, reason: 'Arrow keys should move focus to the recap sections');
       for (int i = 0; i < 18 && !selected.hasPrimaryFocus; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
         await tester.pumpAndSettle();
