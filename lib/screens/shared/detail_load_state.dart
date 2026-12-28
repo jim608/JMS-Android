@@ -28,7 +28,9 @@ class DetailLoadState extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (loading)
+                  if (loading && MediaQuery.disableAnimationsOf(context))
+                    const Icon(Icons.hourglass_empty, size: 32)
+                  else if (loading)
                     const CircularProgressIndicator(strokeCap: StrokeCap.round)
                   else
                     Icon(Icons.error_outline,

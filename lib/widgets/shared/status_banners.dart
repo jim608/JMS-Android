@@ -7,6 +7,7 @@ import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/incognito_mode_provider.dart';
 import 'package:jms/screens/shared/animated_fade_size.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 
 class StatusBanners extends ConsumerWidget {
@@ -31,7 +32,7 @@ class StatusBanners extends ConsumerWidget {
     return IgnorePointer(
       child: IntrinsicHeight(
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
+          duration: InterfaceMotion.of(context),
           constraints: BoxConstraints(minHeight: AdaptiveLayout.of(context).statusBarHeight),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4).add(EdgeInsets.only(top: statusBarHeight)),
           decoration: BoxDecoration(

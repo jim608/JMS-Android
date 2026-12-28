@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 
 class DebugBanner extends ConsumerWidget {
   final Widget child;
@@ -11,8 +12,8 @@ class DebugBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isPlaying = ref.watch(mediaPlaybackProvider.select((value) => value.playing));
     if (!kDebugMode) return child;
+    final isPlaying = ref.watch(mediaPlaybackProvider.select((value) => value.playing));
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Stack(
@@ -23,7 +24,7 @@ class DebugBanner extends ConsumerWidget {
             alignment: Alignment.bottomRight,
             child: AnimatedOpacity(
               opacity: isPlaying ? 0 : 1,
-              duration: const Duration(milliseconds: 500),
+              duration: InterfaceMotion.of(context),
               child: IgnorePointer(
                 child: Padding(
                   padding: const EdgeInsets.all(4.0),

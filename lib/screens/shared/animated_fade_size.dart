@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:jms/util/interface_motion.dart';
+
 class AnimatedFadeSize extends StatelessWidget {
   final Duration duration;
   final Widget child;
   final Alignment alignment;
   const AnimatedFadeSize({
-    this.duration = const Duration(milliseconds: 125),
+    this.duration = InterfaceMotion.feedback,
     required this.child,
     this.alignment = Alignment.center,
     super.key,
@@ -17,11 +19,11 @@ class AnimatedFadeSize extends StatelessWidget {
     return AnimatedSize(
       duration: duration,
       alignment: alignment,
-      curve: Curves.easeInOutCubic,
+      curve: InterfaceMotion.curve,
       child: AnimatedSwitcher(
         duration: duration,
-        switchInCurve: Curves.easeInOutCubic,
-        switchOutCurve: Curves.easeInOutCubic,
+        switchInCurve: InterfaceMotion.curve,
+        switchOutCurve: Curves.easeInCubic,
         child: child,
       ),
     );

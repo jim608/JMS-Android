@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/shared/flat_button.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/widgets/shared/jms_slider.dart';
 
 const videoPlayerHeroTag = "HeroPlayer";
@@ -48,7 +49,7 @@ class FloatingPlayerBarPreview extends StatelessWidget {
                   waitDuration: const Duration(milliseconds: 500),
                   child: AnimatedOpacity(
                     opacity: showExpandButton ? 1 : 0,
-                    duration: const Duration(milliseconds: 125),
+                    duration: InterfaceMotion.of(context, quick: true),
                     child: Container(
                       color: Colors.black.withValues(alpha: 0.6),
                       child: FlatButton(

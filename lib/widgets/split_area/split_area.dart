@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:collection/collection.dart';
 
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/list_padding.dart';
 
 class Area {
@@ -135,7 +136,7 @@ class _DragHandleState extends State<DragHandle> {
   bool dragging = false;
   @override
   Widget build(BuildContext context) {
-    final duration = const Duration(milliseconds: 250);
+    final duration = InterfaceMotion.of(context, quick: true);
     final width = 10.0;
     final isActive = hover || dragging;
     return MouseRegion(
@@ -145,17 +146,17 @@ class _DragHandleState extends State<DragHandle> {
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onHorizontalDragStart: (_) => setState(() => dragging = true),
+        onHorizontalDragCancel: () => setState(() => dragging = false),
         onHorizontalDragEnd: (_) => setState(() => dragging = false),
         onHorizontalDragUpdate: (details) => widget.onDrag?.call(details.delta.dx),
-        child: AnimatedContainer(
-          duration: duration,
-          width: width * (isActive ? 0.8 : 0.65),
+        child: SizedBox(
+          width: width,
           height: double.infinity,
-          color: Colors.transparent,
           child: Center(
             child: AnimatedContainer(
               duration: duration,
-              width: width * 0.5,
+              width: width * (isActive ? 0.5 : 0.3),
+              curve: InterfaceMotion.curve,
               height: 64,
               decoration: BoxDecoration(
                 color: (dragging ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface)

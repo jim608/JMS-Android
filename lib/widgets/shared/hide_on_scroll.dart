@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
 
 class HideOnScroll extends ConsumerStatefulWidget {
@@ -61,13 +62,17 @@ class _HideOnScrollState extends ConsumerState<HideOnScroll> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       scrollController.removeListener(_onScroll);
+      if (oldWidget.controller == null) scrollController.dispose();
+      _accumulatedDelta = 0;
+      _isInitialized = false;
+      isVisible = true;
       scrollController = widget.controller ?? JmsSmoothScrollController();
       scrollController.addListener(_onScroll);
     }
   }
 
   void _onScroll() {
-    if (!scrollController.hasClients) return;
+    if (scrollController.positions.length != 1) return;
 
     if (!_isInitialized) {
       _lastOffset = scrollController.position.pixels;
@@ -125,16 +130,17 @@ class _HideOnScrollState extends ConsumerState<HideOnScroll> {
       return widget.child!;
     }
 
-    return AnimatedAlign(
-      alignment: const Alignment(0, -1),
-      heightFactor: widget.forceHide
-          ? 0
-          : !isVisible && widget.canHide
-              ? 0.0
-              : 1.0,
-      duration: widget.duration,
-      child: Wrap(
-        children: [widget.child!],
+    final hidden = widget.forceHide || (!isVisible && widget.canHide);
+    return ClipRect(
+      child: AnimatedAlign(
+        alignment: Alignment.topCenter,
+        heightFactor: hidden ? 0 : 1,
+        duration: InterfaceMotion.resolve(context, widget.duration),
+        curve: InterfaceMotion.curve,
+        child: ExcludeFocus(
+          excluding: hidden,
+          child: IgnorePointer(ignoring: hidden, child: Wrap(children: [widget.child!])),
+        ),
       ),
     );
   }

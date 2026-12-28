@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:jms/util/interface_motion.dart';
+
 import 'package:flexible_scrollbar/flexible_scrollbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -31,7 +33,8 @@ class JmsScrollbar extends ConsumerWidget {
                       ? Theme.of(context).colorScheme.secondary
                       : Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.75),
                 ),
-                duration: const Duration(milliseconds: 250),
+                duration: InterfaceMotion.of(context, quick: true),
+                curve: InterfaceMotion.curve,
               );
             },
           )

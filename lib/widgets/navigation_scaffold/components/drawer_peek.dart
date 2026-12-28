@@ -41,6 +41,7 @@ class _DrawerPeekState extends State<DrawerPeek> with SingleTickerProviderStateM
   }
 
   void _onPointerDown(PointerDownEvent event) {
+    if (MediaQuery.disableAnimationsOf(context)) return;
     if (_pointer != null || event.kind != PointerDeviceKind.touch || !widget.canPeek()) return;
     final padding = MediaQuery.paddingOf(context);
     final edgeDistance = _isRtl ? context.size!.width - event.localPosition.dx : event.localPosition.dx;

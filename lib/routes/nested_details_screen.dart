@@ -12,6 +12,7 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/discord/discord_activity.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/screens/shared/detail_load_state.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/router_extension.dart';
 
@@ -33,6 +34,7 @@ class DetailsScreen extends ConsumerStatefulWidget {
 
 class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   late Widget currentWidget = _loadState(loading: true);
+  final _fallbackTag = Object();
   int _requestGeneration = 0;
   bool _loading = false;
 
@@ -113,7 +115,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       key: Key(widget.id),
       children: [
         Hero(
-          tag: widget.tag ?? UniqueKey(),
+          tag: widget.tag ?? _fallbackTag,
           child: Container(
             decoration: BoxDecoration(
               color:
@@ -124,10 +126,18 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
                 child: JmsImage(image: widget.item?.getPosters?.primary)),
           ),
         ),
-        AnimatedSwitcher(
-          duration: const Duration(seconds: 1),
-          child: currentWidget,
-        )
+        // Retire the previous page immediately, including its focus and
+        // loading ticker. Only the incoming content needs a compositor fade.
+        if (currentWidget case DetailLoadState(loading: true))
+          currentWidget
+        else
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: InterfaceMotion.of(context),
+            curve: InterfaceMotion.curve,
+            child: currentWidget,
+            builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+          ),
       ],
     );
   }

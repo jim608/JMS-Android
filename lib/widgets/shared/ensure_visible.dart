@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'package:jms/util/interface_motion.dart';
 import 'package:flutter/rendering.dart';
 
 extension EnsureVisibleHelper on BuildContext {
@@ -8,6 +10,7 @@ extension EnsureVisibleHelper on BuildContext {
     Curve curve = Curves.fastOutSlowIn,
     bool onlyNearest = false,
   }) {
+    duration = InterfaceMotion.resolve(this, duration);
     final scrollable = Scrollable.maybeOf(this);
     if (scrollable == null) return Future.value();
 
@@ -16,7 +19,7 @@ extension EnsureVisibleHelper on BuildContext {
       final viewport = RenderAbstractViewport.of(renderObject);
       final target = alignment;
       final offset = viewport.getOffsetToReveal(renderObject, target).offset;
-      return scrollable.position.animateTo(
+      return scrollable.position.moveTo(
         offset.clamp(
           scrollable.position.minScrollExtent,
           scrollable.position.maxScrollExtent,

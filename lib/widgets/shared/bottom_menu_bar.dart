@@ -7,6 +7,7 @@ import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/shared/animated_fade_size.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/widgets/navigation_scaffold/components/floating_player_bar.dart';
 import 'package:jms/widgets/shared/item_actions.dart';
 
@@ -67,10 +68,10 @@ class BottomMenuBar extends ConsumerWidget {
           children: [
             Flexible(
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 300),
+                duration: InterfaceMotion.of(context),
                 opacity: !combined && !(extended || sticky) ? 0.0 : 1.0,
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
+                  duration: InterfaceMotion.of(context),
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: sticky ? theme.colorScheme.primaryContainer : theme.colorScheme.surface,
@@ -87,7 +88,7 @@ class BottomMenuBar extends ConsumerWidget {
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: AnimatedFadeSize(
-                            duration: const Duration(milliseconds: 250),
+                            duration: InterfaceMotion.of(context),
                             alignment: Alignment.centerRight,
                             child: extended || sticky
                                 ? Row(

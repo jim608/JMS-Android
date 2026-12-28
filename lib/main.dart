@@ -10,7 +10,6 @@ import 'package:jms/bootstrap/platform/platform_app_wrapper.dart';
 import 'package:jms/bootstrap/startup_settings.dart';
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/util/locale_resolver.dart';
-import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:jms/localization_delegates.dart';
 import 'package:jms/providers/android_diagnostics_bridge.dart';
 import 'package:jms/providers/arguments_provider.dart';
@@ -28,6 +27,7 @@ import 'package:jms/util/deep_link_helper.dart';
 import 'package:jms/util/diagnostic_navigation.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/popup_back_gesture.dart';
+import 'package:jms/widgets/interface_motion_scope.dart';
 import 'package:jms/widgets/media_query_scaler.dart';
 import 'package:jms/widgets/pip_lifecycle_controller.dart';
 import 'package:jms/widgets/shared/adaptive_color.dart';
@@ -115,11 +115,7 @@ class _JmsApp extends ConsumerWidget {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: language,
           localeResolutionCallback: resolveSupportedLocale,
-          builder: (context, child) => Listener(
-            onPointerSignal: (event) => JmsWheelInputObserver.observe(
-              event,
-              enabled: !MediaQuery.disableAnimationsOf(context),
-            ),
+          builder: (context, child) => InterfaceMotionScope(
             child: MediaQueryScaler(
               child: LocalizationContextWrapper(
                 child: ControllerNavigation(

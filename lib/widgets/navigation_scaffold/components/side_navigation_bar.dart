@@ -12,6 +12,7 @@ import 'package:jms/routes/auto_router.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/screens/shared/animated_fade_size.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/navigation_scaffold/components/adaptive_fab.dart';
 import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
@@ -103,7 +104,7 @@ class SideNavigationRail extends ConsumerWidget {
             alignment: AlignmentDirectional.topStart,
             child: RepaintBoundary(
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 250),
+                duration: InterfaceMotion.of(context),
                 opacity: !fullScreenChildRoute ? 1 : 0,
                 child: IgnorePointer(
                   child: Container(
@@ -151,6 +152,7 @@ class SideNavigationRail extends ConsumerWidget {
               policy: _RailTraversalPolicy(),
               child: Focus(
                 canRequestFocus: false,
+                descendantsAreFocusable: !fullScreenChildRoute,
                 onKeyEvent: (_, event) {
                   if (cinematic && AdaptiveLayout.of(context).controllerMode && event is KeyDownEvent &&
                       (event.logicalKey == LogicalKeyboardKey.gameButtonB || event.logicalKey == LogicalKeyboardKey.escape) &&
@@ -162,7 +164,7 @@ class SideNavigationRail extends ConsumerWidget {
                 child: IgnorePointer(
                   ignoring: !hasOverlay || fullScreenChildRoute,
                   child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 250),
+                    duration: InterfaceMotion.of(context),
                     opacity: !fullScreenChildRoute ? 1 : 0,
                     child: SizedBox(
                       width: shouldExpand ? expandedWidth : collapsedWidth,
@@ -222,7 +224,7 @@ class SideNavigationRail extends ConsumerWidget {
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 4).copyWith(bottom: expandedSideBar ? 10 : 0),
                                 child: AnimatedFadeSize(
-                                  duration: const Duration(milliseconds: 250),
+                                  duration: InterfaceMotion.of(context),
                                   child: shouldExpand ? action.extended : action.normal,
                                 ),
                               ),

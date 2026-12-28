@@ -148,7 +148,6 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
             : AnimatedVisibility(
                 visible: !showAudioFullScreen && isHomeScreen && phone,
                 hiddenHeight: calculatedBottomViewPadding,
-                duration: const Duration(milliseconds: 250),
                 child: HideOnScroll(
                   canHide: !dockedTabs,
                   controller: AdaptiveLayout.scrollOf(scaffoldContext, currentTab),

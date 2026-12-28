@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/navigation_scaffold/components/side_navigation_bar.dart';
 import 'package:jms/widgets/shared/item_actions.dart';
@@ -36,7 +37,7 @@ class NavigationButton extends ConsumerStatefulWidget {
     this.customIcon,
     this.selected = false,
     this.trailing = const [],
-    this.duration = const Duration(milliseconds: 125),
+    this.duration = InterfaceMotion.feedback,
     super.key,
   });
 
@@ -49,6 +50,19 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
   bool hasFocus = false;
   @override
   Widget build(BuildContext context) {
+    final duration = InterfaceMotion.resolve(context, widget.duration);
+    final currentIcon = widget.selected ? widget.selectedIcon : widget.icon;
+    final selectionIcon = duration == Duration.zero
+        ? currentIcon
+        : AnimatedSwitcher(
+            duration: duration,
+            switchInCurve: InterfaceMotion.curve,
+            switchOutCurve: Curves.easeInCubic,
+            child: KeyedSubtree(
+              key: ValueKey(widget.selected),
+              child: currentIcon,
+            ),
+          );
     final classic = ref.watch(classicInterfaceProvider);
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final theme = Theme.of(context);
@@ -83,7 +97,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
         Stack(
           alignment: Alignment.center,
           children: [
-            AnimatedSwitcher(duration: widget.duration, child: widget.selected ? widget.selectedIcon : widget.icon),
+            selectionIcon,
             if (widget.badge != null && !widget.expanded)
               Transform.translate(offset: const Offset(8, -8), child: widget.badge),
           ],
@@ -99,7 +113,8 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
         onSecondaryTapDown: widget.onSecondaryTapDown,
         onLongPress: widget.onLongPress,
         child: AnimatedContainer(
-          duration: widget.duration,
+          duration: duration,
+          curve: InterfaceMotion.curve,
           margin: EdgeInsets.zero,
           padding: EdgeInsets.zero,
           decoration: BoxDecoration(
@@ -138,7 +153,8 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                             children: [
                               if (!cinematic)
                                 AnimatedContainer(
-                                  duration: const Duration(milliseconds: 250),
+                                  duration: duration,
+                                  curve: InterfaceMotion.curve,
                                   height: widget.selected ? (classic ? 16 : 20) : 0,
                                   margin: const EdgeInsets.only(top: 1.5),
                                   width: classic ? 6 : 3,
@@ -210,7 +226,8 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                               )
                             else
                               AnimatedContainer(
-                                duration: const Duration(milliseconds: 250),
+                                duration: duration,
+                                curve: InterfaceMotion.curve,
                                 margin: EdgeInsets.only(top: widget.selected ? 4 : 0),
                                 height: widget.selected ? 6 : 0,
                                 width: widget.selected ? 14 : 0,

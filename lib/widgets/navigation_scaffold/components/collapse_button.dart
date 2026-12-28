@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:jms/util/interface_motion.dart';
+
 class CollapseButton extends StatefulWidget {
   final Widget? label;
   final Widget icon;
@@ -19,8 +21,11 @@ class CollapseButton extends StatefulWidget {
 
 class _CollapseButtonState extends State<CollapseButton> {
   bool hovering = false;
+  bool focused = false;
   @override
   Widget build(BuildContext context) {
+    final highlighted = hovering || focused;
+    final duration = InterfaceMotion.of(context, quick: true);
     return SizedBox(
       height: 40,
       child: InkWell(
@@ -29,19 +34,11 @@ class _CollapseButtonState extends State<CollapseButton> {
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         hoverColor: Colors.transparent,
         onTap: widget.onPressed,
-        onHover: (value) {
-          setState(() {
-            hovering = value;
-          });
-        },
-        onFocusChange: (value) {
-          setState(() {
-            hovering = value;
-          });
-        },
+        onHover: (value) => setState(() => hovering = value),
+        onFocusChange: (value) => setState(() => focused = value),
         child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 200),
-          opacity: hovering ? 1 : 0.5,
+          duration: duration,
+          opacity: highlighted ? 1 : 0.5,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -50,11 +47,12 @@ class _CollapseButtonState extends State<CollapseButton> {
                 widget.icon
               else
                 AnimatedOpacity(
-                  duration: const Duration(milliseconds: 200),
-                  opacity: hovering ? 1.0 : 0.0,
+                  duration: duration,
+                  opacity: highlighted ? 1.0 : 0.0,
                   child: AnimatedSlide(
-                    duration: const Duration(milliseconds: 200),
-                    offset: hovering ? Offset.zero : const Offset(-1, 0),
+                    duration: duration,
+                    curve: InterfaceMotion.curve,
+                    offset: highlighted ? Offset.zero : const Offset(-0.25, 0),
                     child: widget.icon,
                   ),
                 ),

@@ -10,6 +10,7 @@ import 'package:jms/models/settings/client_settings_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 
 final _enabled = clientSettingsProvider.select((value) => value.backgroundImage != BackgroundType.disabled);
@@ -107,7 +108,7 @@ class _BackgroundImageState extends ConsumerState<BackgroundImage> {
     if (image == null) return const SizedBox.shrink();
     return RepaintBoundary(
       child: AnimatedSwitcher(
-        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
+        duration: InterfaceMotion.of(context),
         child: Container(
           key: ObjectKey(image),
           foregroundDecoration: BoxDecoration(

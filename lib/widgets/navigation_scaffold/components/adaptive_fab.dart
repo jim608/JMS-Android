@@ -38,9 +38,8 @@ class AdaptiveFab {
   }
 
   Widget get extended {
-    return AnimatedContainer(
+    return SizedBox(
       key: key,
-      duration: const Duration(milliseconds: 250),
       height: 60,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
