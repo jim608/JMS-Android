@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'package:jms/screens/shared/flat_button.dart';
 import 'package:jms/theme.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/widgets/navigation_scaffold/components/navigation_body.dart';
 
 final acceptKeys = {
@@ -38,7 +39,8 @@ class FocusProvider extends InheritedWidget {
     return widget?.hasFocus ?? false;
   }
 
-  static bool canAutoFocus(BuildContext context) => TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
+  static bool canAutoFocus(BuildContext context) =>
+      TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
 
   static bool autoFocusOf(BuildContext context) {
     final widget = context.dependOnInheritedWidgetOfExactType<FocusProvider>();
@@ -95,12 +97,26 @@ class FocusButton extends StatefulWidget {
 
 class FocusButtonState extends State<FocusButton> {
   late FocusNode focusNode = widget.focusNode ?? FocusNode();
-  ValueNotifier<bool> onHover = ValueNotifier(false);
+  final _feedback = ValueNotifier((hovered: false, focused: false, pressed: false));
   Timer? _longPressTimer;
   bool _longPressTriggered = false;
   LogicalKeyboardKey? _activeAcceptKey;
 
   static const Duration _kLongPressTimeout = Duration(milliseconds: 500);
+
+  // Focus and a stationary pointer can belong to different cards.
+  void _syncFeedback({bool? hovered}) {
+    _feedback.value = (
+      hovered: hovered ?? _feedback.value.hovered,
+      focused: focusNode.hasFocus,
+      pressed: _activeAcceptKey != null,
+    );
+  }
+
+  void _hover(bool value) {
+    _syncFeedback(hovered: value);
+    widget.onHover?.call(value);
+  }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (!node.hasFocus) return KeyEventResult.ignored;
@@ -114,11 +130,13 @@ class FocusButtonState extends State<FocusButton> {
       if (event is KeyDownEvent) {
         if (_activeAcceptKey != null) return KeyEventResult.handled;
         _activeAcceptKey = event.logicalKey;
+        _syncFeedback();
         if (widget.onLongPress != null) _startLongPressTimer();
       } else if (event is KeyUpEvent) {
         if (_activeAcceptKey == event.logicalKey) {
           final shouldTap = !_longPressTriggered;
           _resetKeyState();
+          _syncFeedback();
           if (shouldTap) widget.onTap?.call();
         }
       }
@@ -153,7 +171,7 @@ class FocusButtonState extends State<FocusButton> {
   @override
   void dispose() {
     _resetKeyState();
-    onHover.dispose();
+    _feedback.dispose();
     if (lastMainFocus == focusNode) {
       lastMainFocus = null;
     }
@@ -182,14 +200,8 @@ class FocusButtonState extends State<FocusButton> {
     }
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      onEnter: (event) => onHover.value = true,
-      onExit: (event) {
-        onHover.value = false;
-        if (widget.onHover != null) {
-          widget.onHover?.call(false);
-        }
-      },
-      onHover: widget.onHover != null ? (event) => widget.onHover?.call(true) : null,
+      onEnter: (_) => _hover(true),
+      onExit: (_) => _hover(false),
       child: Focus(
         focusNode: focusNode,
         autofocus: widget.autoFocus && FocusProvider.canAutoFocus(context),
@@ -202,9 +214,7 @@ class FocusButtonState extends State<FocusButton> {
             lastMainFocus = focusNode;
             WidgetsBinding.instance.addPostFrameCallback((_) async {
               if (mounted && focusNode.hasFocus) {
-                final duration = MediaQuery.maybeOf(context)?.disableAnimations == true
-                    ? Duration.zero
-                    : const Duration(milliseconds: 150);
+                final duration = InterfaceMotion.of(context, quick: true);
                 // A grid tile can include a caption below its focusable artwork.
                 final target = FocusProvider.revealTargetOf(context);
                 await Scrollable.ensureVisible(
@@ -223,17 +233,21 @@ class FocusButtonState extends State<FocusButton> {
               }
             });
           }
-          onHover.value = value;
+          _syncFeedback();
         },
         onKeyEvent: _handleKey,
         child: ExcludeFocus(
           child: ValueListenableBuilder(
-            valueListenable: onHover,
-            builder: (context, value, child) {
-              final hasFocus = widget.forceFocusOutline || focusNode.hasFocus || value;
+            valueListenable: _feedback,
+            builder: (context, state, child) {
+              final focused = widget.forceFocusOutline || state.focused;
+              final hasFocus = focused || state.hovered;
+              final duration = InterfaceMotion.of(context, quick: true);
+              final tint = state.pressed ? .20 : (hasFocus ? .10 : 0.0);
               return AnimatedContainer(
-                duration: hasFocus ? Duration.zero : const Duration(milliseconds: 200),
-                curve: Curves.easeInOut,
+                // D-pad navigation needs a ring on the first frame.
+                duration: focused && !state.pressed ? Duration.zero : duration,
+                curve: Curves.easeOutCubic,
                 clipBehavior: Clip.hardEdge,
                 decoration: BoxDecoration(
                   borderRadius: widget.borderRadius ?? JmsTheme.smallShape.borderRadius,
@@ -244,13 +258,14 @@ class FocusButtonState extends State<FocusButton> {
                 foregroundDecoration: BoxDecoration(
                   borderRadius: widget.borderRadius ?? JmsTheme.smallShape.borderRadius,
                   color: widget.darkOverlay && widget.visualizeFocus
-                      ? Theme.of(context).colorScheme.primaryFixedDim.withValues(alpha: hasFocus ? 0.10 : 0.0)
+                      ? Theme.of(context).colorScheme.primaryFixedDim.withValues(alpha: tint)
                       : null,
                   border: widget.visualizeFocus
                       ? Border.all(
-                          width: hasFocus ? 3.5 : 2,
-                          color: (widget.focusBorderColor ?? Theme.of(context).colorScheme.primary)
-                              .withValues(alpha: hasFocus ? 1 : 0.0),
+                          width: focused ? 3.5 : 2,
+                          color: (widget.focusBorderColor ?? Theme.of(context).colorScheme.primary).withValues(
+                            alpha: hasFocus ? 1 : 0.0,
+                          ),
                         )
                       : null,
                 ),
@@ -263,11 +278,13 @@ class FocusButtonState extends State<FocusButton> {
                     if (widget.overlays.isNotEmpty) ...widget.overlays,
                     if (widget.focusedOverlays.isNotEmpty)
                       Positioned.fill(
-                        child: AnimatedOpacity(
-                          opacity: hasFocus ? 1 : 0,
-                          duration: const Duration(milliseconds: 250),
-                          child: Stack(
-                            children: [...widget.focusedOverlays],
+                        child: IgnorePointer(
+                          ignoring: !hasFocus,
+                          child: AnimatedOpacity(
+                            opacity: hasFocus ? 1 : 0,
+                            duration: duration,
+                            curve: Curves.easeOutCubic,
+                            child: Stack(children: widget.focusedOverlays),
                           ),
                         ),
                       ),

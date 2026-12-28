@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:jms/util/interface_motion.dart';
+
 class AnimatedVisibilityIcon extends StatefulWidget {
   final bool isFilled;
   final IconData filledIcon;
@@ -26,67 +28,47 @@ class AnimatedVisibilityIcon extends StatefulWidget {
 
 class AnimatedVisibilityIconState extends State<AnimatedVisibilityIcon> {
   bool _isVisible = false;
-  bool _currentFilledState = false;
-
-  Timer? timer;
+  Timer? _timer;
 
   @override
   void didUpdateWidget(covariant AnimatedVisibilityIcon oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isFilled != oldWidget.isFilled) {
-      _animateIconChange();
-    }
+    if (widget.isFilled == oldWidget.isFilled) return;
+    _isVisible = true;
+    _timer?.cancel();
+    _timer = Timer(widget.displayDuration, () => setState(() => _isVisible = false));
   }
 
-  void _animateIconChange() {
-    timer?.cancel();
-    setState(() {
-      _isVisible = true;
-      _currentFilledState = widget.isFilled;
-    });
-
-    timer = Timer.periodic(
-      widget.displayDuration,
-      (timer) {
-        if (mounted) {
-          setState(() {
-            _isVisible = false;
-          });
-        }
-        timer.cancel();
-      },
-    );
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedScale(
-      duration: const Duration(milliseconds: 300),
-      scale: _currentFilledState ? 1.2 : 1.0,
-      curve: Curves.easeInOutCubic,
-      child: AnimatedOpacity(
-        opacity: _isVisible ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 300),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            decoration: BoxDecoration(
-              color: (_currentFilledState ? widget.filledColor : widget.outlinedColor)?.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.only(left: 12, right: 12, top: 8, bottom: 6),
-              child: Icon(
-                _currentFilledState ? widget.filledIcon : widget.outlinedIcon,
-                size: 42,
-                color: _currentFilledState ? widget.filledColor : widget.outlinedColor,
-                key: ValueKey<bool>(_currentFilledState),
-              ),
-            ),
-          ),
-        ),
+    final duration = InterfaceMotion.of(context, quick: true);
+    final color = widget.isFilled ? widget.filledColor : widget.outlinedColor;
+    final badge = DecoratedBox(
+      decoration: BoxDecoration(color: color?.withValues(alpha: .2), shape: BoxShape.circle),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Icon(widget.isFilled ? widget.filledIcon : widget.outlinedIcon, size: 42, color: color),
       ),
+    );
+    if (duration == Duration.zero) return _isVisible ? badge : const SizedBox.shrink();
+
+    return TweenAnimationBuilder<double>(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      tween: Tween(begin: 0, end: _isVisible ? 1 : 0),
+      child: badge,
+      builder: (context, value, child) => value == 0
+          ? const SizedBox.shrink()
+          : Opacity(
+              opacity: value,
+              child: Transform.scale(scale: .88 + .12 * value, child: child),
+            ),
     );
   }
 }

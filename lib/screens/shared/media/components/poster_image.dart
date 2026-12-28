@@ -19,6 +19,7 @@ import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/color_extensions.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/refresh_state.dart';
@@ -89,6 +90,7 @@ class PosterImage extends ConsumerWidget {
     final padding = const EdgeInsets.all(5);
     final myKey = key ?? UniqueKey();
     final isPending = ref.watch(pendingItemsProvider.select((items) => items.contains(poster.id)));
+    final feedback = InterfaceMotion.of(context, quick: true);
 
     final derivePosterColor = ref.watch(clientSettingsProvider.select((value) => value.dynamicPosterColors));
     final colors = Theme.of(context).colorScheme;
@@ -178,7 +180,8 @@ class PosterImage extends ConsumerWidget {
           ),
           IgnorePointer(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
+              duration: feedback,
+              switchInCurve: Curves.easeOutCubic,
               child: isPending
                   ? DecoratedBox(
                       key: const ValueKey('pending'),
@@ -193,17 +196,23 @@ class PosterImage extends ConsumerWidget {
                             padding: const EdgeInsets.all(8),
                             child: SizedBox.square(
                               dimension: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 4,
-                                strokeCap: StrokeCap.round,
-                                color: Theme.of(context).colorScheme.primary,
+                              child: Semantics(
+                                liveRegion: true,
+                                label: context.localized.loading,
+                                child: feedback == Duration.zero
+                                    ? Icon(Icons.hourglass_top, color: Theme.of(context).colorScheme.primary)
+                                    : CircularProgressIndicator(
+                                        strokeWidth: 4,
+                                        strokeCap: StrokeCap.round,
+                                        color: Theme.of(context).colorScheme.primary,
+                                      ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     )
-                  : const SizedBox.shrink(key: ValueKey('idle')),
+                  : null,
             ),
           ),
         ],

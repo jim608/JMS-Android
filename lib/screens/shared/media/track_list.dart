@@ -10,6 +10,7 @@ import 'package:jms/providers/sync/sync_provider_helpers.dart';
 import 'package:jms/screens/syncing/sync_button.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/util/duration_extensions.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
@@ -455,7 +456,7 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
             ),
           ],
           AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: InterfaceMotion.of(context, quick: true),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               color:
@@ -505,49 +506,46 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                         width: _TrackColumn.position.width!,
                         child: AspectRatio(
                           aspectRatio: 1,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 200),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                if (widget.showAlbum)
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: radius,
-                                      color: Theme.of(context).colorScheme.surfaceContainer,
-                                    ),
-                                    foregroundDecoration: BoxDecoration(
-                                      borderRadius: radius,
-                                      border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-                                    ),
-                                    clipBehavior: Clip.hardEdge,
-                                    child: JmsImage(
-                                      image: widget.track.images?.primary,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  )
-                                else if (!_hovering)
-                                  Text('${widget.index}', style: Theme.of(context).textTheme.bodyLarge),
-                                if (widget.track.userData.isFavourite == true)
-                                  Align(
-                                    alignment: Alignment.topRight,
-                                    child: Transform.translate(
-                                      offset: const Offset(6, -6),
-                                      child: Icon(
-                                        IconsaxPlusBold.heart,
-                                        color: Theme.of(context).colorScheme.primary,
-                                      ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              if (widget.showAlbum)
+                                Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: radius,
+                                    color: Theme.of(context).colorScheme.surfaceContainer,
+                                  ),
+                                  foregroundDecoration: BoxDecoration(
+                                    borderRadius: radius,
+                                    border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+                                  ),
+                                  clipBehavior: Clip.hardEdge,
+                                  child: JmsImage(
+                                    image: widget.track.images?.primary,
+                                    fit: BoxFit.cover,
+                                  ),
+                                )
+                              else if (!_hovering)
+                                Text('${widget.index}', style: Theme.of(context).textTheme.bodyLarge),
+                              if (widget.track.userData.isFavourite == true)
+                                Align(
+                                  alignment: Alignment.topRight,
+                                  child: Transform.translate(
+                                    offset: const Offset(6, -6),
+                                    child: Icon(
+                                      IconsaxPlusBold.heart,
+                                      color: Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
-                                if (_hovering)
-                                  IconButton(
-                                    onPressed: widget.onTrackPlayTap != null
-                                        ? () => widget.onTrackPlayTap?.call(widget.track)
-                                        : null,
-                                    icon: const Icon(IconsaxPlusBold.play),
-                                  )
-                              ],
-                            ),
+                                ),
+                              if (_hovering)
+                                IconButton(
+                                  onPressed: widget.onTrackPlayTap != null
+                                      ? () => widget.onTrackPlayTap?.call(widget.track)
+                                      : null,
+                                  icon: const Icon(IconsaxPlusBold.play),
+                                )
+                            ],
                           ),
                         ),
                       ),

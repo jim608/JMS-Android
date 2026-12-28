@@ -6,6 +6,7 @@ import 'package:flutter_blurhash/flutter_blurhash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/models/items/images_models.dart';
+import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/util/image_sizing.dart';
 import 'package:jms/util/interface_motion.dart';
@@ -142,14 +143,14 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
     return image.sizedImageProvider(size, widget.fit);
   }
 
-  ImageProvider _visibleImage(ImageData image, BoxConstraints constraints) {
+  ImageProvider _visibleImage(ImageData image, BoxConstraints constraints, bool allowPreload) {
     if (!widget.cachedImage) return image.nonCachedImageProvider;
     final size = widget.decodeHeight != null
         ? const ImageRequestSize()
         : _resolveRequestSize(ImageRequestSize.fromConstraints(context, constraints));
     final current = _display ??= _imageProvider(image, size);
     final next = widget.preload;
-    if (_queued == null && next != null && next != image && next.path.isNotEmpty) {
+    if (allowPreload && _queued == null && next != null && next != image && next.path.isNotEmpty) {
       final provider = _queued = _imageProvider(next, size);
       _preloadTimer = Timer(InterfaceMotion.feedback, () => unawaited(_precache(provider)));
     }
@@ -164,7 +165,13 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
         newImage.hash.isNotEmpty &&
         (widget.blurOnly ||
             !widget.disableBlur && ref.watch(clientSettingsProvider.select((value) => value.blurPlaceHolders)));
-    final fade = widget.frameBuilder == null && !MediaQuery.disableAnimationsOf(context);
+    final lowResource = ref.watch(lowResourceModeProvider);
+    final allowPreload = widget.preload != null && !lowResource && TickerMode.valuesOf(context).enabled;
+    if (!allowPreload && _queued != null) _clearPreload();
+    final fade = widget.frameBuilder == null && !lowResource && !MediaQuery.disableAnimationsOf(context);
+    // A preference change can arrive while a decoded image is fading in.
+    // Finish it once so restoring motion cannot flash the existing image.
+    if (!fade && _fade?.isAnimating == true) _fade!.value = 1;
     return LayoutBuilder(
       builder: (context, constraints) => Stack(
         key: ValueKey(newImage),
@@ -179,7 +186,7 @@ class _JmsImageState extends ConsumerState<JmsImage> with SingleTickerProviderSt
             ),
           if (!widget.blurOnly)
             Image(
-              image: _visibleImage(newImage, constraints),
+              image: _visibleImage(newImage, constraints, allowPreload),
               fit: widget.fit,
               alignment: widget.alignment ?? Alignment.center,
               gaplessPlayback: true,

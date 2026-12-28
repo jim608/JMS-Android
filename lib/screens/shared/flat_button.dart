@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/theme.dart';
+import 'package:jms/util/interface_motion.dart';
 
 class FlatButton extends ConsumerWidget {
   final Widget? child;
@@ -65,7 +66,9 @@ class FlatButton extends ConsumerWidget {
               borderRadius: borderRadiusGeometry ?? BorderRadius.circular(10),
               splashColor: splashColor ?? Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
               hoverColor: showFeedback ? null : Colors.transparent,
-              splashFactory: InkSparkle.splashFactory,
+              splashFactory: InterfaceMotion.of(context, quick: true) == Duration.zero
+                  ? NoSplash.splashFactory
+                  : InkRipple.splashFactory,
             ),
           ),
         ),

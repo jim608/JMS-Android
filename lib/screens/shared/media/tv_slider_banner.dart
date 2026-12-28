@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/models/items/watched_state.dart';
+import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/screens/details_screens/components/overview_header.dart';
 import 'package:jms/screens/shared/media/components/media_header.dart';
 import 'package:jms/screens/shared/media/components/media_play_button.dart';
@@ -122,6 +123,9 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
 
     final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
 
+    final lowResource = ref.watch(lowResourceModeProvider);
+    final duration = lowResource ? Duration.zero : InterfaceMotion.of(context);
+    final showPager = !isDpad || _hasFocus;
     return Padding(
       padding: const EdgeInsets.all(16),
       child: SizedBox(
@@ -141,38 +145,36 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
             }
           },
           child: Container(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              color: Theme.of(context).colorScheme.surfaceContainer,
-            ),
+            decoration: BoxDecoration(borderRadius: radius, color: Theme.of(context).colorScheme.surfaceContainer),
             foregroundDecoration: BoxDecoration(
               borderRadius: radius,
               border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
             ),
             clipBehavior: Clip.hardEdge,
             child: AnimatedSwitcher(
-              duration: InterfaceMotion.of(context),
+              duration: duration,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              // Held direction keys should never composite more than two large images.
+              layoutBuilder: (current, previous) => Stack(
+                fit: StackFit.expand,
+                children: [if (duration != Duration.zero && previous.isNotEmpty) previous.last, ?current],
+              ),
               transitionBuilder: (child, animation) {
                 final offsetAnimation = Tween<Offset>(
-                  begin: Offset(_slideDirection == _SlideDirection.right ? 0.1 : -0.1, 0.0),
+                  begin: Offset(_slideDirection == _SlideDirection.right ? 0.035 : -0.035, 0),
                   end: Offset.zero,
-                ).animate(CurvedAnimation(
-                  parent: animation,
-                  curve: Curves.easeInOut,
-                ));
-
+                ).animate(animation);
                 return SlideTransition(
                   position: offsetAnimation,
-                  child: FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  ),
+                  child: FadeTransition(opacity: animation, child: child),
                 );
               },
               child: JmsImage(
                 key: ValueKey(_currentItem.id),
                 image: _currentItem.tvPosterLarge,
-                preload: widget.items[(_currentIndex + 1) % widget.items.length].tvPosterLarge,
+                preload: lowResource ? null : widget.items[(_currentIndex + 1) % widget.items.length].tvPosterLarge,
+                frameBuilder: (_, child, _, _) => child,
                 fit: BoxFit.cover,
               ),
             ),
@@ -189,9 +191,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
                   spacing: 8,
                   children: [
                     Flexible(
-                      child: IgnorePointer(
-                        child: _BannerInfoOverlay(poster: _currentItem),
-                      ),
+                      child: IgnorePointer(child: _BannerInfoOverlay(poster: _currentItem)),
                     ),
                     Row(
                       spacing: 16,
@@ -209,25 +209,39 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
                             }
                           },
                         ),
-                        AnimatedOpacity(
-                          opacity: _hasFocus ? 1.0 : 0.0,
-                          duration: InterfaceMotion.of(context),
-                          child: ExcludeFocus(
-                            child: _NavigationIndicator(
-                              items: widget.items,
-                              currentIndex: _currentIndex,
-                              onTap: (index) {
-                                setState(() {
-                                  _slideDirection =
-                                      index > _currentIndex ? _SlideDirection.right : _SlideDirection.left;
-                                  _currentIndex = index;
-                                });
-                              },
+                        if (widget.items.length > 1)
+                          Flexible(
+                            child: IgnorePointer(
+                              ignoring: !showPager,
+                              child: ExcludeSemantics(
+                                excluding: !showPager,
+                                child: AnimatedOpacity(
+                                  opacity: showPager ? 1 : 0,
+                                  duration: lowResource ? Duration.zero : InterfaceMotion.of(context, quick: true),
+                                  child: ExcludeFocus(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: _NavigationIndicator(
+                                        count: widget.items.length,
+                                        currentIndex: _currentIndex,
+                                        duration: duration,
+                                        onTap: (index) {
+                                          setState(() {
+                                            _slideDirection = index > _currentIndex
+                                                ? _SlideDirection.right
+                                                : _SlideDirection.left;
+                                            _currentIndex = index;
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        )
                       ],
-                    )
+                    ),
                   ],
                 ),
               ),
@@ -379,34 +393,50 @@ class _BannerInfoOverlay extends StatelessWidget {
 }
 
 class _NavigationIndicator extends StatelessWidget {
-  final List<ItemBaseModel> items;
+  final int count;
   final int currentIndex;
-  final Function(int index)? onTap;
+  final ValueChanged<int> onTap;
+  final Duration duration;
 
   const _NavigationIndicator({
-    required this.items,
+    required this.count,
     required this.currentIndex,
-    this.onTap,
+    required this.duration,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    const double size = 12.0;
-
+    final visible = count.clamp(1, 7);
+    final start = (currentIndex - visible ~/ 2).clamp(0, count - visible);
+    final material = MaterialLocalizations.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: List.generate(items.length, (index) {
+      children: List.generate(visible, (offset) {
+        final index = start + offset;
         final selected = index == currentIndex;
-        return InkWell(
-          onTap: () => onTap?.call(index),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 125),
-            width: selected ? size * 2 : size,
-            height: size,
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(selected ? 225 : 100),
-              borderRadius: BorderRadius.circular(64),
+        return Semantics(
+          key: ValueKey(index),
+          label: material.tabLabel(tabIndex: index + 1, tabCount: count),
+          selected: selected,
+          button: true,
+          child: InkWell(
+            onTap: () => onTap(index),
+            child: SizedBox.square(
+              dimension: 40,
+              child: Center(
+                child: AnimatedContainer(
+                  key: ValueKey(('tv-legacy-dot', index)),
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  width: selected ? 24 : 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(selected ? 225 : 100),
+                    borderRadius: BorderRadius.circular(64),
+                  ),
+                ),
+              ),
             ),
           ),
         );

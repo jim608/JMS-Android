@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:transparent_image/transparent_image.dart';
 
 import 'package:jms/models/items/images_models.dart';
+import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/util/custom_cache_manager.dart';
 import 'package:jms/util/image_sizing.dart';
 import 'package:jms/util/jms_image.dart';
@@ -129,6 +130,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Artwork'), findsOneWidget);
+  });
+
+  testWidgets('static artwork avoids fades and speculative work while resource limited or hidden', (tester) async {
+    final art = _Probe(), next = _Probe('adjacent');
+    Future<void> mount({required bool visible, required bool lowResource}) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [lowResourceModeProvider.overrideWithValue(lowResource)],
+          child: MaterialApp(
+            home: TickerMode(
+              enabled: visible,
+              child: JmsImage(image: art, preload: next),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+
+    await mount(visible: true, lowResource: true);
+    expect(tester.widget<Image>(find.byType(Image)).opacity, isNull);
+    expect(next.sizes, isEmpty);
+    await mount(visible: false, lowResource: false);
+    expect(next.sizes, isEmpty);
+    await mount(visible: true, lowResource: false);
+    expect(next.sizes, hasLength(1));
+    expect(tester.widget<Image>(find.byType(Image)).opacity, isNotNull);
+    expect(tester.takeException(), isNull);
   });
 
   Future<void> show(

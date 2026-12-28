@@ -7,6 +7,7 @@ import 'package:jms/util/interface_motion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/screens/shared/media/banner_play_button.dart';
 import 'package:jms/screens/shared/media/components/media_play_button.dart';
@@ -18,6 +19,7 @@ import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
 import 'package:jms/util/item_base_model/play_item_helpers.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/themes_data.dart';
+import 'package:jms/widgets/shared/animated_visibility.dart';
 import 'package:jms/widgets/shared/ensure_visible.dart';
 import 'package:jms/widgets/shared/item_actions.dart';
 import 'package:jms/widgets/shared/jms_cinematic_style.dart';
@@ -51,7 +53,8 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
   FocusNode? _beforeShelf;
   PageController get _pageController => widget.controller ?? _pages;
   late int _page = _pageController.initialPage;
-  bool showControls = false;
+  final _showControls = ValueNotifier(false);
+  late Duration _pageDuration;
 
   @override
   void didUpdateWidget(CarouselBanner oldWidget) {
@@ -64,6 +67,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
 
   @override
   void dispose() {
+    _showControls.dispose();
     carouselController.dispose();
     _cards.dispose();
     _pages.dispose();
@@ -73,16 +77,17 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
   void _pageBy(double distance) {
     final position = carouselController.position;
     final target = (position.pixels + distance).clamp(position.minScrollExtent, position.maxScrollExtent);
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (_pageDuration == Duration.zero) {
       position.jumpTo(target);
     } else {
-      position.animateTo(target, duration: InterfaceMotion.transition, curve: Curves.easeOutCubic);
+      position.animateTo(target, duration: _pageDuration, curve: InterfaceMotion.curve);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.items.isEmpty) return const SizedBox.shrink();
+    _pageDuration = ref.watch(lowResourceModeProvider) ? Duration.zero : InterfaceMotion.of(context);
     if (!widget.useClassicStyle) {
       final controller = widget.cinematic && AdaptiveLayout.of(context).controllerMode;
       return Focus(
@@ -96,7 +101,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
           Scrollable.ensureVisible(
             context,
             alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+            duration: _pageDuration,
             curve: Curves.easeOutCubic,
           );
         },
@@ -116,10 +121,8 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
           final extent = widget.items.length == 1 ? width : math.min(width, cardWidth);
           final canPage = pointer && widget.items.length > 1 && widget.items.length * extent > width;
           return MouseRegion(
-            onEnter: (_) => setState(() => showControls = true),
-            onExit: (_) {
-              if (showControls) setState(() => showControls = false);
-            },
+            onEnter: (_) => _showControls.value = true,
+            onExit: (_) => _showControls.value = false,
             child: Padding(
               padding: EdgeInsets.only(top: AdaptiveLayout.of(context).isDesktop ? 6 : 10),
               child: Stack(
@@ -131,27 +134,35 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                     itemCount: widget.items.length,
                     itemBuilder: (context, index) => _buildCard(widget.items[index], cardWidth),
                   ),
-                  if (canPage && showControls)
-                    Align(
-                      alignment: Alignment.center,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          spacing: 4,
-                          children: [
-                            IconButton.filledTonal(
-                              tooltip: MaterialLocalizations.of(context).previousPageTooltip,
-                              onPressed: () => _pageBy(-extent),
-                              icon: const Icon(Icons.chevron_left),
-                            ),
-                            IconButton.filledTonal(
-                              tooltip: MaterialLocalizations.of(context).nextPageTooltip,
-                              onPressed: () => _pageBy(extent),
-                              icon: const Icon(Icons.chevron_right),
-                            ),
-                          ],
+                  if (canPage)
+                    ValueListenableBuilder(
+                      valueListenable: _showControls,
+                      builder: (context, visible, child) => AnimatedVisibility(
+                        visible: visible,
+                        duration: _pageDuration == Duration.zero ? Duration.zero : InterfaceMotion.feedback,
+                        child: child,
+                      ),
+                      child: Align(
+                        alignment: Alignment.center,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.max,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            spacing: 4,
+                            children: [
+                              IconButton.filledTonal(
+                                tooltip: MaterialLocalizations.of(context).previousPageTooltip,
+                                onPressed: () => _pageBy(-extent),
+                                icon: const Icon(Icons.chevron_left),
+                              ),
+                              IconButton.filledTonal(
+                                tooltip: MaterialLocalizations.of(context).nextPageTooltip,
+                                onPressed: () => _pageBy(extent),
+                                icon: const Icon(Icons.chevron_right),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -165,10 +176,10 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
   }
 
   void _goToPage(int index) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (_pageDuration == Duration.zero) {
       _pageController.jumpToPage(index);
     } else {
-      _pageController.animateToPage(index, duration: InterfaceMotion.transition, curve: Curves.easeOutCubic);
+      _pageController.animateToPage(index, duration: _pageDuration, curve: InterfaceMotion.curve);
     }
   }
 
@@ -313,7 +324,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     final controller = AdaptiveLayout.of(context).controllerMode;
     final visible = math.min(count, 7);
     final start = (current - visible ~/ 2).clamp(0, count - visible);
-    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200);
+    final duration = _pageDuration;
     final style = IconButton.styleFrom(
       minimumSize: const Size.square(48),
       visualDensity: VisualDensity.standard,
@@ -364,6 +375,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                   for (var index = start; index < start + visible; index++)
                     AnimatedContainer(
                       duration: duration,
+                      curve: InterfaceMotion.curve,
                       width: index == current ? 17 : 6,
                       height: 6,
                       decoration: BoxDecoration(
