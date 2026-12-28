@@ -129995,6 +129995,10 @@
       {
         "archiveSha256": "23dc8d5a9a74142bc3d680c72daade0e51e020789157747db2f30e6005ebe49f",
         "member": "JMS-Windows-0.12.1-jms.86-x64/libdovi.dll"
+      },
+      {
+        "archiveSha256": "040d3fa6c3cce6f158e82febe1b1d09cc11ec7917e1a7cf621235bb88da71ca6",
+        "member": "JMS-Windows-0.12.1-jms.87-x64/libdovi.dll"
       }
     ]
   },
@@ -130094,6 +130098,10 @@
       {
         "archiveSha256": "23dc8d5a9a74142bc3d680c72daade0e51e020789157747db2f30e6005ebe49f",
         "member": "JMS-Windows-0.12.1-jms.86-x64/libgio-2.0-0.dll"
+      },
+      {
+        "archiveSha256": "040d3fa6c3cce6f158e82febe1b1d09cc11ec7917e1a7cf621235bb88da71ca6",
+        "member": "JMS-Windows-0.12.1-jms.87-x64/libgio-2.0-0.dll"
       }
     ]
   },
@@ -130238,6 +130246,10 @@
       {
         "archiveSha256": "23dc8d5a9a74142bc3d680c72daade0e51e020789157747db2f30e6005ebe49f",
         "member": "JMS-Windows-0.12.1-jms.86-x64/libgnutls-30.dll"
+      },
+      {
+        "archiveSha256": "040d3fa6c3cce6f158e82febe1b1d09cc11ec7917e1a7cf621235bb88da71ca6",
+        "member": "JMS-Windows-0.12.1-jms.87-x64/libgnutls-30.dll"
       }
     ]
   },
@@ -130336,6 +130348,10 @@
       {
         "archiveSha256": "23dc8d5a9a74142bc3d680c72daade0e51e020789157747db2f30e6005ebe49f",
         "member": "JMS-Windows-0.12.1-jms.86-x64/libmpv-2.dll"
+      },
+      {
+        "archiveSha256": "040d3fa6c3cce6f158e82febe1b1d09cc11ec7917e1a7cf621235bb88da71ca6",
+        "member": "JMS-Windows-0.12.1-jms.87-x64/libmpv-2.dll"
       }
     ]
   },
@@ -130640,6 +130656,10 @@
       {
         "archiveSha256": "23dc8d5a9a74142bc3d680c72daade0e51e020789157747db2f30e6005ebe49f",
         "member": "JMS-Windows-0.12.1-jms.86-x64/librav1e.dll"
+      },
+      {
+        "archiveSha256": "040d3fa6c3cce6f158e82febe1b1d09cc11ec7917e1a7cf621235bb88da71ca6",
+        "member": "JMS-Windows-0.12.1-jms.87-x64/librav1e.dll"
       }
     ]
   },
@@ -134322,6 +134342,10 @@
       {
         "archiveSha256": "23dc8d5a9a74142bc3d680c72daade0e51e020789157747db2f30e6005ebe49f",
         "member": "JMS-Windows-0.12.1-jms.86-x64/librsvg-2-2.dll"
+      },
+      {
+        "archiveSha256": "040d3fa6c3cce6f158e82febe1b1d09cc11ec7917e1a7cf621235bb88da71ca6",
+        "member": "JMS-Windows-0.12.1-jms.87-x64/librsvg-2-2.dll"
       }
     ]
   },
@@ -134428,6 +134452,10 @@
       {
         "archiveSha256": "23dc8d5a9a74142bc3d680c72daade0e51e020789157747db2f30e6005ebe49f",
         "member": "JMS-Windows-0.12.1-jms.86-x64/libssh.dll"
+      },
+      {
+        "archiveSha256": "040d3fa6c3cce6f158e82febe1b1d09cc11ec7917e1a7cf621235bb88da71ca6",
+        "member": "JMS-Windows-0.12.1-jms.87-x64/libssh.dll"
       }
     ]
   },
