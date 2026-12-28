@@ -22,6 +22,7 @@ import 'package:jms/screens/shared/nested_scaffold.dart';
 import 'package:jms/screens/shared/nested_sliver_appbar.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -104,7 +105,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
         }),
         child: (context) => AnimatedOpacity(
           opacity: refreshing ? 0.75 : 1.0,
-          duration: const Duration(milliseconds: 175),
+          duration: InterfaceMotion.of(context, quick: true),
+          curve: InterfaceMotion.curve,
           child: SizedBox.expand(
             child: CustomScrollView(
               controller: AdaptiveLayout.scrollOf(context, HomeTabs.library),
@@ -469,7 +471,8 @@ class LibraryRow extends ConsumerWidget {
                 AspectRatio(
                   aspectRatio: classicAspectRatio,
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
+                    duration: InterfaceMotion.of(context, quick: true),
+                    curve: InterfaceMotion.curve,
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.surface,
                       borderRadius: JmsTheme.smallShape.borderRadius,

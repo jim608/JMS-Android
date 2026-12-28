@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/providers/sync/sync_provider_helpers.dart';
+import 'package:jms/util/interface_motion.dart';
 
 class SyncButton extends ConsumerWidget {
   final ItemBaseModel item;
@@ -36,7 +37,7 @@ class SyncButton extends ConsumerWidget {
                 SizedBox.fromSize(
                   size: const Size.fromRadius(10),
                   child: TweenAnimationBuilder(
-                    duration: const Duration(milliseconds: 250),
+                    duration: InterfaceMotion.of(context, quick: true),
                     curve: Curves.easeInOut,
                     tween: Tween<double>(
                       begin: 0,

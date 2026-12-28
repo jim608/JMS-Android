@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:jms/models/api_result.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 
 class JmsSnack {
@@ -75,16 +76,20 @@ class JmsSnack {
     Timer? timer;
     final widgetKey = GlobalKey<_NotificationOverlayWidgetState>();
 
-    void removeNotification() async {
+    var closing = false;
+    void removeNotification({bool swiped = false}) async {
+      if (closing && !swiped) return;
+      closing = true;
+      timer?.cancel();
       final state = widgetKey.currentState;
-      if (state != null && state.mounted) {
+      if (!swiped && state != null && state.mounted) {
         await state.dismiss();
       }
 
-      if (overlayEntry.mounted) {
+      if (overlayEntry.mounted &&
+          instance._notifications.any((entry) => entry.id == id)) {
         overlayEntry.remove();
       }
-      timer?.cancel();
       instance._notifications.removeWhere((entry) => entry.id == id);
       instance._updatePositions();
     }
@@ -95,8 +100,13 @@ class JmsSnack {
         id: id,
         message: message,
         onDismiss: removeNotification,
+        onSwiped: () => removeNotification(swiped: true),
         actionLabel: actionLabel,
-        onActionPressed: onActionPressed,
+        onActionPressed: onActionPressed == null
+            ? null
+            : () {
+                if (!closing) onActionPressed();
+              },
         showCloseButton: showCloseButton,
       ),
     );
@@ -136,7 +146,9 @@ class JmsSnack {
       }
       return result;
     } catch (e) {
-      show(errorTitle != null ? errorTitle(e.toString()) : "An error occurred: $e");
+      show(
+        errorTitle != null ? errorTitle(e.toString()) : "An error occurred: $e",
+      );
       rethrow;
     }
   }
@@ -177,6 +189,7 @@ class _NotificationOverlayWidget extends StatefulWidget {
   final int id;
   final String message;
   final VoidCallback onDismiss;
+  final VoidCallback onSwiped;
   final String? actionLabel;
   final VoidCallback? onActionPressed;
   final bool showCloseButton;
@@ -186,41 +199,49 @@ class _NotificationOverlayWidget extends StatefulWidget {
     required this.id,
     required this.message,
     required this.onDismiss,
+    required this.onSwiped,
     this.actionLabel,
     this.onActionPressed,
     this.showCloseButton = false,
   });
 
   @override
-  State<_NotificationOverlayWidget> createState() => _NotificationOverlayWidgetState();
+  State<_NotificationOverlayWidget> createState() =>
+      _NotificationOverlayWidgetState();
 }
 
-class _NotificationOverlayWidgetState extends State<_NotificationOverlayWidget> with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-  late Animation<Offset> _slideAnimation;
-  late Animation<double> _fadeAnimation;
+class _NotificationOverlayWidgetState extends State<_NotificationOverlayWidget>
+    with SingleTickerProviderStateMixin {
+  late final _animationController = AnimationController(
+    duration: InterfaceMotion.transition,
+    reverseDuration: InterfaceMotion.feedback,
+    vsync: this,
+  );
+  late final _fadeAnimation = _animationController.drive(
+    CurveTween(curve: InterfaceMotion.curve),
+  );
+  bool _started = false;
+  bool _closing = false;
 
   @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 300),
-      vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeOut,
-      ),
-    );
-
-    _animationController.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _animationController.value = _closing ? 0 : 1;
+    } else if (!_started) {
+      _animationController.forward();
+    }
+    _started = true;
   }
 
   Future<void> dismiss() async {
-    if (!mounted) return;
-    await _animationController.reverse();
+    if (!mounted || _closing || MediaQuery.disableAnimationsOf(context)) return;
+    setState(() => _closing = true);
+    try {
+      await _animationController.reverse().orCancel;
+    } on TickerCanceled {
+      // Cleared, disposed, or reduced motion was enabled during dismissal.
+    }
   }
 
   @override
@@ -237,13 +258,10 @@ class _NotificationOverlayWidgetState extends State<_NotificationOverlayWidget> 
 
     final positioning = _getPositioning(viewSize, screenSize);
 
-    _slideAnimation = Tween<Offset>(
-      begin: positioning.slideOffset,
+    final slide = Tween<Offset>(
+      begin: positioning.slideOffset * .25,
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOutCubic,
-    ));
+    ).animate(_fadeAnimation);
 
     final manager = JmsSnack();
     final currentIndex = manager._getIndexById(widget.id);
@@ -254,31 +272,39 @@ class _NotificationOverlayWidgetState extends State<_NotificationOverlayWidget> 
       top: positioning.top != null ? positioning.top! + verticalOffset : null,
       left: positioning.left,
       right: positioning.right,
-      child: FadeTransition(
-        opacity: _fadeAnimation,
-        child: SlideTransition(
-          position: _slideAnimation,
-          child: Padding(
-            padding: positioning.padding,
-            child: Align(
-              alignment: positioning.alignment,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: positioning.maxWidth ?? double.infinity,
-                ),
-                child: _NotificationCard(
-                  message: widget.message,
-                  onDismiss: widget.onDismiss,
-                  actionLabel: widget.actionLabel,
-                  onActionPressed: () {
-                    if (inputDevice == InputDevice.dPad && widget.onActionPressed != null) {
-                      _showActionDialog(context);
-                    } else {
-                      widget.onActionPressed?.call();
-                    }
-                  },
-                  showCloseButton: widget.showCloseButton,
-                  showActionInline: inputDevice != InputDevice.dPad,
+      child: IgnorePointer(
+        ignoring: _closing,
+        child: ExcludeFocus(
+          excluding: _closing,
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: SlideTransition(
+              position: slide,
+              child: Padding(
+                padding: positioning.padding,
+                child: Align(
+                  alignment: positioning.alignment,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: positioning.maxWidth ?? double.infinity,
+                    ),
+                    child: _NotificationCard(
+                      message: widget.message,
+                      onDismiss: widget.onDismiss,
+                      onSwiped: widget.onSwiped,
+                      actionLabel: widget.actionLabel,
+                      onActionPressed: () {
+                        if (inputDevice == InputDevice.dPad &&
+                            widget.onActionPressed != null) {
+                          _showActionDialog(context);
+                        } else {
+                          widget.onActionPressed?.call();
+                        }
+                      },
+                      showCloseButton: widget.showCloseButton,
+                      showActionInline: inputDevice != InputDevice.dPad,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -317,9 +343,7 @@ class _NotificationOverlayWidgetState extends State<_NotificationOverlayWidget> 
           right: 0,
           alignment: Alignment.center,
           slideOffset: const Offset(0, -1),
-          padding: EdgeInsets.only(
-            top: MediaQuery.of(context).padding.top,
-          ),
+          padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
         );
 
       case ViewSize.tablet:
@@ -369,6 +393,7 @@ class _NotificationPositioning {
 class _NotificationCard extends StatelessWidget {
   final String message;
   final VoidCallback onDismiss;
+  final VoidCallback onSwiped;
   final String? actionLabel;
   final VoidCallback? onActionPressed;
   final bool showCloseButton;
@@ -377,6 +402,7 @@ class _NotificationCard extends StatelessWidget {
   const _NotificationCard({
     required this.message,
     required this.onDismiss,
+    required this.onSwiped,
     this.actionLabel,
     this.onActionPressed,
     this.showCloseButton = false,
@@ -390,7 +416,9 @@ class _NotificationCard extends StatelessWidget {
     final viewSize = AdaptiveLayout.viewSizeOf(context);
     final isPhone = viewSize == ViewSize.phone;
 
-    final dismissDirection = isPhone ? DismissDirection.vertical : DismissDirection.horizontal;
+    final dismissDirection = isPhone
+        ? DismissDirection.vertical
+        : DismissDirection.horizontal;
 
     final radius = JmsTheme.defaultShape.borderRadius;
 
@@ -400,7 +428,9 @@ class _NotificationCard extends StatelessWidget {
     return Dismissible(
       key: ValueKey(message),
       direction: dismissDirection,
-      onDismissed: (_) => onDismiss(),
+      // Dismissible already ran its exit. Remove the entry synchronously
+      // so a completed resize is never rebuilt during a second animation.
+      onDismissed: (_) => onSwiped(),
       child: Container(
         decoration: BoxDecoration(
           color: backgroundColor,
@@ -424,9 +454,9 @@ class _NotificationCard extends StatelessWidget {
                   child: Text(
                     message,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: foregroundColor,
-                        ),
+                      fontWeight: FontWeight.w500,
+                      color: foregroundColor,
+                    ),
                   ),
                 )
               else
@@ -434,9 +464,9 @@ class _NotificationCard extends StatelessWidget {
                   child: Text(
                     message,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: foregroundColor,
-                        ),
+                      fontWeight: FontWeight.w500,
+                      color: foregroundColor,
+                    ),
                   ),
                 ),
               if (showAction)
@@ -464,10 +494,7 @@ class _NotificationCard extends StatelessWidget {
 class NotificationManagerInitializer extends StatelessWidget {
   final Widget child;
 
-  const NotificationManagerInitializer({
-    required this.child,
-    super.key,
-  });
+  const NotificationManagerInitializer({required this.child, super.key});
 
   @override
   Widget build(BuildContext context) {

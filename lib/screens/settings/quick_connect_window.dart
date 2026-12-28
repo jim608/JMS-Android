@@ -1,6 +1,7 @@
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/screens/login/widgets/login_icon.dart';
 import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -65,8 +66,10 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
           ),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
+          AnimatedSize(
+            alignment: Alignment.topCenter,
+            curve: InterfaceMotion.curve,
+            duration: InterfaceMotion.of(context),
             child: error != null || success != null
                 ? Card(
                     key: Key(context.localized.error),
@@ -84,7 +87,7 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
                       ),
                     ),
                   )
-                : null,
+                : const SizedBox.shrink(),
           ),
           FilledButton(
             onPressed: loading ? null : () => tryLogin(),

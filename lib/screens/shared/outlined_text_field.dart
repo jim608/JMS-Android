@@ -10,6 +10,7 @@ import 'package:jms/screens/shared/animated_fade_size.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/widgets/keyboard/slide_in_keyboard.dart';
 import 'package:jms/widgets/shared/ensure_visible.dart';
 
@@ -195,7 +196,8 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
     return Column(
       children: [
         AnimatedContainer(
-          duration: const Duration(milliseconds: 175),
+          duration: InterfaceMotion.of(context, quick: true),
+          curve: InterfaceMotion.curve,
           decoration: BoxDecoration(
             color: widget.decoration == null ? widget.fillColor ?? getColor() : null,
             borderRadius: JmsTheme.smallShape.borderRadius,

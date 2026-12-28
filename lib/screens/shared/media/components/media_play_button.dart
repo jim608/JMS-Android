@@ -9,6 +9,7 @@ import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/screens/shared/animated_fade_size.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/position_provider.dart';
 import 'package:jms/widgets/shared/ensure_visible.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -75,7 +76,7 @@ class MediaPlayButton extends ConsumerWidget {
     }
 
     return AnimatedFadeSize(
-      duration: const Duration(milliseconds: 250),
+      duration: InterfaceMotion.of(context),
       child: onPressed == null
           ? const SizedBox.shrink(key: ValueKey('empty'))
           : Row(

@@ -6,6 +6,7 @@ import 'package:jms/providers/control_panel/control_activity_provider.dart';
 import 'package:jms/screens/shared/user_icon.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/humanize_duration.dart';
@@ -57,14 +58,16 @@ class _ControlPanelActivityCardState extends State<ControlPanelActivityCard> {
             }
           : null,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 125),
+        duration: InterfaceMotion.of(context, quick: true),
+        curve: InterfaceMotion.curve,
         decoration: BoxDecoration(
           color: backgroundColor,
           borderRadius: JmsTheme.defaultPosterDecoration.borderRadius,
         ),
         clipBehavior: Clip.hardEdge,
         child: AnimatedSize(
-          duration: const Duration(milliseconds: 125),
+          duration: InterfaceMotion.of(context, quick: true),
+          curve: InterfaceMotion.curve,
           alignment: Alignment.topCenter,
           child: Column(
             children: [

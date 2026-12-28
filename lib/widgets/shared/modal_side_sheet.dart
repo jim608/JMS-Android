@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:jms/theme.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 
 Future<void> showModalSideSheet(
   BuildContext context, {
@@ -17,7 +18,7 @@ Future<void> showModalSideSheet(
 }) async {
   await showGeneralDialog(
     context: context,
-    transitionDuration: transitionDuration ?? const Duration(milliseconds: 200),
+    transitionDuration: InterfaceMotion.resolve(context, transitionDuration ?? InterfaceMotion.transition),
     barrierDismissible: barrierDismissible,
     barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.3),
     barrierLabel: 'Material 3 side sheet',
@@ -26,7 +27,7 @@ Future<void> showModalSideSheet(
       final isRtl = Directionality.of(context) == TextDirection.rtl;
       return SlideTransition(
         position: Tween(begin: Offset(isRtl ? -1 : 1, 0), end: const Offset(0, 0)).animate(
-          animation,
+          animation.drive(CurveTween(curve: InterfaceMotion.curve)),
         ),
         child: child,
       );

@@ -119,11 +119,12 @@ class ItemInfoScreenState extends ConsumerState<ItemInfoScreen> {
                           ],
                         ),
                       },
-                      AnimatedOpacity(
-                        opacity: info.loading ? 1 : 0,
-                        duration: const Duration(milliseconds: 250),
-                        child: const Center(child: CircularProgressIndicator(strokeCap: StrokeCap.round)),
-                      )
+                      if (info.loading)
+                        Center(
+                          child: MediaQuery.disableAnimationsOf(context)
+                              ? const Icon(Icons.hourglass_empty)
+                              : const CircularProgressIndicator(strokeCap: StrokeCap.round),
+                        ),
                     ],
                   ),
                 ],

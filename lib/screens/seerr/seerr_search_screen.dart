@@ -21,6 +21,7 @@ import 'package:jms/screens/shared/outlined_text_field.dart';
 import 'package:jms/seerr/seerr_models.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/debouncer.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/position_provider.dart';
@@ -223,7 +224,8 @@ class _SeerrSearchScreenState extends ConsumerState<SeerrSearchScreen> {
                     visibleBuilder: (visible) => Stack(
                       children: [
                         AnimatedSlide(
-                          duration: const Duration(milliseconds: 250),
+                          duration: InterfaceMotion.of(context),
+                          curve: InterfaceMotion.curve,
                           offset: visible || floatingAppBar ? Offset.zero : const Offset(0, -1),
                           child: _SeerSearchScreenAppBar(
                             menuActions: additonalActions,
@@ -387,8 +389,8 @@ class _SeerSearchScreenAppBar extends StatelessWidget {
                         ? Tooltip(
                             message: context.localized.scrollToTop,
                             child: IconButton.filled(
-                              onPressed: () => scrollController.animateTo(0,
-                                  duration: const Duration(milliseconds: 500), curve: Curves.easeInOutCubic),
+                              onPressed: () => scrollController.position.moveTo(0,
+                                  duration: InterfaceMotion.of(context), curve: Curves.easeInOutCubic),
                               icon: const Icon(
                                 IconsaxPlusLinear.arrow_up,
                               ),

@@ -27,7 +27,13 @@ Future<TextEditingController> _open(
   required double scale,
   required FutureOr<List<String>> Function(String) search,
   String initial = '',
+  bool checkTransition = false,
+  Locale keyboardLocale = const Locale('en', 'US'),
 }) async {
+  // The keyboard follows the device language when no profile language
+  // is selected. Keep that input independent of the test machine.
+  tester.platformDispatcher.localeTestValue = keyboardLocale;
+  addTearDown(tester.platformDispatcher.clearLocaleTestValue);
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
@@ -40,11 +46,14 @@ Future<TextEditingController> _open(
       NamedRouteDef(
         name: 'KeyboardTest',
         path: '/',
-        builder: (context, _) => Scaffold(
-          body: TextButton(
-            onPressed: () =>
-                openKeyboard<void>(context, controller, inputAction: TextInputAction.search, searchQuery: search),
-            child: const Text('Open'),
+        builder: (context, _) => CustomKeyboardWrapper(
+          child: Scaffold(
+            key: const Key('keyboard-page'),
+            body: TextButton(
+              onPressed: () =>
+                  openKeyboard<void>(context, controller, inputAction: TextInputAction.search, searchQuery: search),
+              child: const Text('Open'),
+            ),
           ),
         ),
       ),
@@ -100,6 +109,21 @@ Future<TextEditingController> _open(
   );
   await tester.pumpAndSettle();
   await tester.tap(find.text('Open'));
+  if (checkTransition) {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    final panel = find.byWidgetPredicate(
+      (widget) =>
+          widget is FractionallySizedBox &&
+          widget.widthFactor == keyboardWidthFactor,
+    );
+    final edge = tester.getTopRight(panel).dx;
+    expect(edge, inExclusiveRange(0, size.width * keyboardWidthFactor));
+    expect(
+      tester.getTopLeft(find.byKey(const Key('keyboard-page'))).dx,
+      closeTo(edge, 1),
+    );
+  }
   await tester.pumpAndSettle();
   return controller;
 }
@@ -113,6 +137,27 @@ void main() {
     final loader = FontLoader('NotoSansTC');
     loader.addFont(rootBundle.load('assets/fonts/notosanstc/NotoSansTC-Regular.ttf'));
     await loader.load();
+  });
+
+  testWidgets('the focused key sends the displayed character on a Chinese keyboard', (tester) async {
+    final controller = await _open(tester, size: const Size(1280, 800), scale: 1,
+      search: (_) => [], keyboardLocale: const Locale('zh', 'TW'));
+    expect(find.text('\u554a').hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(controller.text, '\u554a');
+  });
+
+  testWidgets('keyboard meets the resized page throughout the slide', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      size: const Size(1280, 800),
+      scale: 1,
+      search: (_) => [],
+      checkTransition: true,
+    );
   });
 
   for (final (size, scale) in [

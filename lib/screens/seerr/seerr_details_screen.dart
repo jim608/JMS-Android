@@ -28,6 +28,7 @@ import 'package:jms/screens/shared/media/people_row.dart';
 import 'package:jms/seerr/seerr_models.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/list_padding.dart';
@@ -556,7 +557,8 @@ class _SeasonCard extends StatelessWidget {
                   ),
                   AnimatedRotation(
                     turns: isExpanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
+                    duration: InterfaceMotion.of(context),
+                    curve: InterfaceMotion.curve,
                     child: Icon(
                       IconsaxPlusLinear.arrow_down,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -567,7 +569,7 @@ class _SeasonCard extends StatelessWidget {
             ),
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 200),
+            duration: InterfaceMotion.of(context),
             curve: Curves.easeInOut,
             child: isExpanded
                 ? Column(

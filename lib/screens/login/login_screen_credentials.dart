@@ -29,6 +29,7 @@ import 'package:jms/screens/seerr/seerr_support_text.dart';
 import 'package:jms/services/local_network_permission.dart';
 import 'package:jms/util/auth_service.dart';
 import 'package:jms/util/deep_link_helper.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_config.dart';
 import 'package:jms/seerr/seerr_source.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -271,10 +272,11 @@ class _LoginScreenCredentialsState
             children: [
               if (loading || users.isNotEmpty)
                 AnimatedFadeSize(
-                  duration: const Duration(milliseconds: 250),
+                  duration: InterfaceMotion.of(context),
                   child: loading
-                      ? CircularProgressIndicator(
-                          key: UniqueKey(), strokeCap: StrokeCap.round)
+                      ? MediaQuery.disableAnimationsOf(context)
+                          ? const Icon(Icons.hourglass_empty)
+                          : const CircularProgressIndicator(strokeCap: StrokeCap.round)
                       : LoginUserGrid(
                           users: users,
                           onPressed: (value) {

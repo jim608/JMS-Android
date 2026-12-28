@@ -6,6 +6,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/screens/shared/flat_button.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/shared/ensure_visible.dart';
 
@@ -55,7 +56,8 @@ class _ExpandingTextState extends ConsumerState<ExpandingText> {
             }
           },
       child: AnimatedSize(
-        duration: const Duration(milliseconds: 250),
+        duration: InterfaceMotion.of(context),
+        curve: InterfaceMotion.curve,
         alignment: Alignment.topCenter,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

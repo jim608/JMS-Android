@@ -33,6 +33,7 @@ import 'package:jms/screens/playlists/add_to_playlists.dart';
 import 'package:jms/screens/shared/animated_fade_size.dart';
 import 'package:jms/screens/shared/nested_scaffold.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:jms/util/list_padding.dart';
@@ -612,7 +613,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                       : null,
                                 ),
                                 AnimatedSlide(
-                                  duration: const Duration(milliseconds: 250),
+                                  duration: InterfaceMotion.of(context),
+                                  curve: InterfaceMotion.curve,
                                   offset: visible || floatingAppBar ? Offset.zero : const Offset(0, -1),
                                   child: LibraryAppBar(
                                     searchFieldKey: _searchFieldKey,
@@ -856,8 +858,8 @@ class LibraryAppBar extends ConsumerWidget {
                         ? Tooltip(
                             message: context.localized.scrollToTop,
                             child: IconButton.filled(
-                              onPressed: () => scrollController.animateTo(0,
-                                  duration: const Duration(milliseconds: 500), curve: Curves.easeInOutCubic),
+                              onPressed: () => scrollController.position.moveTo(0,
+                                  duration: InterfaceMotion.of(context), curve: Curves.easeInOutCubic),
                               icon: const Icon(
                                 IconsaxPlusLinear.arrow_up,
                               ),

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:jms/models/account_model.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 
 const _pinLength = 4;
@@ -91,7 +92,12 @@ class _LocalCodeDialogState extends State<LocalCodeDialog> with SingleTickerProv
       busy = true;
       error = message;
     });
-    await shake.forward(from: 0);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      // Keep the same retry interval even when skipping the shake.
+      await Future<void>.delayed(shake.duration!);
+    } else {
+      await shake.forward(from: 0);
+    }
     if (!mounted) return;
     setState(() {
       busy = false;
@@ -225,7 +231,7 @@ class _PinInputState extends State<PinInput> {
                         ? scheme.primary
                         : null;
                 return AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
+                  duration: InterfaceMotion.of(context, quick: true),
                   width: 18,
                   height: 18,
                   decoration: BoxDecoration(

@@ -7,12 +7,13 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/screens/shared/animated_fade_size.dart';
 import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/keyboard/alpha_numeric_keyboard.dart';
 
 ValueNotifier<bool> isKeyboardOpen = ValueNotifier<bool>(false);
 
-double keyboardWidthFactor = 0.25;
+const double keyboardWidthFactor = 0.25;
 
 class CustomKeyboardWrapper extends StatelessWidget {
   final Widget child;
@@ -29,7 +30,8 @@ class CustomKeyboardWrapper extends StatelessWidget {
         valueListenable: isKeyboardOpen,
         builder: (context, value, _) {
           return AnimatedFractionallySizedBox(
-            duration: const Duration(milliseconds: 175),
+            duration: InterfaceMotion.of(context),
+            curve: Curves.easeInOutCubic,
             widthFactor: value ? 1.0 - keyboardWidthFactor : 1.0,
             heightFactor: 1.0,
             alignment: Alignment.centerRight,
@@ -52,7 +54,7 @@ Future<T?> openKeyboard<T>(
   isKeyboardOpen.value = true;
   await showGeneralDialog(
     context: context,
-    transitionDuration: const Duration(milliseconds: 175),
+    transitionDuration: InterfaceMotion.of(context),
     barrierDismissible: true,
     barrierColor: Colors.transparent,
     barrierLabel: 'Custom keyboard',
@@ -60,8 +62,9 @@ Future<T?> openKeyboard<T>(
     fullscreenDialog: true,
     transitionBuilder: (context, animation, secondaryAnimation, child) {
       return SlideTransition(
-        position: Tween(begin: const Offset(-1, 0), end: const Offset(0, 0)).animate(
-          animation,
+        // The route spans the viewport, but only the keyboard width moves.
+        position: Tween(begin: const Offset(-keyboardWidthFactor, 0), end: Offset.zero).animate(
+          animation.drive(CurveTween(curve: Curves.easeInOutCubic)),
         ),
         child: child,
       );

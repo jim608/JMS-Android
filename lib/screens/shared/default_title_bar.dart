@@ -10,6 +10,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'package:jms/providers/arguments_provider.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/widgets/full_screen_helpers/full_screen_wrapper.dart';
 import 'package:jms/widgets/shared/status_banners.dart';
 
@@ -91,7 +92,8 @@ class _DefaultTitleBarState extends ConsumerState<DefaultTitleBar> with WindowLi
         onEnter: (event) => setState(() => hovering = true),
         onExit: (event) => setState(() => hovering = false),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
+          duration: InterfaceMotion.of(context, quick: true),
+          curve: InterfaceMotion.curve,
           decoration: BoxDecoration(
               gradient: LinearGradient(
             colors: [

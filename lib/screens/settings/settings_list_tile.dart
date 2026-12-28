@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:jms/screens/shared/flat_button.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/widgets/shared/ensure_visible.dart';
 import 'package:jms/widgets/shared/enum_selection.dart';
 import 'package:jms/widgets/shared/item_actions.dart';
@@ -146,7 +147,8 @@ class SettingsListTile extends StatelessWidget {
         ? Padding(
             padding: const EdgeInsetsDirectional.only(end: 12.0),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 125),
+              duration: InterfaceMotion.of(context, quick: true),
+              curve: InterfaceMotion.curve,
               decoration: BoxDecoration(
                 color: theme.colorScheme.primaryContainer.withValues(alpha: selected && !category ? 1 : 0),
                 borderRadius: BorderRadius.circular(selected ? 5 : 20),

@@ -17,6 +17,7 @@ import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/providers/sync/background_download_provider.dart';
 import 'package:jms/providers/sync/sync_provider_helpers.dart';
 import 'package:jms/providers/sync_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/screens/syncing/widgets/download_options.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
@@ -219,7 +220,7 @@ class SyncProgressBar extends ConsumerWidget {
               Flexible(
                 child: IgnorePointer(
                   child: TweenAnimationBuilder(
-                    duration: const Duration(milliseconds: 250),
+                    duration: InterfaceMotion.of(context, quick: true),
                     curve: Curves.easeInOut,
                     tween: Tween<double>(begin: 0, end: downloadProgress),
                     builder: (context, value, child) => LinearProgressIndicator(

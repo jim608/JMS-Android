@@ -6,6 +6,7 @@ import 'package:jms/models/view_model.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/views_provider.dart';
 import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/list_padding.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/shared/filled_button_await.dart';
@@ -48,7 +49,8 @@ class _ControlUserCreateState extends ConsumerState<ControlUserCreate> {
       child: Padding(
         padding: const EdgeInsets.all(8.0),
         child: AnimatedSize(
-          duration: const Duration(milliseconds: 200),
+          duration: InterfaceMotion.of(context),
+          curve: InterfaceMotion.curve,
           alignment: Alignment.topCenter,
           child: Column(
             mainAxisSize: MainAxisSize.min,
