@@ -2,7 +2,8 @@ package com.jim608.jms.composables.controls
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,15 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jim608.jms.utility.conditional
@@ -52,29 +48,28 @@ internal fun CustomButton(
     val interactionSource = remember { MutableInteractionSource() }
     var isFocused by remember { mutableStateOf(false) }
 
-    var isClickAnimationActive by remember { mutableStateOf(false) }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    isClickAnimationActive = isPressed
-
-    val targetScale = when {
-        isClickAnimationActive -> 0.9f
-        isFocused && enableScaledFocus -> 1.05f
-        else -> 1.0f
-    }
-
-    val animatedScale by animateFloatAsState(
-        targetValue = targetScale,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-        label = "buttonScaleAnimation"
-    )
+    // Clickable emits press and release for the remote as well as touch.
+    // Guide cells opt out and should not run an invisible scale animation.
+    val animatedScale = if (clickAnimation) {
+        val isPressed by interactionSource.collectIsPressedAsState()
+        animateFloatAsState(
+            targetValue = when {
+                !enabled -> 1f
+                isPressed -> 0.94f
+                isFocused && enableScaledFocus -> 1.05f
+                else -> 1f
+            },
+            animationSpec = tween(if (isPressed) 90 else 140, easing = LinearOutSlowInEasing),
+            label = "buttonScaleAnimation"
+        )
+    } else null
 
     val currentContentColor by animateColorAsState(
         if (isFocused) {
             foreGroundFocusedColor
         } else {
             foreGroundColor
-        }, label = "buttonContentColor"
+        }, animationSpec = tween(140), label = "buttonContentColor"
     )
 
     val currentBackgroundColor by animateColorAsState(
@@ -82,39 +77,18 @@ internal fun CustomButton(
             backgroundFocusedColor
         } else {
             backgroundColor
-        }, label = "buttonBackground"
+        }, animationSpec = tween(140), label = "buttonBackground"
     )
 
     Box(
         modifier = modifier
-            .onKeyEvent { event ->
-                if (!enabled || !isFocused) return@onKeyEvent false
-
-                val isDpadClick = event.key == Key.Enter || event.key == Key.DirectionCenter
-
-                if (isDpadClick) {
-                    when (event.type) {
-                        KeyEventType.KeyDown -> {
-                            isClickAnimationActive = true
-                            return@onKeyEvent false
-                        }
-
-                        KeyEventType.KeyUp -> {
-                            isClickAnimationActive = false
-                            return@onKeyEvent false
-                        }
-
-                        else -> return@onKeyEvent false
-                    }
+            .conditional(animatedScale != null) {
+                graphicsLayer {
+                    val scale = animatedScale?.value ?: 1f
+                    scaleX = scale
+                    scaleY = scale
                 }
-                return@onKeyEvent false
             }
-            .conditional(
-                condition = clickAnimation,
-                {
-                    scale(animatedScale)
-                }
-            )
             .background(currentBackgroundColor, shape = shape)
             .onFocusChanged {
                 isFocused = it.isFocused

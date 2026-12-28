@@ -143,6 +143,7 @@ fun CustomVideoControls(
         lastInteraction.longValue = System.currentTimeMillis()
     }
 
+    val settings by PlayerSettingsObject.settings.collectAsState()
     val forwardSpeed by PlayerSettingsObject.forwardSpeed.collectAsState(30.seconds)
     val backwardSpeed by PlayerSettingsObject.backwardSpeed.collectAsState(15.seconds)
 
@@ -372,7 +373,7 @@ fun CustomVideoControls(
             }
         }
         SegmentSkipOverlay(handheld = handheld, onFocused = { skipPromptFocused = it })
-        SeekOverlay(value = currentSkipTime)
+        SeekOverlay(value = currentSkipTime, lowResource = settings?.lowResourceMode == true)
         if (buffering && !playing) {
             CircularProgressIndicator(
                 modifier = Modifier
