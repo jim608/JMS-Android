@@ -47,16 +47,8 @@ class _VideoVolumeSliderState extends ConsumerState<VideoVolumeSlider> {
         if (pointerSignal is PointerScrollEvent) onPointerScroll(pointerSignal);
       },
       child: MouseRegion(
-        onEnter: (_) {
-          setState(() {
-            mouseHovering = true;
-          });
-        },
-        onExit: (_) {
-          setState(() {
-            mouseHovering = false;
-          });
-        },
+        onEnter: (_) => mouseHovering = true,
+        onExit: (_) => mouseHovering = false,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -69,30 +61,16 @@ class _VideoVolumeSliderState extends ConsumerState<VideoVolumeSlider> {
                 updateVolume(volume == 0 ? (previousVolume ?? 100) : 0);
               },
             ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 250),
-              child: SizedBox(
-                height: 30,
-                width: 75,
-                child: JmsSlider(
-                  min: 0,
-                  max: 100,
-                  value: volume,
-                  onChangeStart: (value) {
-                    setState(() {
-                      sliderActive = true;
-                    });
-                  },
-                  onChangeEnd: (value) {
-                    setState(() {
-                      sliderActive = false;
-                    });
-                  },
-                  onChanged: (value) {
-                    widget.onChanged?.call();
-                    updateVolume(value);
-                  },
-                ),
+            SizedBox(
+              height: 30,
+              width: 75,
+              child: JmsSlider(
+                min: 0,
+                max: 100,
+                value: volume,
+                onChangeStart: (_) => sliderActive = true,
+                onChangeEnd: (_) => sliderActive = false,
+                onChanged: updateVolume,
               ),
             ),
             ConstrainedBox(

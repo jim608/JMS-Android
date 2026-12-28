@@ -25,6 +25,7 @@ import 'package:jms/screens/video_player/components/audio_player_lyrics_panel.da
 import 'package:jms/screens/video_player/components/audio_player_queue_dialog.dart';
 import 'package:jms/screens/video_player/components/video_volume_slider.dart';
 import 'package:jms/theme.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/duration_extensions.dart';
 import 'package:jms/util/jms_image.dart';
@@ -662,7 +663,7 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
                       ),
                       Expanded(
                         child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 240),
+                          duration: InterfaceMotion.of(context),
                           switchInCurve: Curves.easeOutCubic,
                           switchOutCurve: Curves.easeInCubic,
                           transitionBuilder: (child, animation) {

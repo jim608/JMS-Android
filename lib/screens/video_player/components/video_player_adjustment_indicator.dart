@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/screens/video_player/components/player_notice.dart';
 import 'package:jms/screens/video_player/components/video_volume_slider.dart' show volumeIcon;
 import 'package:jms/util/localization_helper.dart';
 
@@ -31,7 +32,7 @@ class _AdjustmentState extends ConsumerState<VideoPlayerAdjustmentIndicator> {
       _timer = Timer(const Duration(seconds: 1), () {
         setState(() {
           _timer = null;
-          if (MediaQuery.disableAnimationsOf(context)) _notice = null;
+          _notice = null;
         });
       });
     });
@@ -68,46 +69,11 @@ class _AdjustmentState extends ConsumerState<VideoPlayerAdjustmentIndicator> {
       });
     }
 
-    final instant = MediaQuery.disableAnimationsOf(context);
-    final notice = instant && _timer == null ? null : _notice;
-    return IgnorePointer(
-      child: AnimatedOpacity(
-        duration: instant ? Duration.zero : const Duration(milliseconds: 250),
-        opacity: _timer == null ? 0 : 1,
-        onEnd: instant
-            ? null
-            : () {
-                if (_timer == null && _notice != null) setState(() => _notice = null);
-              },
-        child: notice == null
-            ? null
-            : Center(
-                child: Container(
-                  margin: const EdgeInsets.all(12),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 12,
-                    children: [
-                      RotatedBox(
-                        quarterTurns: notice.inverted ? 2 : 0,
-                        child: Icon(notice.icon, color: Colors.white),
-                      ),
-                      Flexible(
-                        child: Text(
-                          notice.label(context.localized),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-      ),
+    final notice = _notice;
+    return PlayerNotice(
+      message: notice == null
+          ? null
+          : (icon: notice.icon, label: notice.label(context.localized), inverted: notice.inverted),
     );
   }
 }

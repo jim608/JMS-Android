@@ -273,15 +273,19 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
                       height: constraints.maxHeight,
                       width: constraints.maxHeight,
                       child: Center(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 125),
-                          height: isVisible ? 16 : 12,
-                          width: isVisible ? 16 : 12,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(blurRadius: 4, color: Colors.black26)],
+                        child: AnimatedScale(
+                          duration: InterfaceMotion.of(context, quick: true),
+                          curve: Curves.easeOutCubic,
+                          scale: isVisible ? 1 : .75,
+                          child: const SizedBox.square(
+                            dimension: 16,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [BoxShadow(blurRadius: 4, color: Colors.black26)],
+                              ),
+                            ),
                           ),
                         ),
                       ),

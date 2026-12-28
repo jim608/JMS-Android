@@ -12,6 +12,7 @@ import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/screens/video_player/tv_player_controls.dart';
 import 'package:jms/theme.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -26,12 +27,13 @@ class VideoPlayerGuideWrapper extends StatefulWidget {
 
 class _VideoPlayerGuideWrapperState extends State<VideoPlayerGuideWrapper> {
   bool guideVisible = false;
-  final Duration animDuration = const Duration(milliseconds: 300);
 
   @override
   Widget build(BuildContext context) {
+    final animDuration = InterfaceMotion.of(context);
     return AnimatedContainer(
       duration: animDuration,
+      curve: Curves.easeOutCubic,
       color: guideVisible ? Theme.of(context).colorScheme.surface : Colors.transparent,
       child: Stack(
         children: [
@@ -39,6 +41,8 @@ class _VideoPlayerGuideWrapperState extends State<VideoPlayerGuideWrapper> {
             alignment: Alignment.topRight,
             child: AnimatedSwitcher(
               duration: animDuration,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
               child: guideVisible
                   ? TvGuidePanel(
                       closeGuide: () => setState(() {
@@ -59,6 +63,7 @@ class _VideoPlayerGuideWrapperState extends State<VideoPlayerGuideWrapper> {
               color: Colors.black,
               child: AnimatedFractionallySizedBox(
                 duration: animDuration,
+                curve: Curves.easeOutCubic,
                 widthFactor: guideVisible ? 0.5 : 1.0,
                 heightFactor: guideVisible ? 0.5 : 1.0,
                 alignment: Alignment.topLeft,

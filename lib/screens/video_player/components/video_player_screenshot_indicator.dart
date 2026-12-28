@@ -8,6 +8,7 @@ import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/player_notice.dart';
 import 'package:jms/util/input_handler.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/local_subtitle_selection.dart';
@@ -25,6 +26,12 @@ class VideoPlayerScreenshotIndicatorState extends ConsumerState<VideoPlayerScree
   bool visible = false;
   bool screenshotTaken = false;
   bool isCleanScreenshot = false;
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
 
   void onTimerEnd() {
     setState(() {
@@ -119,37 +126,18 @@ class VideoPlayerScreenshotIndicatorState extends ConsumerState<VideoPlayerScree
       listenRawKeyboard: true,
       keyMap: ref.watch(videoPlayerSettingsProvider.select((value) => value.currentShortcuts)),
       keyMapResult: (result) => _onKey(result),
-      child: IgnorePointer(
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 500),
-          opacity: visible ? 1 : 0,
-          child: Center(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.85),
-                borderRadius: BorderRadius.circular(16),
+      child: PlayerNotice(
+        message: !visible
+            ? null
+            : (
+                icon: Icons.image,
+                label: screenshotTaken
+                    ? isCleanScreenshot
+                        ? context.localized.screenshotCleanTaken
+                        : context.localized.screenshotTaken
+                    : context.localized.errorTakingScreenshot,
+                inverted: false,
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8.0,
-                  children: [
-                    const Icon(Icons.image),
-                    Text(
-                      screenshotTaken
-                          ? isCleanScreenshot
-                              ? context.localized.screenshotCleanTaken
-                              : context.localized.screenshotTaken
-                          : context.localized.errorTakingScreenshot,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    )
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

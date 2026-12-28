@@ -6,6 +6,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:jms/models/items/audio_model.dart';
 import 'package:jms/providers/audio_lyrics_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/localization_helper.dart';
 
@@ -58,7 +59,7 @@ class _AudioPlayerLyricsPanelState extends ConsumerState<AudioPlayerLyricsPanel>
   }
 
   Future<void> _scrollToActive({required bool animated}) async {
-    if (!_controller.hasClients) {
+    if (!mounted || !_controller.hasClients) {
       return;
     }
 
@@ -71,11 +72,13 @@ class _AudioPlayerLyricsPanelState extends ConsumerState<AudioPlayerLyricsPanel>
     final target = (index * _itemHeight) - centerOffset;
     final clamped = target.clamp(0, _controller.position.maxScrollExtent).toDouble();
 
+    if (_controller.offset == clamped && !_controller.position.isScrollingNotifier.value) return;
+    final duration = InterfaceMotion.of(context);
     _programmaticScroll = true;
-    if (animated) {
+    if (animated && duration != Duration.zero) {
       await _controller.animateTo(
         clamped,
-        duration: const Duration(milliseconds: 220),
+        duration: duration,
         curve: Curves.easeOut,
       );
     } else {
@@ -121,7 +124,8 @@ class _AudioPlayerLyricsPanelState extends ConsumerState<AudioPlayerLyricsPanel>
                     await ref.read(audioLyricsProvider.notifier).seekToLine(line);
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
+                    duration: InterfaceMotion.of(context, quick: true),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     margin: const EdgeInsets.symmetric(vertical: 2),
                     decoration: BoxDecoration(

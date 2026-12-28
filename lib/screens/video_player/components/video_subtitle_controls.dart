@@ -8,6 +8,7 @@ import 'package:jms/providers/settings/subtitle_settings_provider.dart';
 import 'package:jms/models/settings/subtitle_settings_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/list_padding.dart';
@@ -100,7 +101,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
           ),
           Text(label),
         ],
-      ).addVisiblity(activeKey == null ? controlsVisible : activeKey == key);
+      ).withControlVisibility(context, activeKey == null ? controlsVisible : activeKey == key);
     }
 
     Widget palette(IconData icon, String label, Color current, ValueChanged<Color> apply, {bool canClear = false}) {
@@ -156,12 +157,13 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
             ],
           ),
         ],
-      ).addVisiblity(controlsVisible);
+      ).withControlVisibility(context, controlsVisible);
     }
 
     return AnimatedContainer(
       width: compact ? size.width : size.width * 0.85,
-      duration: const Duration(milliseconds: 250),
+      duration: InterfaceMotion.of(context),
+      curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         color: controlsVisible
@@ -193,7 +195,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
                     icon: const Icon(IconsaxPlusBold.close_circle),
                   ),
                 ],
-              ).addVisiblity(controlsVisible),
+              ).withControlVisibility(context, controlsVisible),
             IconButton.filledTonal(
               tooltip: local.jmsSubtitleControl(hideControls ? 'show' : 'hide'),
               isSelected: !hideControls,
@@ -240,7 +242,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
                                   onChanged: (encoding) {
                                     if (encoding != null) provider.setExternalEncoding(encoding);
                                   },
-                                ).addVisiblity(controlsVisible),
+                                ).withControlVisibility(context, controlsVisible),
                               Wrap(
                                 alignment: WrapAlignment.spaceEvenly,
                                 spacing: 12,
@@ -258,7 +260,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
                                     child: Text(local.useDefaults),
                                   ),
                                 ],
-                              ).addVisiblity(controlsVisible),
+                              ).withControlVisibility(context, controlsVisible),
                               LayoutBuilder(
                                 builder: (context, constraints) => SegmentedButton<FontWeight>(
                                   direction: constraints.maxWidth < 22 * MediaQuery.textScalerOf(context).scale(14)
@@ -284,7 +286,7 @@ class _VideoSubtitleControlsState extends ConsumerState<VideoSubtitleControls> {
                                     provider.setFontWeight(p0.first);
                                   },
                                 ),
-                              ).addVisiblity(controlsVisible),
+                              ).withControlVisibility(context, controlsVisible),
                               slider(
                                 const Key('fontSize'),
                                 icon: Icons.format_size_rounded,

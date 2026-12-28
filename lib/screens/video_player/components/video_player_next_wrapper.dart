@@ -17,6 +17,7 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/providers/sleep_timer_provider.dart';
 import 'package:jms/screens/shared/default_title_bar.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -157,7 +158,8 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
               alignment: Alignment.topLeft,
               widthFactor: visible && !portrait ? 1 - side : 1,
               heightFactor: visible && portrait ? 1 - bottom : 1,
-              duration: compact ? Duration.zero : const Duration(milliseconds: 250),
+              duration: compact ? Duration.zero : InterfaceMotion.of(context),
+              curve: Curves.easeOutCubic,
               child: Column(
                 children: [
                   if (visible) _heading(model!.item) else const SizedBox.shrink(),

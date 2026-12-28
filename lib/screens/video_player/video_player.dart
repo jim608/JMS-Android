@@ -24,6 +24,7 @@ import 'package:jms/screens/video_player/components/phone_movie_viewport.dart';
 import 'package:jms/screens/video_player/components/video_player_next_wrapper.dart';
 import 'package:jms/screens/video_player/components/syncplay_room_panel.dart';
 import 'package:jms/screens/video_player/video_player_controls.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/providers/playback_performance_provider.dart';
 import 'package:jms/util/themes_data.dart';
@@ -208,7 +209,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                         builder: (context, visible, child) {
                           final size = MediaQuery.sizeOf(context);
                           return AnimatedPadding(
-                            duration: const Duration(milliseconds: 250),
+                            duration: InterfaceMotion.of(context),
                             curve: Curves.easeOutCubic,
                             padding: EdgeInsets.only(
                               bottom: !pip && visible && usesPortraitPlayer(size) ? size.height * .38 : 0,

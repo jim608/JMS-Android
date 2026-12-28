@@ -74,7 +74,6 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
 
   double? previousVolume;
 
-  final fadeDuration = const Duration(milliseconds: 350);
   bool showOverlay = true;
   SystemUiMode? _currentSystemUiMode;
 
@@ -171,11 +170,13 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                   Consumer(builder: (context, ref, child) {
                     final playing = ref.watch(mediaPlaybackProvider.select((value) => value.playing));
                     final buffering = ref.watch(mediaPlaybackProvider.select((value) => value.buffering));
-                    return playButton(playing, buffering);
+                    return PlayerResumeButton(
+                      visible: showOverlay && !playing && !buffering,
+                      onPressed: () => ref.read(videoPlayerProvider).play(),
+                    );
                   }),
                 PlayerControlsFade(
                   visible: showOverlay,
-                  duration: fadeDuration,
                   child: Column(
                     children: [
                       topButtons(context),
@@ -190,30 +191,6 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                 SegmentSkipOverlay(onInteraction: resetTimer),
                 const Positioned.fill(child: SubtitleOffsetOverlay()),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget playButton(bool playing, bool buffering) {
-    return ExcludeFocus(
-      excluding: !showOverlay,
-      child: IgnorePointer(
-        ignoring: !showOverlay,
-        child: Align(
-          alignment: Alignment.center,
-          child: AnimatedScale(
-            curve: Curves.easeInOutCubicEmphasized,
-            scale: playing || buffering || !showOverlay ? 0 : 1,
-            duration: const Duration(milliseconds: 250),
-            child: IconButton.outlined(
-              onPressed: () => ref.read(videoPlayerProvider).play(),
-              isSelected: true,
-              iconSize: 65,
-              tooltip: "Resume video",
-              icon: const Icon(IconsaxPlusBold.play),
             ),
           ),
         ),

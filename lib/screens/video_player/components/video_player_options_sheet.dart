@@ -34,6 +34,7 @@ import 'package:jms/screens/playlists/add_to_playlists.dart';
 import 'package:jms/screens/video_player/components/video_player_quality_controls.dart';
 import 'package:jms/screens/video_player/components/video_player_queue.dart';
 import 'package:jms/screens/video_player/components/video_subtitle_controls.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/dual_subtitle.dart';
 import 'package:jms/util/device_orientation_extension.dart';
@@ -404,9 +405,12 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
       children: [
         Flexible(
           child: AnimatedSize(
-            duration: const Duration(milliseconds: 250),
+            duration: InterfaceMotion.of(context),
+            curve: Curves.easeOutCubic,
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
+              duration: InterfaceMotion.of(context, quick: true),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
               child: switch (page) {
                 1 => playbackSettings(),
                 2 => itemInfo(currentItem, context),

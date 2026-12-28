@@ -43,6 +43,7 @@ import 'package:jms/screens/video_player/components/video_player_screenshot_indi
 import 'package:jms/screens/video_player/components/video_player_seek_indicator.dart';
 import 'package:jms/screens/video_player/components/video_progress_bar.dart';
 import 'package:jms/screens/video_player/components/video_volume_slider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/duration_extensions.dart';
 import 'package:jms/util/input_handler.dart';
@@ -202,7 +203,6 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   double? previousVolume;
 
-  final fadeDuration = const Duration(milliseconds: 350);
   bool showOverlay = true;
   SystemUiMode? _currentSystemUiMode;
 
@@ -381,20 +381,17 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     Positioned.fill(
                       child: IgnorePointer(
                         child: AnimatedOpacity(
-                          duration: fadeDuration,
+                          duration: InterfaceMotion.of(context, quick: controlsVisible),
+                          curve: Curves.easeOutCubic,
                           opacity: controlsVisible ? 1 : 0,
                           child: const _LandscapeShade(),
                         ),
                       ),
                     ),
                   if (subtitleWidget != null) subtitleWidget,
-                  ExcludeFocus(
-                    excluding: !controlsVisible,
-                    child: PlayerControlsFade(
-                      visible: controlsVisible,
-                      duration: fadeDuration,
-                      child: LayoutBuilder(builder: _cinemaControls),
-                    ),
+                  PlayerControlsFade(
+                    visible: controlsVisible,
+                    child: LayoutBuilder(builder: _cinemaControls),
                   ),
                   VideoPlayerSeekIndicator(controller: _seekController),
                   const VideoPlayerAdjustmentIndicator(),
@@ -731,7 +728,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
           _seekButton(forward: false, dimension: compact ? 48 : skip, portrait: portrait),
           AnimatedScale(
             scale: showOverlay ? 1 : .94,
-            duration: const Duration(milliseconds: 180),
+            duration: InterfaceMotion.of(context, quick: true),
             curve: Curves.easeOutCubic,
             child: IconButton(
               focusNode: _playControl,

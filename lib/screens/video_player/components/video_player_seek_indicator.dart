@@ -9,6 +9,7 @@ import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/player_notice.dart';
 import 'package:jms/util/input_handler.dart';
 import 'package:jms/util/localization_helper.dart';
 
@@ -34,41 +35,63 @@ class VideoPlayerSeekIndicator extends ConsumerStatefulWidget {
 class VideoPlayerSeekIndicatorState extends ConsumerState<VideoPlayerSeekIndicator> {
   RestartableTimer? timer;
 
-  bool visible = false;
   int seekPosition = 0;
 
   @override
   void initState() {
     super.initState();
+    _attach();
+  }
+
+  void _attach() {
     widget.controller?._seekBack = seekBack;
     widget.controller?._seekForward = seekForward;
   }
 
-  void onSeekEnd() {
-    setState(() {
-      visible = false;
-    });
+  void _detach(SeekIndicatorController? controller) {
+    if (controller == null) return;
+    if (controller._seekBack == seekBack) controller._seekBack = null;
+    if (controller._seekForward == seekForward) {
+      controller._seekForward = null;
+    }
+  }
+
+  @override
+  void didUpdateWidget(VideoPlayerSeekIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      _detach(oldWidget.controller);
+      _attach();
+    }
+  }
+
+  @override
+  void dispose() {
     timer?.cancel();
+    _detach(widget.controller);
+    super.dispose();
+  }
+
+  void onSeekEnd() {
     timer = null;
-    if (seekPosition == 0) return;
+    final delta = seekPosition;
+    if (delta == 0) return;
+    setState(() => seekPosition = 0);
     final mediaPlayback = ref.read(mediaPlaybackProvider);
-    final newPosition = (mediaPlayback.position.inSeconds + seekPosition).clamp(0, mediaPlayback.duration.inSeconds);
+    final newPosition = (mediaPlayback.position.inSeconds + delta).clamp(0, mediaPlayback.duration.inSeconds);
     ref.read(videoPlayerProvider).seek(Duration(seconds: newPosition));
   }
 
   void onSeekStart(int value) {
-    if (timer == null) {
-      timer = RestartableTimer(const Duration(milliseconds: 500), () => onSeekEnd());
-      setState(() {
-        seekPosition = 0;
-      });
+    setState(() => seekPosition += value);
+    if (seekPosition == 0) {
+      timer?.cancel();
+      timer = null;
+    } else if (timer == null) {
+      timer = RestartableTimer(const Duration(milliseconds: 500), onSeekEnd);
     } else {
       timer?.reset();
     }
-    setState(() {
-      visible = true;
-      seekPosition += value;
-    });
   }
 
   @override
@@ -81,51 +104,33 @@ class VideoPlayerSeekIndicatorState extends ConsumerState<VideoPlayerSeekIndicat
       listenRawKeyboard: true,
       keyMap: ref.watch(videoPlayerSettingsProvider.select((value) => value.currentShortcuts)),
       keyMapResult: (result) => _onKey(result),
-      child: IgnorePointer(
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 500),
-          opacity: (visible && seekPosition != 0) ? 1 : 0,
-          child: Center(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.85),
-                borderRadius: BorderRadius.circular(16),
+      child: PlayerNotice(
+        message: displayValue == 0
+            ? null
+            : (
+                icon: isForward ? IconsaxPlusLinear.forward : IconsaxPlusLinear.backward,
+                label: "$displayValue ${context.localized.seconds(displayValue)}",
+                inverted: false,
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 12,
-                  children: [
-                    Icon(
-                      isForward ? IconsaxPlusLinear.forward : IconsaxPlusLinear.backward,
-                      color: Colors.white,
-                    ),
-                    Text(
-                      "$displayValue ${context.localized.seconds(displayValue)}",
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.white,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
 
   void seekBack() {
-    final seconds = -ref.read(userProvider
-        .select((value) => (value?.userSettings?.skipBackDuration ?? UserSettings().skipBackDuration).inSeconds));
+    final seconds = -ref.read(
+      userProvider.select(
+        (value) => (value?.userSettings?.skipBackDuration ?? UserSettings().skipBackDuration).inSeconds,
+      ),
+    );
     onSeekStart(seconds);
   }
 
   void seekForward() {
-    final seconds = ref.read(userProvider
-        .select((value) => (value?.userSettings?.skipForwardDuration ?? UserSettings().skipForwardDuration).inSeconds));
+    final seconds = ref.read(
+      userProvider.select(
+        (value) => (value?.userSettings?.skipForwardDuration ?? UserSettings().skipForwardDuration).inSeconds,
+      ),
+    );
     onSeekStart(seconds);
   }
 
