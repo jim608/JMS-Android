@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'dart:ui_web' as ui_web;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:media_kit/media_kit.dart' as mpv;
 import 'package:web/web.dart' as web;
 
@@ -19,7 +21,9 @@ void configureAmbientVideoCapture(Object? platform) {
 
 /// Returns an owned frame for the caller to dispose; no media source is changed.
 Future<ui.Image?> captureAmbientVideoFrame(
-    Object? platform, double maxDimension) async {
+  Object? platform,
+  double maxDimension,
+) async {
   if (platform is! mpv.WebPlayer) return null;
   // The public VM stub has no element getters; the Web export owns these fields.
   final player = platform as dynamic;
@@ -44,10 +48,10 @@ Future<ui.Image?> captureAmbientVideoFrame(
   final canvas = web.HTMLCanvasElement()
     ..width = width
     ..height = height;
-  late final String encoded;
+  final ui.Image? frame;
   try {
     canvas.context2D.drawImage(element, 0, 0, width, height);
-    encoded = canvas.toDataURL('image/png');
+    frame = await copyAmbientCanvas(canvas);
   } catch (error) {
     // A browser can reject canvas access for cross-origin or unavailable media.
     // Dart programmer errors remain visible to the existing capture diagnostics.
@@ -64,20 +68,46 @@ Future<ui.Image?> captureAmbientVideoFrame(
       ..height = 0
       ..remove();
   }
-  if (encoded == 'data:,') return null;
+  if (frame == null) return null;
+  if (player.disposed as bool ||
+      !identical(player.element, element) ||
+      element.currentSrc != source ||
+      !identical(element.srcObject, sourceObject)) {
+    frame.dispose();
+    return null;
+  }
+  return frame;
+}
 
+@JS('window.createImageBitmap')
+external JSFunction? get _imageBitmapFactory;
+
+/// Snapshot the scaled canvas before its backing store is released.
+@visibleForTesting
+Future<ui.Image?> copyAmbientCanvas(web.HTMLCanvasElement canvas) async {
+  final width = canvas.width;
+  final height = canvas.height;
+  if (width == 0 || height == 0) return null;
+  if (_imageBitmapFactory != null) {
+    // Copying a tainted canvas to an ImageBitmap can succeed, then fail
+    // during painting. Check read access here so the caller can skip it.
+    canvas.context2D.getImageData(0, 0, 1, 1);
+    // Flutter takes a premultiplied snapshot. Keep ownership of the canvas.
+    return ui_web.createImageFromTextureSource(
+      canvas,
+      width: width,
+      height: height,
+    );
+  }
+
+  // Older browsers without bitmap snapshots can still decode the PNG.
+  final encoded = canvas.toDataURL('image/png');
+  if (encoded == 'data:,') return null;
   final codec = await ui.instantiateImageCodec(
-      base64.decode(encoded.substring(encoded.indexOf(',') + 1)));
+    base64.decode(encoded.substring(encoded.indexOf(',') + 1)),
+  );
   try {
-    final frame = (await codec.getNextFrame()).image;
-    if (player.disposed as bool ||
-        !identical(player.element, element) ||
-        element.currentSrc != source ||
-        !identical(element.srcObject, sourceObject)) {
-      frame.dispose();
-      return null;
-    }
-    return frame;
+    return (await codec.getNextFrame()).image;
   } finally {
     codec.dispose();
   }

@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>JMS Web ambient sample transfer benchmark</title>
+<pre id="result">Measuring synthetic samples...</pre>
+<script type="module">
+// Local browser microbenchmark. Sources and verification are outside timing.
+// Flutter texture upload, video decoding, frame pacing and power are excluded.
+const result = document.querySelector('#result');
+const warmups = 5;
+const count = 60;
+const samples = [];
+const newCanvas = (width, height) => Object.assign(document.createElement('canvas'), {width, height});
+const source = newCanvas(1280, 720);
+const src = source.getContext('2d');
+const bytes = src.createImageData(source.width, source.height);
+let seed = 19;
+for (let i = 0; i < bytes.data.length; i += 4) {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  bytes.data[i] = seed & 255;
+  bytes.data[i + 1] = (seed >>> 12) & 255;
+  bytes.data[i + 2] = seed >>> 24;
+  bytes.data[i + 3] = 255;
+}
+function populate(scene) {
+  src.clearRect(0,0,1280,720);
+  if (scene === 'texture') {
+    src.putImageData(bytes, 0, 0);
+  } else {
+    const gradient = src.createLinearGradient(0,0,1280,720);
+    gradient.addColorStop(0, '#d65219');
+    gradient.addColorStop(1, '#17429d');
+    src.fillStyle = gradient;
+    src.fillRect(0,0,1280,720);
+    if (scene === 'alpha') {
+      src.clearRect(0,0,640,360);
+      src.fillStyle = 'rgba(0,255,0,0.5)';
+      src.fillRect(320,0,320,360);
+    }
+  }
+}
+const stats = values => {
+  const sorted = [...values].sort((a,b)=>a-b);
+  return {p50_ms:(sorted[count/2-1]+sorted[count/2])/2,p95_ms:sorted[Math.ceil(.95*count)-1]};
+};
+async function run(scene, width) {
+  const height = width * 9 / 16;
+  const outputs = [newCanvas(width,height), newCanvas(width,height)]
+    .map(c => c.getContext('2d', {willReadFrequently:true}));
+  const times = [[],[]], encode = [];
+  let mismatches = 0, maxDelta = 0, alphaMismatches = 0;
+  for (let i=0; i<warmups+count; ++i) {
+    src.fillStyle = i % 2 ? '#df3179' : '#00ffff';
+    src.fillRect((i*11)%1200, 600, 60, 60);
+    for (const mode of i%2 ? [1,0] : [0,1]) {
+      const start = performance.now();
+      const canvas = newCanvas(width, height);
+      const context = canvas.getContext('2d');
+      context.drawImage(source,0,0,width,height);
+      let frame;
+      if (mode === 0) {
+        const url = canvas.toDataURL('image/png');
+        if (i>=warmups) encode.push(performance.now()-start);
+        const b64 = url.slice(url.indexOf(',')+1);
+        const png = Uint8Array.fromBase64 ? Uint8Array.fromBase64(b64) : Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+        frame = await createImageBitmap(new Blob([png], {type:'image/png'}));
+      } else {
+        context.getImageData(0,0,1,1);
+        frame = await createImageBitmap(canvas,0,0,width,height);
+      }
+      canvas.width=canvas.height=0;
+      canvas.remove();
+      if (i>=warmups) times[mode].push(performance.now()-start);
+      const check = outputs[mode];
+      check.clearRect(0,0,width,height);
+      check.drawImage(frame,0,0);
+      frame.close();
+    }
+    const [before, after] = outputs.map(c => c.getImageData(0,0,width,height).data);
+    for (let ch=0;ch<before.length;ch++) {
+      if (before[ch] !== after[ch]) {
+        ++mismatches;
+        maxDelta = Math.max(maxDelta, Math.abs(before[ch]-after[ch]));
+        if (ch%4===3) ++alphaMismatches;
+      }
+    }
+  }
+  return {scene,width,height,mismatches,maxDelta,alphaMismatches,
+    png_to_url_only:stats(encode),png_round_trip:stats(times[0]),bitmap:stats(times[1]),
+    paired_samples_ms:times[0].map((t,i)=>[encode[i],t,times[1][i]])};
+}
+try {
+  for(const scene of ['gradient','texture','alpha']) {
+    populate(scene);
+    for(const width of [96,192]) samples.push(await run(scene,width));
+  }
+  result.textContent = JSON.stringify({warmups,count,ua:navigator.userAgent,samples},null,2);
+} catch(error) {
+  result.textContent = JSON.stringify({failure:String(error)});
+}
+</script>
