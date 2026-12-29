@@ -44,9 +44,15 @@ Uint8List _page(_Scenario scenario, int offset, {bool resumable = false}) {
   return utf8.encode(jsonEncode({'Items': rows, 'TotalRecordCount': total, 'StartIndex': offset}));
 }
 
+/// Shared with the isolated Android rendering benchmark.
+List<Uint8List> distinctHistoryPages() {
+  final scenario = _scenarios.singleWhere((s) => s.label == 'large-distinct');
+  return [for (var i = 0; i < scenario.size; i += _stride) _page(scenario, i), _page(scenario, 0, resumable: true)];
+}
+
 // Comparing encoded entry lists also checks insertion order, including ties
 // in the two rankings and non-chronological bulk dates.
-String _signature(ViewingHistory history) => jsonEncode([
+String historySignature(ViewingHistory history) => jsonEncode([
   history.total,
   history.items,
   history.undated,
@@ -168,7 +174,7 @@ Future<Map<String, Object>> _run(_Scenario scenario, String dll, int warmups, in
       // Include the terminal gap. Inline work may prevent every timer callback.
       final micros = clock.elapsedMicroseconds;
       observe(micros);
-      final signature = _signature(result);
+      final signature = historySignature(result);
       reference ??= signature;
       if (signature != reference ||
           result.items != scenario.size ||

@@ -8,15 +8,19 @@ import 'package:ffi/ffi.dart';
 typedef _Project = UintPtr Function(Pointer<Uint8>, UintPtr, Pointer<Uint8>, UintPtr);
 typedef _DartProject = int Function(Pointer<Uint8>, int, Pointer<Uint8>, int);
 
-/// Local benchmark opt-in only. No bare filenames, network paths or automatic
-/// discovery. The caller controls the trusted library at build time.
+/// Only an explicit lab build may request the packaged Android library.
+/// Windows experiments use a trusted absolute path, never a search by name.
 ({List<dynamic>? Function(Uint8List) decode, void Function() close})? openDecoder(String? path) {
-  if (!Platform.isWindows || path == null || !RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)) return null;
-  if (path.split(RegExp(r'[\\/]')).last != 'jms_history.dll') return null;
+  if (path == null || path.isEmpty) return null;
+  final bundled = Platform.isAndroid && path == 'android:bundled';
+  if (!bundled) {
+    if (!Platform.isWindows || !RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)) return null;
+    if (path.split(RegExp(r'[\\/]')).last != 'jms_history.dll') return null;
+  }
   DynamicLibrary? library;
   try {
-    if (!File(path).existsSync()) return null;
-    library = DynamicLibrary.open(path);
+    if (!bundled && !File(path).existsSync()) return null;
+    library = DynamicLibrary.open(bundled ? 'libjms_history.so' : path);
     final project = library.lookupFunction<_Project, _DartProject>('jms_history_page_v1');
     return (
       close: library.close,
