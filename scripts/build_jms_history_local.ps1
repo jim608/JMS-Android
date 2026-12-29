@@ -1,21 +1,26 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-Build the optional history library for a local Windows x64 experiment.
+Build a history or subtitle library for a local Windows x64 experiment.
 .EXAMPLE
 pwsh -NoProfile -File scripts/build_jms_history_local.ps1
-Use the printed '--dart-define=JMS_HISTORY_RUST_LIBRARY=<absolute DLL path>'
+.EXAMPLE
+pwsh -NoProfile -File scripts/build_jms_history_local.ps1 -Module subtitles
+Use the printed '--dart-define'
 only for local Flutter runs or tests. Omit it to use the Dart implementation.
 #>
 [CmdletBinding()]
 param(
-    [string]$OutputRoot = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'JMS-history-local-1229')
+    [string]$OutputRoot = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'JMS-history-local-1229'),
+    [ValidateSet('history', 'subtitles')][string]$Module = 'history'
 )
 
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'This local build requires Windows and an installed MSVC Rust toolchain.' }
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
-$manifest = Join-Path $project 'native/jms_history/Cargo.toml'
+$crate = if ($Module -eq 'subtitles') { 'jms_subtitles' } else { 'jms_history' }
+$define = if ($Module -eq 'subtitles') { 'JMS_SUBTITLE_RUST_LIBRARY' } else { 'JMS_HISTORY_RUST_LIBRARY' }
+$manifest = Join-Path $project "native/$crate/Cargo.toml"
 . (Join-Path $PSScriptRoot 'jms_windows_rust_flags.ps1')
 
 # Use a fresh directory so a stale DLL cannot pass verification or be overwritten.
@@ -44,7 +49,7 @@ try {
     $env:RUSTUP_AUTO_INSTALL = '0'
     $env:CARGO_ENCODED_RUSTFLAGS = Get-JmsWindowsRustFlags -ProjectRoot $project
     & rtk proxy cargo build --manifest-path $manifest --target $triple --target-dir $target --release --locked --offline
-    if ($LASTEXITCODE -ne 0) { throw 'Offline history build failed. Check the installed target and locked crate cache.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Offline build failed. Check the installed target and locked crate cache.' }
 } finally {
     $env:CARGO_ENCODED_RUSTFLAGS = $oldFlags
     $env:RUSTUP_AUTO_INSTALL = $oldAutoInstall
@@ -52,7 +57,7 @@ try {
 }
 
 # Check the PE export table without loading or running the generated library.
-$dll = Join-Path $target "$triple/release/jms_history.dll"
+$dll = Join-Path $target "$triple/release/${crate}.dll"
 $stream = [IO.File]::OpenRead($dll)
 try {
     $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
@@ -67,7 +72,7 @@ try {
         $count = $directory.ReadInt32()
         $directory.Offset = 32 # IMAGE_EXPORT_DIRECTORY.AddressOfNames
         $names = $pe.GetSectionData($directory.ReadInt32()).GetReader()
-        $symbol = 'jms_history_page_v1'
+        $symbol = if ($Module -eq 'subtitles') { 'jms_srt_index_v1' } else { 'jms_history_page_v1' }
         $found = $false
         for ($i = 0; $i -lt $count; $i++) {
             $name = $pe.GetSectionData($names.ReadInt32()).GetReader()
@@ -86,4 +91,4 @@ try {
 
 $hash = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant()
 Write-Output "SHA256 $hash  $dll"
-Write-Output ("'--dart-define=JMS_HISTORY_RUST_LIBRARY={0}'" -f $dll.Replace("'", "''"))
+Write-Output ("'--dart-define=$define={0}'" -f $dll.Replace("'", "''"))
