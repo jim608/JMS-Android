@@ -362,7 +362,7 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               Flexible(
-                child: AnimatedSize(
+                child: InterfaceMotion.resize(
                   duration: InterfaceMotion.of(context, quick: true),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 250),

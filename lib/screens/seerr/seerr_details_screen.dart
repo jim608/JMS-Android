@@ -568,7 +568,7 @@ class _SeasonCard extends StatelessWidget {
               ),
             ),
           ),
-          AnimatedSize(
+          InterfaceMotion.resize(
             duration: InterfaceMotion.of(context),
             curve: Curves.easeInOut,
             child: isExpanded

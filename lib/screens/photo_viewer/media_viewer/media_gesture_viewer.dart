@@ -367,7 +367,7 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
 
   Widget _sidePanel(T current) {
     final infoBuilder = widget.infoBuilder;
-    return AnimatedSize(
+    return InterfaceMotion.resize(
       duration: InterfaceMotion.resolve(context, widget.motion.sheet),
       curve: widget.motion.pageCurve,
       alignment: Alignment.centerLeft,

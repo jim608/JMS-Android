@@ -166,7 +166,7 @@ class _ChannelProgramItemState extends State<ChannelProgramItem> {
                       ),
                     ],
                   ),
-                  AnimatedSize(
+                  InterfaceMotion.resize(
                     duration: InterfaceMotion.of(context),
                     curve: Curves.easeInOut,
                     alignment: Alignment.topCenter,

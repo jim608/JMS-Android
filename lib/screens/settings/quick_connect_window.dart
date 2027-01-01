@@ -66,7 +66,7 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
           ),
-          AnimatedSize(
+          InterfaceMotion.resize(
             alignment: Alignment.topCenter,
             curve: InterfaceMotion.curve,
             duration: InterfaceMotion.of(context),

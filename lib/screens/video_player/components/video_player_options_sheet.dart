@@ -404,7 +404,7 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          child: AnimatedSize(
+          child: InterfaceMotion.resize(
             duration: InterfaceMotion.of(context),
             curve: Curves.easeOutCubic,
             child: AnimatedSwitcher(

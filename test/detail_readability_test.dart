@@ -1,0 +1,81 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/screens/shared/media/expanding_text.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/poster_defaults.dart';
+
+Widget _screen(String text, {bool reduced = false}) => ProviderScope(
+  child: MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    locale: const Locale('en'),
+    home: Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+        child: AdaptiveLayout(
+          data: const AdaptiveLayoutModel(
+            viewSize: ViewSize.phone,
+            layoutMode: LayoutMode.single,
+            inputDevice: InputDevice.touch,
+            platform: TargetPlatform.android,
+            isDesktop: false,
+            posterDefaults: PosterDefaults(size: 180, ratio: 0.7),
+            controller: {},
+            sideBarWidth: 0,
+            topBarHeight: 0,
+            statusBarHeight: 0,
+          ),
+          child: Scaffold(
+            body: SingleChildScrollView(child: ExpandingText(text: text)),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+void main() {
+  String shown(WidgetTester tester) => tester.widget<HtmlWidget>(find.byType(HtmlWidget)).html;
+
+  testWidgets('short descriptions never hide a tail without an expand action', (tester) async {
+    final description = '${'A' * 200} complete ending.';
+    await tester.pumpWidget(_screen(description));
+    await tester.pumpAndSettle();
+    expect(find.bySubtype<TextButton>(), findsNothing);
+    expect(shown(tester), description);
+  });
+
+  for (final reduced in [true, false]) {
+    testWidgets('expanding and collapsing descriptions preserves full characters, reduced=$reduced', (tester) async {
+      final prefix = '${'a' * 199}🌕';
+      final description = '$prefix${' word' * 46}完整結尾🎬';
+      await tester.pumpWidget(_screen(description, reduced: reduced));
+      await tester.pumpAndSettle();
+      expect(shown(tester), startsWith(prefix));
+      expect(shown(tester), isNot(description));
+      await tester.tap(find.bySubtype<TextButton>());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(shown(tester), description);
+      await tester.tap(find.bySubtype<TextButton>());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(shown(tester), startsWith(prefix));
+      expect(shown(tester), isNot(description));
+    });
+  }
+
+  testWidgets('in reduced motion, arriving metadata can resize inside layout without a ticker', (tester) async {
+    await tester.pumpWidget(_screen('Loading', reduced: true));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_screen('Two lines<br>of metadata', reduced: true));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.descendant(of: find.byType(ExpandingText), matching: find.byType(AnimatedSize)), findsNothing);
+  });
+}

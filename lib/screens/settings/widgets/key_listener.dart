@@ -228,7 +228,7 @@ class KeyListenerWidgetState extends ConsumerState<KeyListenerWidget> {
                   color: Theme.of(context).colorScheme.onPrimaryContainer.withValues(alpha: _isFocused ? 1.0 : 0.0),
                 ),
               ),
-              child: AnimatedSize(
+              child: InterfaceMotion.resize(
                 duration: InterfaceMotion.of(context, quick: true),
                 child: Stack(
                   alignment: Alignment.center,

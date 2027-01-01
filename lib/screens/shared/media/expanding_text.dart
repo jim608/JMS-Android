@@ -41,8 +41,12 @@ class _ExpandingTextState extends ConsumerState<ExpandingText> {
     final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
 
     final useFlatButton = isDpad || widget.disableBottomButton;
-    final int maxLength = 200;
-    final bool canExpand = (widget.text.length - maxLength) > maxLength * 0.1;
+    const maxLength = 200;
+    final characters = widget.text.characters;
+    final canExpand = characters.length > maxLength + 20;
+    final description = !expanded && canExpand
+        ? '${characters.take(maxLength)}…'
+        : widget.text;
     return FlatButton(
       onTap: canExpand && useFlatButton
           ? toggleState
@@ -55,7 +59,7 @@ class _ExpandingTextState extends ConsumerState<ExpandingText> {
               context.ensureVisible();
             }
           },
-      child: AnimatedSize(
+      child: InterfaceMotion.resize(
         duration: InterfaceMotion.of(context),
         curve: InterfaceMotion.curve,
         alignment: Alignment.topCenter,
@@ -69,8 +73,7 @@ class _ExpandingTextState extends ConsumerState<ExpandingText> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             HtmlWidget(
-              widget.text.substring(0, !expanded ? maxLength.clamp(0, widget.text.length) : widget.text.length - 1) +
-                  (!expanded && canExpand ? ' ....' : ''),
+              description,
               textStyle: Theme.of(context).textTheme.bodyLarge,
             ),
             if (canExpand && !useFlatButton)

@@ -48,7 +48,7 @@ class _ControlUserCreateState extends ConsumerState<ControlUserCreate> {
       backgroundColor: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(8.0),
-        child: AnimatedSize(
+        child: InterfaceMotion.resize(
           duration: InterfaceMotion.of(context),
           curve: InterfaceMotion.curve,
           alignment: Alignment.topCenter,

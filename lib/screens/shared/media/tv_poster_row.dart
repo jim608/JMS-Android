@@ -165,7 +165,7 @@ class _TVPosterRowState extends ConsumerState<TVPosterRow> {
             ),
           ),
         ),
-        AnimatedSize(
+        InterfaceMotion.resize(
           duration: ref.watch(lowResourceModeProvider) || _hasFocus ? Duration.zero : InterfaceMotion.of(context),
           curve: Curves.easeInOut,
           alignment: AlignmentDirectional.topStart,

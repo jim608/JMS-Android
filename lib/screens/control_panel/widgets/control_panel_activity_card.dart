@@ -65,7 +65,7 @@ class _ControlPanelActivityCardState extends State<ControlPanelActivityCard> {
           borderRadius: JmsTheme.defaultPosterDecoration.borderRadius,
         ),
         clipBehavior: Clip.hardEdge,
-        child: AnimatedSize(
+        child: InterfaceMotion.resize(
           duration: InterfaceMotion.of(context, quick: true),
           curve: InterfaceMotion.curve,
           alignment: Alignment.topCenter,
