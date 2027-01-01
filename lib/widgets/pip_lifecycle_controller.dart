@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/models/media_playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/pip_provider.dart';
 import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
@@ -48,7 +49,10 @@ class _PipLifecycleControllerState extends ConsumerState<PipLifecycleController>
   }) {
     final manager = ref.read(pipManagerProvider);
     final autoEnterAllowed = autoEnter && !isAudioPlayback;
-    if (state == VideoPlayerState.fullScreen || state == VideoPlayerState.minimized) {
+    final active = state == VideoPlayerState.fullScreen || state == VideoPlayerState.minimized;
+    // Media3 owns a separate Android activity. Auto-entering from Flutter here
+    // would put the library or details page on top of the video.
+    if (active && ref.read(videoPlayerProvider).backend != PlayerOptions.nativePlayer) {
       manager.enable(aspectWidth: 16.0, aspectHeight: 9.0, autoEnter: autoEnterAllowed);
     } else {
       manager.disable();
