@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+
 abstract final class JmsCinematicStyle {
   static const canvasColor = Color(0xFF090B0F);
   static const panelColor = Color(0xFF1B2026);
@@ -21,6 +23,12 @@ abstract final class JmsCinematicStyle {
   }
 
   static double contentInset(double width) => (width * .051).clamp(16.0, 112.0).toDouble();
+
+  static EdgeInsets contentPadding(BuildContext context) {
+    final safe = AdaptiveLayout.adaptivePadding(context, horizontalPadding: 0);
+    final width = MediaQuery.sizeOf(context).width - safe.horizontal;
+    return safe + EdgeInsets.symmetric(horizontal: contentInset(width));
+  }
 
   static ThemeData theme(ThemeData theme) {
     if (theme.brightness == Brightness.light) return theme;

@@ -1092,6 +1092,10 @@
   },
   "scrollToTop": "Scroll to top",
   "@scrollToTop": {},
+  "scrollToCurrentItem": "Scroll to current item",
+  "@scrollToCurrentItem": {
+    "description": "Tooltip for scrolling a row back to the current chapter, episode or library"
+  },
   "search": "Search",
   "@search": {},
   "season": "{count, plural, other{Seasons} one{Season} }",

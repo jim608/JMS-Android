@@ -15,6 +15,7 @@ import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:jms/util/list_padding.dart';
+import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/sticky_header_text.dart';
 import 'package:jms/widgets/navigation_scaffold/components/navigation_body.dart';
 import 'package:jms/widgets/navigation_scaffold/components/side_navigation_bar.dart';
@@ -296,6 +297,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
     final cache = prefetch && hasFocus ? 3.0 * stride : _firstItemWidth ?? 250.0;
     final classic = ref.watch(classicInterfaceProvider);
     final canPage = hasPointer && (classic || _hasOverflow);
+    final canReturnToCurrent = widget.startIndex != null && _hasOverflow;
     final titleBarWidget = Padding(
       padding: widget.contentPadding,
       child: Row(
@@ -329,7 +331,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
               ],
             ),
           ),
-          if (widget.items.length > 1 && (canPage || widget.startIndex != null))
+          if (widget.items.length > 1 && (canPage || canReturnToCurrent))
             ExcludeFocus(
               child: Card(
                 elevation: classic ? 5 : 0,
@@ -350,9 +352,9 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                               size: widget.cinematicShelf ? 26 : 20,
                             )),
                       ),
-                    if (widget.startIndex != null)
+                    if (canReturnToCurrent)
                       IconButton(
-                          tooltip: "Scroll to current",
+                          tooltip: context.localized.scrollToCurrentItem,
                           onPressed: () => _scrollToPosition(widget.startIndex!),
                           icon: const Icon(
                             Icons.circle,

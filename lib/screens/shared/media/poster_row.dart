@@ -25,7 +25,9 @@ class PosterRow extends ConsumerWidget {
   final Function(ItemBaseModel focused)? onFocused;
   final List<jelly.ImageType>? imagePriority;
   final bool tvMode;
-  final bool adaptiveCinematic;
+  /// Defaults to cinematic for desktop video rows. Other formats retain
+  /// their library artwork unless the caller requests cinematic sizing.
+  final bool? adaptiveCinematic;
   final bool showSyncStatus;
   final double revealAlignment;
   const PosterRow({
@@ -37,7 +39,7 @@ class PosterRow extends ConsumerWidget {
     this.onFocused,
     this.imagePriority,
     this.tvMode = false,
-    this.adaptiveCinematic = false,
+    this.adaptiveCinematic,
     this.showSyncStatus = false,
     this.revealAlignment = 0.5,
     super.key,
@@ -59,7 +61,13 @@ class PosterRow extends ConsumerWidget {
       );
     }
 
-    Widget shelf({double? width, double? height, double? artworkRatio, bool insetViewport = false}) {
+    Widget shelf({
+      double? width,
+      double? height,
+      double? artworkRatio,
+      bool insetViewport = false,
+      int textLines = 3,
+    }) {
       final cardRatio = width != null && height != null ? width / height : dominantRatio;
       final artworkPriority = imagePriority ??
           (artworkRatio != null && artworkRatio > 1
@@ -84,6 +92,7 @@ class PosterRow extends ConsumerWidget {
             poster: poster,
             aspectRatio: cardRatio,
             artworkAspectRatio: artworkRatio,
+            maxLines: textLines,
             showSyncStatus: showSyncStatus,
             imagePriority: artworkPriority,
           );
@@ -94,13 +103,8 @@ class PosterRow extends ConsumerWidget {
       return insetViewport ? Padding(padding: contentPadding, child: row) : row;
     }
 
-    if (!adaptiveCinematic ||
-        !ref.watch(adaptiveCinematicInterfaceProvider) ||
-        AdaptiveLayout.viewSizeOf(context) == ViewSize.television) {
-      return shelf();
-    }
-
-    final posterSize = ref.watch(clientSettingsProvider.select((value) => value.posterSize));
+    final layout = AdaptiveLayout.of(context);
+    if (adaptiveCinematic == false || layout.viewSize == ViewSize.television) return shelf();
     final prefersLandscape = collectionAspectRatio == null &&
         imagePriority == null &&
         posters.every((poster) => switch (poster.type) {
@@ -111,13 +115,20 @@ class PosterRow extends ConsumerWidget {
               FladderItemType.video => true,
               _ => false,
             });
+    final desktop = layout.useDesktopCinematicLayout;
+    final useCinematic = adaptiveCinematic ?? (desktop && prefersLandscape);
+    if (!useCinematic || !ref.watch(adaptiveCinematicInterfaceProvider)) return shelf();
+
+    final posterSize = ref.watch(clientSettingsProvider.select((value) => value.posterSize));
+    // A series title can wrap without displacing either the episode name
+    // or the season/episode number. Keep all artwork in a row aligned.
+    final episodeRow = desktop && posters.any((item) => item.type == FladderItemType.episode);
     return LayoutBuilder(
       builder: (context, constraints) {
         if (!constraints.hasBoundedWidth) return shelf();
         final available = constraints.maxWidth - contentPadding.horizontal;
         const spacing = HorizontalList.cinematicSpacing;
         var cards = available >= 720 ? 4.0 : (available >= 500 ? 2.6 : (prefersLandscape ? 1.65 : 2.4));
-        final desktop = AdaptiveLayout.of(context).useDesktopCinematicLayout;
         final artworkRatio = prefersLandscape ? 16 / 9 : dominantRatio;
         if (desktop) {
           // Apply the same limits to every shelf before user zoom. Explicit
@@ -130,8 +141,14 @@ class PosterRow extends ConsumerWidget {
         final scale = MediaQuery.textScalerOf(context);
         final title = scale.scale(text.titleMedium?.fontSize ?? 16) * 1.22;
         final caption = scale.scale(text.bodyMedium?.fontSize ?? 14) * 1.35;
-        final height = width / artworkRatio + 11 + math.max(2 * title + caption, title + 2 * caption);
-        return shelf(width: width, height: height, artworkRatio: artworkRatio, insetViewport: desktop);
+        final textHeight = episodeRow ? 2 * (title + caption) : math.max(2 * title + caption, title + 2 * caption);
+        return shelf(
+          width: width,
+          height: width / artworkRatio + 11 + textHeight,
+          artworkRatio: artworkRatio,
+          insetViewport: desktop,
+          textLines: episodeRow ? 4 : 3,
+        );
       },
     );
   }

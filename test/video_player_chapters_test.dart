@@ -88,7 +88,7 @@ void main() {
         }
       });
       expect(colors, everyElement(greaterThan(40)));
-      await tester.tap(find.byTooltip('Scroll to current'));
+      await tester.tap(find.byTooltip('捲動到目前項目'));
       await tester.pumpAndSettle();
       await tester.tapAt(tester.getCenter(find.text('Chapter 5')));
       await tester.pumpAndSettle();

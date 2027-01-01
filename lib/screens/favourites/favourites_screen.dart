@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jms/models/library_filter_model.dart';
 import 'package:jms/providers/favourites_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/screens/home_screen.dart';
 import 'package:jms/screens/shared/media/poster_row.dart';
@@ -17,6 +18,7 @@ import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/sliver_list_padding.dart';
 import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/widgets/shared/pinch_poster_zoom.dart';
 import 'package:jms/widgets/shared/poster_size_slider.dart';
 import 'package:jms/widgets/shared/pull_to_refresh.dart';
@@ -28,9 +30,11 @@ class FavouritesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favourites = ref.watch(favouritesProvider);
-    final padding = AdaptiveLayout.adaptivePadding(context);
-
     final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
+    final cinematic = !useTVExpandedLayout &&
+        AdaptiveLayout.of(context).useDesktopCinematicLayout &&
+        ref.watch(adaptiveCinematicInterfaceProvider);
+    final padding = cinematic ? JmsCinematicStyle.contentPadding(context) : AdaptiveLayout.adaptivePadding(context);
 
     return PullToRefresh(
       contextRefresh: false,

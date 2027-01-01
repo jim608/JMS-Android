@@ -637,6 +637,7 @@
         }
     },
     "scrollToTop": "捲動到頂部",
+    "scrollToCurrentItem": "捲動到目前項目",
     "search": "搜尋",
     "season": "{count, plural, other{季} one{季}}",
     "@season": {

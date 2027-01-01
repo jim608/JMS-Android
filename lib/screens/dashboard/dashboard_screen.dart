@@ -165,11 +165,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
     final controllerHome = cinematic && AdaptiveLayout.of(context).controllerMode;
     final heroPadding = AdaptiveLayout.adaptivePadding(context, horizontalPadding: 0);
-    final contentWidth = MediaQuery.sizeOf(context).width - heroPadding.horizontal;
-    final padding = AdaptiveLayout.adaptivePadding(
-      context,
-      horizontalPadding: cinematic ? JmsCinematicStyle.contentInset(contentWidth) : 12,
-    );
+    final padding = cinematic ? JmsCinematicStyle.contentPadding(context) : AdaptiveLayout.adaptivePadding(context);
     // Background loading and progress outside these rows need no full rebuild.
     final dashboardData = ref.watch(dashboardProvider.select((state) => (
       resumeVideo: state.resumeVideo,

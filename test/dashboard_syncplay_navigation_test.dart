@@ -110,6 +110,8 @@ class _HomeEditorUser extends _User {
 class _Views extends ViewsNotifier {
   _Views(super.ref);
 
+  static const longSeries = 'A long series title that wraps onto another line';
+
   void loadRecentVideos() {
     final views = [
       for (final type in [jellyfin.CollectionType.tvshows, jellyfin.CollectionType.movies])
@@ -122,7 +124,7 @@ class _Views extends ViewsNotifier {
               EpisodeModel.fromBaseDto(
                 jellyfin.BaseItemDto(
                   id: 'tvshows-$i',
-                  seriesName: 'Series $i',
+                  seriesName: i == 0 ? longSeries : 'Series $i',
                   name: 'Episode $i',
                   parentIndexNumber: 1,
                   indexNumber: i + 1,
@@ -630,6 +632,13 @@ void main() {
         final last = art('$prefix-${columns - 1}');
         expect(last.right, closeTo(size.width - resume.left, .1), reason: prefix);
       }
+      final card = find.byKey(const Key('tvshows-0'));
+      final title = tester.getRect(find.descendant(of: card, matching: find.text(_Views.longSeries)));
+      final episode = tester.getRect(find.descendant(of: card, matching: find.text('Episode 0')));
+      expect(title.top, greaterThan(art('tvshows-0').bottom));
+      expect(title.height, greaterThan(28));
+      expect(episode.top, greaterThanOrEqualTo(title.bottom));
+      expect(episode.bottom, lessThan(tester.getRect(card).bottom));
       expect(tester.takeException(), isNull);
     });
   }

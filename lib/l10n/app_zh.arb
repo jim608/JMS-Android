@@ -610,6 +610,7 @@
         }
     },
     "scrollToTop": "滚动到顶部",
+    "scrollToCurrentItem": "滚动到当前项目",
     "search": "搜索",
     "season": "{count, plural, other{季} one{季}}",
     "@season": {

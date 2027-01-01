@@ -27,6 +27,7 @@ import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/sliver_list_padding.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
 import 'package:jms/widgets/shared/button_group.dart';
 import 'package:jms/widgets/shared/horizontal_list.dart';
@@ -79,13 +80,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
     final selectedView = libraryScreenState.selectedViewModel;
     final viewTypes = libraryScreenState.viewType;
     final genres = libraryScreenState.genres;
-    final padding = AdaptiveLayout.adaptivePadding(context);
     final classic = ref.watch(classicInterfaceProvider);
 
     final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider) &&
         !useTVExpandedLayout &&
         AdaptiveLayout.viewSizeOf(context) != ViewSize.television;
+    final padding = cinematic && AdaptiveLayout.of(context).useDesktopCinematicLayout
+        ? JmsCinematicStyle.contentPadding(context)
+        : AdaptiveLayout.adaptivePadding(context);
 
     return NestedScaffold(
       background: BackgroundImage(
@@ -239,7 +242,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                             tvMode: useTVExpandedLayout,
                             contentPadding: padding,
                             posters: element.posters,
-                            adaptiveCinematic: resume && cinematic,
+                            adaptiveCinematic: resume ? cinematic : null,
                             collectionAspectRatio: resume && !cinematic ? 1.2 : null,
                             imagePriority: resume && !cinematic
                                 ? const [jelly.ImageType.thumb, jelly.ImageType.backdrop, jelly.ImageType.primary]
