@@ -1,3 +1,4 @@
+import 'package:jms/localization_delegates.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:jms/util/poster_defaults.dart';
@@ -61,6 +62,7 @@ Future<List<FocusNode>> _mount(
   });
   await tester.pumpWidget(ProviderScope(
     child: MaterialApp(
+      localizationsDelegates: JmsLocalizations.localizationsDelegates,
       navigatorKey: navigatorKey,
       // Web arrows normally scroll. This fixture explicitly tests the rail's
       // directional focus contract, using the same standard intent everywhere.

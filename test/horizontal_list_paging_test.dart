@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:jms/localization_delegates.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
@@ -19,6 +20,9 @@ void main() {
         ProviderScope(
           overrides: [classicInterfaceProvider.overrideWithValue(classic)],
           child: MaterialApp(
+            locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+            supportedLocales: const [Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')],
+            localizationsDelegates: JmsLocalizations.localizationsDelegates,
             home: AdaptiveLayout(
               data: const AdaptiveLayoutModel(
                 viewSize: ViewSize.desktop,
@@ -60,8 +64,19 @@ void main() {
     expect(tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels, greaterThan(0));
     await mount(2, startIndex: 0);
     expect(next, findsNothing);
+    expect(find.byIcon(Icons.circle), findsNothing);
+    await mount(4, startIndex: 0);
     expect(find.byIcon(Icons.circle), findsOneWidget);
+    final currentItem = find.byTooltip('捲動到目前項目');
+    expect(currentItem, findsOneWidget);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels, greaterThan(0));
+    await tester.tap(currentItem);
+    await tester.pumpAndSettle();
+    expect(tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels, 0);
     await mount(4);
+    expect(currentItem, findsNothing);
     expect(next, findsOneWidget);
     tester.view.physicalSize = const Size(900, 600);
     await tester.pumpAndSettle();
