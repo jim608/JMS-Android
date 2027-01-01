@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chopper/chopper.dart' show Response;
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/localization_delegates.dart';
 import 'package:jms/screens/live_tv/live_tv_guide.dart';
@@ -232,6 +233,7 @@ void main() {
     ProviderContainer scope,
     Widget child, {
     double scale = 1.0,
+    bool controllerMode = false,
     Size size = const Size(390, 620),
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -248,15 +250,15 @@ void main() {
           localizationsDelegates: JmsLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AdaptiveLayout(
-            data: const AdaptiveLayoutModel(
-              viewSize: ViewSize.phone,
+            data: AdaptiveLayoutModel(
+              viewSize: controllerMode ? ViewSize.tablet : ViewSize.phone,
               layoutMode: LayoutMode.single,
-              inputDevice: InputDevice.touch,
-              controllerMode: false,
-              platform: TargetPlatform.android,
-              isDesktop: false,
-              posterDefaults: PosterDefaults(size: 280, ratio: .55),
-              controller: {},
+              inputDevice: controllerMode ? InputDevice.dPad : InputDevice.touch,
+              controllerMode: controllerMode,
+              platform: controllerMode ? TargetPlatform.linux : TargetPlatform.android,
+              isDesktop: controllerMode,
+              posterDefaults: const PosterDefaults(size: 280, ratio: .55),
+              controller: const {},
               sideBarWidth: 0,
               topBarHeight: 0,
               statusBarHeight: 0,
@@ -288,6 +290,19 @@ void main() {
     expect(scrolls, hasLength(2));
     expect(scrolls.last.controller!.offset, header.offset);
   });
+
+  testWidgets('handheld guide selects a safe control and Back closes only the guide', (tester) async {
+    final scope = _libraryContainer(_Service()..channelCount = 3);
+    final channel = ChannelModel.fromBaseDto(const BaseItemDto(id: 'c0', name: 'Channel'), null);
+    scope.read(playBackModel.notifier).state = TvPlaybackModel(channel: channel, item: channel);
+    var closed = 0;
+    await mount(tester, scope, TvGuidePanel(closeGuide: () => closed++),
+        controllerMode: true, size: const Size(1280, 800));
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(find.byIcon(Icons.close))).hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(closed, 1);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
 
   for (final size in [const Size(844, 390), const Size(390, 620)]) {
     testWidgets('in-player schedule fits long titles and ignores playback ticks $size', (tester) async {

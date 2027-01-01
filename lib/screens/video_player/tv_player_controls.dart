@@ -12,6 +12,7 @@ import 'package:screen_brightness/screen_brightness.dart';
 
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/screens/video_player/components/chapter_navigation_controls.dart';
+import 'package:jms/screens/video_player/components/player_controller_navigation.dart';
 import 'package:jms/screens/video_player/components/player_controls_fade.dart';
 import 'package:jms/screens/video_player/components/segment_skip_overlay.dart';
 import 'package:jms/models/media_playback_model.dart';
@@ -52,6 +53,7 @@ class TvPlayerControls extends ConsumerStatefulWidget {
 
 class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
   final GlobalKey _bottomControlsKey = GlobalKey();
+  final _playControl = FocusNode(debugLabel: 'Live TV play/pause');
 
   InputDevice get inputDevice => AdaptiveLayout.inputDeviceOf(context);
 
@@ -99,6 +101,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
   @override
   void dispose() {
     timer.cancel();
+    _playControl.dispose();
     super.dispose();
   }
 
@@ -106,7 +109,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
   Widget build(BuildContext context) {
     final player = ref.watch(videoPlayerProvider);
     final subtitleOffsetVisible = ref.watch(subtitleOffsetVisibleProvider);
-    return Listener(
+    final controls = Listener(
       onPointerDown: (event) {
         _activePointers.add(event.pointer);
         timer.cancel();
@@ -188,13 +191,27 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                 const VideoPlayerSeekIndicator(),
                 const VideoPlayerAdjustmentIndicator(volumeOnly: true),
                 const VideoPlayerScreenshotIndicator(),
-                SegmentSkipOverlay(onInteraction: resetTimer),
+                SegmentSkipOverlay(onInteraction: resetTimer, focusPrompt: !subtitleOffsetVisible),
                 const Positioned.fill(child: SubtitleOffsetOverlay()),
               ],
             ),
           ),
         ),
       ),
+    );
+    return PlayerControllerNavigation(
+      enabled: AdaptiveLayout.of(context).controllerMode,
+      controlsVisible: showOverlay || subtitleOffsetVisible,
+      primaryControl: _playControl,
+      showControls: () => toggleOverlay(value: true),
+      hideControls: () => toggleOverlay(value: false),
+      dismissOverlay: () {
+        if (!ref.read(subtitleOffsetVisibleProvider)) return false;
+        ref.read(subtitleOffsetVisibleProvider.notifier).state = false;
+        return true;
+      },
+      exitPlayer: closePlayer,
+      child: controls,
     );
   }
 
@@ -318,6 +335,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                     seekBackwardButton(ref),
                   ],
                   IconButton.filledTonal(
+                    focusNode: _playControl,
                     iconSize: 38,
                     onPressed: () {
                       ref.read(videoPlayerProvider).playOrPause();

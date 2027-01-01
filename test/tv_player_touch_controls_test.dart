@@ -4,6 +4,7 @@ import 'package:jms/models/items/channel_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
 import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/video_player/components/video_player_options_sheet.dart';
 import 'package:jms/screens/video_player/tv_player_controls.dart';
@@ -13,6 +14,7 @@ import 'package:jms/util/input_detector.dart';
 import 'package:jms/util/poster_defaults.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,7 +108,7 @@ Future<ProviderContainer> _mount(
               viewSize: ViewSize.phone,
               layoutMode: LayoutMode.single,
               inputDevice: device,
-              platform: TargetPlatform.iOS,
+              platform: desktop ? TargetPlatform.linux : TargetPlatform.iOS,
               isDesktop: desktop,
               controllerMode: controllerMode,
               posterDefaults: const PosterDefaults(size: 280, ratio: 0.55),
@@ -129,6 +131,36 @@ Future<ProviderContainer> _mount(
 }
 
 void main() {
+  testWidgets('handheld live TV selects play and wakes hidden controls without pausing', (tester) async {
+    final container = await _mount(tester, controllerMode: true, desktop: true);
+    final player = container.read(videoPlayerProvider) as _Player;
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(find.byIcon(IconsaxPlusBold.pause))).hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_opacity(tester), 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_opacity(tester), 1);
+    expect(player.toggles, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(player.toggles, 1);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+
+  testWidgets('handheld live TV moves focus without triggering volume hotkeys', (tester) async {
+    final container = await _mount(tester, controllerMode: true, desktop: true);
+    await tester.pumpAndSettle();
+    final origin = FocusManager.instance.primaryFocus;
+    final volume = container.read(videoPlayerSettingsProvider).volume;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, isNot(same(origin)));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(container.read(videoPlayerSettingsProvider).volume, volume);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+
   testWidgets('TV paused desktop resume button hides and cannot consume the next reveal tap', (tester) async {
     final container = await _mount(tester, desktop: true);
     container.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(playing: false));

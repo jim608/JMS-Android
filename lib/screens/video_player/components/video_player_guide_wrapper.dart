@@ -10,8 +10,10 @@ import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/live_tv/live_tv_guide.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/user_provider.dart';
+import 'package:jms/screens/video_player/components/player_controller_navigation.dart';
 import 'package:jms/screens/video_player/tv_player_controls.dart';
 import 'package:jms/theme.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
@@ -105,9 +107,11 @@ class TvGuidePanel extends ConsumerStatefulWidget {
 class _TvGuidePanelState extends ConsumerState<TvGuidePanel> {
   ({ChannelProgram program, ChannelModel channel})? _selection;
   final _timeline = ScrollController();
+  final _close = FocusNode(debugLabel: 'Close TV guide');
 
   @override
   void dispose() {
+    _close.dispose();
     _timeline.dispose();
     super.dispose();
   }
@@ -142,7 +146,7 @@ class _TvGuidePanelState extends ConsumerState<TvGuidePanel> {
       if (channel.id != active?.channel.id) confirmLiveChannel(ref, program, channel, () => _watch(channel));
     }
 
-    return Column(
+    final guide = Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
@@ -220,6 +224,7 @@ class _TvGuidePanelState extends ConsumerState<TvGuidePanel> {
                         spacing: 8,
                         children: [
                           IconButton(
+                            focusNode: _close,
                             tooltip: context.localized.close,
                             onPressed: widget.closeGuide,
                             icon: const Icon(Icons.close),
@@ -258,6 +263,12 @@ class _TvGuidePanelState extends ConsumerState<TvGuidePanel> {
           ),
         ),
       ],
+    );
+    return PlayerControllerNavigation.panel(
+      enabled: AdaptiveLayout.of(context).controllerMode,
+      primaryControl: _close,
+      onDismiss: widget.closeGuide,
+      child: guide,
     );
   }
 }
