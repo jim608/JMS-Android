@@ -151,7 +151,7 @@ class LibraryViews extends ConsumerWidget {
     Widget posterCard(ItemBaseModel item, {bool masonry = false}) => PosterWidget(
       key: item.playlistId?.isNotEmpty == true ? ValueKey(item.libraryKey) : Key(item.id),
       poster: item,
-      maxLines: masonry ? 3 : 2,
+      maxLines: masonry || compactGridHeight != null ? 3 : 2,
       inlineTitle: masonry,
       aspectRatio: masonry ? item.primaryRatio : null,
       subTitle: item.subTitle(sortingOptions),
@@ -181,9 +181,19 @@ class LibraryViews extends ConsumerWidget {
               : (width / (220 * posterSizeMultiplier)).round().clamp(2, 10);
           final gap = contentWidth == null ? 8.0 : (width < 600 ? 12.0 : 20.0);
           final ratio = items.getMostCommonType.aspectRatio;
-          final crossAxisCount = maxHeight == null || maxHeight <= 0
+          var crossAxisCount = maxHeight == null || maxHeight <= 0
               ? preferredColumns
               : ((width + gap) / (maxHeight * ratio + gap)).ceil().clamp(preferredColumns, 10);
+          double? extent;
+          if (compactGridHeight != null && maxHeight != null && maxHeight > 0) {
+            // A height-only limit can create five thumbnails with just two
+            // readable glyphs apiece. Reserve room for the scaled title too.
+            final minimumWidth = MediaQuery.textScalerOf(context).scale(14) * 4.5;
+            final readableColumns = ((width + gap) / (minimumWidth + gap)).floor().clamp(2, 10);
+            crossAxisCount = crossAxisCount.clamp(2, readableColumns);
+            final cardWidth = (width + gap) / crossAxisCount - gap;
+            extent = (cardWidth / ratio).clamp(0.0, maxHeight);
+          }
           return GridFocusTraveler(
             revealWholeCell: true,
             itemCount: items.length,
@@ -193,6 +203,7 @@ class LibraryViews extends ConsumerWidget {
               crossAxisSpacing: gap,
               mainAxisSpacing: gap,
               childAspectRatio: ratio,
+              mainAxisExtent: extent,
             ),
             itemBuilder: (_, selectedIndex, index) => posterCard(items[index]),
           );

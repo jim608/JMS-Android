@@ -246,6 +246,9 @@ void main() {
       final last = tester.getRect(find.byKey(const Key('show-24')));
       expect(last.bottom, lessThanOrEqualTo(tester.getTopLeft(find.byType(FloatingActionButton)).dy));
       final label = find.descendant(of: find.byKey(const Key('show-24')), matching: find.text('長片名 測試 24')).last;
+      // Avoid a row of identical two-character prefixes when system text is large.
+      expect(last.width, greaterThanOrEqualTo(4.5 * 14 * scale));
+      expect(tester.widget<Text>(label).maxLines, 2);
       expect(tester.getRect(label).bottom, lessThanOrEqualTo(last.bottom));
       expect(tester.getRect(label).top, greaterThanOrEqualTo(insets.top));
       // The search controls must not float back over the title at the lower scroll limit.
