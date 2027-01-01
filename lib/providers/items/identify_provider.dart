@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/models/api_result.dart';
 import 'package:jms/models/item_base_model.dart';
-import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/items/series_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/service_provider.dart';
@@ -77,18 +76,24 @@ class IdentifyNotifier extends StateNotifier<IdentifyModel> {
   late final JellyService api = ref.read(jellyApiProvider);
 
   Future<void> fetchInformation() async {
+    if (state.processing) return;
     state = state.copyWith(processing: true);
-    final item = await api.usersUserIdItemsItemIdGet(itemId: id);
-    final itemModel = item.bodyOrThrow;
-    final response = await api.itemsItemIdExternalIdInfosGet(itemId: id);
-    state = state.copyWith(
-      item: () => itemModel,
-      externalIds: response.body,
-      searchString: itemModel.name,
-      year: () => itemModel.overview.yearAired,
-      keys: {for (var element in response.body ?? []) (element as ExternalIdInfo).key ?? "": ""},
-    );
-    state = state.copyWith(processing: false);
+    try {
+      final item = await api.usersUserIdItemsItemIdGet(itemId: id);
+      if (!mounted) return;
+      final itemModel = item.bodyOrThrow;
+      final response = await api.itemsItemIdExternalIdInfosGet(itemId: id);
+      if (!mounted) return;
+      state = state.copyWith(
+        item: () => itemModel,
+        externalIds: response.body,
+        searchString: itemModel.name,
+        year: () => itemModel.overview.yearAired,
+        keys: {for (final element in response.body ?? const <ExternalIdInfo>[]) element.key ?? "": ""},
+      );
+    } finally {
+      if (mounted) state = state.copyWith(processing: false);
+    }
   }
 
   IdentifyModel update(IdentifyModel Function(IdentifyModel state) cb) => state = cb(state);
@@ -97,35 +102,37 @@ class IdentifyNotifier extends StateNotifier<IdentifyModel> {
     state = state.copyWith(
       searchString: "",
       year: () => null,
-      keys: state.keys..updateAll((key, value) => ""),
+      keys: {for (final key in state.keys.keys) key: ""},
     );
   }
 
   void updateKey(MapEntry<String, String> map) {
-    state = state.copyWith(keys: state.keys..update(map.key, (value) => map.value));
+    state = state.copyWith(keys: {...state.keys, map.key: map.value});
   }
 
   Future<Response<List<RemoteSearchResult>>?> remoteSearch() async {
-    if (state.item == null) return null;
+    if (state.item == null || state.processing) return null;
     state = state.copyWith(processing: true);
-    late Response<List<RemoteSearchResult>> response;
-    switch (state.item) {
-      case SeriesModel _:
-        response = await api.itemsRemoteSearchSeriesPost(body: SeriesInfoRemoteSearchQuery.fromJson(state.body));
-      case MovieModel _:
-      default:
-        response = await api.itemsRemoteSearchMoviePost(body: MovieInfoRemoteSearchQuery.fromJson(state.body));
+    try {
+      final response = state.item is SeriesModel
+          ? await api.itemsRemoteSearchSeriesPost(body: SeriesInfoRemoteSearchQuery.fromJson(state.body))
+          : await api.itemsRemoteSearchMoviePost(body: MovieInfoRemoteSearchQuery.fromJson(state.body));
+      if (mounted) state = state.copyWith(results: response.isSuccessful ? response.body ?? [] : []);
+      return response;
+    } finally {
+      if (mounted) state = state.copyWith(processing: false);
     }
-    state = state.copyWith(results: response.body, processing: false);
-    return response;
   }
 
   Future<ApiResult<dynamic>?> setIdentity(RemoteSearchResult result) async {
-    if (state.item == null) return null;
+    if (state.item == null || state.processing) return null;
     state = state.copyWith(processing: true);
-    final response = await api.itemsRemoteSearchApplyItemIdPost(
-        itemId: state.item?.id ?? "", body: RemoteSearchResult.fromJson(result.toJson()));
-    state = state.copyWith(processing: false);
-    return response.apiResult;
+    try {
+      final response = await api.itemsRemoteSearchApplyItemIdPost(
+          itemId: state.item?.id ?? "", body: RemoteSearchResult.fromJson(result.toJson()));
+      return response.apiResult;
+    } finally {
+      if (mounted) state = state.copyWith(processing: false);
+    }
   }
 }

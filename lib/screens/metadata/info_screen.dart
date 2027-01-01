@@ -8,6 +8,7 @@ import 'package:jms/models/information_model.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/providers/items/information_provider.dart';
 import 'package:jms/screens/shared/adaptive_dialog.dart';
+import 'package:jms/screens/shared/jms_notification_overlay.dart';
 import 'package:jms/util/clipboard_helper.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/shared/clickable_text.dart';
@@ -33,15 +34,20 @@ class ItemInfoScreenState extends ConsumerState<ItemInfoScreen> {
   StateNotifierProvider<InformationNotifier, InformationProviderModel> get provider =>
       informationProvider(widget.item.id);
 
-  FocusNode focusNode = FocusNode();
-
   @override
   void initState() {
     super.initState();
-    Future.microtask(() {
-      focusNode.requestFocus();
-      return ref.read(provider.notifier).getItemInformation(widget.item);
-    });
+    Future.microtask(_refresh);
+  }
+
+  Future<void> _refresh() async {
+    if (!mounted) return;
+    try {
+      final response = await ref.read(provider.notifier).getItemInformation(widget.item);
+      if (mounted && !response.isSuccessful) JmsSnack.show(context.localized.somethingWentWrong, context: context);
+    } catch (_) {
+      if (mounted) JmsSnack.show(context.localized.somethingWentWrong, context: context);
+    }
   }
 
   @override
@@ -54,8 +60,6 @@ class ItemInfoScreenState extends ConsumerState<ItemInfoScreen> {
       padding: const EdgeInsets.all(16.0),
       child: Focus(
         autofocus: true,
-        focusNode: focusNode,
-        onKeyEvent: (node, event) => KeyEventResult.ignored,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -67,19 +71,23 @@ class ItemInfoScreenState extends ConsumerState<ItemInfoScreen> {
                   spacing: 12,
                   children: [
                     Expanded(
-                      child: Text(
-                        widget.item.name,
-                        softWrap: false,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleLarge,
+                      child: Tooltip(
+                        message: widget.item.name,
+                        excludeFromSemantics: true,
+                        child: Text(
+                          widget.item.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
                       ),
                     ),
                     IconButton(
-                        onPressed: () => context.copyToClipboard(info.model.toString()),
+                        onPressed: info.model == null ? null : () => context.copyToClipboard(info.model.toString()),
                         icon: const Icon(Icons.copy_all_rounded)),
                     IconButton(
-                      onPressed: () => ref.read(provider.notifier).getItemInformation(widget.item),
+                      onPressed: info.loading ? null : _refresh,
+                      tooltip: context.localized.refresh,
                       icon: const Icon(IconsaxPlusLinear.refresh),
                     ),
                   ],
@@ -143,29 +151,30 @@ class ItemInfoScreenState extends ConsumerState<ItemInfoScreen> {
   }
 
   Widget tileRow(String title, String value) {
+    final label = ClickableText(
+      text: title,
+      onTap: () => context.copyToClipboard(value),
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+      overflow: TextOverflow.visible,
+    );
+    final data = SelectableText(value, style: Theme.of(context).textTheme.titleMedium);
+    if (MediaQuery.sizeOf(context).width < 480 || MediaQuery.textScalerOf(context).scale(16) > 22) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [label, data]),
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
-        Flexible(
-          child: ClickableText(
-            text: title,
-            onTap: () => context.copyToClipboard(value),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-          ),
-        ),
+        Flexible(child: label),
         Text(
           ":  ",
           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
-        Flexible(
-          flex: 3,
-          child: SelectableText(
-            value,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
+        Flexible(flex: 3, child: data),
       ],
     );
   }

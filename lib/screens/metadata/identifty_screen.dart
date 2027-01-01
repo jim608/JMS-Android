@@ -96,7 +96,30 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
       }
     });
 
-    Future.microtask(() => ref.read(provider.notifier).fetchInformation());
+    Future.microtask(_refresh);
+  }
+
+  Future<void> _refresh() async {
+    if (!mounted) return;
+    try {
+      await ref.read(provider.notifier).fetchInformation();
+    } catch (_) {
+      if (mounted) JmsSnack.show(context.localized.somethingWentWrong, context: context);
+    }
+  }
+
+  Future<void> _search() async {
+    try {
+      final response = await ref.read(provider.notifier).remoteSearch();
+      if (!mounted) return;
+      if (response?.isSuccessful == true) {
+        setState(() => selectedTab = IdentifyScreenTab.result);
+      } else {
+        JmsSnack.show(context.localized.somethingWentWrong, context: context);
+      }
+    } catch (_) {
+      if (mounted) JmsSnack.show(context.localized.somethingWentWrong, context: context);
+    }
   }
 
   @override
@@ -121,7 +144,8 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
       IdentifyScreenTab.result: resultsContent(context, state, posters, processing),
     };
 
-    return Column(
+    final title = widget.item.detailedName(context.localized) ?? widget.item.name;
+    final content = Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
       children: [
@@ -130,15 +154,20 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  widget.item.detailedName(context.localized) ?? widget.item.name,
-                  style: Theme.of(context).textTheme.titleLarge,
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 2,
+                child: Tooltip(
+                  message: title,
+                  excludeFromSemantics: true,
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
+                  ),
                 ),
               ),
               IconButton(
-                onPressed: () async => await ref.read(provider.notifier).fetchInformation(),
+                onPressed: processing ? null : _refresh,
+                tooltip: context.localized.refresh,
                 icon: const Icon(IconsaxPlusLinear.refresh),
               ),
             ],
@@ -155,7 +184,7 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
                 .map(
                   (tab) => ButtonSegment(
                     value: tab,
-                    label: Text(tab.label(context)),
+                    label: Text(tab.label(context), maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                 )
                 .toList(),
@@ -173,26 +202,39 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
             child: contentWidgets[selectedTab]!,
           ),
         ),
+      ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        Flexible(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep the same scrollable when the keyboard opens so the active
+              // field stays focused. Short results also need a scrolling header.
+              final textHeight = MediaQuery.textScalerOf(context).scale(22);
+              if (selectedTab == IdentifyScreenTab.search || constraints.maxHeight < 160 + 3 * textHeight) {
+                return SingleChildScrollView(child: content);
+              }
+              return content;
+            },
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(bottom: 16),
-          child: Row(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.end,
+          child: OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: 16,
+            overflowSpacing: 6,
             children: [
               ElevatedButton(
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(context.localized.cancel),
               ),
-              const SizedBox(width: 16),
               FilledButton(
-                onPressed: !processing
-                    ? () async {
-                        await ref.read(provider.notifier).remoteSearch();
-                        setState(() {
-                          selectedTab = IdentifyScreenTab.result;
-                        });
-                      }
-                    : null,
+                onPressed: processing || state.item == null ? null : _search,
                 child: processing
                     ? SizedBox(
                         width: 21,
@@ -228,7 +270,7 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Text(context.localized.replaceAllImages),
+              Flexible(child: Text(context.localized.replaceAllImages)),
               const SizedBox(width: 16),
               Switch(
                 value: state.replaceAllImages,
@@ -241,30 +283,33 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
         ),
         Flexible(
           child: ListView(
+            primary: false,
             shrinkWrap: true,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: posters
                 .map((result) => ListTile(
                       title: Row(
                         children: [
-                          SizedBox(
-                            width: 75,
-                            child: Card(
-                              child: CachedNetworkImage(
-                                imageUrl: result.imageUrl ?? "",
-                                cacheManager: CustomCacheManager.instance,
-                                errorWidget: (context, url, error) => SizedBox(
-                                  height: 75,
-                                  child: Card(
-                                    child: Center(
-                                      child: Text(result.name?.getInitials() ?? ""),
+                          if (result.imageUrl?.isNotEmpty == true) ...[
+                            SizedBox(
+                              width: 75,
+                              child: Card(
+                                child: CachedNetworkImage(
+                                  imageUrl: result.imageUrl ?? "",
+                                  cacheManager: CustomCacheManager.instance,
+                                  errorWidget: (context, url, error) => SizedBox(
+                                    height: 75,
+                                    child: Card(
+                                      child: Center(
+                                        child: Text(result.name?.getInitials() ?? ""),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 16),
+                            const SizedBox(width: 16),
+                          ],
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,11 +325,13 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
                             child: IconButton(
                               onPressed: !processing
                                   ? () async {
-                                      await JmsSnack.showResponse(
+                                      final outcome = await JmsSnack.showResponse(
                                         ref.read(provider.notifier).setIdentity(result),
                                         successTitle: context.localized.setIdentityTo(result.name ?? ""),
                                       );
-                                      if (context.mounted) {
+                                      if (context.mounted &&
+                                          outcome.isSuccess &&
+                                          ModalRoute.isCurrentOf(context) == true) {
                                         Navigator.of(context).pop();
                                       }
                                     }
@@ -303,80 +350,82 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
   }
 
   Widget inputFields(IdentifyModel state) {
-    return ListView(
-      shrinkWrap: true,
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilledButton(
-                onPressed: () {
-                  ref.read(provider.notifier).clearFields();
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FilledButton(
+                  onPressed: () {
+                    ref.read(provider.notifier).clearFields();
+                  },
+                  child: Text(context.localized.clear)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FocusedOutlinedTextField(
+            label: context.localized.name,
+            controller: _nameController,
+            onChanged: (value) {
+              ref.read(provider.notifier).update((state) => state.copyWith(searchString: value));
+            },
+            onSubmitted: (value) {
+              ref.read(provider.notifier).update((state) => state.copyWith(searchString: value));
+            },
+          ),
+          FocusedOutlinedTextField(
+            label: context.localized.year(1),
+            controller: _yearController,
+            keyboardType: TextInputType.number,
+            onChanged: (value) {
+              if (value.isEmpty) {
+                ref.read(provider.notifier).update((state) => state.copyWith(
+                      year: () => null,
+                    ));
+                return;
+              }
+              final newYear = int.tryParse(value);
+              if (newYear != null) {
+                ref.read(provider.notifier).update((state) => state.copyWith(
+                      year: () => newYear,
+                    ));
+              } else {
+                _yearController.text = state.year?.toString() ?? "";
+              }
+            },
+            onSubmitted: (value) {
+              if (value.isEmpty) {
+                ref.read(provider.notifier).update((state) => state.copyWith(
+                      year: () => null,
+                    ));
+              }
+              final newYear = int.tryParse(value);
+              if (newYear != null) {
+                ref.read(provider.notifier).update((state) => state.copyWith(
+                      year: () => newYear,
+                    ));
+              }
+            },
+          ),
+          ...state.keys.entries.map(
+            (searchKey) {
+              final controller = _dynamicControllers[searchKey.key];
+              return FocusedOutlinedTextField(
+                label: searchKey.key,
+                controller: controller,
+                onChanged: (value) {
+                  ref.read(provider.notifier).updateKey(MapEntry(searchKey.key, value));
                 },
-                child: Text(context.localized.clear)),
-          ],
-        ),
-        const SizedBox(height: 6),
-        FocusedOutlinedTextField(
-          label: context.localized.name,
-          controller: _nameController,
-          onChanged: (value) {
-            ref.read(provider.notifier).update((state) => state.copyWith(searchString: value));
-          },
-          onSubmitted: (value) {
-            ref.read(provider.notifier).update((state) => state.copyWith(searchString: value));
-          },
-        ),
-        FocusedOutlinedTextField(
-          label: context.localized.year(1),
-          controller: _yearController,
-          keyboardType: TextInputType.number,
-          onChanged: (value) {
-            if (value.isEmpty) {
-              ref.read(provider.notifier).update((state) => state.copyWith(
-                    year: () => null,
-                  ));
-              return;
-            }
-            final newYear = int.tryParse(value);
-            if (newYear != null) {
-              ref.read(provider.notifier).update((state) => state.copyWith(
-                    year: () => newYear,
-                  ));
-            } else {
-              _yearController.text = state.year?.toString() ?? "";
-            }
-          },
-          onSubmitted: (value) {
-            if (value.isEmpty) {
-              ref.read(provider.notifier).update((state) => state.copyWith(
-                    year: () => null,
-                  ));
-            }
-            final newYear = int.tryParse(value);
-            if (newYear != null) {
-              ref.read(provider.notifier).update((state) => state.copyWith(
-                    year: () => newYear,
-                  ));
-            }
-          },
-        ),
-        ...state.keys.entries.map(
-          (searchKey) {
-            final controller = _dynamicControllers[searchKey.key];
-            return FocusedOutlinedTextField(
-              label: searchKey.key,
-              controller: controller,
-              onChanged: (value) {
-                ref.read(provider.notifier).updateKey(MapEntry(searchKey.key, value));
-              },
-              onSubmitted: (value) => ref.read(provider.notifier).updateKey(MapEntry(searchKey.key, value)),
-            );
-          },
-        ),
-      ].addInBetween(const SizedBox(height: 12)),
+                onSubmitted: (value) => ref.read(provider.notifier).updateKey(MapEntry(searchKey.key, value)),
+              );
+            },
+          ),
+        ].addInBetween(const SizedBox(height: 12)),
+      ),
     );
   }
 }
