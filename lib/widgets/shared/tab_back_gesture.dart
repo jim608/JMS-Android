@@ -7,6 +7,44 @@ import 'package:flutter/services.dart';
 import 'package:jms/util/back_gesture_arbiter.dart';
 import 'package:jms/util/frontmost_route.dart';
 
+/// Keep the menu mounted for scroll restoration and the predictive back preview.
+/// Only the current layer can receive events, focus or accessibility actions.
+class SinglePaneTabs extends StatelessWidget {
+  const SinglePaneTabs({
+    required this.showDetail,
+    required this.onBack,
+    required this.menu,
+    required this.detail,
+    super.key,
+  });
+
+  final bool showDetail;
+  final VoidCallback onBack;
+  final Widget menu;
+  final Widget detail;
+
+  Widget _layer({required bool active, required Widget child}) => IgnorePointer(
+    ignoring: !active,
+    child: ExcludeFocus(
+      excluding: !active,
+      child: ExcludeSemantics(excluding: !active, child: child),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        _layer(active: !showDetail, child: menu),
+        _layer(
+          active: showDetail,
+          child: TabBackGesture(enabled: showDetail, onBack: onBack, child: detail),
+        ),
+      ],
+    );
+  }
+}
+
 class TabBackGesture extends StatefulWidget {
   final bool enabled;
   final VoidCallback onBack;

@@ -17,11 +17,13 @@ import 'package:jms/widgets/shared/ensure_visible.dart';
 bool changingShortCut = false;
 
 class KeyCombinationWidget extends StatelessWidget {
+  final String label;
   final KeyCombination? currentKey;
   final KeyCombination defaultKey;
   final Function(KeyCombination value) onChanged;
 
   const KeyCombinationWidget({
+    required this.label,
     required this.currentKey,
     required this.defaultKey,
     required this.onChanged,
@@ -31,41 +33,45 @@ class KeyCombinationWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final comboKey = currentKey ?? defaultKey;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 6,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 50),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            spacing: 6,
-            children: [
-              KeyListenerWidget(
-                currentKey: comboKey,
-                onChanged: (value) => onChanged(comboKey.setKeys(
-                  value?.key,
-                  modifier: value?.modifier,
-                )),
+        Text(label, style: Theme.of(context).textTheme.titleMedium),
+        Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            KeyListenerWidget(
+              currentKey: comboKey,
+              onChanged: (value) => onChanged(comboKey.setKeys(value?.key, modifier: value?.modifier)),
+            ),
+            if (comboKey.key != null)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  const Opacity(opacity: 0.6, child: Text("alt")),
+                  Flexible(
+                    child: KeyListenerWidget(
+                      currentKey: comboKey.altSet,
+                      onChanged: (value) =>
+                          onChanged(comboKey.setKeys(value?.key, modifier: value?.modifier, alt: true)),
+                    ),
+                  ),
+                ],
               ),
-              if (comboKey.key != null) ...[
-                const Opacity(opacity: 0.25, child: Text("alt")),
-                KeyListenerWidget(
-                  currentKey: comboKey.altSet,
-                  onChanged: (value) => onChanged(comboKey.setKeys(
-                    value?.key,
-                    modifier: value?.modifier,
-                    alt: true,
-                  )),
-                ),
-              ],
-              IconButton(
-                onPressed: currentKey == defaultKey || currentKey == null ? null : () => onChanged(defaultKey),
-                iconSize: 24,
-                icon: const Icon(IconsaxPlusBold.broom),
-              )
-            ],
-          ),
+            IconButton(
+              tooltip: context.localized.defaultLabel,
+              onPressed: currentKey == defaultKey || currentKey == null ? null : () => onChanged(defaultKey),
+              iconSize: 24,
+              icon: const Icon(IconsaxPlusBold.broom),
+            ),
+          ],
         ),
       ],
     );
@@ -106,10 +112,9 @@ class KeyListenerWidgetState extends ConsumerState<KeyListenerWidget> {
 
   @override
   void dispose() {
-    changingShortCut = false;
-    _isListening = false;
-    _pressedKey = null;
-    _pressedModifier = null;
+    if (_isListening) changingShortCut = false;
+    focusNode.dispose();
+    buttonFocus.dispose();
     super.dispose();
   }
 
@@ -196,8 +201,14 @@ class KeyListenerWidgetState extends ConsumerState<KeyListenerWidget> {
       focusNode: focusNode,
       onKeyEvent: _handleKeyEvent,
       onFocusChange: (value) {
+        if (!mounted) return;
         setState(() {
           _isFocused = value;
+          if (!value && _isListening) {
+            setIsListening(false);
+            _pressedKey = null;
+            _pressedModifier = null;
+          }
         });
         if (value) {
           context.ensureVisible();
@@ -236,6 +247,7 @@ class KeyListenerWidgetState extends ConsumerState<KeyListenerWidget> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         spacing: 8,
                         children: [
                           if (_showClearButton && currentHotKey != null)
@@ -249,12 +261,14 @@ class KeyListenerWidgetState extends ConsumerState<KeyListenerWidget> {
                                 size: 17,
                               ),
                             ),
-                          Text(
-                            currentHotKey?.label ?? "+",
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
+                          Flexible(
+                            child: Text(
+                              currentHotKey?.label ?? "+",
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                            ),
                           ),
                         ],
                       ),

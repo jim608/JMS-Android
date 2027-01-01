@@ -40,6 +40,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final scrollController = JmsSmoothScrollController();
 
   @override
+  void dispose() {
+    scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final classic = ref.watch(classicInterfaceProvider);
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
@@ -58,15 +64,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   elevation: 0,
                   margin: cinematic ? EdgeInsets.zero : null,
                   shape: cinematic ? const RoundedRectangleBorder() : null,
-                  child: Stack(
-                    children: [
-                      _leftPane(context, classic, cinematic),
-                      TabBackGesture(
-                        enabled: context.tabsRouter.activeIndex != 0,
-                        onBack: () => context.tabsRouter.setActiveIndex(0),
-                        child: content,
-                      ),
-                    ],
+                  child: SinglePaneTabs(
+                    showDetail: context.tabsRouter.activeIndex != 0,
+                    onBack: () => context.tabsRouter.setActiveIndex(0),
+                    menu: _leftPane(context, classic, cinematic),
+                    detail: content,
                   ),
                 )
               : LayoutBuilder(

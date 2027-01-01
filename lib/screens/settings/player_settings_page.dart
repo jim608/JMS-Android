@@ -241,23 +241,12 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                     .map(
                       (entry) => Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                entry.label(context),
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                            Flexible(
-                              child: KeyCombinationWidget(
-                                currentKey: videoSettings.hotKeys[entry],
-                                defaultKey: videoSettings.defaultShortCuts[entry]!,
-                                onChanged: (value) =>
-                                    ref.read(videoPlayerSettingsProvider.notifier).setShortcuts(MapEntry(entry, value)),
-                              ),
-                            ),
-                          ],
+                        child: KeyCombinationWidget(
+                          label: entry.label(context),
+                          currentKey: videoSettings.hotKeys[entry],
+                          defaultKey: videoSettings.defaultShortCuts[entry]!,
+                          onChanged: (value) =>
+                              ref.read(videoPlayerSettingsProvider.notifier).setShortcuts(MapEntry(entry, value)),
                         ),
                       ),
                     )

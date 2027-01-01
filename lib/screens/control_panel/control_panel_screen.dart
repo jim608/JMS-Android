@@ -26,6 +26,12 @@ class _ControlPanelScreenState extends ConsumerState<ControlPanelScreen> {
   final scrollController = JmsSmoothScrollController();
 
   @override
+  void dispose() {
+    scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AutoTabsRouter(
       builder: (context, content) {
@@ -40,15 +46,11 @@ class _ControlPanelScreenState extends ConsumerState<ControlPanelScreen> {
           child: AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
               ? Card(
                   elevation: 0,
-                  child: Stack(
-                    children: [
-                      _leftPane(context),
-                      TabBackGesture(
-                        enabled: context.tabsRouter.activeIndex != 0,
-                        onBack: () => context.tabsRouter.setActiveIndex(0),
-                        child: content,
-                      ),
-                    ],
+                  child: SinglePaneTabs(
+                    showDetail: context.tabsRouter.activeIndex != 0,
+                    onBack: () => context.tabsRouter.setActiveIndex(0),
+                    menu: _leftPane(context),
+                    detail: content,
                   ),
                 )
               : Row(
@@ -67,12 +69,13 @@ class _ControlPanelScreenState extends ConsumerState<ControlPanelScreen> {
     );
   }
 
-  //We have to navigate to the first screen after switching layouts && index == 0 otherwise the dual-layout is empty
   void checkForNullIndex(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await Future.delayed(const Duration(milliseconds: 125));
-      if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual && context.tabsRouter.activeIndex == 0) {
-        const ControlDashboardRoute().navigate(context);
+    if (AdaptiveLayout.layoutModeOf(context) != LayoutMode.dual || context.tabsRouter.activeIndex != 0) return;
+    WidgetsBinding.instance.endOfFrame.then((_) {
+      if (context.mounted &&
+          AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual &&
+          context.tabsRouter.activeIndex == 0) {
+        context.tabsRouter.navigate(const ControlDashboardRoute());
       }
     });
   }

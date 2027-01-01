@@ -169,6 +169,32 @@ Future<RootStackRouter> _mount(
 }
 
 void main() {
+  testWidgets('a single-pane detail hides the menu from taps, focus and assistive tools until back', (tester) async {
+    await _mount(tester, phone: true, allCategories: true);
+    final strings = tester.element(find.byType(SettingsScaffold).first).localized;
+    final open = find.widgetWithText(SettingsListTile, strings.general);
+    final player = find.widgetWithText(SettingsListTile, strings.settingsPlayerTitle);
+    final focusTarget = find.descendant(of: player, matching: find.byType(InkWell)).first;
+    final hit = tester.getRect(player).centerLeft + const Offset(7, 0);
+    final accessiblePlayer = find.semantics.byLabel(RegExp('^${RegExp.escape(strings.settingsPlayerTitle)}'));
+    expect(accessiblePlayer, findsAtLeast(1));
+    await tester.tap(find.descendant(of: open, matching: find.byType(InkWell)).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ClientSettingsPage), findsOneWidget);
+    expect(accessiblePlayer, findsNothing);
+    final label = find.descendant(of: player, matching: find.text(strings.settingsPlayerTitle));
+    expect(Focus.of(tester.element(label)).canRequestFocus, isFalse);
+    final target = tester.renderObject(focusTarget);
+    expect(tester.hitTestOnBinding(hit).path.any((entry) => entry.target == target), isFalse);
+    expect(find.byType(ClientSettingsPage), findsOneWidget);
+    expect(find.byType(PlayerSettingsPage), findsNothing);
+    await tester.tap(find.descendant(of: find.byType(ClientSettingsPage), matching: find.byType(BackButton)));
+    await tester.pumpAndSettle();
+    expect(accessiblePlayer, findsAtLeast(1));
+    expect(focusTarget.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final phone in [true, false]) {
     final layout = phone ? 'phone' : 'desktop';
     testWidgets('all settings categories open from the $layout menu', (
