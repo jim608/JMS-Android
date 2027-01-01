@@ -28,6 +28,7 @@ import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/util/simple_duration_picker.dart';
 import 'package:jms/util/update_checker.dart';
 import 'package:jms/util/update_controller.dart';
 import 'package:flutter/rendering.dart';
@@ -169,6 +170,59 @@ Future<RootStackRouter> _mount(
 }
 
 void main() {
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('time picker keeps edits across keyboard and size changes at ${scale}x', (tester) async {
+      await _mount(tester, phone: true, scale: scale);
+      final context = tester.element(find.byType(SettingsScaffold).first);
+      final strings = context.localized;
+      Future<Duration?> open({bool never = true}) => showSimpleDurationPicker(
+        context: context,
+        initialValue: const Duration(seconds: 30),
+        showNever: never,
+      );
+      final picked = open();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final fields = find.descendant(of: find.byType(SimpleDurationPicker), matching: find.byType(EditableText));
+      expect(fields, findsNWidgets(2));
+      await tester.enterText(fields.first, '12');
+      await tester.enterText(fields.last, '75');
+      tester.view.physicalSize = const Size(568, 320);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 142);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<EditableText>(fields.first).controller.text, '12');
+      expect(tester.widget<EditableText>(fields.last).controller.text, '75');
+      expect(tester.widget<EditableText>(fields.last).focusNode.hasFocus, isTrue);
+      final set = find.widgetWithText(FilledButton, strings.set);
+      await tester.ensureVisible(set);
+      await tester.pumpAndSettle();
+      await tester.tap(set);
+      await tester.pumpAndSettle();
+      expect(await picked, const Duration(minutes: 13, seconds: 15));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      tester.view.physicalSize = const Size(320, 568);
+      final cancelled = open(never: false);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextButton, strings.never), findsNothing);
+      final cancel = find.widgetWithText(TextButton, strings.cancel);
+      await tester.ensureVisible(cancel);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(await cancelled, isNull);
+      final disabled = open();
+      await tester.pumpAndSettle();
+      final never = find.widgetWithText(TextButton, strings.never);
+      await tester.ensureVisible(never);
+      await tester.pumpAndSettle();
+      await tester.tap(never);
+      await tester.pumpAndSettle();
+      expect(await disabled, Duration.zero);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a single-pane detail hides the menu from taps, focus and assistive tools until back', (tester) async {
     await _mount(tester, phone: true, allCategories: true);
     final strings = tester.element(find.byType(SettingsScaffold).first).localized;

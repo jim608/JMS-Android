@@ -1,9 +1,5 @@
-import 'dart:developer';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:jms/screens/shared/outlined_text_field.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -38,141 +34,133 @@ Future<Duration?> showSimpleDurationPicker({
   required BuildContext context,
   required Duration initialValue,
   bool showNever = true,
-}) async {
-  Duration? duration;
-  await showDialog(
+}) {
+  return showDialog<Duration>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(context.localized.selectTime),
-      content: SimpleDurationPicker(
-        initialValue: initialValue,
-        onChanged: (value) {
-          duration = value;
-          Navigator.of(context).pop();
-        },
-        showNever: showNever,
+    builder: (context) => Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            Semantics(
+              header: true,
+              namesRoute: true,
+              child: Text(context.localized.selectTime, style: Theme.of(context).textTheme.headlineSmall),
+            ),
+            SimpleDurationPicker(
+              initialValue: initialValue,
+              onChanged: (value) => Navigator.of(context).pop(value),
+              showNever: showNever,
+            ),
+          ],
+        ),
       ),
     ),
   );
-  return duration;
 }
 
-class SimpleDurationPicker extends ConsumerWidget {
+class SimpleDurationPicker extends StatefulWidget {
   final Duration initialValue;
   final ValueChanged<Duration?> onChanged;
   final bool showNever;
   const SimpleDurationPicker({required this.initialValue, required this.onChanged, required this.showNever, super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final minuteTextController = TextEditingController(text: initialValue.inMinutes.toString().padLeft(2, '0'));
-    final secondsTextController = TextEditingController(text: (initialValue.inSeconds % 60).toString().padLeft(2, '0'));
+  State<SimpleDurationPicker> createState() => _SimpleDurationPickerState();
+}
+
+class _SimpleDurationPickerState extends State<SimpleDurationPicker> {
+  late final _minutes = TextEditingController(text: widget.initialValue.inMinutes.toString().padLeft(2, '0'));
+  late final _seconds = TextEditingController(text: (widget.initialValue.inSeconds % 60).toString().padLeft(2, '0'));
+
+  @override
+  void dispose() {
+    _minutes.dispose();
+    _seconds.dispose();
+    super.dispose();
+  }
+
+  Duration get _duration =>
+      Duration(minutes: int.tryParse(_minutes.text) ?? 0, seconds: int.tryParse(_seconds.text) ?? 0);
+
+  void _normalizeSeconds(String value) {
+    if ((int.tryParse(value) ?? 0) < 60) return;
+    final duration = _duration;
+    _minutes.text = duration.inMinutes.toString().padLeft(2, '0');
+    _seconds.text = (duration.inSeconds % 60).toString().padLeft(2, '0');
+  }
+
+  Widget _field(TextEditingController controller, String label, {ValueChanged<String>? onSubmitted}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
+      spacing: 6,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 32),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.start,
+        OutlinedTextField(
+          controller: controller,
+          style: Theme.of(context).textTheme.displaySmall,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          borderWidth: 0,
+          textInputAction: onSubmitted == null ? TextInputAction.next : TextInputAction.done,
+          onSubmitted: onSubmitted,
+          textAlign: TextAlign.center,
+        ),
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.localized;
+    return SizedBox(
+      width: 344,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 20,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textHeight = MediaQuery.textScalerOf(context).scale(36);
+              final split = constraints.maxWidth < 2 * (textHeight * 2 + 24) + 48;
+              final width = split ? constraints.maxWidth : (constraints.maxWidth - 48) / 2;
+              return Wrap(
+                runSpacing: 12,
+                children: [
+                  SizedBox(width: width, child: _field(_minutes, strings.minutes(0))),
+                  SizedBox(
+                    width: split ? 0 : 48,
+                    child: split
+                        ? null
+                        : Text(':', textAlign: TextAlign.center, style: Theme.of(context).textTheme.displaySmall),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _field(_seconds, strings.seconds(0), onSubmitted: _normalizeSeconds),
+                  ),
+                ],
+              );
+            },
+          ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    OutlinedTextField(
-                      controller: minuteTextController,
-                      style: Theme.of(context).textTheme.displaySmall,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: false, signed: false),
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      borderWidth: 0,
-                      textInputAction: TextInputAction.done,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      context.localized.minutes(0),
-                      style: Theme.of(context).textTheme.labelLarge,
-                    )
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  ':',
-                  style: Theme.of(context).textTheme.displayMedium,
-                ),
-              ),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    OutlinedTextField(
-                      controller: secondsTextController,
-                      style: Theme.of(context).textTheme.displaySmall,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: false, signed: false),
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      borderWidth: 0,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (value) {
-                        try {
-                          final parsedValue = int.parse(value);
-                          if (parsedValue >= 60) {
-                            secondsTextController.text = (parsedValue % 60).toString().padLeft(2, '0');
-                            minuteTextController.text = (int.parse(minuteTextController.text) + parsedValue / 60)
-                                .floor()
-                                .toString()
-                                .padLeft(2, '0');
-                          }
-                        } catch (e) {
-                          log(e.toString());
-                        }
-                      },
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      context.localized.seconds(0),
-                      style: Theme.of(context).textTheme.labelLarge,
-                    )
-                  ],
-                ),
-              ),
+              if (widget.showNever)
+                TextButton(onPressed: () => widget.onChanged(Duration.zero), child: Text(strings.never)),
+              TextButton(onPressed: () => widget.onChanged(null), child: Text(strings.cancel)),
+              FilledButton(onPressed: () => widget.onChanged(_duration), child: Text(strings.set)),
             ],
           ),
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            if (showNever) ...{
-              TextButton(
-                onPressed: () => onChanged(Duration.zero),
-                child: Text(context.localized.never),
-              ),
-              const Spacer(),
-            },
-            TextButton(
-              onPressed: () => onChanged(initialValue),
-              child: Text(context.localized.cancel),
-            ),
-            if (!showNever) const Spacer() else const SizedBox(width: 6),
-            FilledButton(
-              onPressed: () => onChanged(
-                Duration(
-                  minutes: int.tryParse(minuteTextController.text) ?? 0,
-                  seconds: int.tryParse(secondsTextController.text) ?? 0,
-                ),
-              ),
-              child: Text(context.localized.set),
-            ),
-          ],
-        )
-      ],
+        ],
+      ),
     );
   }
 }
