@@ -200,6 +200,16 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
     final adaptiveLayout = AdaptiveLayout.of(context);
 
     final mediaQuery = MediaQuery.of(context);
+    final overlayActions = cinematic &&
+        !adaptiveLayout.hasDesktopViewport &&
+        !adaptiveLayout.controllerMode &&
+        adaptiveLayout.viewSize != ViewSize.television &&
+        mediaQuery.orientation == Orientation.landscape &&
+        mediaQuery.size.height < 500;
+    // Capture the safe bounds before Scaffold consumes the system and menu insets.
+    final compactGridHeight = overlayActions
+        ? mediaQuery.size.height - mediaQuery.viewPadding.vertical - kMinInteractiveDimension
+        : null;
 
     final useBlurredBackground = ref.watch(clientSettingsProvider.select(
       (value) => value.backgroundImage == BackgroundType.blurred && value.enableBlurEffects,
@@ -543,7 +553,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
         child: NestedScaffold(
           background: BackgroundImage(images: postersList.map((e) => e.images).nonNulls.toList()),
           body: Scaffold(
-            extendBody: !cinematic,
+            extendBody: !cinematic || overlayActions,
             backgroundColor: Colors.transparent,
             extendBodyBehindAppBar: true,
             bottomNavigationBar: AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
@@ -680,6 +690,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                             sliver: LibraryViews(
                               key: uniqueKey,
                               contentWidth: cinematic ? mediaQuery.size.width - _searchPadding(context).horizontal : null,
+                              compactGridHeight: compactGridHeight,
                               items: postersList,
                               groupByType: librarySearchResults.filters.groupBy,
                             ),
@@ -691,7 +702,11 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                             ),
                           ),
                         SliverPadding(
-                          padding: EdgeInsets.only(bottom: cinematic ? 32 : MediaQuery.sizeOf(context).height * 0.20),
+                          padding: EdgeInsets.only(
+                            bottom: overlayActions
+                                ? MediaQuery.paddingOf(context).bottom + 16
+                                : cinematic ? 32 : MediaQuery.sizeOf(context).height * 0.20,
+                          ),
                         ),
                       ],
                     );

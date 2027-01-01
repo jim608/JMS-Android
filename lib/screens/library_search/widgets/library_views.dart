@@ -112,7 +112,15 @@ class LibraryViews extends ConsumerWidget {
   final Function(ItemBaseModel)? onPressed;
   final Set<ItemActions> excludeActions = const {ItemActions.openParent};
   final double? contentWidth;
-  const LibraryViews({required this.items, required this.groupByType, this.contentWidth, this.onPressed, super.key});
+  final double? compactGridHeight;
+  const LibraryViews({
+    required this.items,
+    required this.groupByType,
+    this.contentWidth,
+    this.compactGridHeight,
+    this.onPressed,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -200,6 +208,10 @@ class LibraryViews extends ConsumerWidget {
           );
         }
 
+        if (compactGridHeight case final height?) {
+          // Preserve pinch zoom and leave enough room for the title at minimum zoom.
+          return grids((height * posterSizeMultiplier).clamp(210.0, double.infinity));
+        }
         if (!AdaptiveLayout.of(context).controllerMode) return grids(null);
         // Reserve the pinned search controls. Scrolling changes sliver offsets,
         // but should not regroup items or rebuild the grid on every frame.

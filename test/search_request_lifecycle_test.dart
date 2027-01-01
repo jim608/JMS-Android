@@ -135,15 +135,15 @@ void main() {
   });
   tearDown(() => container.dispose());
 
-  Widget layout(BuildContext context, Widget? child) => AdaptiveLayout(
-    data: const AdaptiveLayoutModel(
+  Widget layout(BuildContext context, Widget? child, {TargetPlatform platform = TargetPlatform.android}) => AdaptiveLayout(
+    data: AdaptiveLayoutModel(
       viewSize: ViewSize.phone,
       layoutMode: LayoutMode.single,
       inputDevice: InputDevice.touch,
-      platform: TargetPlatform.android,
+      platform: platform,
       isDesktop: false,
-      posterDefaults: PosterDefaults(size: 240, ratio: .55),
-      controller: {},
+      posterDefaults: const PosterDefaults(size: 240, ratio: .55),
+      controller: const {},
       sideBarWidth: 0,
       topBarHeight: 0,
       statusBarHeight: 0,
@@ -174,7 +174,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('series opens a localized category without searching for the library name', (tester) async {
+  Future<void> openSeries(WidgetTester tester, {TransitionBuilder? builder}) async {
     service.views = const [dto.BaseItemDto(id: 'tv', name: 'SERIES', collectionType: dto.CollectionType.tvshows)];
     final router = RootStackRouter.build(
       routes: [
@@ -191,7 +191,7 @@ void main() {
           locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: JmsLocalizations.localizationsDelegates,
-          builder: layout,
+          builder: builder ?? layout,
         ),
       ),
     );
@@ -200,6 +200,64 @@ void main() {
     for (var i = 0; i < 20 && service.calls.isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+  }
+
+  for (final (platform, size, insets, scale) in [
+    (TargetPlatform.android, const Size(640, 360), const EdgeInsets.only(top: 24, bottom: 16), 2.0),
+    (TargetPlatform.android, const Size(844, 390), const EdgeInsets.only(top: 24, bottom: 24), 1.3),
+    (TargetPlatform.iOS, const Size(852, 393), const EdgeInsets.fromLTRB(59, 0, 59, 21), 1.3),
+    (TargetPlatform.iOS, const Size(667, 375), const EdgeInsets.only(left: 44, bottom: 21), 2.0),
+  ]) {
+    testWidgets('landscape $platform $size lets a whole grid card and the last title scroll clear of controls', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await openSeries(
+        tester,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            padding: insets,
+            viewPadding: insets,
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: layout(context, child, platform: platform),
+        ),
+      );
+      final items = [
+        for (var i = 0; i < 25; i++)
+          ItemBaseModel.fromBaseDto(
+            dto.BaseItemDto(id: 'show-$i', name: '長片名 測試 $i', type: dto.BaseItemKind.series, productionYear: 2026),
+            null,
+          ),
+      ];
+      service.calls.single.reply.complete(
+        Response(http.Response('', 200), ServerQueryResult(items: items, totalRecordCount: items.length)),
+      );
+      await tester.pumpAndSettle();
+      final grid = find.descendant(of: find.byType(LibrarySearchScreen), matching: find.byType(CustomScrollView)).first;
+      final viewport = tester.getRect(grid);
+      final card = tester.getRect(find.byKey(const Key('show-0')));
+      expect(card.left, greaterThanOrEqualTo(insets.left));
+      expect(card.height, lessThanOrEqualTo(size.height - insets.vertical - kMinInteractiveDimension));
+      expect(viewport.height, greaterThanOrEqualTo(size.height - insets.vertical));
+      final controller = tester.widget<CustomScrollView>(grid).controller!;
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final last = tester.getRect(find.byKey(const Key('show-24')));
+      expect(last.bottom, lessThanOrEqualTo(tester.getTopLeft(find.byType(FloatingActionButton)).dy));
+      final label = find.descendant(of: find.byKey(const Key('show-24')), matching: find.text('長片名 測試 24')).last;
+      expect(tester.getRect(label).bottom, lessThanOrEqualTo(last.bottom));
+      expect(tester.getRect(label).top, greaterThanOrEqualTo(insets.top));
+      // Let the scrollbar finish its one-second thumb countdown.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  testWidgets('series opens a localized category without searching for the library name', (tester) async {
+    await openSeries(tester);
     expect(service.calls.single.parent, 'tv');
     expect(service.calls.single.term, isEmpty);
     service.calls.single.reply.complete(
