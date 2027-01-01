@@ -594,69 +594,76 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                   },
                   refreshOnStart: false,
                   child: (context) {
+                    final header = LibraryAppBar(
+                      sectionTitle: _sectionTitle(librarySearchResults),
+                      searchFieldKey: _searchFieldKey,
+                      toolbarHeight: toolbarHeight,
+                      menuActions: menuActions,
+                      librarySearchResults: librarySearchResults,
+                      quickActions: generateQuickActions(true),
+                      isEmptySearchScreen: isEmptySearchScreen,
+                      refreshKey: refreshKey,
+                      uniqueKey: uniqueKey,
+                      libraryProvider: libraryProvider,
+                      scrollController: scrollController,
+                    );
                     return CustomScrollView(
                       controller: scrollController,
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
-                        PinnedHeaderSliver(
-                          child: HideOnScroll(
-                            controller: scrollController,
-                            visibleBuilder: (visible) => Stack(
-                              children: [
-                                Container(
-                                  width: double.infinity,
-                                  height: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? 160 : 80,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Theme.of(context).colorScheme.surface.withAlpha(255),
-                                        Theme.of(context).colorScheme.surface.withAlpha(0),
-                                      ],
+                        if (overlayActions)
+                          SliverFloatingHeader(
+                            animationStyle: AnimationStyle(duration: InterfaceMotion.of(context), curve: InterfaceMotion.curve),
+                            child: header,
+                          )
+                        else
+                          PinnedHeaderSliver(
+                            child: HideOnScroll(
+                              controller: scrollController,
+                              visibleBuilder: (visible) => Stack(
+                                children: [
+                                  Container(
+                                    width: double.infinity,
+                                    height: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? 160 : 80,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Theme.of(context).colorScheme.surface.withAlpha(255),
+                                          Theme.of(context).colorScheme.surface.withAlpha(0),
+                                        ],
+                                      ),
                                     ),
+                                    child: useBlurredBackground
+                                        ? ShaderMask(
+                                            shaderCallback: (bounds) {
+                                              return LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: [
+                                                  Colors.white.withAlpha(255),
+                                                  Colors.white.withAlpha(0),
+                                                ],
+                                              ).createShader(
+                                                Rect.fromLTRB(0, 10, bounds.width, bounds.height),
+                                              );
+                                            },
+                                            blendMode: BlendMode.dstIn,
+                                            child: const BackgroundImage(),
+                                          )
+                                        : null,
                                   ),
-                                  child: useBlurredBackground
-                                      ? ShaderMask(
-                                          shaderCallback: (bounds) {
-                                            return LinearGradient(
-                                              begin: Alignment.topCenter,
-                                              end: Alignment.bottomCenter,
-                                              colors: [
-                                                Colors.white.withAlpha(255),
-                                                Colors.white.withAlpha(0),
-                                              ],
-                                            ).createShader(
-                                              Rect.fromLTRB(0, 10, bounds.width, bounds.height),
-                                            );
-                                          },
-                                          blendMode: BlendMode.dstIn,
-                                          child: const BackgroundImage(),
-                                        )
-                                      : null,
-                                ),
-                                AnimatedSlide(
-                                  duration: InterfaceMotion.of(context),
-                                  curve: InterfaceMotion.curve,
-                                  offset: visible || floatingAppBar ? Offset.zero : const Offset(0, -1),
-                                  child: LibraryAppBar(
-                                    sectionTitle: _sectionTitle(librarySearchResults),
-                                    searchFieldKey: _searchFieldKey,
-                                    toolbarHeight: toolbarHeight,
-                                    menuActions: menuActions,
-                                    librarySearchResults: librarySearchResults,
-                                    quickActions: generateQuickActions(true),
-                                    isEmptySearchScreen: isEmptySearchScreen,
-                                    refreshKey: refreshKey,
-                                    uniqueKey: uniqueKey,
-                                    libraryProvider: libraryProvider,
-                                    scrollController: scrollController,
-                                  ),
-                                )
-                              ],
+                                  AnimatedSlide(
+                                    duration: InterfaceMotion.of(context),
+                                    curve: InterfaceMotion.curve,
+                                    offset: visible || floatingAppBar ? Offset.zero : const Offset(0, -1),
+                                    child: header,
+                                  )
+                                ],
+                              ),
                             ),
                           ),
-                        ),
                         if (cinematic && postersList.isNotEmpty && librarySearchResults.filters.searchQuery.isNotEmpty)
                           SliverToBoxAdapter(
                             child: Padding(

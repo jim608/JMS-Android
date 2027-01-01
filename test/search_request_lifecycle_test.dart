@@ -248,6 +248,12 @@ void main() {
       final label = find.descendant(of: find.byKey(const Key('show-24')), matching: find.text('長片名 測試 24')).last;
       expect(tester.getRect(label).bottom, lessThanOrEqualTo(last.bottom));
       expect(tester.getRect(label).top, greaterThanOrEqualTo(insets.top));
+      // The search controls must not float back over the title at the lower scroll limit.
+      expect(find.byType(LibraryAppBar).hitTestable(), findsNothing);
+      expect(tester.getRect(label).overlaps(tester.getRect(find.byType(FloatingActionButton))), isFalse);
+      controller.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.byType(LibraryAppBar).hitTestable(), findsOneWidget);
       // Let the scrollbar finish its one-second thumb countdown.
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
