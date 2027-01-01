@@ -69,13 +69,15 @@ class AudioModel extends ItemStreamModel with AudioModelMappable {
   @override
   ItemBaseModel get parentBaseModel => copyWith(id: albumId ?? parentId);
 
-  ArtistModel? get artistModel {
-    final artistId = albumArtists.firstOrNull?.id;
-    if (artistId == null) {
-      return null;
-    }
+  ArtistModel? get artistModel => _artist(albumArtists.firstOrNull);
+
+  ArtistModel? get trackArtistModel => _artist(artists.firstOrNull);
+
+  ArtistModel? _artist(MusicArtistModel? artist) {
+    if (artist == null || artist.id.trim().isEmpty) return null;
+    final artistId = artist.id.trim();
     return ArtistModel(
-      name: albumArtists.firstOrNull?.name ?? '',
+      name: artist.name,
       id: artistId,
       overview: const OverviewModel(),
       parentId: artistId,

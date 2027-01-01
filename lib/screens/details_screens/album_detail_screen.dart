@@ -47,16 +47,15 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
     final current = album ?? widget.item;
     final tracks = current.tracks;
 
-    final artistLabel = current.artistLabel.isNotEmpty ? current.artistLabel : 'Artist';
-    final mainArtistLabel = artistLabel.split(',').first.trim();
-    final hasArtistNavigation = current.parentBaseModel.id.isNotEmpty;
+    final mainArtistLabel = current.artistLabel.isNotEmpty ? current.artistLabel : context.localized.mediaTypeArtists(1);
+    final hasArtistNavigation = current.albumArtistIds.isNotEmpty;
     final releaseYear = current.overview.yearAired?.toString();
     final totalDuration =
         tracks.fold<Duration>(Duration.zero, (duration, track) => duration + (track.overview.runTime ?? Duration.zero));
     final durationText = totalDuration > Duration.zero ? totalDuration.readAbleDuration : null;
     final albumMeta = [
       ?releaseYear,
-      '${tracks.length} ${tracks.length == 1 ? 'track' : 'tracks'}',
+      '${tracks.length} ${context.localized.track(tracks.length)}',
       ?durationText,
     ].join(' • ');
 
@@ -284,7 +283,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                     showDiscSplit: true,
                     padding: padding,
                     onTrackPlayTap: (track) => track.play(detailsContext, ref),
-                    onTrackArtistTap: (_) => current.parentBaseModel.navigateTo(detailsContext),
+                    onTrackArtistTap: (track) => track.trackArtistModel?.navigateTo(detailsContext),
                     showAlbum: false,
                     onPlaySelected: (selected) => selected.play(detailsContext, ref),
                     onAddToQueueSelected: (selected) => selected.addToQueue(detailsContext, ref),

@@ -162,7 +162,10 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
                             enableSorting: false,
                             showSyncStatus: true,
                             onTrackPlayTap: (track) => current.playLatestTracks(detailsContext, ref, startTrack: track),
-                            onTrackArtistTap: (_) => current.parentBaseModel.navigateTo(detailsContext),
+                            onTrackArtistTap: (track) {
+                              final target = track.trackArtistModel;
+                              if (target != null && target.id != current.id) target.navigateTo(detailsContext);
+                            },
                             onPlaySelected: (selected) => selected.play(detailsContext, ref),
                             onAddToQueueSelected: (selected) => selected.addToQueue(detailsContext, ref),
                             onTrackSecondaryTap: (track, details) {

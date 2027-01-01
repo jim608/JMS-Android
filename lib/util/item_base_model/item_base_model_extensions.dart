@@ -163,7 +163,7 @@ extension ItemBaseModelExtensions on ItemBaseModel {
               label: Text(context.localized.showAlbum),
             )
           : null,
-      AlbumModel album => !exclude.contains(ItemActions.openParent)
+      AlbumModel album => album.albumArtistIds.isNotEmpty && !exclude.contains(ItemActions.openParent)
           ? ItemActionButton(
               icon: Icon(FladderItemType.musicArtist.icon),
               action: () => album.parentBaseModel.navigateTo(context),

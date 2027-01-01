@@ -51,7 +51,7 @@ class AlbumModel extends ItemBaseModel with AlbumModelMappable {
   ItemBaseModel get parentBaseModel {
     return ArtistModel(
       name: artistLabel,
-      id: parentId ?? '',
+      id: albumArtistIds.firstOrNull ?? '',
       overview: OverviewModel(
         summary: overview.summary,
         genres: overview.genres,
@@ -81,13 +81,7 @@ class AlbumModel extends ItemBaseModel with AlbumModelMappable {
 
   String get artistLabel {
     if (albumArtist.isNotEmpty) return albumArtist;
-    if (artistIds.isEmpty && albumArtistIds.isEmpty) {
-      return overview.people.map((person) => person.name).where((value) => value.isNotEmpty).join(', ');
-    }
-    final labels = <String>[];
-    if (albumArtistIds.isNotEmpty) albumArtistIds;
-    if (artistIds.isNotEmpty) labels.addAll(artistIds);
-    return labels.join(', ');
+    return overview.people.map((person) => person.name).where((value) => value.isNotEmpty).join(', ');
   }
 
   @override
@@ -105,10 +99,26 @@ class AlbumModel extends ItemBaseModel with AlbumModelMappable {
   String? label(AppLocalizations l10n) => artistLabel;
 
   factory AlbumModel.fromBaseDto(dto.BaseItemDto item, Ref? ref) {
+    List<String> values(Iterable<String?> entries) =>
+        entries.whereType<String>().map((value) => value.trim()).where((value) => value.isNotEmpty).toSet().toList();
+
+    final artists = item.artistItems ?? const <dto.NameGuidPair>[];
+    final credited = item.albumArtists ?? const <dto.NameGuidPair>[];
+    final albumLabel = item.albumArtist?.trim() ?? '';
+    // Some servers omit AlbumArtists. Only use track entries that match
+    // the credit. ParentId may point to a folder, and Artists holds names.
+    final albumArtists = credited.isNotEmpty
+        ? credited
+        : artists.where((artist) => albumLabel.isEmpty || artist.name?.trim() == albumLabel);
+    final label = [
+      albumLabel,
+      values(albumArtists.map((artist) => artist.name)).join(', '),
+      values(item.artists ?? const []).join(', '),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
     return AlbumModel(
       name: item.name ?? '',
       id: item.id ?? '',
-      albumArtist: item.albumArtist ?? '',
+      albumArtist: label,
       childCount: item.childCount,
       overview: OverviewModel.fromBaseItemDto(item, ref),
       userData: UserData.fromDto(item.userData),
@@ -116,8 +126,8 @@ class AlbumModel extends ItemBaseModel with AlbumModelMappable {
       playlistId: item.playlistItemId,
       images: ref != null ? ImagesData.fromBaseItem(item, ref) : null,
       primaryRatio: item.primaryImageAspectRatio,
-      artistIds: item.artists?.whereType<String>().toList() ?? const [],
-      albumArtistIds: item.albumArtists?.whereType<String>().toList() ?? const [],
+      artistIds: values(artists.map((artist) => artist.id)),
+      albumArtistIds: values(albumArtists.map((artist) => artist.id)),
       tracks: const [],
       relatedAlbums: const [],
       relatedTracks: const [],

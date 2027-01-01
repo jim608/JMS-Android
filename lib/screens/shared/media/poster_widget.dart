@@ -79,7 +79,7 @@ class PosterWidget extends ConsumerWidget {
     final hasFirstLine = subTitle != null || firstLine.isNotEmpty;
     final metadataLines = (hasFirstLine ? 1 : 0) + (secondLine.isNotEmpty ? 1 : 0);
     final subtitleClick = switch (poster) {
-      AlbumModel album => () {
+      AlbumModel album when album.albumArtistIds.isNotEmpty => () {
         album.parentBaseModel.navigateTo(context);
       },
       _ => null,

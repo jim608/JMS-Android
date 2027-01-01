@@ -561,7 +561,9 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                               ClickableText(
                                 text: trackArtists,
                                 style: Theme.of(context).textTheme.bodySmall,
-                                onTap: widget.onArtistTap != null ? () => widget.onArtistTap?.call(widget.track) : null,
+                                onTap: widget.onArtistTap != null && widget.track.trackArtistModel != null
+                                    ? () => widget.onArtistTap?.call(widget.track)
+                                    : null,
                               ),
                             ],
                           ],
