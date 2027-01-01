@@ -26,7 +26,6 @@ class PosterRow extends ConsumerWidget {
   final List<jelly.ImageType>? imagePriority;
   final bool tvMode;
   final bool adaptiveCinematic;
-  final bool homeShelf;
   final bool showSyncStatus;
   final double revealAlignment;
   const PosterRow({
@@ -39,7 +38,6 @@ class PosterRow extends ConsumerWidget {
     this.imagePriority,
     this.tvMode = false,
     this.adaptiveCinematic = false,
-    this.homeShelf = false,
     this.showSyncStatus = false,
     this.revealAlignment = 0.5,
     super.key,
@@ -61,14 +59,14 @@ class PosterRow extends ConsumerWidget {
       );
     }
 
-    Widget shelf({double? width, double? height, double? artworkRatio}) {
+    Widget shelf({double? width, double? height, double? artworkRatio, bool insetViewport = false}) {
       final cardRatio = width != null && height != null ? width / height : dominantRatio;
       final artworkPriority = imagePriority ??
           (artworkRatio != null && artworkRatio > 1
               ? const [jelly.ImageType.backdrop, jelly.ImageType.thumb, jelly.ImageType.primary]
               : null);
-      return HorizontalList(
-        contentPadding: contentPadding,
+      final row = HorizontalList(
+        contentPadding: insetViewport ? EdgeInsets.zero : contentPadding,
         cinematicShelf: artworkRatio != null,
         label: label,
         autoFocus: autoFocus,
@@ -91,6 +89,9 @@ class PosterRow extends ConsumerWidget {
           );
         },
       );
+      // On desktop the scrollable itself ends at the gutters, so the next
+      // card and its title cannot peek into the margin after a full page.
+      return insetViewport ? Padding(padding: contentPadding, child: row) : row;
     }
 
     if (!adaptiveCinematic ||
@@ -116,20 +117,21 @@ class PosterRow extends ConsumerWidget {
         final available = constraints.maxWidth - contentPadding.horizontal;
         const spacing = HorizontalList.cinematicSpacing;
         var cards = available >= 720 ? 4.0 : (available >= 500 ? 2.6 : (prefersLandscape ? 1.65 : 2.4));
-        final layout = AdaptiveLayout.of(context);
-        if (homeShelf && prefersLandscape && layout.isDesktop && !layout.controllerMode) {
-          // Fit whole cards between the home gutters before applying the user's poster zoom.
-          const maxWidth = 400.0;
+        final desktop = AdaptiveLayout.of(context).useDesktopCinematicLayout;
+        final artworkRatio = prefersLandscape ? 16 / 9 : dominantRatio;
+        if (desktop) {
+          // Apply the same limits to every shelf before user zoom. Explicit
+          // portrait artwork needs a height limit as well as a width limit.
+          final maxWidth = math.min(400.0, artworkRatio * 320);
           cards = math.max(cards, ((available + spacing) / (maxWidth + spacing)).ceilToDouble());
         }
         final width = math.max(1.0, (available - spacing * (cards - 1)) / cards * posterSize);
-        final artworkRatio = prefersLandscape ? 16 / 9 : dominantRatio;
         final text = Theme.of(context).textTheme;
         final scale = MediaQuery.textScalerOf(context);
         final title = scale.scale(text.titleMedium?.fontSize ?? 16) * 1.22;
         final caption = scale.scale(text.bodyMedium?.fontSize ?? 14) * 1.35;
         final height = width / artworkRatio + 11 + math.max(2 * title + caption, title + 2 * caption);
-        return shelf(width: width, height: height, artworkRatio: artworkRatio);
+        return shelf(width: width, height: height, artworkRatio: artworkRatio, insetViewport: desktop);
       },
     );
   }

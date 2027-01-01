@@ -50,6 +50,14 @@ class _Artwork extends ImageData {
   final ImageProvider imageProvider;
 }
 
+Future<void> _precacheLogo(WidgetTester tester, _Artwork logo) async {
+  // Start decoding outside the test clock. On Web, awaiting an image that
+  // was already queued by the first frame can block the next frame.
+  await tester.pumpWidget(const SizedBox.shrink());
+  final context = tester.element(find.byType(SizedBox));
+  await tester.runAsync(() => precacheImage(logo.imageProvider, context));
+}
+
 Future<void> _mount(
   WidgetTester tester,
   Size size, {
@@ -252,9 +260,8 @@ void main() {
   testWidgets('wide desktop shows more of the backdrop and keeps a decoded logo within its own bounds', (tester) async {
     const size = Size(2560, 1392);
     final logo = _Artwork('logo');
+    await _precacheLogo(tester, logo);
     await _mount(tester, size, images: ImagesData(backDrop: [_Artwork('background')], logo: logo));
-    final context = tester.element(find.byType(HomeBannerWidget));
-    await tester.runAsync(() => precacheImage(logo.imageProvider, context));
     await tester.pumpAndSettle();
     final banner = tester.getRect(find.byType(PageView));
     final art = tester.getRect(find.byType(JmsImage).first);
@@ -284,14 +291,13 @@ void main() {
   testWidgets('a phone without portrait art keeps the center and most of the landscape frame', (tester) async {
     final backdrop = _Artwork('backdrop');
     final logo = _Artwork('logo');
+    await _precacheLogo(tester, logo);
     await _mount(
       tester,
       const Size(390, 844),
       title: 'Bad Day',
       images: ImagesData(backDrop: [backdrop], logo: logo),
     );
-    final context = tester.element(find.byType(HomeBannerWidget));
-    await tester.runAsync(() => precacheImage(logo.imageProvider, context));
     await tester.pumpAndSettle();
     final art = tester.widget<JmsImage>(find.byType(JmsImage).first);
     final frame = tester.getRect(find.byType(JmsImage).first);

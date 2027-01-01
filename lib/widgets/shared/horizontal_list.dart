@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,7 @@ import 'package:jms/util/list_padding.dart';
 import 'package:jms/util/sticky_header_text.dart';
 import 'package:jms/widgets/navigation_scaffold/components/navigation_body.dart';
 import 'package:jms/widgets/navigation_scaffold/components/side_navigation_bar.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
 import 'package:jms/widgets/shared/focus_row.dart';
 
 class HorizontalList<T> extends ConsumerStatefulWidget {
@@ -286,7 +288,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
     // Desktop arrow keys change the active input but keep the mouse controls
     // available. Removing them would resize every shelf on each switch.
     final hasPointer = input == InputDevice.pointer ||
-        (widget.cinematicShelf && layout.isDesktop && !layout.controllerMode && input == InputDevice.dPad);
+        (widget.cinematicShelf && layout.useDesktopCinematicLayout && input == InputDevice.dPad);
     // Held directions can advance three cards during a single reveal.
     // Traversal needs their FocusNodes mounted before the next repeat.
     final stride = _cinematicStride;
@@ -454,7 +456,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
               child: ListView.separated(
                 key: _listViewKey,
                 controller: _scrollController,
-                clipBehavior: Clip.none,
+                clipBehavior: widget.cinematicShelf && layout.useDesktopCinematicLayout ? Clip.hardEdge : Clip.none,
                 scrollDirection: Axis.horizontal,
                 padding: widget.contentPadding.add(EdgeInsetsDirectional.only(end: widget.trailingSpace)),
                 scrollCacheExtent: ScrollCacheExtent.pixels(cache),
@@ -486,7 +488,11 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
         }
         return false;
       },
-      child: rail,
+      // Web normally scrolls with arrows. Keep directional traversal local
+      // to the focused shelf so text fields and the rest of the page are unaffected.
+      child: kIsWeb && widget.cinematicShelf && layout.useDesktopCinematicLayout
+          ? Shortcuts(shortcuts: ControllerNavigation.directionalShortcuts, child: rail)
+          : rail,
     );
   }
 

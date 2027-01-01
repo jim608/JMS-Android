@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/input_detector.dart';
 import 'package:jms/util/poster_defaults.dart';
 import 'package:jms/widgets/shared/clickable_text.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
 import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
@@ -27,7 +29,7 @@ Future<void> mountShelf(
   InputDevice input = InputDevice.pointer,
   bool classic = false,
   bool keyboardDashboard = false,
-  bool homeShelf = false,
+  bool useHomeInsets = false,
   String? firstTitle,
   double textScale = 1,
   double? ratio,
@@ -55,8 +57,7 @@ Future<void> mountShelf(
         autoFocus: input == InputDevice.dPad,
         child: PosterRow(
           adaptiveCinematic: true,
-          homeShelf: homeShelf,
-          contentPadding: EdgeInsets.symmetric(horizontal: homeShelf ? JmsCinematicStyle.contentInset(size.width) : 16),
+          contentPadding: EdgeInsets.symmetric(horizontal: useHomeInsets ? JmsCinematicStyle.contentInset(size.width) : 16),
           collectionAspectRatio: ratio,
           imagePriority: imagePriority,
           onLabelClick: onLabelClick,
@@ -82,8 +83,11 @@ Future<void> mountShelf(
           topBarHeight: 0,
           statusBarHeight: 0,
         ),
-        child: Scaffold(
-          body: keyboardDashboard ? PullToRefresh(refreshOnStart: false, onRefresh: null, child: (_) => list) : list,
+        child: ControllerNavigation(
+          onBack: () {},
+          child: Scaffold(
+            body: keyboardDashboard ? PullToRefresh(refreshOnStart: false, onRefresh: null, child: (_) => list) : list,
+          ),
         ),
       );
 
@@ -115,7 +119,7 @@ void main() {
   ]) {
     testWidgets('desktop home fits $columns landscape cards at ${size.width} with room for two title lines', (tester) async {
       const title = 'A long movie title that wraps onto another line';
-      await mountShelf(tester, size: size, viewSize: ViewSize.desktop, homeShelf: true, firstTitle: title, textScale: 1.5);
+      await mountShelf(tester, size: size, viewSize: ViewSize.desktop, useHomeInsets: true, firstTitle: title, textScale: 1.5);
       final artwork = find.byType(PosterImage);
       final inset = JmsCinematicStyle.contentInset(size.width);
       final first = tester.getRect(artwork.first);
@@ -131,6 +135,22 @@ void main() {
       expect(heading.height, greaterThan(40));
       expect(year.top, greaterThanOrEqualTo(heading.bottom));
       expect(year.bottom, lessThanOrEqualTo(tester.getRect(card).bottom + .1));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final ratio in [null, 16 / 9, 1.3, .8, .55]) {
+    testWidgets('desktop cinematic rows contain artwork and titles within both gutters at $ratio', (tester) async {
+      const size = Size(2560, 1392);
+      await mountShelf(tester, size: size, viewSize: ViewSize.desktop, ratio: ratio, useHomeInsets: true);
+      final viewport = tester.getRect(find.descendant(of: find.byType(PosterRow), matching: find.byType(Scrollable)));
+      final art = tester.getRect(find.byType(PosterImage).first);
+      final inset = JmsCinematicStyle.contentInset(size.width);
+      expect(art.width, lessThanOrEqualTo(400));
+      expect(art.height, lessThanOrEqualTo(320));
+      expect(art.size.aspectRatio, closeTo(ratio ?? 16 / 9, .001));
+      expect(viewport.left, closeTo(inset, .1));
+      expect(viewport.right, closeTo(size.width - inset, .1));
       expect(tester.takeException(), isNull);
     });
   }
@@ -236,7 +256,7 @@ void main() {
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonA);
+    await tester.sendKeyEvent(kIsWeb ? LogicalKeyboardKey.enter : LogicalKeyboardKey.gameButtonA);
     await tester.pumpAndSettle();
     expect(opened, 1);
     for (var i = 7; i >= 0; i--) {

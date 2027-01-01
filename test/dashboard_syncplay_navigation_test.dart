@@ -11,9 +11,11 @@ import 'package:jms/localization_delegates.dart';
 import 'package:jms/models/account_model.dart';
 import 'package:jms/models/credentials_model.dart';
 import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/settings/client_settings_model.dart';
 import 'package:jms/models/settings/home_settings_model.dart';
+import 'package:jms/models/view_model.dart';
 import 'package:jms/models/views_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/connectivity_provider.dart';
@@ -27,6 +29,7 @@ import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/syncplay_provider.dart';
+import 'package:jms/providers/syncplay_room_list_provider.dart';
 import 'package:jms/providers/update_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
@@ -36,6 +39,7 @@ import 'package:jms/screens/dashboard/dashboard_screen.dart';
 import 'package:jms/screens/dashboard/music_dashboard_screen.dart';
 import 'package:jms/screens/home_screen.dart';
 import 'package:jms/screens/shared/media/components/media_play_button.dart';
+import 'package:jms/screens/shared/media/components/poster_image.dart';
 import 'package:jms/screens/shared/media/poster_row.dart';
 import 'package:jms/screens/shared/user_icon.dart';
 import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
@@ -105,6 +109,33 @@ class _HomeEditorUser extends _User {
 
 class _Views extends ViewsNotifier {
   _Views(super.ref);
+
+  void loadRecentVideos() {
+    final views = [
+      for (final type in [jellyfin.CollectionType.tvshows, jellyfin.CollectionType.movies])
+        ViewModel.fromBodyDto(
+          jellyfin.BaseItemDto(id: type.name, name: type.name, collectionType: type),
+          ref,
+        ).copyWith(recentlyAdded: [
+          for (var i = 0; i < 8; i++)
+            if (type == jellyfin.CollectionType.tvshows)
+              EpisodeModel.fromBaseDto(
+                jellyfin.BaseItemDto(
+                  id: 'tvshows-$i',
+                  seriesName: 'Series $i',
+                  name: 'Episode $i',
+                  parentIndexNumber: 1,
+                  indexNumber: i + 1,
+                ),
+                null,
+              )
+            else
+              MovieModel.fromBaseDto(jellyfin.BaseItemDto(id: 'movies-$i', name: 'Movie $i'), null),
+        ]),
+    ];
+    state = ViewsModel(views: views, dashboardViews: views);
+  }
+
   @override
   Future<ViewsModel?> fetchViews() async => state;
 }
@@ -217,6 +248,12 @@ class _HomeRemote extends RemoteControlNotifier {
 }
 
 void main() {
+  // The browser key map has no gamepad buttons. Exercise the equivalent
+  // keyboard activation and return events there, including held keys.
+  const activate = kIsWeb ? LogicalKeyboardKey.enter : LogicalKeyboardKey.gameButtonA;
+  const back = kIsWeb ? LogicalKeyboardKey.escape : LogicalKeyboardKey.gameButtonB;
+  const keyPlatform = kIsWeb ? 'web' : 'android';
+
   Future<ProviderContainer> dashboard(
     WidgetTester tester, {
     Size size = const Size(1280, 800),
@@ -234,6 +271,7 @@ void main() {
     bool deck = false,
     bool remote = false,
     bool tablet = false,
+    bool browser = false,
     Locale locale = const Locale('en'),
     double textScale = 1,
   }) async {
@@ -263,6 +301,7 @@ void main() {
       if (remote) remoteControlProvider.overrideWith(_HomeRemote.new),
       hasNewUpdateProvider.overrideWithValue(false),
       syncPlayProvider.overrideWith((ref) => _Room(ref, signedIn)),
+      syncPlayRoomListProvider.overrideWith((ref) async => const []),
       jellyApiProvider.overrideWith(
           () => throw StateError('No HTTP in navigation fixture')),
       videoPlayerProvider.overrideWith((ref) =>
@@ -356,7 +395,7 @@ void main() {
                 controllerMode: controller,
                 platform:
                     phone || tablet ? TargetPlatform.android : deck ? TargetPlatform.linux : TargetPlatform.windows,
-                isDesktop: !phone && !tablet,
+                isDesktop: !phone && !tablet && !browser,
                 posterDefaults: const PosterDefaults(size: 240, ratio: 0.55),
                 controller: controllers,
                 sideBarWidth: 0,
@@ -446,12 +485,8 @@ void main() {
             : 'Steam Deck can enable receiving and return using the directional pad and A/B', (tester) async {
       final container = await dashboard(tester, size: const Size(853, 533), remote: true,
           controller: true, deck: true, classic: false, withSearch: true);
-      // Flutter's web key map has no gamepad events. Validate the equivalent
-      // keyboard path in Chrome and the actual controller keys on native.
-      const activate = kIsWeb ? LogicalKeyboardKey.enter : LogicalKeyboardKey.gameButtonA;
-      const back = kIsWeb ? LogicalKeyboardKey.escape : LogicalKeyboardKey.gameButtonB;
       Future<void> key(LogicalKeyboardKey value) async {
-        await tester.sendKeyEvent(value, platform: kIsWeb ? 'web' : 'android');
+        await tester.sendKeyEvent(value, platform: keyPlatform);
         await tester.pumpAndSettle();
       }
       bool focused(Finder finder) {
@@ -562,6 +597,40 @@ void main() {
       tester.widget<CustomScrollView>(feed).controller!.jumpTo(0);
       await tester.pumpAndSettle();
       expect(backdropOpacity(), 0);
+    });
+  }
+
+  for (final (size, columns, browser) in [
+    (const Size(2560, 1392), 6, false),
+    (const Size(1920, 1080), 5, false),
+    (const Size(2560, 1392), 6, true),
+    (const Size(1920, 1080), 5, true),
+  ]) {
+    testWidgets('desktop home keeps recent episodes and movies aligned with resume at $size, web=$browser', (tester) async {
+      final container = await dashboard(tester, size: size, classic: false, withSearch: true, browser: browser);
+      (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
+      (container.read(viewsProvider.notifier) as _Views).loadRecentVideos();
+      await tester.pumpAndSettle();
+      final feed = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(CustomScrollView)).first;
+      final scroll = tester.widget<CustomScrollView>(feed).controller!;
+      final resume = tester.getRect(find.byType(PosterImage).first);
+      expect(resume.width, lessThanOrEqualTo(400));
+      expect(resume.top, lessThan(size.height * .5 + 95));
+      expect(resume.size.aspectRatio, closeTo(16 / 9, .001));
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      Rect art(String id) => tester.getRect(
+        find.descendant(of: find.byKey(Key(id)), matching: find.byType(PosterImage)),
+      );
+      for (final prefix in ['tvshows', 'movies']) {
+        final first = art('$prefix-0');
+        expect(first.left, closeTo(resume.left, .1), reason: prefix);
+        expect(first.width, closeTo(resume.width, .1), reason: prefix);
+        expect(first.height, closeTo(resume.height, .1), reason: prefix);
+        final last = art('$prefix-${columns - 1}');
+        expect(last.right, closeTo(size.width - resume.left, .1), reason: prefix);
+      }
+      expect(tester.takeException(), isNull);
     });
   }
 
@@ -728,13 +797,13 @@ void main() {
       expect(FocusManager.instance.primaryFocus, same(tabFocus));
       await tester.sendKeyEvent(forward);
       await tester.pump();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonA, platform: 'android');
+      await tester.sendKeyDownEvent(activate, platform: keyPlatform);
       await tester.pumpAndSettle();
-      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.gameButtonA, platform: 'android');
+      await tester.sendKeyRepeatEvent(activate, platform: keyPlatform);
       await tester.pump();
       expect(find.byType(SyncPlayDialog, skipOffstage: false), findsOneWidget);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonA, platform: 'android');
-      await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonB, platform: 'android');
+      await tester.sendKeyUpEvent(activate, platform: keyPlatform);
+      await tester.sendKeyEvent(back, platform: keyPlatform);
       await tester.pumpAndSettle();
       expect(find.byType(SyncPlayDialog), findsNothing);
       expect(FocusManager.instance.primaryFocus, same(opener));
@@ -857,23 +926,18 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(SyncPlayDialog), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonB,
-        platform: 'android');
+    await tester.sendKeyEvent(back, platform: keyPlatform);
     await tester.pumpAndSettle();
     expect(find.byType(SyncPlayDialog), findsNothing);
     expect(FocusManager.instance.primaryFocus, same(opener));
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonA,
-        platform: 'android');
+    await tester.sendKeyDownEvent(activate, platform: keyPlatform);
     await tester.pumpAndSettle();
-    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.gameButtonA,
-        platform: 'android');
+    await tester.sendKeyRepeatEvent(activate, platform: keyPlatform);
     await tester.pump();
     expect(find.byType(SyncPlayDialog), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonB,
-        platform: 'android');
+    await tester.sendKeyEvent(back, platform: keyPlatform);
     await tester.pumpAndSettle();
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonA,
-        platform: 'android');
+    await tester.sendKeyUpEvent(activate, platform: keyPlatform);
     await tester.pumpAndSettle();
     expect(find.byType(SyncPlayDialog), findsNothing);
     expect(FocusManager.instance.primaryFocus, same(opener));

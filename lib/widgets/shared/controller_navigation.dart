@@ -17,6 +17,13 @@ class ControllerNavigation extends StatelessWidget {
   final VoidCallback onBack;
   final Widget child;
 
+  static const directionalShortcuts = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(TraversalDirection.up),
+    SingleActivator(LogicalKeyboardKey.arrowDown): DirectionalFocusIntent(TraversalDirection.down),
+    SingleActivator(LogicalKeyboardKey.arrowLeft): DirectionalFocusIntent(TraversalDirection.left),
+    SingleActivator(LogicalKeyboardKey.arrowRight): DirectionalFocusIntent(TraversalDirection.right),
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -33,12 +40,7 @@ class ControllerNavigation extends StatelessWidget {
         const SingleActivator(LogicalKeyboardKey.gameButtonB, includeRepeats: false): const _ControllerBackIntent(),
         const SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false): const _ControllerBackIntent(),
         // Flutter Web maps arrows to scrolling, even with a directional controller.
-        if (kIsWeb && AdaptiveLayout.maybeOf(context)?.data.controllerMode == true) ...const {
-          SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(TraversalDirection.up),
-          SingleActivator(LogicalKeyboardKey.arrowDown): DirectionalFocusIntent(TraversalDirection.down),
-          SingleActivator(LogicalKeyboardKey.arrowLeft): DirectionalFocusIntent(TraversalDirection.left),
-          SingleActivator(LogicalKeyboardKey.arrowRight): DirectionalFocusIntent(TraversalDirection.right),
-        },
+        if (kIsWeb && AdaptiveLayout.maybeOf(context)?.data.controllerMode == true) ...directionalShortcuts,
       },
       child: Actions(
         actions: <Type, Action<Intent>>{

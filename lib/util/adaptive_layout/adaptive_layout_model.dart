@@ -18,6 +18,16 @@ class AdaptiveLayoutModel {
   final double topBarHeight;
   final double statusBarHeight;
 
+  // isDesktop identifies native windows only. Browser windows on these
+  // platforms have desktop geometry but no native window controls.
+  bool get hasDesktopViewport =>
+      isDesktop ||
+      platform == TargetPlatform.windows ||
+      platform == TargetPlatform.linux ||
+      platform == TargetPlatform.macOS;
+
+  bool get useDesktopCinematicLayout => hasDesktopViewport && !controllerMode && viewSize != ViewSize.television;
+
   const AdaptiveLayoutModel({
     required this.viewSize,
     required this.layoutMode,

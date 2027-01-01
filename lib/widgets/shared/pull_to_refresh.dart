@@ -112,7 +112,7 @@ class _PullToRefreshState extends ConsumerState<PullToRefresh> {
             // that rectangle skips the visible first row on a desktop.
             if (node.hasPrimaryFocus && event.logicalKey == LogicalKeyboardKey.arrowDown) {
               final layout = AdaptiveLayout.maybeOf(context)?.data;
-              if (layout != null && layout.isDesktop && !layout.controllerMode && layout.viewSize != ViewSize.television) {
+              if (layout?.useDesktopCinematicLayout == true) {
                 final rail = node.traversalDescendants.whereType<RailFocusNode>().firstOrNull;
                 if (rail != null && rail.isCinematic) {
                   rail.requestFocus();

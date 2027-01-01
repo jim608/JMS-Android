@@ -25,10 +25,7 @@ import 'package:jms/widgets/shared/item_actions.dart';
 import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
-bool _desktopSpotlight(BuildContext context) {
-  final layout = AdaptiveLayout.of(context);
-  return layout.isDesktop && !layout.controllerMode && layout.viewSize != ViewSize.television;
-}
+bool _desktopSpotlight(BuildContext context) => AdaptiveLayout.of(context).useDesktopCinematicLayout;
 
 class CarouselBanner extends ConsumerStatefulWidget {
   final PageController? controller;
