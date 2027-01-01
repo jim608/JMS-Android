@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chopper/chopper.dart' show Response;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -106,6 +107,24 @@ Future<_Service> _show(WidgetTester tester, String page, {Size size = const Size
 }
 
 void main() {
+  testWidgets('web keeps initial focus on the fixed cancel action when the title scrolls away', (tester) async {
+    final service = await _show(tester, 'identify', size: const Size(640, 360));
+    service.pending.complete();
+    await tester.pumpAndSettle();
+    final cancel = find.widgetWithText(ElevatedButton, 'Cancel');
+    expect(tester.widget<ElevatedButton>(cancel).autofocus, kIsWeb);
+    if (kIsWeb) {
+      final label = find.descendant(of: cancel, matching: find.text('Cancel'));
+      expect(Focus.of(tester.element(label)).hasFocus, isTrue);
+      await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -530));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(label)).hasFocus, isTrue);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   for (final page in ['identify', 'info']) {
     testWidgets('closing $page before the response drops all further work', (tester) async {
       final service = await _show(tester, page);

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -230,6 +231,8 @@ class _IdentifyScreenState extends ConsumerState<IdentifyScreen> {
             overflowSpacing: 6,
             children: [
               ElevatedButton(
+                // The scrollable title can leave the Web accessibility tree on resize.
+                autofocus: kIsWeb,
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(context.localized.cancel),
               ),
