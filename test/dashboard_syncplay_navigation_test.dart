@@ -1,7 +1,9 @@
 import 'package:jms/widgets/navigation_scaffold/components/cinema_navigation.dart';
+import 'package:jms/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/semantics.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:chopper/chopper.dart' show Response;
 import 'package:http/http.dart' as http;
@@ -355,6 +357,12 @@ void main() {
           path: '/search',
           builder: (_, _) => const Scaffold(body: Text('Search route fixture')),
         ),
+      for (final name in [SettingsRoute.name, ClientSettingsRoute.name])
+        NamedRouteDef(
+          name: name,
+          path: '/settings-$name',
+          builder: (_, _) => const Scaffold(body: Text('Settings route fixture')),
+        ),
     ]);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
@@ -550,6 +558,24 @@ void main() {
       expect(find.byTooltip('Search').hitTestable(), findsOneWidget);
     });
   }
+
+  testWidgets('home settings has an independent accessible target above the carousel', (tester) async {
+    final container = await dashboard(tester, size: const Size(1920, 1080), classic: false, withSearch: true);
+    (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
+    await tester.pumpAndSettle();
+
+    final avatar = find.byType(SettingsUserIcon).hitTestable();
+    expect(avatar, findsOneWidget);
+    final button = tester.getSemantics(avatar);
+    expect(button.rect.size, tester.getSize(avatar));
+    expect(button.label, 'Settings');
+    expect(button.flagsCollection.isButton, isTrue);
+    expect(button.getSemanticsData().hasAction(SemanticsAction.longPress), isTrue);
+    expect(button.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    button.owner!.performAction(button.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(find.text('Settings route fixture'), findsOneWidget);
+  });
 
   for (final (size, deck) in [
     (const Size(2560, 1392), false),

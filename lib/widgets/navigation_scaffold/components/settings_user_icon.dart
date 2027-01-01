@@ -24,48 +24,51 @@ class SettingsUserIcon extends ConsumerWidget {
     final radius = cinematic ? 100.0 : 8.0;
     final user = ref.watch(userProvider);
     final hasNewUpdate = ref.watch(hasNewUpdateProvider);
-    return Tooltip(
-      message: context.localized.settings,
-      waitDuration: const Duration(seconds: 1),
-      child: FlatButton(
-        borderRadiusGeometry: cinematic ? BorderRadius.circular(radius) : null,
-        onLongPress: () => context.router.push(const LockRoute()),
-        onTap: () {
-          if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
-            context.router.push(const SettingsRoute());
-          } else {
-            context.router.push(const ClientSettingsRoute());
-          }
-        },
-        child: Stack(
-          alignment: Alignment.bottomRight,
-          children: [
-            UserIcon(
-              user: user,
-              cornerRadius: radius,
-            ),
-            if (hasNewUpdate)
-              Transform.translate(
-                offset: Offset(size / 4, size / 4),
-                child: Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    color: context.colors.surface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: FittedBox(
-                      child: Icon(
-                        IconsaxPlusBold.information,
-                        color: context.colors.primary,
+    return Semantics(
+      container: true,
+      button: true,
+      label: context.localized.settings,
+      child: Tooltip(
+        excludeFromSemantics: true,
+        message: context.localized.settings,
+        waitDuration: const Duration(seconds: 1),
+        child: FlatButton(
+          borderRadiusGeometry: cinematic ? BorderRadius.circular(radius) : null,
+          onLongPress: () => context.router.push(const LockRoute()),
+          onTap: () {
+            if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
+              context.router.push(const SettingsRoute());
+            } else {
+              context.router.push(const ClientSettingsRoute());
+            }
+          },
+          child: Stack(
+            alignment: Alignment.bottomRight,
+            children: [
+              ExcludeSemantics(child: UserIcon(user: user, cornerRadius: radius)),
+              if (hasNewUpdate)
+                Transform.translate(
+                  offset: Offset(size / 4, size / 4),
+                  child: Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      color: context.colors.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: FittedBox(
+                        child: Icon(
+                          IconsaxPlusBold.information,
+                          color: context.colors.primary,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              )
-          ],
+                )
+            ],
+          ),
         ),
       ),
     );
