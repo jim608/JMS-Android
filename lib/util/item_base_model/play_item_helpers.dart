@@ -727,8 +727,13 @@ class _LoadIndicatorCancelable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = const BorderRadius.all(Radius.circular(4));
+    final compact = MediaQuery.sizeOf(context).width < 420 ||
+        MediaQuery.textScalerOf(context).scale(14) >= 21;
 
     return Dialog(
+      insetPadding: compact
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
+          : null,
       constraints: const BoxConstraints(
         maxWidth: 450,
         maxHeight: 500,
@@ -744,7 +749,7 @@ class _LoadIndicatorCancelable extends StatelessWidget {
               child: Row(
                 spacing: 16,
                 children: [
-                  if (item != null)
+                  if (!compact && item != null)
                     Flexible(
                       child: Container(
                         decoration: JmsTheme.defaultPosterDecoration,
@@ -782,40 +787,44 @@ class _LoadIndicatorCancelable extends StatelessWidget {
                         ),
                       ),
                     )
-                  else
+                  else if (!compact)
                     SquareProgressIndicator(
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 8,
-                      children: [
-                        Text(
-                          context.localized.loading,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        if (item != null) ...[
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          if (compact) const LinearProgressIndicator(),
                           Text(
-                            item!.title,
-                            style: Theme.of(context).textTheme.bodyMedium,
+                            context.localized.loading,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          if (item != null) ...[
+                            Text(
+                              item!.title,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ],
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              visualDensity: VisualDensity.standard,
+                            ),
+                            onPressed: () {
+                              if (context.mounted) {
+                                showPlaybackDiagnostics(context);
+                              }
+                            },
+                            child: Text(context.localized.jmsPlaybackDiagnostics),
                           ),
                         ],
-                        TextButton(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            visualDensity: VisualDensity.standard,
-                          ),
-                          onPressed: () {
-                            if (context.mounted) {
-                              showPlaybackDiagnostics(context);
-                            }
-                          },
-                          child: Text(context.localized.jmsPlaybackDiagnostics),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ],

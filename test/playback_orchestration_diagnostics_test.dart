@@ -53,6 +53,10 @@ class _Player extends Fake implements BasePlayer {
 class _Item extends Fake implements ItemBaseModel {
   @override
   FladderItemType get type => FladderItemType.movie;
+  @override
+  String get title => '劇集 歸途中的星辰與未完成的約定 這是一段比較長的片名 第 28 集';
+  @override
+  Null get getPosters => null;
 }
 
 class _Playback extends Fake implements PlaybackModel {
@@ -398,6 +402,64 @@ void main() {
     await setup;
     expect(player.diagnosticAttempt, same(attempt));
     await wrapper.dispose();
+  });
+
+  testWidgets('large type keeps the entire pending title, diagnostics and cancel reachable', (tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+    for (final size in [const Size(640, 360), const Size(320, 568)]) {
+      tester.view.physicalSize = size;
+      final pending = Completer<void>();
+      final operation = CancelableOperation<void>.fromFuture(pending.future);
+      final item = _Item();
+      await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(2),
+              padding: const EdgeInsets.symmetric(vertical: 24),
+            ),
+            child: AdaptiveLayout(
+              data: const AdaptiveLayoutModel(
+                viewSize: ViewSize.phone,
+                layoutMode: LayoutMode.single,
+                inputDevice: InputDevice.touch,
+                platform: TargetPlatform.android,
+                isDesktop: false,
+                posterDefaults: PosterDefaults(size: 180, ratio: 0.7),
+                controller: {},
+                sideBarWidth: 0,
+                topBarHeight: 0,
+                statusBarHeight: 24,
+              ),
+              child: child!,
+            ),
+          ),
+          home: const Scaffold(body: Text('Open')),
+        ),
+      ));
+      final closed = showPlaybackLoadingIndicator(tester.element(find.text('Open')), item, operation);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(find.text(item.title), findsOneWidget);
+      final diagnostics = find.widgetWithText(TextButton, 'Playback diagnostics');
+      await tester.ensureVisible(diagnostics);
+      await tester.pump();
+      expect(diagnostics.hitTestable(), findsOneWidget);
+      expect(find.byType(IconButton).hitTestable(), findsOneWidget);
+      await tester.tap(find.byType(IconButton));
+      await tester.pumpAndSettle();
+      await closed;
+      expect(operation.isCanceled, isTrue);
+      expect(find.byType(Dialog), findsNothing);
+      pending.complete();
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets(
