@@ -69,15 +69,23 @@ const double _trackCellSpacing = 16;
 enum _TrackSortColumn { position, title, album, plays, duration }
 
 enum _TrackColumn {
-  position(label: '#', width: 45, sortable: false, sortColumn: _TrackSortColumn.position, align: TextAlign.center),
-  title(label: 'Title', flex: 4, sortable: true, sortColumn: _TrackSortColumn.title),
-  album(label: 'Album', flex: 3, sortable: true, sortColumn: _TrackSortColumn.album),
-  plays(label: 'Plays', width: 90, sortable: true, sortColumn: _TrackSortColumn.plays, align: TextAlign.end),
-  duration(label: 'Duration', width: 80, sortable: true, sortColumn: _TrackSortColumn.duration, align: TextAlign.end),
-  sync(label: '', width: 40, sortable: false),
-  action(label: '', width: 40, sortable: false);
+  position(width: 45, sortable: false, sortColumn: _TrackSortColumn.position, align: TextAlign.center),
+  title(flex: 4, sortable: true, sortColumn: _TrackSortColumn.title),
+  album(flex: 3, sortable: true, sortColumn: _TrackSortColumn.album),
+  plays(width: 90, sortable: true, sortColumn: _TrackSortColumn.plays, align: TextAlign.end),
+  duration(width: 80, sortable: true, sortColumn: _TrackSortColumn.duration, align: TextAlign.end),
+  sync(width: 40, sortable: false),
+  action(width: 40, sortable: false);
 
-  final String label;
+  String label(BuildContext context) => switch (this) {
+        position => '#',
+        title => context.localized.name,
+        album => context.localized.musicAlbum(1),
+        plays => context.localized.playCount,
+        duration => context.localized.time,
+        sync || action => '',
+      };
+
   final int? flex;
   final double? width;
   final bool sortable;
@@ -85,13 +93,28 @@ enum _TrackColumn {
   final TextAlign align;
 
   const _TrackColumn({
-    required this.label,
     this.flex,
     this.width,
     required this.sortable,
     this.sortColumn,
     this.align = TextAlign.start,
   });
+}
+
+// Measure both the header and rows against the actual table width. A
+// sidebar, large text and the optional sync column each reduce title space.
+class _TrackLayout {
+  _TrackLayout(BuildContext context, double width, bool sync)
+      : compact = width < 550 + (sync ? 56 : 0) + _textAllowance(context),
+        inlineTime = width < 300 + (sync ? 56 : 0) + _textAllowance(context),
+        phone = width < 450;
+
+  static double _textAllowance(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 16) * 6.0;
+
+  final bool compact;
+  final bool inlineTime;
+  final bool phone;
 }
 
 class _TrackListState extends ConsumerState<TrackList> {
@@ -220,7 +243,7 @@ class _TrackListState extends ConsumerState<TrackList> {
           TextAlign.end => Alignment.centerRight,
           _ => Alignment.centerLeft,
         },
-        child: Text(column.label, style: style, textAlign: column.align),
+        child: Text(column.label(context), style: style, textAlign: column.align),
       );
     }
 
@@ -248,7 +271,7 @@ class _TrackListState extends ConsumerState<TrackList> {
         children: [
           Flexible(
             child: Text(
-              column.label,
+              column.label(context),
               style: style,
               textAlign: column.align,
               overflow: TextOverflow.ellipsis,
@@ -273,6 +296,8 @@ class _TrackListState extends ConsumerState<TrackList> {
     if (visibleTracks.isEmpty) {
       return const SizedBox.shrink();
     }
+    final containsMultipleDiscs =
+        widget.showDiscSplit && visibleTracks.any((track) => track.discNumber != visibleTracks.first.discNumber);
 
     return Padding(
       padding: widget.padding ?? const EdgeInsets.symmetric(vertical: 8),
@@ -287,7 +312,6 @@ class _TrackListState extends ConsumerState<TrackList> {
               if (widget.showHeader) _buildHeaderRow(context),
               ...visibleTracks.mapIndexed(
                 (index, track) {
-                  final containsMultipleDiscs = visibleTracks.map((t) => t.discNumber).toSet().length > 1;
                   final previousTrackDisk = index > 0 ? visibleTracks[index - 1].discNumber : null;
                   return TableRow(
                     children: [
@@ -327,8 +351,7 @@ class _TrackListState extends ConsumerState<TrackList> {
       ),
       children: [
         LayoutBuilder(builder: (context, constraints) {
-          final compactLayout = constraints.maxWidth < 550;
-          final phoneSize = constraints.maxWidth < 450;
+          final layout = _TrackLayout(context, constraints.maxWidth, widget.showSyncStatus);
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 12).add(const EdgeInsets.only(left: 4, right: 16)),
             child: Row(
@@ -340,18 +363,18 @@ class _TrackListState extends ConsumerState<TrackList> {
                 ),
                 const SizedBox(width: _trackCellSpacing),
                 Expanded(flex: _TrackColumn.title.flex!, child: _buildHeaderLabel(context, _TrackColumn.title)),
-                if (!compactLayout && widget.showAlbum) ...[
+                if (!layout.compact && widget.showAlbum) ...[
                   const SizedBox(width: _trackCellSpacing),
                   Expanded(flex: _TrackColumn.album.flex!, child: _buildHeaderLabel(context, _TrackColumn.album)),
                 ],
-                if (!compactLayout) ...[
+                if (!layout.compact) ...[
                   const SizedBox(width: _trackCellSpacing),
                   SizedBox(
                     width: _TrackColumn.plays.width!,
                     child: _buildHeaderLabel(context, _TrackColumn.plays),
                   ),
                 ],
-                if (widget.showSyncStatus) ...[
+                if (widget.showSyncStatus && !layout.inlineTime) ...[
                   const SizedBox(width: _trackCellSpacing),
                   SizedBox(
                     width: _TrackColumn.sync.width!,
@@ -363,7 +386,7 @@ class _TrackListState extends ConsumerState<TrackList> {
                   width: _TrackColumn.duration.width!,
                   child: _buildHeaderLabel(context, _TrackColumn.duration),
                 ),
-                if (!phoneSize) ...[
+                if (!layout.phone) ...[
                   const SizedBox(width: _trackCellSpacing),
                   SizedBox(width: _TrackColumn.action.width!),
                 ],
@@ -438,8 +461,7 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
     final radius = JmsTheme.smallShape.borderRadius;
 
     return LayoutBuilder(builder: (context, constraints) {
-      final compactLayout = constraints.maxWidth < 550;
-      final phoneSize = constraints.maxWidth < 450;
+      final layout = _TrackLayout(context, constraints.maxWidth, widget.showSyncStatus);
       return Column(
         children: [
           if (widget.showDiscSplit != null) ...[
@@ -566,10 +588,12 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                                     : null,
                               ),
                             ],
+                            if (layout.inlineTime && durationText != null)
+                              Text(durationText, style: Theme.of(context).textTheme.bodySmall),
                           ],
                         ),
                       ),
-                      if (!compactLayout && widget.showAlbum && _TrackColumn.album.flex != null) ...[
+                      if (!layout.compact && widget.showAlbum && _TrackColumn.album.flex != null) ...[
                         const SizedBox(width: _trackCellSpacing),
                         Expanded(
                           flex: _TrackColumn.album.flex!,
@@ -581,7 +605,7 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                           ),
                         ),
                       ],
-                      if (!compactLayout) ...[
+                      if (!layout.compact) ...[
                         const SizedBox(width: _trackCellSpacing),
                         SizedBox(
                           width: _TrackColumn.plays.width,
@@ -611,16 +635,18 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                               ),
                         ),
                       ],
-                      const SizedBox(width: _trackCellSpacing),
-                      SizedBox(
-                        width: _TrackColumn.duration.width,
-                        child: Text(
-                          durationText ?? '',
-                          style: Theme.of(context).textTheme.bodySmall,
-                          textAlign: TextAlign.end,
+                      if (!layout.inlineTime) ...[
+                        const SizedBox(width: _trackCellSpacing),
+                        SizedBox(
+                          width: _TrackColumn.duration.width,
+                          child: Text(
+                            durationText ?? '',
+                            style: Theme.of(context).textTheme.bodySmall,
+                            textAlign: TextAlign.end,
+                          ),
                         ),
-                      ),
-                      if (!phoneSize) ...[
+                      ],
+                      if (!layout.phone) ...[
                         const SizedBox(width: _trackCellSpacing),
                         SizedBox(
                           width: _TrackColumn.action.width,
