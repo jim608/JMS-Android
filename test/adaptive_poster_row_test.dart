@@ -17,6 +17,7 @@ import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/input_detector.dart';
 import 'package:jms/util/poster_defaults.dart';
 import 'package:jms/widgets/shared/clickable_text.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/widgets/shared/pull_to_refresh.dart';
 
 Future<void> mountShelf(
@@ -26,6 +27,8 @@ Future<void> mountShelf(
   InputDevice input = InputDevice.pointer,
   bool classic = false,
   bool keyboardDashboard = false,
+  bool homeShelf = false,
+  String? firstTitle,
   double textScale = 1,
   double? ratio,
   VoidCallback? onLabelClick,
@@ -37,7 +40,11 @@ Future<void> mountShelf(
   final films = List.generate(
     8,
     (index) => MovieModel.fromBaseDto(
-      dto.BaseItemDto(id: 'film-$index', name: 'Film $index', productionYear: 2026),
+      dto.BaseItemDto(
+        id: 'film-$index',
+        name: index == 0 && firstTitle != null ? firstTitle : 'Film $index',
+        productionYear: 2026,
+      ),
       null,
     ),
   );
@@ -48,7 +55,8 @@ Future<void> mountShelf(
         autoFocus: input == InputDevice.dPad,
         child: PosterRow(
           adaptiveCinematic: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          homeShelf: homeShelf,
+          contentPadding: EdgeInsets.symmetric(horizontal: homeShelf ? JmsCinematicStyle.contentInset(size.width) : 16),
           collectionAspectRatio: ratio,
           imagePriority: imagePriority,
           onLabelClick: onLabelClick,
@@ -100,6 +108,33 @@ ScrollPosition shelfScrollPosition(WidgetTester tester) => tester.state<Scrollab
     ).position;
 
 void main() {
+  for (final (size, columns) in [
+    (const Size(1200, 760), 4),
+    (const Size(1920, 1080), 5),
+    (const Size(2560, 1392), 6),
+  ]) {
+    testWidgets('desktop home fits $columns landscape cards at ${size.width} with room for two title lines', (tester) async {
+      const title = 'A long movie title that wraps onto another line';
+      await mountShelf(tester, size: size, viewSize: ViewSize.desktop, homeShelf: true, firstTitle: title, textScale: 1.5);
+      final artwork = find.byType(PosterImage);
+      final inset = JmsCinematicStyle.contentInset(size.width);
+      final first = tester.getRect(artwork.first);
+      expect(first.left, closeTo(inset, .1));
+      expect(first.size.aspectRatio, closeTo(16 / 9, .001));
+      expect(first.width, lessThanOrEqualTo(400));
+      expect(tester.getRect(artwork.at(columns - 1)).right, closeTo(size.width - inset, .1));
+
+      final card = find.byKey(const Key('film-0'));
+      final heading = tester.getRect(find.descendant(of: card, matching: find.text(title)));
+      final year = tester.getRect(find.descendant(of: card, matching: find.text('2026')));
+      expect(heading.top, greaterThan(first.bottom));
+      expect(heading.height, greaterThan(40));
+      expect(year.top, greaterThanOrEqualTo(heading.bottom));
+      expect(year.bottom, lessThanOrEqualTo(tester.getRect(card).bottom + .1));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('wide cinematic shelves align four landscape cards and let the mouse page', (tester) async {
     const size = Size(1200, 760);
     await mountShelf(tester, size: size, viewSize: ViewSize.desktop);

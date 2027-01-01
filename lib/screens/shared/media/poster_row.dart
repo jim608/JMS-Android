@@ -26,6 +26,7 @@ class PosterRow extends ConsumerWidget {
   final List<jelly.ImageType>? imagePriority;
   final bool tvMode;
   final bool adaptiveCinematic;
+  final bool homeShelf;
   final bool showSyncStatus;
   final double revealAlignment;
   const PosterRow({
@@ -38,6 +39,7 @@ class PosterRow extends ConsumerWidget {
     this.imagePriority,
     this.tvMode = false,
     this.adaptiveCinematic = false,
+    this.homeShelf = false,
     this.showSyncStatus = false,
     this.revealAlignment = 0.5,
     super.key,
@@ -112,9 +114,15 @@ class PosterRow extends ConsumerWidget {
       builder: (context, constraints) {
         if (!constraints.hasBoundedWidth) return shelf();
         final available = constraints.maxWidth - contentPadding.horizontal;
-        final wide = available >= 720;
-        final cards = wide ? 4.0 : (available >= 500 ? 2.6 : (prefersLandscape ? 1.65 : 2.4));
-        final width = math.max(1.0, (available - HorizontalList.cinematicSpacing * (cards - 1)) / cards * posterSize);
+        const spacing = HorizontalList.cinematicSpacing;
+        var cards = available >= 720 ? 4.0 : (available >= 500 ? 2.6 : (prefersLandscape ? 1.65 : 2.4));
+        final layout = AdaptiveLayout.of(context);
+        if (homeShelf && prefersLandscape && layout.isDesktop && !layout.controllerMode) {
+          // Fit whole cards between the home gutters before applying the user's poster zoom.
+          const maxWidth = 400.0;
+          cards = math.max(cards, ((available + spacing) / (maxWidth + spacing)).ceilToDouble());
+        }
+        final width = math.max(1.0, (available - spacing * (cards - 1)) / cards * posterSize);
         final artworkRatio = prefersLandscape ? 16 / 9 : dominantRatio;
         final text = Theme.of(context).textTheme;
         final scale = MediaQuery.textScalerOf(context);

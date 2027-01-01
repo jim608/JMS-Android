@@ -25,6 +25,11 @@ import 'package:jms/widgets/shared/item_actions.dart';
 import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
+bool _desktopSpotlight(BuildContext context) {
+  final layout = AdaptiveLayout.of(context);
+  return layout.isDesktop && !layout.controllerMode && layout.viewSize != ViewSize.television;
+}
+
 class CarouselBanner extends ConsumerStatefulWidget {
   final PageController? controller;
   final List<ItemBaseModel> items;
@@ -226,8 +231,10 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     final viewport = MediaQuery.sizeOf(context);
     final extraText = (MediaQuery.textScalerOf(context).scale(84) - 84).clamp(0.0, 220.0);
     final phone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
+    // Keep the laptop layout, but leave space for the shelves on larger monitors.
+    final wideLimit = _desktopSpotlight(context) ? (viewport.height * .5).clamp(532.0, 800.0) : 800.0;
     final preferredHeight = contentWidth >= 720
-        ? (viewport.height * .665).clamp(370.0, 800.0) + extraText
+        ? (viewport.height * .665).clamp(370.0, wideLimit) + extraText
         : (viewport.height * .71).clamp(345.0, 665.0) + extraText;
     // In landscape, reserve space for the phone dock and keep the actions
     // reachable even when large text would normally grow the banner.
@@ -442,6 +449,11 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                     ratio >= 1 ||
                     (item.type == FladderItemType.episode && item.images?.primary != null));
             final artFraction = wideArt ? math.min(1.0, constraints.biggest.aspectRatio) : 1.0;
+            // A very wide cover crop cuts off the top and bottom of episode stills.
+            // Let the caption end of the banner fade into the canvas instead.
+            final artStart = cinematic && wide && _desktopSpotlight(context)
+                ? (1 - 2.45 / constraints.biggest.aspectRatio).clamp(0.0, .28)
+                : 0.0;
             final details = FocusButton(
               borderRadius: border,
               onTap: () => item.navigateTo(context),
@@ -473,7 +485,10 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                 fit: StackFit.expand,
                 children: [
                   if (classic || !wide || cinematic)
-                    Positioned.fill(
+                    PositionedDirectional(
+                      start: constraints.maxWidth * artStart,
+                      end: 0,
+                      top: 0,
                       bottom: constraints.maxHeight * (1 - artFraction),
                       child: JmsImage(
                         image: cinematic ? poster ?? item.tvPosterLarge : item.bannerImage,
@@ -508,6 +523,13 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                                 ),
                                 Colors.transparent,
                               ],
+                            )
+                          : artStart > 0
+                          ? LinearGradient(
+                              begin: AlignmentDirectional.centerStart,
+                              end: AlignmentDirectional.centerEnd,
+                              colors: const [JmsCinematicStyle.canvasColor, Color(0x7508090B), Colors.transparent],
+                              stops: [artStart, artStart + (1 - artStart) * .3, artStart + (1 - artStart) * .68],
                             )
                           : cinematic && wide
                           ? const LinearGradient(
@@ -651,6 +673,8 @@ class _SpotlightCaption extends ConsumerWidget {
     final inset = cinematic ? JmsCinematicStyle.contentInset(width) : (wide ? 32.0 : 18.0);
     final headingSize = shortBanner
         ? 28.0
+        : cinematic && wide && _desktopSpotlight(context)
+        ? (width * .042).clamp(32.0, 60.0)
         : cinematic
         ? (width * (wide ? .057 : .093)).clamp(32.0, wide ? 86.0 : 46.0)
         : wide
@@ -679,8 +703,13 @@ class _SpotlightCaption extends ConsumerWidget {
       color: Colors.white,
     );
     final titleAlign = compact ? TextAlign.center : TextAlign.start;
-    final title = cinematic && phone
-        ? _PhoneTitle(title: item.title, style: headingStyle, align: titleAlign, short: shortBanner)
+    final title = cinematic
+        ? _SpotlightTitle(
+            title: item.title,
+            style: headingStyle,
+            align: titleAlign,
+            maxLines: phone && !shortBanner ? 3 : 2,
+          )
         : Text(
             item.title,
             textAlign: titleAlign,
@@ -693,21 +722,16 @@ class _SpotlightCaption extends ConsumerWidget {
     if (logo != null) {
       Widget logoBox(Widget child) => SizedBox(width: wide ? 385 : 228, height: wide ? 118 : 76, child: child);
       // The server can provide a logo URL even when the image is missing.
-      // Only constrain the decoded logo on phones, never the fallback text.
-      final image = JmsImage(
+      // Only constrain the decoded image. Loading and error text need the full caption area.
+      heading = JmsImage(
         image: logo,
         fit: BoxFit.contain,
-        stackFit: phone ? StackFit.loose : StackFit.expand,
+        stackFit: StackFit.loose,
         alignment: compact ? Alignment.bottomCenter : AlignmentDirectional.bottomStart,
         disableBlur: true,
-        frameBuilder: (_, child, frame, _) => frame == null
-            ? title
-            : phone
-            ? logoBox(child)
-            : child,
+        frameBuilder: (_, child, frame, _) => frame == null ? title : logoBox(child),
         imageErrorBuilder: (_, _, _) => title,
       );
-      heading = phone ? image : logoBox(image);
     }
     final canPlay =
         !cinematic ||
@@ -846,13 +870,13 @@ class _SpotlightCaption extends ConsumerWidget {
   }
 }
 
-class _PhoneTitle extends StatelessWidget {
-  const _PhoneTitle({required this.title, required this.style, required this.align, required this.short});
+class _SpotlightTitle extends StatelessWidget {
+  const _SpotlightTitle({required this.title, required this.style, required this.align, required this.maxLines});
 
   final String title;
   final TextStyle style;
   final TextAlign align;
-  final bool short;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -860,8 +884,13 @@ class _PhoneTitle extends StatelessWidget {
       builder: (context, bounds) {
         final scaler = MediaQuery.textScalerOf(context);
         const minSize = 18.0;
-        final lines = (bounds.maxHeight / (scaler.scale(minSize) * style.height!)).floor().clamp(1, short ? 2 : 3);
+        // Keep the font's natural outer bounds even when the two lines use tighter leading.
+        final behavior = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone
+            ? null
+            : const TextHeightBehavior(applyHeightToFirstAscent: false, applyHeightToLastDescent: false);
+        final lines = (bounds.maxHeight / (scaler.scale(minSize) * style.height!)).floor().clamp(1, maxLines);
         final measure = TextPainter(
+          textHeightBehavior: behavior,
           textDirection: Directionality.of(context),
           textScaler: scaler,
           locale: Localizations.maybeLocaleOf(context),
@@ -876,7 +905,14 @@ class _PhoneTitle extends StatelessWidget {
           fitted = style.copyWith(fontSize: smaller, letterSpacing: -smaller * .025);
         }
         measure.dispose();
-        return Text(title, style: fitted, textAlign: align, maxLines: lines, overflow: TextOverflow.ellipsis);
+        return Text(
+          title,
+          style: fitted,
+          textAlign: align,
+          textHeightBehavior: behavior,
+          maxLines: lines,
+          overflow: TextOverflow.ellipsis,
+        );
       },
     );
   }

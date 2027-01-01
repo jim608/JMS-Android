@@ -214,6 +214,59 @@ void main() {
     expect(tester.widgetList<FocusButton>(find.byType(FocusButton)).every((button) => !button.autoFocus), isTrue);
   });
 
+  for (final (size, scale, name, missingLogo) in [
+    (const Size(2560, 1392), 1.0, '星の降る街で君を待つ夜に', true),
+    (const Size(1920, 1080), 1.0, _animeTitle, true),
+    (const Size(1280, 720), 1.5, _title, false),
+    (const Size(960, 540), 1.4, _title, true),
+  ]) {
+    testWidgets('desktop spotlight fits the whole title above metadata at $size, scale $scale', (tester) async {
+      await _mount(
+        tester,
+        size,
+        count: 2,
+        scale: scale,
+        title: name,
+        images: missingLogo ? ImagesData(logo: _Artwork('logo', missing: true)) : null,
+      );
+      final heading = find.text(name);
+      final paragraph = tester.renderObject<RenderParagraph>(heading);
+      final bounds = tester.getRect(heading);
+      final meta = tester.getRect(find.textContaining('2026  ·  ').first);
+      final boxes = paragraph.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: name.length));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(boxes, isNotEmpty);
+      expect(bounds.bottom, lessThan(meta.top));
+      for (final glyphs in boxes) {
+        expect(glyphs.bottom, lessThanOrEqualTo(bounds.height + 1));
+        expect(glyphs.right, lessThanOrEqualTo(bounds.width + 1));
+      }
+      if (size.width == 2560) {
+        expect(boxes.map((box) => box.top).toSet(), hasLength(1));
+        expect(bounds.width, greaterThan(480));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('wide desktop shows more of the backdrop and keeps a decoded logo within its own bounds', (tester) async {
+    const size = Size(2560, 1392);
+    final logo = _Artwork('logo');
+    await _mount(tester, size, images: ImagesData(backDrop: [_Artwork('background')], logo: logo));
+    final context = tester.element(find.byType(HomeBannerWidget));
+    await tester.runAsync(() => precacheImage(logo.imageProvider, context));
+    await tester.pumpAndSettle();
+    final banner = tester.getRect(find.byType(PageView));
+    final art = tester.getRect(find.byType(JmsImage).first);
+    expect(banner.height, inInclusiveRange(size.height * .45, size.height * .52));
+    expect(art.right, banner.right);
+    expect(art.width / art.height, lessThan(2.8));
+    expect(art.width, greaterThanOrEqualTo(size.width * .7));
+    expect(tester.getSize(find.byType(JmsImage).last), const Size(385, 118));
+    expect(find.text(_title), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a portrait phone prefers the centered portrait artwork to a wide backdrop', (tester) async {
     final poster = _Artwork('poster');
     await _mount(
