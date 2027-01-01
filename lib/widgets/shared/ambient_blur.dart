@@ -402,12 +402,14 @@ class _AmbientBlurState extends State<AmbientBlur>
       final lastProbe = _lastMatteProbe;
       // Android may receive a 16:9 texture containing a wider movie. Even a
       // full texture needs a periodic thumbnail check for new encoded bars.
-      final androidTexture = !kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.android &&
+      final stabilizeTexture = !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.windows) &&
           externalCapture == null &&
           visibleVideo != null &&
           widget.composition == AmbientComposition.direct;
-      final probe = androidTexture &&
+      final probe = stabilizeTexture &&
+          defaultTargetPlatform == TargetPlatform.android &&
           fittedPicture == null &&
           (lastProbe == null ||
               now - lastProbe >= const Duration(milliseconds: 500));
@@ -478,7 +480,7 @@ class _AmbientBlurState extends State<AmbientBlur>
                   videoRect.right * renderScale,
                   videoRect.bottom * renderScale)
               .intersect(rawBounds);
-      final previous = sameGeometry && androidTexture ? _currentImage : null;
+      final previous = sameGeometry && stabilizeTexture ? _currentImage : null;
       ByteData? pixels;
       if (probe || previous != null) {
         try {
@@ -526,8 +528,8 @@ class _AmbientBlurState extends State<AmbientBlur>
       canvas.clipRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
       // The crossfade weights assume opaque thumbnails. Blur can leave the
       // side pixels translucent, so identical frames would brighten as they
-      // overlap. Flatten only the Android halo, before both blending steps.
-      if (androidTexture) {
+      // overlap. Flatten only the halo, before both blending steps.
+      if (stabilizeTexture) {
         canvas.drawColor(Colors.black, BlendMode.src);
       }
       canvas.drawImageRect(unblurredImage, crop,

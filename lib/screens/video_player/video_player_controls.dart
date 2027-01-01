@@ -67,9 +67,9 @@ class _LandscapeShade extends StatelessWidget {
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
     final gap = _footerGap(height, MediaQuery.paddingOf(context).bottom);
-    final captions = gap >= 16 && height >= 300 && gap <= height * .18;
-    // Fade from the button centers through the caption line. Keep a light
-    // scrim over the gesture area so the video has no abrupt bright strip.
+    // Preserve the caption line above the phone gesture area. On desktops
+    // the footer gap is part of the toolbar and stays shaded to the edge.
+    final captions = !AdaptiveLayout.of(context).isDesktop && gap >= 16 && height >= 300 && gap <= height * .18;
     const header = [Color(0xBA000000), Color(0x15000000), Color(0x19000000)];
     return DecoratedBox(
       decoration: BoxDecoration(

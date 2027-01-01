@@ -15,6 +15,11 @@ import 'ambient_visibility_test.dart'
         waitForCapture;
 
 void main() {
+  const nativeTextures = TargetPlatformVariant({
+    TargetPlatform.android,
+    TargetPlatform.windows,
+  });
+
   testWidgets(
     'a capture returned after the video closed releases its image without touching the dead widget',
     (tester) async {
@@ -171,12 +176,13 @@ void main() {
       expect(meter.failures, 0);
       expect(meter.allocated, meter.released);
     },
+    variant: nativeTextures,
     skip: kIsWeb,
   );
 
   for (final missing in [Colors.black, Colors.transparent]) {
     testWidgets(
-      'Android rejects one blank texture ($missing) but follows sustained black',
+      'one blank texture ($missing) is ignored but sustained black is followed',
       (tester) async {
         portraitSurface(tester);
         final key = GlobalKey();
@@ -218,6 +224,7 @@ void main() {
         await tester.pump();
         expect(diagnostics.allocated, diagnostics.released);
       },
+      variant: nativeTextures,
       skip: kIsWeb,
     );
   }

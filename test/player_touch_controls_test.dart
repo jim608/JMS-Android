@@ -734,6 +734,34 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('desktop toolbar shade stays dark through the bottom of the window', (tester) async {
+    const viewport = Size(1280, 720);
+    await _mount(tester, desktop: true, platform: TargetPlatform.windows, viewport: viewport);
+    await tester.pump(const Duration(milliseconds: 500));
+    final shade = find.byElementPredicate((element) {
+      final widget = element.widget;
+      if (widget is! DecoratedBox || widget.decoration is! BoxDecoration || element.size != viewport) return false;
+      final gradient = (widget.decoration as BoxDecoration).gradient;
+      return gradient is LinearGradient &&
+          gradient.begin == Alignment.topCenter &&
+          gradient.end == Alignment.bottomCenter;
+    });
+    final decoration = tester.widget<DecoratedBox>(shade).decoration as BoxDecoration;
+    final gradient = decoration.gradient! as LinearGradient;
+    final stops = gradient.stops!;
+    for (final y in [.90, .95, .99, 1.0]) {
+      final i = stops.indexWhere((stop) => stop >= y);
+      final ratio = (y - stops[i - 1]) / (stops[i] - stops[i - 1]);
+      final alpha = Color.lerp(gradient.colors[i - 1], gradient.colors[i], ratio)!.a;
+      expect(alpha, greaterThan(.55), reason: 'y=$y');
+    }
+    final fade = find.ancestor(of: shade, matching: find.byType(AnimatedOpacity)).first;
+    expect(tester.widget<AnimatedOpacity>(fade).opacity, 1);
+    await tester.pump(const Duration(seconds: 10));
+    expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('paused desktop center control follows overlay visibility', (tester) async {
     final container = await _mount(tester, desktop: true);
     container.read(mediaPlaybackProvider.notifier).update((s) => s.copyWith(playing: false));
