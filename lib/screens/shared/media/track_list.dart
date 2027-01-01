@@ -456,6 +456,7 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
             .join(', ')
         : null;
     final durationText = widget.track.overview.runTime?.readAbleDuration;
+    final canOpenArtist = widget.onArtistTap != null && widget.track.trackArtistModel != null;
     final playCountText = widget.track.userData.playCount > 0 ? 'x${widget.track.userData.playCount}' : '-';
 
     final radius = JmsTheme.smallShape.borderRadius;
@@ -532,23 +533,25 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                             alignment: Alignment.center,
                             children: [
                               if (widget.showAlbum)
-                                Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: radius,
-                                    color: Theme.of(context).colorScheme.surfaceContainer,
-                                  ),
-                                  foregroundDecoration: BoxDecoration(
-                                    borderRadius: radius,
-                                    border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-                                  ),
-                                  clipBehavior: Clip.hardEdge,
-                                  child: JmsImage(
-                                    image: widget.track.images?.primary,
-                                    fit: BoxFit.cover,
+                                IgnorePointer(
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: radius,
+                                      color: Theme.of(context).colorScheme.surfaceContainer,
+                                    ),
+                                    foregroundDecoration: BoxDecoration(
+                                      borderRadius: radius,
+                                      border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+                                    ),
+                                    clipBehavior: Clip.hardEdge,
+                                    child: JmsImage(
+                                      image: widget.track.images?.primary,
+                                      fit: BoxFit.cover,
+                                    ),
                                   ),
                                 )
                               else if (!_hovering)
-                                Text('${widget.index}', style: Theme.of(context).textTheme.bodyLarge),
+                                IgnorePointer(child: Text('${widget.index}', style: Theme.of(context).textTheme.bodyLarge)),
                               if (widget.track.userData.isFavourite == true)
                                 Align(
                                   alignment: Alignment.topRight,
@@ -577,19 +580,21 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(widget.track.name, style: Theme.of(context).textTheme.titleMedium),
+                            // The row's InkWell is behind this overlay. Let taps reach it.
+                            IgnorePointer(child: Text(widget.track.name, style: Theme.of(context).textTheme.titleMedium)),
                             if (trackArtists != null) ...[
                               const SizedBox(height: 4),
-                              ClickableText(
-                                text: trackArtists,
-                                style: Theme.of(context).textTheme.bodySmall,
-                                onTap: widget.onArtistTap != null && widget.track.trackArtistModel != null
-                                    ? () => widget.onArtistTap?.call(widget.track)
-                                    : null,
+                              IgnorePointer(
+                                ignoring: !canOpenArtist,
+                                child: ClickableText(
+                                  text: trackArtists,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                  onTap: canOpenArtist ? () => widget.onArtistTap?.call(widget.track) : null,
+                                ),
                               ),
                             ],
                             if (layout.inlineTime && durationText != null)
-                              Text(durationText, style: Theme.of(context).textTheme.bodySmall),
+                              IgnorePointer(child: Text(durationText, style: Theme.of(context).textTheme.bodySmall)),
                           ],
                         ),
                       ),
@@ -609,10 +614,12 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                         const SizedBox(width: _trackCellSpacing),
                         SizedBox(
                           width: _TrackColumn.plays.width,
-                          child: Text(
-                            playCountText,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white54),
-                            textAlign: TextAlign.end,
+                          child: IgnorePointer(
+                            child: Text(
+                              playCountText,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white54),
+                              textAlign: TextAlign.end,
+                            ),
                           ),
                         ),
                       ],
@@ -639,10 +646,12 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                         const SizedBox(width: _trackCellSpacing),
                         SizedBox(
                           width: _TrackColumn.duration.width,
-                          child: Text(
-                            durationText ?? '',
-                            style: Theme.of(context).textTheme.bodySmall,
-                            textAlign: TextAlign.end,
+                          child: IgnorePointer(
+                            child: Text(
+                              durationText ?? '',
+                              style: Theme.of(context).textTheme.bodySmall,
+                              textAlign: TextAlign.end,
+                            ),
                           ),
                         ),
                       ],

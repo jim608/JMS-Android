@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chopper/chopper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -19,17 +20,23 @@ import 'package:jms/models/items/channel_model.dart';
 import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
+import 'package:jms/models/syncing/sync_item.dart';
+import 'package:jms/models/syncing/sync_settings_model.dart';
 import 'package:jms/models/video_stream_model.dart';
 import 'package:jms/providers/api_provider.dart';
 import 'package:jms/providers/captured_playback_reporting_provider.dart';
 import 'package:jms/providers/service_provider.dart';
+import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/details_screens/tracks_detail_screen.dart';
 import 'package:jms/screens/shared/jms_notification_overlay.dart';
+import 'package:jms/screens/shared/media/track_list.dart';
 import 'package:jms/services/playback_diagnostics.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:jms/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/poster_defaults.dart';
 
 AudioModel _song(String id, {String? album, String? entry}) => AudioModel.fromBaseDto(
@@ -52,6 +59,19 @@ class _User extends User {
     state = first.copyWith(id: 'two');
     state = first;
   }
+}
+
+class _NoDownloads extends StateNotifier<SyncSettingsModel> implements SyncNotifier {
+  _NoDownloads() : super(SyncSettingsModel());
+
+  @override
+  Future<SyncedItem?> getSyncedItem(String? id) async => null;
+
+  @override
+  Stream<SyncedItem?> watchItem(String id) => Stream.value(null);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _ReportingApi extends Fake implements JellyfinOpenApi {}
@@ -179,6 +199,7 @@ void main() {
     scope = ProviderContainer(
       overrides: [
         userProvider.overrideWith(_User.new),
+        syncProvider.overrideWith((_) => _NoDownloads()),
         jellyApiProvider.overrideWith(() => _Api(service)),
         capturedPlaybackApiFactoryProvider.overrideWithValue((_) => _ReportingApi()),
         playbackModelHelper.overrideWithValue(models),
@@ -248,6 +269,86 @@ void main() {
       expect(service.requests.single.namedArguments[#limit], origin == 'album' ? 200 : 300);
     });
   }
+
+  for (final gesture in ['row', 'artwork', 'play icon', 'play all']) {
+    testWidgets('track dialog $gesture plays the displayed queue without requesting another mix', (tester) async {
+      await mount(tester);
+      const source = ArtistLatestTracksQueueSource(artistId: 'artist', limit: 10);
+      service.tracks = [_song('first'), _song('wanted')];
+      final dialog = showTracksDetailsScreen(context: context, ref: ref, item: artist, queueSource: source);
+      await frame(tester);
+      await tester.pump();
+      final list = tester.widget<TrackList>(find.byType(TrackList));
+      expect(list.tracks.map((track) => track.id), ['first', 'wanted']);
+      service.tracks = [_song('different')];
+      switch (gesture) {
+        case 'row':
+          await tester.tapAt(tester.getCenter(find.text('wanted')));
+        case 'artwork':
+          final covers = find.descendant(of: find.byType(TrackList), matching: find.byType(JmsImage));
+          await tester.tapAt(tester.getCenter(covers.last));
+        case 'play icon':
+          await list.onTrackPlayTap!(list.tracks.last);
+        case 'play all':
+          await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.byType(ElevatedButton)).first);
+      }
+      await frame(tester);
+      await tester.pump();
+      final expected = gesture == 'play all' ? 'first' : 'wanted';
+      expect(player.starts.single.$1, expected);
+      expect(player.starts.single.$3, gesture == 'play all' ? 0 : 1);
+      expect(service.requests, hasLength(1));
+      expect(models.calls.single.namedArguments[#queueSource], same(source));
+      expect(find.byType(Dialog), findsNothing);
+      await dialog;
+    });
+  }
+
+  testWidgets('changing accounts retires only the open track dialog', (tester) async {
+    await mount(tester);
+    service.tracks = [_song('first'), _song('wanted')];
+    final dialog = showTracksDetailsScreen(
+      context: context,
+      ref: ref,
+      item: artist,
+      queueSource: const ArtistLatestTracksQueueSource(artistId: 'artist', limit: 10),
+    );
+    await frame(tester);
+    expect(find.byType(TrackList), findsOneWidget);
+    (scope.read(userProvider.notifier) as _User).switchTwice();
+    await frame(tester);
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byType(Scaffold), findsOneWidget);
+    expect(player.starts, isEmpty);
+    await dialog;
+  });
+
+  testWidgets('closing a pending track start does not pop the underlying screen or play twice', (tester) async {
+    await mount(tester);
+    service.tracks = [_song('first'), _song('wanted')];
+    models.resume = Completer<Duration>();
+    final dialog = showTracksDetailsScreen(
+      context: context,
+      ref: ref,
+      item: artist,
+      queueSource: const ArtistLatestTracksQueueSource(artistId: 'artist', limit: 10),
+    );
+    await frame(tester);
+    await tester.pump();
+    await tester.tapAt(tester.getCenter(find.text('wanted')));
+    await tester.pump();
+    await tester.tapAt(tester.getCenter(find.text('first')));
+    await tester.pump();
+    expect(models.calls, hasLength(1));
+    Navigator.of(context).pop();
+    await frame(tester);
+    await dialog;
+    models.resume!.complete(Duration.zero);
+    await frame(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Scaffold), findsOneWidget);
+    expect(player.starts, isEmpty);
+  });
 
   testWidgets('album position, explicit start, options and catalog paging survive dispatch', (tester) async {
     await mount(tester);

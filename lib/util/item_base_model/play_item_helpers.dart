@@ -264,6 +264,8 @@ extension AudioModelListPlayback on List<AudioModel> {
   Future<void> play(
     BuildContext context,
     WidgetRef ref, {
+    AudioModel? startTrack,
+    PlaybackQueueSource? queueSource,
     Duration? startPosition,
     bool showPlaybackOption = false,
   }) async {
@@ -272,6 +274,8 @@ extension AudioModelListPlayback on List<AudioModel> {
       context,
       ref,
       () async => cast<ItemBaseModel>().toList(),
+      selected: startTrack,
+      source: queueSource,
       startPosition: startPosition,
       showPlaybackOption: showPlaybackOption,
     );
