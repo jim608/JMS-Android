@@ -1,4 +1,8 @@
 <resources>
+    <string name="jms_close_player">關閉播放器</string>
+    <string name="jms_chapters">章節</string>
+    <string name="jms_tv_guide">節目表</string>
+    <string name="jms_subtitles">字幕</string>
     <string name="jms_previous_chapter">上一章</string>
     <string name="jms_next_chapter">下一章</string>
     <string name="jms_chapter_controller_hint">方向鍵：選擇焦點 · 確認鍵：執行</string>

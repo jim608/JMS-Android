@@ -1,4 +1,8 @@
 <resources>
+    <string name="jms_close_player">Close player</string>
+    <string name="jms_chapters">Chapters</string>
+    <string name="jms_tv_guide">TV guide</string>
+    <string name="jms_subtitles">Subtitles</string>
     <string name="jms_previous_chapter">Previous chapter</string>
     <string name="jms_next_chapter">Next chapter</string>
     <string name="jms_chapter_controller_hint">D-pad: focus · Select: activate</string>

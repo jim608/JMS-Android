@@ -15,14 +15,18 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContentPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -34,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,13 +56,19 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.R as MediaStrings
 import io.github.rabehx.iconsax.Iconsax
 import io.github.rabehx.iconsax.filled.AudioSquare
 import io.github.rabehx.iconsax.filled.Backward
@@ -112,6 +123,24 @@ fun CustomVideoControls(
     val playing by VideoPlayerObject.playing.collectAsState(false)
     val handheld = !isTVMode && !leanBackEnabled(LocalContext.current)
     val controlsPadding = if (handheld) 16.dp else 32.dp
+    val configuration = LocalConfiguration.current
+    val compact = handheld && configuration.screenHeightDp < 500 &&
+        configuration.screenWidthDp >= 400 && configuration.screenWidthDp > configuration.screenHeightDp
+    // Keep a single segment listener and decision as the transport controls fade.
+    // On short screens the header can make room without covering seek or the timeline.
+    val inlineSkip = compact && showControls
+    val skipPrompt = remember {
+        movableContentOf<Boolean, Boolean> { onHandset, inline ->
+            Box(modifier = if (inline) Modifier else Modifier.fillMaxSize()) {
+                SegmentSkipOverlay(handheld = onHandset, inline = inline, onFocused = { skipPromptFocused = it })
+            }
+        }
+    }
+    val headerInsets = if (compact) {
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+    } else {
+        Modifier.safeContentPadding()
+    }
 
     ImmersiveSystemBars(isImmersive = !showControls)
 
@@ -265,18 +294,18 @@ fun CustomVideoControls(
                             brush = Brush.linearGradient(
                                 colors = listOf(
                                     Color.Black.copy(alpha = 0.90f),
-                                    Color.Black.copy(alpha = 0f),
+                                    Color.Black.copy(alpha = if (compact) 0.55f else 0f),
                                 ),
                                 start = Offset(0f, 0f),
                                 end = Offset(0f, Float.POSITIVE_INFINITY)
                             ),
                         )
-                        .safeContentPadding(),
+                        .then(headerInsets),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, alignment = Alignment.Start)
                 ) {
                     Column(
                         modifier = Modifier
-                            .padding(controlsPadding)
+                            .padding(horizontal = controlsPadding, vertical = if (compact) 4.dp else controlsPadding)
                             .weight(1f),
                     ) {
                         Row(
@@ -290,9 +319,11 @@ fun CustomVideoControls(
                                 ItemHeader(
                                     modifier = Modifier
                                         .weight(1f),
-                                    it
+                                    it,
+                                    compact = compact,
                                 )
                             }
+                            if (inlineSkip) skipPrompt(handheld, true)
                             if (!leanBackEnabled(LocalContext.current)) {
                                 IconButton(
                                     {
@@ -304,7 +335,7 @@ fun CustomVideoControls(
                                         modifier = Modifier
                                             .size(42.dp)
                                             .focusable(false),
-                                        contentDescription = "Close icon",
+                                        contentDescription = stringResource(R.string.jms_close_player),
                                         tint = Color.White,
                                     )
                                 }
@@ -332,7 +363,7 @@ fun CustomVideoControls(
                         .background(
                             brush = Brush.linearGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0f),
+                                    Color.Black.copy(alpha = if (compact) 0.55f else 0f),
                                     Color.Black.copy(alpha = 0.9f),
                                 ),
                                 start = Offset(0f, 0f),
@@ -347,7 +378,7 @@ fun CustomVideoControls(
                         modifier = Modifier,
                         exoPlayer, bottomControlFocusRequester, ::updateLastInteraction
                     )
-                    ChapterNavigation(exoPlayer, ::updateLastInteraction)
+                    if (!compact) ChapterNavigation(exoPlayer, ::updateLastInteraction)
                     Row(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
@@ -362,7 +393,10 @@ fun CustomVideoControls(
                                 showSpeedDialog = true
                             }
                         )
-                        if (!handheld) {
+                        if (compact) {
+                            // A separate chapter row would squeeze the weighted play controls on short screens.
+                            ChapterNavigation(exoPlayer, ::updateLastInteraction, compact = true)
+                        } else if (!handheld) {
                             PlaybackButtons(exoPlayer, bottomControlFocusRequester) {
                                 updateLastInteraction()
                             }
@@ -372,7 +406,7 @@ fun CustomVideoControls(
                 }
             }
         }
-        SegmentSkipOverlay(handheld = handheld, onFocused = { skipPromptFocused = it })
+        if (!inlineSkip) skipPrompt(handheld, false)
         SeekOverlay(value = currentSkipTime, lowResource = settings?.lowResourceMode == true)
         if (buffering && !playing) {
             CircularProgressIndicator(
@@ -427,7 +461,7 @@ fun CustomVideoControls(
 
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChapterNavigation(player: ExoPlayer, onInteraction: () -> Unit) {
+private fun ChapterNavigation(player: ExoPlayer, onInteraction: () -> Unit, compact: Boolean = false) {
     val chapters by VideoPlayerObject.chapters.collectAsState(emptyList())
     val position by VideoPlayerObject.position.collectAsState(0L)
     val duration by VideoPlayerObject.duration.collectAsState(0L)
@@ -437,7 +471,7 @@ private fun ChapterNavigation(player: ExoPlayer, onInteraction: () -> Unit) {
     val next = chapterTarget(timestamps, position, duration, true)
     val previousLabel = stringResource(R.string.jms_previous_chapter)
     val nextLabel = stringResource(R.string.jms_next_chapter)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (compact) Modifier else Modifier.fillMaxWidth()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CustomButton(
@@ -450,7 +484,10 @@ private fun ChapterNavigation(player: ExoPlayer, onInteraction: () -> Unit) {
                         onInteraction()
                     }
                 },
-            ) { Text("‹│ $previousLabel", style = MaterialTheme.typography.labelLarge) }
+            ) {
+                if (compact) Icon(Iconsax.Filled.Backward, contentDescription = null)
+                else Text("‹│ $previousLabel", style = MaterialTheme.typography.labelLarge)
+            }
             CustomButton(
                 modifier = Modifier.semantics { contentDescription = nextLabel },
                 enabled = next != null,
@@ -461,11 +498,47 @@ private fun ChapterNavigation(player: ExoPlayer, onInteraction: () -> Unit) {
                         onInteraction()
                     }
                 },
-            ) { Text("$nextLabel │›", style = MaterialTheme.typography.labelLarge) }
+            ) {
+                if (compact) Icon(Iconsax.Filled.Forward, contentDescription = null)
+                else Text("$nextLabel │›", style = MaterialTheme.typography.labelLarge)
+            }
         }
         if (leanBackEnabled(LocalContext.current)) {
             Text(stringResource(R.string.jms_chapter_controller_hint), style = MaterialTheme.typography.labelSmall)
         }
+    }
+}
+
+@Composable
+private fun SeekIcon(seconds: Long, forward: Boolean, handheld: Boolean) {
+    val amount = seconds.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+    val description = pluralStringResource(
+        if (forward) MediaStrings.plurals.exo_controls_fastforward_by_amount_description
+        else MediaStrings.plurals.exo_controls_rewind_by_amount_description,
+        amount, amount,
+    )
+    val diameter = if (handheld) 30.dp else 42.dp
+    val digits = amount.toString()
+    // The number is part of the glyph. Keep it inside the arrow at large font scales.
+    val glyphSize = with(LocalDensity.current) {
+        (diameter * minOf(0.39f, 0.85f / digits.length)).toSp()
+    }
+    Box(
+        modifier = Modifier.size(diameter).clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Iconsax.Outline.Refresh,
+            modifier = Modifier.fillMaxSize().scale(scaleX = if (forward) -1f else 1f, scaleY = 1f),
+            contentDescription = null,
+        )
+        Text(
+            digits,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = glyphSize, lineHeight = glyphSize, letterSpacing = 0.sp,
+            ),
+            maxLines = 1,
+        )
     }
 }
 
@@ -487,6 +560,8 @@ fun PlaybackButtons(
     val previousVideo = playbackData?.previousVideo
 
     val showEpisodes = !handheld || previousVideo != null || nextVideo != null
+    // Unlike the TV row, the handheld transport buttons sit over unshaded frames.
+    val transportBackground = if (handheld) Color.Black.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.1f)
     val isPlaying = state?.playing ?: false
 
     val isTVMode by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
@@ -504,6 +579,7 @@ fun PlaybackButtons(
         if (!isTVMode) {
             if (showEpisodes) {
                 CustomButton(
+                    backgroundColor = transportBackground,
                     onClick = { VideoPlayerObject.videoPlayerControls?.loadPreviousVideo {} },
                     enabled = previousVideo != null,
                 ) {
@@ -514,27 +590,14 @@ fun PlaybackButtons(
                 }
             }
             CustomButton(
+                backgroundColor = transportBackground,
                 onClick = {
                     player.seekTo(
                         player.currentPosition - backwardSpeed.inWholeMilliseconds
                     )
                 },
             ) {
-                Box(
-                    modifier = Modifier
-                        .wrapContentSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Iconsax.Outline.Refresh,
-                        modifier = Modifier.size(if (handheld) 30.dp else 42.dp),
-                        contentDescription = "Backwards",
-                    )
-                    Text(
-                        "-${backwardSpeed.inWholeSeconds}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                SeekIcon(backwardSpeed.inWholeSeconds, forward = false, handheld = handheld)
             }
         }
         CustomButton(
@@ -557,38 +620,27 @@ fun PlaybackButtons(
             Icon(
                 if (isPlaying) Iconsax.Filled.Pause else Iconsax.Filled.Play,
                 modifier = Modifier.size(if (handheld) 38.dp else 45.dp),
-                contentDescription = if (isPlaying) "Pause" else "Play",
+                contentDescription = stringResource(
+                    if (isPlaying) MediaStrings.string.exo_controls_pause_description
+                    else MediaStrings.string.exo_controls_play_description,
+                ),
             )
         }
         if (!isTVMode) {
             CustomButton(
+                backgroundColor = transportBackground,
                 onClick = {
                     player.seekTo(
                         player.currentPosition + forwardSpeed.inWholeMilliseconds
                     )
                 },
             ) {
-                Box(
-                    modifier = Modifier
-                        .wrapContentSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Iconsax.Outline.Refresh,
-                        contentDescription = "Forward",
-                        modifier = Modifier
-                            .size(if (handheld) 30.dp else 42.dp)
-                            .scale(scaleX = -1f, scaleY = 1f),
-                    )
-                    Text(
-                        forwardSpeed.inWholeSeconds.toString(),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                SeekIcon(forwardSpeed.inWholeSeconds, forward = true, handheld = handheld)
             }
 
             if (showEpisodes) {
                 CustomButton(
+                    backgroundColor = transportBackground,
                     onClick = { VideoPlayerObject.videoPlayerControls?.loadNextVideo {} },
                     enabled = nextVideo != null,
                 ) {
@@ -622,7 +674,7 @@ internal fun RowScope.LeftButtons(
             ) {
                 Icon(
                     Iconsax.Filled.Check,
-                    contentDescription = "Show chapters",
+                    contentDescription = stringResource(R.string.jms_chapters),
                 )
             }
 
@@ -632,7 +684,7 @@ internal fun RowScope.LeftButtons(
             ) {
                 Icon(
                     Iconsax.Filled.Flash,
-                    contentDescription = "Playback Speed",
+                    contentDescription = stringResource(MediaStrings.string.exo_controls_playback_speed),
                 )
             }
         }
@@ -661,7 +713,7 @@ internal fun RowScope.RightButtons(
             ) {
                 Icon(
                     Iconsax.Filled.SliderVertical,
-                    contentDescription = "TV Guide",
+                    contentDescription = stringResource(R.string.jms_tv_guide),
                 )
             }
         } else {
@@ -673,7 +725,7 @@ internal fun RowScope.RightButtons(
             ) {
                 Icon(
                     Iconsax.Filled.AudioSquare,
-                    contentDescription = "Audio Track",
+                    contentDescription = stringResource(MediaStrings.string.exo_track_selection_title_audio),
                 )
             }
             CustomButton(
@@ -684,7 +736,7 @@ internal fun RowScope.RightButtons(
             ) {
                 Icon(
                     Iconsax.Filled.Subtitle,
-                    contentDescription = "Subtitles",
+                    contentDescription = stringResource(R.string.jms_subtitles),
                 )
             }
         }

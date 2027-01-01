@@ -9,9 +9,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContentPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -47,12 +52,15 @@ import com.jim608.jms.utility.SegmentSkipDecision
 import com.jim608.jms.utility.SegmentSkipMode
 import com.jim608.jms.utility.SegmentSkipRange
 import com.jim608.jms.utility.SegmentSkipTimeline
+import io.github.rabehx.iconsax.Iconsax
+import io.github.rabehx.iconsax.filled.CloseCircle
 
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BoxScope.SegmentSkipOverlay(
     modifier: Modifier = Modifier,
     handheld: Boolean = false,
+    inline: Boolean = false,
     onFocused: (Boolean) -> Unit = {},
 ) {
     val implementation = VideoPlayerObject.implementation
@@ -148,13 +156,15 @@ internal fun BoxScope.SegmentSkipOverlay(
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.align(anchor).padding(16.dp).safeContentPadding()
+        modifier = (if (inline) Modifier else Modifier.align(anchor).padding(16.dp).safeContentPadding())
             .onFocusChanged { onFocused(it.hasFocus) }.focusGroup(),
     ) {
         Translate({ callback -> Localized.skip(segment.name.lowercase(), callback) }, key = segment.type) { label ->
             val buttonLabel = label.ifBlank { fallbackLabel }
             CustomButton(
-                modifier = modifier.semantics { contentDescription = buttonLabel },
+                modifier = modifier.then(if (inline) Modifier.widthIn(max = 176.dp).heightIn(min = 48.dp) else Modifier)
+                    .semantics { contentDescription = buttonLabel },
+                padding = if (inline) 8.dp else 12.dp,
                 backgroundColor = Color.Black.copy(alpha = 0.65f),
                 shape = RoundedCornerShape(8.dp),
                 enableScaledFocus = true,
@@ -167,7 +177,13 @@ internal fun BoxScope.SegmentSkipOverlay(
                     }
                 },
             ) {
-                Text(buttonLabel, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                Text(
+                    buttonLabel,
+                    style = if (inline) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = if (inline) 1 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         CustomButton(
@@ -180,7 +196,10 @@ internal fun BoxScope.SegmentSkipOverlay(
                     decision = null
                 }
             },
-        ) { Text("×", style = MaterialTheme.typography.titleLarge) }
+        ) {
+            if (inline) Icon(Iconsax.Filled.CloseCircle, contentDescription = null, modifier = Modifier.size(24.dp))
+            else Text("×", style = MaterialTheme.typography.titleLarge)
+        }
     }
 }
 
