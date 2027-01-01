@@ -10,6 +10,7 @@ import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/focus_helper.dart';
 import 'package:jms/util/input_detector.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
 
 void main() {
   Future<void> pumpButton(
@@ -346,6 +347,125 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     expect(InputDetector.activeControllerMode, isTrue);
     await tester.pumpAndSettle();
+  });
+
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.escape]) {
+    testWidgets('handheld ${key.keyLabel} restores mapped controls after pointer input', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: InputDetector(
+          isDesktop: true,
+          htpcMode: false,
+          controllerMode: true,
+          child: (_) => const ColoredBox(color: Colors.black),
+        ),
+      ));
+      for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+        await tester.tapAt(const Offset(20, 20), kind: kind);
+        await tester.pump();
+        expect(InputDetector.activeControllerMode, isFalse);
+        await tester.sendKeyDownEvent(key);
+        expect(InputDetector.activeControllerMode, isTrue);
+        expect(InputDetector.activeInputDevice, InputDevice.dPad);
+        await tester.sendKeyUpEvent(key);
+        await tester.pumpAndSettle();
+      }
+    }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+  }
+
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.gameButtonA]) {
+    testWidgets('holding ${key.keyLabel} cannot activate a second Material button', (tester) async {
+      var taps = 0;
+      final second = FocusNode();
+      addTearDown(second.dispose);
+      await tester.pumpWidget(MaterialApp(
+        builder: (_, child) => ControllerNavigation(onBack: () {}, child: child!),
+        home: InputDetector(
+          isDesktop: true,
+          htpcMode: false,
+          controllerMode: true,
+          child: (_) => Scaffold(
+            body: Column(children: [
+              TextButton(autofocus: true, onPressed: second.requestFocus, child: const Text('Open')),
+              TextButton(focusNode: second, onPressed: () => taps++, child: const Text('Confirm')),
+            ]),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(key);
+      await tester.pumpAndSettle();
+      expect(second.hasPrimaryFocus, isTrue);
+      await tester.sendKeyRepeatEvent(key);
+      await tester.sendKeyUpEvent(key);
+      expect(taps, 0);
+      await tester.sendKeyEvent(key);
+      expect(taps, 1);
+    });
+  }
+
+  testWidgets('holding mapped Back cannot dismiss the underlying dialog', (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      builder: (_, child) => InputDetector(
+        isDesktop: true,
+        htpcMode: false,
+        controllerMode: true,
+        child: (_) => ControllerNavigation(onBack: () => navigator.currentState!.maybePop(), child: child!),
+      ),
+      home: const Scaffold(body: Text('Home')),
+    ));
+    for (final title in ['Parent', 'Child']) {
+      showDialog<void>(
+        context: tester.element(find.text('Home', skipOffstage: false)),
+        builder: (_) => AlertDialog(title: Text(title)),
+      );
+      await tester.pumpAndSettle();
+    }
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Child'), findsNothing);
+    expect(find.text('Parent'), findsOneWidget);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Parent'), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+
+  testWidgets('ordinary desktop Enter does not opt in to Steam Input', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: InputDetector(
+        isDesktop: true,
+        htpcMode: false,
+        child: (_) => TextButton(autofocus: true, onPressed: () => taps++, child: const Text('Open')),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(taps, 1);
+    expect(InputDetector.activeControllerMode, isFalse);
+    expect(InputDetector.activeInputDevice, InputDevice.pointer);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+
+  testWidgets('Steam Input mapping leaves a touched text field in editing mode', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: InputDetector(
+          isDesktop: true,
+          htpcMode: false,
+          controllerMode: true,
+          child: (_) => const TextField(maxLines: 3),
+        ),
+      ),
+    ));
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(isEditableTextFocused(), isTrue);
+    expect(InputDetector.activeInputDevice, InputDevice.touch);
+    expect(InputDetector.activeControllerMode, isFalse);
   });
 
   testWidgets('reduced motion reveals offscreen focus without an animation',

@@ -17,13 +17,23 @@ bool isDirectionalInputKey(LogicalKeyboardKey key) =>
     key == LogicalKeyboardKey.select ||
     isControllerKey(key);
 
-/// Bound directional autorepeat, preserving every physical tap and release.
+/// Limit directional repeats and allow one action per confirm/back press.
 class ControllerRepeatGate {
   LogicalKeyboardKey? _last;
   Duration? _time;
 
   bool skip(KeyEvent event) {
     final key = event.logicalKey;
+    // A held confirm/back must not reach Flutter's default shortcuts after
+    // the first press has changed the focused button or route.
+    if (event is KeyRepeatEvent &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.gameButtonA ||
+            key == LogicalKeyboardKey.select ||
+            key == LogicalKeyboardKey.escape ||
+            key == LogicalKeyboardKey.gameButtonB)) {
+      return true;
+    }
     if (!directionalKeys.contains(key)) return false;
     if (event is KeyUpEvent) {
       if (_last == key) _last = null;

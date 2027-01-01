@@ -92,12 +92,19 @@ class _InputDetectorState extends State<InputDetector> {
           event.deviceType == KeyEventDeviceType.gamepad ||
           event.deviceType == KeyEventDeviceType.joystick ||
           event.deviceType == KeyEventDeviceType.directionalPad;
-      if (isEditableTextFocused() && directionalKeys.contains(event.logicalKey) && !fromController) {
+      final editing = isEditableTextFocused();
+      if (editing && directionalKeys.contains(event.logicalKey) && !fromController) {
         _setControllerActive(false);
         return false;
       }
 
-      if (isDirectionalInputKey(event.logicalKey)) {
+      // Steam Input can send Enter/Escape as the first input after a touch
+      // or trackpad event. Restore controller routing before key dispatch.
+      final handheldAction = widget.controllerMode &&
+          !_controllerActive &&
+          !editing &&
+          (event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.escape);
+      if (handheldAction || isDirectionalInputKey(event.logicalKey)) {
         _updateInputDevice(InputDevice.dPad, controllerActive: fromController);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_controllerActive) return;
