@@ -9,6 +9,7 @@ import 'package:jms/providers/segment_skip_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/player_controller_navigation.dart';
 import 'package:jms/services/playback/segment_skip_policy.dart';
 import 'package:jms/util/localization_helper.dart';
 
@@ -46,11 +47,18 @@ void skipCurrentSegment(WidgetRef ref, VoidCallback onInteraction) {
 }
 
 /// The prompt has its own lifetime, independent of the touch controls timer.
-/// It never requests focus and only its visible card intercepts pointer input.
+/// Only its visible card intercepts pointer input.
 class SegmentSkipOverlay extends ConsumerStatefulWidget {
-  const SegmentSkipOverlay({required this.onInteraction, this.reservedBottom = 0, this.cardBounds, super.key});
+  const SegmentSkipOverlay({
+    required this.onInteraction,
+    this.focusIntro = false,
+    this.reservedBottom = 0,
+    this.cardBounds,
+    super.key,
+  });
 
   final VoidCallback onInteraction;
+  final bool focusIntro;
   final double reservedBottom;
   final LayerLink? cardBounds;
 
@@ -201,11 +209,15 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
       wrapperActive: active,
       busy: sync.busy || sync.leavePending || sync.preparingPlayback || sync.recoveryActive,
     );
+    final enabled = canSeek && decisionPlaybackId != null && decisionModel != null;
     final card = SegmentSkipCard(
+      skipFocusNode: widget.focusIntro && enabled && decision.segment.type == MediaSegmentType.intro
+          ? PlayerControllerNavigation.promptFocusNodeOf(context)
+          : null,
       compact: widget.reservedBottom > 0 && MediaQuery.sizeOf(context).height - widget.reservedBottom < 320,
       segment: decision.segment,
       groupPlayback: !segmentSkipCanAuto(sync.room, wrapperActive: active, busy: sync.busy),
-      onSkip: canSeek && decisionPlaybackId != null && decisionModel != null
+      onSkip: enabled
           ? () => _skip(decision.segment, expectedPlaybackId: decisionPlaybackId, expectedModel: decisionModel)
           : null,
       onDismiss: () {
@@ -232,12 +244,13 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
   }
 }
 
-/// A compact focusable card; no modal barrier, autofocus, fade, or tap-through.
+/// A compact focusable card with no modal barrier, fade or tap-through.
 class SegmentSkipCard extends StatelessWidget {
   const SegmentSkipCard({
     required this.segment,
     required this.onSkip,
     required this.onDismiss,
+    this.skipFocusNode,
     this.groupPlayback = false,
     this.compact = false,
     super.key,
@@ -246,6 +259,7 @@ class SegmentSkipCard extends StatelessWidget {
   final MediaSegment segment;
   final VoidCallback? onSkip;
   final VoidCallback onDismiss;
+  final FocusNode? skipFocusNode;
   final bool groupPlayback;
   final bool compact;
 
@@ -254,6 +268,14 @@ class SegmentSkipCard extends StatelessWidget {
     final label = Text(context.localized.skipButtonLabel(segment.type.label(context)));
     final skip = FilledButton.icon(
       key: const ValueKey('skip-segment'),
+      focusNode: skipFocusNode,
+      style: skipFocusNode == null
+          ? null
+          : ButtonStyle(
+              side: WidgetStateProperty<BorderSide?>.fromMap({
+                WidgetState.focused: BorderSide(color: Theme.of(context).colorScheme.onPrimary, width: 3),
+              }),
+            ),
       onPressed: onSkip,
       icon: const Icon(Icons.fast_forward_rounded),
       label: compact ? FittedBox(fit: BoxFit.scaleDown, child: label) : label,

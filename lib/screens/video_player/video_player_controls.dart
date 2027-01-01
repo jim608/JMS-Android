@@ -398,6 +398,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   const VideoPlayerScreenshotIndicator(),
                   SegmentSkipOverlay(
                     onInteraction: resetTimer,
+                    focusIntro: controllerMode && !widget.nextUpVisible && !subtitleOffsetVisible,
                     reservedBottom: portrait ? viewport.height * _portraitControlsFraction : 0,
                     cardBounds: portrait ? _segmentCard : null,
                   ),

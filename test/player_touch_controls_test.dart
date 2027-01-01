@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/models/items/chapters_model.dart';
+import 'package:jms/models/items/media_segments_model.dart' as media;
 import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
@@ -109,8 +110,10 @@ Future<ProviderContainer> _mount(
   bool initialPointer = false,
   TargetPlatform platform = TargetPlatform.iOS,
   bool desktop = false,
+  bool controllerMode = false,
   Size? viewport,
   bool withOpening = false,
+  media.MediaSegmentsModel? segments,
   String chapterName = 'Part A',
   GestureScaleUpdateCallback? onScaleUpdate,
 }) async {
@@ -136,6 +139,7 @@ Future<ProviderContainer> _mount(
             item: item,
             media: null,
             playbackInfo: null,
+            mediaSegments: segments,
             chapters: withOpening
                 ? [
                     Chapter(name: 'OP', imageUrl: '', startPosition: Duration.zero),
@@ -156,21 +160,31 @@ Future<ProviderContainer> _mount(
       builder: (context, child) => InputDetector(
         isDesktop: initialPointer,
         htpcMode: false,
+        controllerMode: controllerMode,
         child: (device) => AdaptiveLayout(
           data: AdaptiveLayoutModel(
-            viewSize: desktop ? ViewSize.desktop : ViewSize.phone,
+            viewSize: controllerMode
+                ? ViewSize.tablet
+                : desktop
+                    ? ViewSize.desktop
+                    : ViewSize.phone,
             layoutMode: LayoutMode.single,
             inputDevice: device,
             platform: platform,
             isDesktop: desktop,
-            controllerMode: false,
+            controllerMode: controllerMode,
             posterDefaults: const PosterDefaults(size: 280, ratio: 0.55),
             controller: const {},
             sideBarWidth: 0,
             topBarHeight: 0,
             statusBarHeight: 0,
           ),
-          child: child!,
+          child: controllerMode
+              ? MediaQuery(
+                  data: MediaQuery.of(context).copyWith(navigationMode: NavigationMode.directional),
+                  child: child!,
+                )
+              : child!,
         ),
       ),
       home: Scaffold(body: GestureDetector(onScaleUpdate: onScaleUpdate, child: const DesktopControls())),
@@ -223,6 +237,143 @@ class _PhoneLevels {
 }
 
 void main() {
+  group('Steam Deck skip intro', () {
+    const linux = TargetPlatformVariant({TargetPlatform.linux});
+    final skip = find.byKey(const ValueKey('skip-segment'));
+    FocusNode skipFocus(WidgetTester tester) =>
+        Focus.of(tester.element(find.descendant(of: skip, matching: find.byType(Text)).first));
+
+    Future<ProviderContainer> mountDeck(WidgetTester tester, {bool chapter = false}) async {
+      final container = await _mount(
+        tester,
+        platform: TargetPlatform.linux,
+        desktop: true,
+        controllerMode: true,
+        viewport: const Size(1280, 800),
+        withOpening: chapter,
+        segments: chapter
+            ? null
+            : media.MediaSegmentsModel(segments: [
+                media.MediaSegment(
+                  type: media.MediaSegmentType.intro,
+                  start: const Duration(seconds: 10),
+                  end: const Duration(seconds: 70),
+                  explicitBounds: true,
+                ),
+              ]),
+      );
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    void moveTo(ProviderContainer container, int seconds) {
+      container.read(mediaPlaybackProvider.notifier).update((s) => s.copyWith(position: Duration(seconds: seconds)));
+    }
+
+    for (final hidden in [false, true]) {
+      testWidgets('A skips once on release without pausing, controls hidden=$hidden', (tester) async {
+        final container = await mountDeck(tester);
+        final player = container.read(videoPlayerProvider) as _Player;
+        final play = FocusManager.instance.primaryFocus;
+        if (hidden) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(_opacity(tester), 0);
+        }
+        moveTo(container, 10);
+        await tester.pumpAndSettle();
+        expect(skipFocus(tester).hasPrimaryFocus, isTrue);
+        final button = tester.widget<Material>(find.descendant(of: skip, matching: find.byType(Material)).first);
+        final outline = (button.shape! as OutlinedBorder).side;
+        expect(outline.width, greaterThan(0));
+        expect(outline.color, isNot(button.color));
+        // Only use Android's scancode table for A, missing in Flutter's Linux
+        // keyboard simulator. The player and Steam Input keys use Linux.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonA, platform: 'android');
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.gameButtonA, platform: 'android');
+        expect(player.seeks, isEmpty);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonA, platform: 'android');
+        await tester.pumpAndSettle();
+        expect(player.toggles, 0);
+        expect(player.seeks, [const Duration(seconds: 70)]);
+        expect(skip, findsNothing);
+        expect(_opacity(tester), hidden ? 0 : 1);
+        if (!hidden) expect(FocusManager.instance.primaryFocus, same(play));
+      }, variant: linux);
+    }
+
+    testWidgets('Steam Input Enter skips an opening chapter already visible at startup', (tester) async {
+      final container = await mountDeck(tester, chapter: true);
+      final player = container.read(videoPlayerProvider) as _Player;
+      expect(skipFocus(tester).hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(player.seeks, [const Duration(seconds: 31)]);
+      expect(player.toggles, 0);
+    }, variant: linux);
+
+    testWidgets('an opening does not steal focus from a control selected with the D-pad', (tester) async {
+      final container = await mountDeck(tester);
+      final play = FocusManager.instance.primaryFocus;
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      final selected = FocusManager.instance.primaryFocus;
+      expect(selected, isNot(same(play)));
+      moveTo(container, 10);
+      await tester.pumpAndSettle();
+      expect(skip, findsOneWidget);
+      expect(FocusManager.instance.primaryFocus, same(selected));
+    }, variant: linux);
+
+    for (final replay in [false, true]) {
+      testWidgets('an expiring prompt cancels a held Enter press, replay=$replay', (tester) async {
+        final container = await mountDeck(tester);
+        final player = container.read(videoPlayerProvider) as _Player;
+        final play = FocusManager.instance.primaryFocus;
+        moveTo(container, 10);
+        await tester.pumpAndSettle();
+        expect(skipFocus(tester).hasPrimaryFocus, isTrue);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+        moveTo(container, 70);
+        await tester.pumpAndSettle();
+        expect(skip, findsNothing);
+        expect(FocusManager.instance.primaryFocus, same(play));
+        if (replay) {
+          moveTo(container, 10);
+          await tester.pumpAndSettle();
+          expect(skipFocus(tester).hasPrimaryFocus, isTrue);
+        }
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+        expect(player.seeks, isEmpty);
+        expect(player.toggles, 0);
+      }, variant: linux);
+    }
+
+    testWidgets('hiding the controls leaves the opening selected and the next press wakes after skip', (tester) async {
+      final container = await mountDeck(tester, chapter: true);
+      final player = container.read(videoPlayerProvider) as _Player;
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(_opacity(tester), 0);
+      expect(skipFocus(tester).hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(skip, findsNothing);
+      expect(_opacity(tester), 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(_opacity(tester), 1);
+      expect(player.seeks, [const Duration(seconds: 31)]);
+      expect(player.toggles, 0);
+    }, variant: linux);
+
+    testWidgets('a Linux pointer user retains focus when an opening is offered', (tester) async {
+      await _mount(tester, platform: TargetPlatform.linux, desktop: true, initialPointer: true, withOpening: true);
+      await tester.pumpAndSettle();
+      expect(skipFocus(tester).hasPrimaryFocus, isFalse);
+    }, variant: linux);
+  });
+
   for (final (size, scale, opening) in const [
     (Size(320, 640), 1.0, false),
     (Size(320, 560), 1.75, false),
