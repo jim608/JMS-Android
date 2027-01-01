@@ -5,26 +5,16 @@ import 'package:auto_route/auto_route.dart';
 
 extension RouterExtension on StackRouter {
   Future<bool> popBack() async {
-    if (kIsWeb) {
-      back();
-      return canNavigateBack;
-    } else {
-      return maybePop();
-    }
+    // Keep the current tab, scroll position and pop guards when a local page
+    // is available. Browser history can point to an earlier dashboard tab.
+    if (!kIsWeb || canPop()) return maybePop();
+    if (!canNavigateBack) return false;
+    back();
+    return true;
   }
 
   Widget? backButton() {
-    if (kIsWeb && canNavigateBack) {
-      return IconButton(
-        onPressed: back,
-        icon: const BackButtonIcon(),
-      );
-    } else if (canPop()) {
-      return IconButton(
-        onPressed: maybePop,
-        icon: const BackButtonIcon(),
-      );
-    }
-    return null;
+    if (!canPop() && !(kIsWeb && canNavigateBack)) return null;
+    return IconButton(onPressed: popBack, icon: const BackButtonIcon());
   }
 }
