@@ -296,6 +296,8 @@ void main() {
     bool remote = false,
     bool tablet = false,
     bool browser = false,
+    TargetPlatform? platform,
+    EdgeInsets? safeArea,
     Locale locale = const Locale('en'),
     double textScale = 1,
   }) async {
@@ -392,18 +394,21 @@ void main() {
         scroll.dispose();
       }
     });
+    final target = platform ?? (phone || tablet ? TargetPlatform.android : deck ? TargetPlatform.linux : TargetPlatform.windows);
+    final insets = safeArea ?? EdgeInsets.only(top: phone ? 24 : 35);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
         routerConfig: router.config(navigatorObservers: () => [observer]),
+        theme: platform == null ? null : ThemeData(platform: target),
         locale: locale,
         localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(textScale),
-            padding: EdgeInsets.only(top: phone ? 24 : 35),
-            viewPadding: EdgeInsets.only(top: phone ? 24 : 35),
+            padding: insets,
+            viewPadding: insets,
           ),
           child: Directionality(
             textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -423,8 +428,7 @@ void main() {
                         ? InputDevice.touch
                         : InputDevice.pointer,
                 controllerMode: controller,
-                platform:
-                    phone || tablet ? TargetPlatform.android : deck ? TargetPlatform.linux : TargetPlatform.windows,
+                platform: target,
                 isDesktop: !phone && !tablet && !browser,
                 posterDefaults: const PosterDefaults(size: 240, ratio: 0.55),
                 controller: controllers,
@@ -648,14 +652,15 @@ void main() {
     });
   }
 
-  for (final (size, columns, browser) in [
-    (const Size(2560, 1392), 6, false),
-    (const Size(1920, 1080), 5, false),
-    (const Size(2560, 1392), 6, true),
-    (const Size(1920, 1080), 5, true),
+  for (final (size, columns, browser, platform) in [
+    for (final desktop in [TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux])
+      for (final web in [false, true]) ...[
+        (const Size(2560, 1392), 6, web, desktop),
+        (const Size(1920, 1080), 5, web, desktop),
+      ],
   ]) {
-    testWidgets('desktop home keeps recent episodes and movies aligned with resume at $size, web=$browser', (tester) async {
-      final container = await dashboard(tester, size: size, classic: false, withSearch: true, browser: browser);
+    testWidgets('desktop home keeps recent episodes and movies aligned with resume at $size, $platform, web=$browser', (tester) async {
+      final container = await dashboard(tester, size: size, classic: false, withSearch: true, browser: browser, platform: platform);
       (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
       (container.read(viewsProvider.notifier) as _Views).loadRecentVideos();
       await tester.pumpAndSettle();
@@ -685,6 +690,70 @@ void main() {
       expect(title.height, greaterThan(28));
       expect(episode.top, greaterThanOrEqualTo(title.bottom));
       expect(episode.bottom, lessThan(tester.getRect(card).bottom));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (platform, size, insets, scale) in [
+    (TargetPlatform.iOS, const Size(393, 852), const EdgeInsets.only(top: 59, bottom: 34), 1.35),
+    (TargetPlatform.iOS, const Size(852, 393), const EdgeInsets.fromLTRB(59, 0, 59, 21), 1.25),
+    (TargetPlatform.iOS, const Size(844, 390), const EdgeInsets.fromLTRB(52, 0, 16, 21), 1.25),
+    (TargetPlatform.iOS, const Size(820, 1180), const EdgeInsets.only(top: 24, bottom: 20), 1.5),
+    (TargetPlatform.iOS, const Size(1366, 1024), const EdgeInsets.only(top: 24, bottom: 20), 1.0),
+    (TargetPlatform.android, const Size(360, 800), const EdgeInsets.only(top: 32, bottom: 24), 2.0),
+    (TargetPlatform.android, const Size(800, 360), const EdgeInsets.fromLTRB(28, 0, 0, 24), 1.25),
+    (TargetPlatform.android, const Size(1280, 800), const EdgeInsets.only(top: 24, bottom: 24), 1.25),
+  ]) {
+    testWidgets('touch dashboard keeps controls and lower video rows accessible at $size on $platform', (tester) async {
+      final phone = size.width < 600;
+      final container = await dashboard(
+        tester,
+        size: size,
+        classic: false,
+        withSearch: true,
+        phone: phone,
+        tablet: !phone,
+        platform: platform,
+        safeArea: insets,
+        textScale: scale,
+        locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      );
+      (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
+      (container.read(viewsProvider.notifier) as _Views).loadRecentVideos();
+      await tester.pumpAndSettle();
+      final play = find.byType(MediaPlayButton).first;
+      expect(play.hitTestable(), findsOneWidget);
+      final title = tester.getRect(find.text('Film 0').first);
+      final button = tester.getRect(play);
+      expect(title.height, greaterThan(0));
+      expect(title.bottom, lessThanOrEqualTo(button.top));
+      expect(button.bottom, lessThanOrEqualTo(size.height - insets.bottom));
+      final search = find.byTooltip(phone ? '搜尋' : 'Search').hitTestable();
+      expect(search, findsOneWidget);
+      expect(tester.getRect(search).right, lessThanOrEqualTo(size.width - insets.right + .1));
+      expect(tester.getRect(find.byType(CinemaWordmark)).left, greaterThanOrEqualTo(insets.left - .1));
+      final feed = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(CustomScrollView)).first;
+      final scroll = tester.widget<CustomScrollView>(feed).controller!;
+      for (var i = 0; i < 8 && find.byType(PosterImage).evaluate().isEmpty; i++) {
+        scroll.jumpTo((scroll.offset + 140).clamp(0, scroll.position.maxScrollExtent));
+        await tester.pumpAndSettle();
+      }
+      final resume = tester.getSize(find.byType(PosterImage).first);
+      for (final section in ['tvshows', 'movies']) {
+        final first = find.byKey(Key('$section-0'));
+        for (var i = 0; i < 16 && first.evaluate().isEmpty; i++) {
+          scroll.jumpTo((scroll.offset + 180).clamp(0, scroll.position.maxScrollExtent));
+          await tester.pumpAndSettle();
+        }
+        expect(first, findsOneWidget);
+        await Scrollable.ensureVisible(tester.element(first), alignment: .5);
+        await tester.pumpAndSettle();
+        final art = tester.getRect(find.descendant(of: first, matching: find.byType(PosterImage)));
+        expect(art.width, closeTo(resume.width, .1), reason: section);
+        expect(art.height, closeTo(resume.height, .1), reason: section);
+        expect(art.left, greaterThanOrEqualTo(insets.left + 15.9));
+        expect(art.right, lessThanOrEqualTo(size.width - insets.right + .1));
+      }
       expect(tester.takeException(), isNull);
     });
   }

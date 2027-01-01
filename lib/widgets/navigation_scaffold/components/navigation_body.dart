@@ -79,8 +79,6 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
       }
     });
 
-    Widget paddedChild() => MediaQuery(data: semiNestedPadding(widget.parentContext, hasOverlay), child: widget.child);
-
     final newTVLayout =
         AdaptiveLayout.viewSizeOf(context) >= ViewSize.television &&
         ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
@@ -88,6 +86,10 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
     final layout = AdaptiveLayout.layoutOf(context);
     final wideCinema =
         ref.watch(adaptiveCinematicInterfaceProvider) && (layout == ViewSize.tablet || layout == ViewSize.desktop);
+    // Only the side rail consumes the leading system inset. A top header or
+    // bottom dock still needs both cutout margins in the scrollable content.
+    final hasSideRail = hasOverlay && !wideCinema && !newTVLayout && layout != ViewSize.phone;
+    Widget paddedChild() => MediaQuery(data: semiNestedPadding(widget.parentContext, hasSideRail), child: widget.child);
     Widget cinemaBody() {
       if (widget.currentIndex < 0) return paddedChild();
       final header = Focus(
@@ -199,23 +201,11 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
     );
   }
 
-  MediaQueryData semiNestedPadding(BuildContext context, bool hasOverlay) {
-    final paddingOf = MediaQuery.paddingOf(context);
+  MediaQueryData semiNestedPadding(BuildContext context, bool hasSideRail) {
+    final media = MediaQuery.of(context);
+    if (!hasSideRail) return media;
     final isRTL = Directionality.of(context) == TextDirection.rtl;
-    return MediaQuery.of(context).copyWith(
-      padding: EdgeInsetsDirectional.only(
-        start: isRTL
-            ? hasOverlay
-                  ? 0
-                  : paddingOf.right
-            : hasOverlay
-            ? 0
-            : paddingOf.left,
-        end: isRTL ? paddingOf.left : paddingOf.right,
-        top: paddingOf.top,
-        bottom: paddingOf.bottom,
-      ).resolve(Directionality.of(context)),
-    );
+    return media.copyWith(padding: isRTL ? media.padding.copyWith(right: 0) : media.padding.copyWith(left: 0));
   }
 }
 
