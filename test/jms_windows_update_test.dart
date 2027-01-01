@@ -91,15 +91,30 @@ void main() {
   var installedCode = 15;
   var validates = 0;
   var installs = 0;
+  var closes = 0;
+  var launchResult = 'installPending';
+  var blockDuringValidation = false;
+  var blockDuringLaunch = false;
+  var failClose = false;
   var metadataAccepted = true;
+  const windowChannel = MethodChannel('window_manager');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('jms-updater-test-');
     installedCode = 15;
-    validates = installs = 0;
+    validates = installs = closes = 0;
+    launchResult = 'installPending';
+    blockDuringValidation = blockDuringLaunch = failClose = false;
     metadataAccepted = true;
+    messenger.setMockMethodCallHandler(windowChannel, (call) async {
+      expect(call.method, 'close');
+      expect(installs, 1);
+      closes++;
+      if (failClose) throw PlatformException(code: 'windowUnavailable');
+      return true;
+    });
     messenger.setMockMethodCallHandler(WindowsUpdateBridge.channel,
         (call) async {
       switch (call.method) {
@@ -107,10 +122,12 @@ void main() {
           return {'versionCode': installedCode, 'windowsBuild': 22631};
         case 'validate':
           validates++;
+          if (blockDuringValidation) await bridge.setAllowed(false);
           return metadataAccepted;
         case 'install':
           installs++;
-          return 'installPending';
+          if (blockDuringLaunch) await bridge.setAllowed(false);
+          return launchResult;
       }
       return null;
     });
@@ -121,6 +138,7 @@ void main() {
   });
   tearDown(() async {
     await bridge.cancel();
+    messenger.setMockMethodCallHandler(windowChannel, null);
     messenger.setMockMethodCallHandler(WindowsUpdateBridge.channel, null);
     await temp.delete(recursive: true);
   });
@@ -207,8 +225,52 @@ void main() {
     await bridge.download(desktopRelease());
     expect(validates, 1);
     expect(installs, 0);
+    expect(closes, 0);
     expect(await bridge.install(), 'installPending');
     expect(installs, 1);
+    expect(closes, 1);
+  });
+
+  for (final result in ['installCancelled', 'installBlocked']) {
+    test('Windows leaves JMS open on $result', () async {
+      await bridge.download(desktopRelease());
+      launchResult = result;
+      expect(await bridge.install(), result);
+      expect(closes, 0);
+    });
+  }
+
+  test('an unknown installer response cannot close JMS', () async {
+    await bridge.download(desktopRelease());
+    launchResult = 'unexpected';
+    expect(await bridge.install(), 'installBlocked');
+    expect(closes, 0);
+  });
+
+  test('playback starting during final verification prevents setup and close',
+      () async {
+    await bridge.download(desktopRelease());
+    blockDuringValidation = true;
+    await expectLater(bridge.install(), throwsA(isA<PlatformException>()));
+    expect(installs, 0);
+    expect(closes, 0);
+  });
+
+  test('a blocked window during launch is left open for manual confirmation',
+      () async {
+    await bridge.download(desktopRelease());
+    blockDuringLaunch = true;
+    expect(await bridge.install(), 'installPending');
+    expect(closes, 0);
+  });
+
+  test('failure to close JMS does not invalidate the pending installation',
+      () async {
+    await bridge.download(desktopRelease());
+    failClose = true;
+    expect(await bridge.install(), 'installPending');
+    expect(installs, 1);
+    expect(closes, 1);
   });
 
   test('hash mismatch deletes temporary files and never validates or installs',

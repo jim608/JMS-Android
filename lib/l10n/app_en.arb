@@ -67,7 +67,7 @@
   "@jmsBackupValue": {"placeholders":{"value":{"type":"String"}}},
   "jmsDesktopUpdateTitle": "JMS Windows updates",
   "jmsDesktopUpdateInstallTitle": "Install JMS update",
-  "jmsDesktopUpdateInstallHint": "This test installer is not code-signed. Its size and SHA-256 are checked against the GitHub release, not a publisher certificate. Windows may show SmartScreen. The installer will ask before closing JMS. Portable users will receive an installed copy; the portable folder is not replaced. Continue?",
+  "jmsDesktopUpdateInstallHint": "This test installer is not code-signed. JMS checks its size and SHA-256 against the GitHub release. Windows may show SmartScreen. Save any changes first. JMS will close this window once the installer opens. Portable users will receive an installed copy and keep their portable folder. Continue?",
   "jmsDesktopUpdateFailure": "The Windows installer could not be downloaded, verified or opened. No data was removed. Download again or retry manually.",
   "jmsLinuxUpdateTitle": "JMS EndeavourOS / Arch Linux updates",
   "jmsDeckUpdateTitle": "Steam Deck TEST updates",

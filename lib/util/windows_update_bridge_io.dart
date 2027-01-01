@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'package:jms/util/brand.dart';
 import 'package:jms/util/update_checker.dart';
@@ -234,15 +235,30 @@ class WindowsUpdateBridge extends UpdateBridge {
     }
     _checkAllowed();
     await validateInstaller(installer, release);
+    _checkAllowed();
     return launchInstaller(installer, release);
   }
 
   Future<String> launchInstaller(File installer, ReleaseInfo release) async {
-    return await channel.invokeMethod<String>('install', {
-          'path': installer.path,
-          'versionName': release.manifest.versionName,
-          'versionCode': release.manifest.versionCode,
-        }) ??
-        'installBlocked';
+    final result = await channel.invokeMethod<String>('install', {
+      'path': installer.path,
+      'versionName': release.manifest.versionName,
+      'versionCode': release.manifest.versionCode,
+    });
+    if (result != 'installPending') {
+      return result == 'installCancelled' ? 'installCancelled' : 'installBlocked';
+    }
+    // Use the title bar's normal close path only after Setup has launched.
+    // If playback or focus changed, leave the decision to Setup's prompt.
+    if (_allowed) {
+      try {
+        await windowManager.close();
+      } on PlatformException {
+        // Setup is already running. Keep the pending version for next startup.
+      } on MissingPluginException {
+        // A host without window controls can still be closed manually.
+      }
+    }
+    return 'installPending';
   }
 }
