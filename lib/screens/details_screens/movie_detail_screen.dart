@@ -44,14 +44,17 @@ class MovieDetailScreen extends ConsumerStatefulWidget {
       _ItemDetailScreenState();
 }
 
+enum _DetailRequest { pending, loading, finished }
+
 class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
   MovieDetailsProvider get providerInstance =>
       movieDetailsProvider(widget.item.id);
-  bool _loadingDetails = false;
+  // The initial pull-to-refresh animation runs before the first request.
+  _DetailRequest _request = _DetailRequest.pending;
 
   Future<void> _refreshDetails({bool probe = false}) async {
-    if (!mounted || _loadingDetails) return;
-    setState(() => _loadingDetails = true);
+    if (!mounted || _request == _DetailRequest.loading) return;
+    setState(() => _request = _DetailRequest.loading);
     try {
       if (probe) {
         final connectivity = ref.read(connectivityStatusProvider.notifier);
@@ -63,7 +66,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
     } catch (_) {
       // The empty state below offers retry without displaying private errors.
     } finally {
-      if (mounted) setState(() => _loadingDetails = false);
+      if (mounted) setState(() => _request = _DetailRequest.finished);
     }
   }
 
@@ -280,7 +283,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
           Padding(
               padding: padding,
               child: DetailLoadState(
-                loading: _loadingDetails,
+                loading: _request != _DetailRequest.finished,
                 onRetry: () => _refreshDetails(probe: true),
                 onBack: () => context.router.popBack(),
               ),
