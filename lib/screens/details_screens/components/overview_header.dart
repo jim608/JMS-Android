@@ -11,6 +11,7 @@ import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/models/items/watched_state.dart';
 import 'package:jms/screens/details_screens/components/media_stream_information.dart';
+import 'package:jms/screens/shared/detail_viewport.dart';
 import 'package:jms/screens/shared/media/components/media_header.dart';
 import 'package:jms/screens/shared/media/components/small_detail_widgets.dart';
 import 'package:jms/theme.dart';
@@ -97,7 +98,7 @@ class OverviewHeader extends ConsumerWidget {
     final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
     final classic = ref.watch(classicInterfaceProvider);
     final alignTitleStart = !classic && !isPhone && logoAlignment == Alignment.bottomCenter;
-    final compactHeader = !classic && !hasBackdrop;
+    final compactHeader = (!classic && !hasBackdrop) || DetailViewport.separatesToolbar(context);
     final headerPadding = padding ?? EdgeInsets.zero;
 
     final crossAlignment = !isPhone ? CrossAxisAlignment.start : CrossAxisAlignment.stretch;
@@ -113,11 +114,7 @@ class OverviewHeader extends ConsumerWidget {
         padding: compactHeader || minHeight == null
             ? headerPadding +
                   EdgeInsets.only(
-                    top:
-                        MediaQuery.paddingOf(context).top +
-                        AdaptiveLayout.of(context).topBarHeight +
-                        kToolbarHeight +
-                        24,
+                    top: DetailViewport.headingInset(context),
                     bottom: compactHeader ? 16 : 0,
                   )
             : headerPadding,
