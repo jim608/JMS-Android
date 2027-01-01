@@ -56,6 +56,8 @@ enum CinemaSection {
   }
 
   LibrarySearchRoute route(List<String> parents) => LibrarySearchRoute(
+    // Identify the navigation tab without putting its label in the query or URL.
+    key: ValueKey(this),
     parentId: parents,
     recursive: true,
     types: {if (this != series) FladderItemType.movie: true, if (this != movies) FladderItemType.series: true},

@@ -24,7 +24,10 @@ void main() {
     expect(args.parentId, ['anime']);
     expect(args.recursive, isTrue);
     expect(CinemaSection.movies.route(['films']).args!.types, {FladderItemType.movie: true});
-    expect(CinemaSection.series.route(['tv']).args!.types, {FladderItemType.series: true});
+    final series = CinemaSection.series.route(['tv']).args!;
+    expect(series.types, {FladderItemType.series: true});
+    expect(series.parentId, ['tv']);
+    expect(series.query, isNull);
   });
 
   test('Dark film controls share accent, surface and progress colors, preserving light settings', () {

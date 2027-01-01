@@ -13,6 +13,7 @@ import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/localization_delegates.dart';
 import 'package:jms/models/account_model.dart';
 import 'package:jms/models/credentials_model.dart';
+import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/library_search/library_search_model.dart';
 import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/providers/api_provider.dart';
@@ -22,11 +23,13 @@ import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
 
 import 'package:jms/screens/library_search/widgets/suggestion_search_bar.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/widgets/navigation_scaffold/components/cinema_navigation.dart';
 
 const key = ValueKey('search-input');
 
@@ -41,6 +44,7 @@ class _Pending implements JellyService {
   final calls =
       <({String term, int? limit, bool? favourite, String? parent, Completer<Response<ServerQueryResult>> reply})>[];
   int filterCalls = 0;
+  List<dto.BaseItemDto>? views;
   int peak = 0;
   int active = 0;
   Future<Response<T>> filter<T>(T value) async {
@@ -59,7 +63,7 @@ class _Pending implements JellyService {
           Response(
             http.Response('', 200),
             dto.BaseItemDtoQueryResult(
-              items: [
+              items: views ?? [
                 for (int i = 0; i < 5; i++)
                   dto.BaseItemDto(id: 'v$i', name: 'Movie $i', collectionType: dto.CollectionType.movies),
               ],
@@ -168,6 +172,51 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     expect(() => controller.addListener(() {}), throwsFlutterError);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('series opens a localized category without searching for the library name', (tester) async {
+    service.views = const [dto.BaseItemDto(id: 'tv', name: 'SERIES', collectionType: dto.CollectionType.tvshows)];
+    final router = RootStackRouter.build(
+      routes: [
+        NamedRouteDef(name: 'Home', path: '/', builder: (context, _) => const SizedBox.shrink()),
+        AutoRoute(page: LibrarySearchRoute.page, path: '/browse'),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          routerConfig: router.config(),
+          locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
+          builder: layout,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    router.push(CinemaSection.series.route(['tv']));
+    for (var i = 0; i < 20 && service.calls.isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(service.calls.single.parent, 'tv');
+    expect(service.calls.single.term, isEmpty);
+    service.calls.single.reply.complete(
+      Response(http.Response('', 200), ServerQueryResult(items: [], totalRecordCount: 0)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('影集'), findsOneWidget);
+    expect(find.text('搜尋'), findsNothing);
+    expect(tester.widget<SuggestionSearchBar>(find.byType(SuggestionSearchBar)).title, '搜尋影集…');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+
+    final bar = tester.widget<LibraryAppBar>(find.byType(LibraryAppBar));
+    bar.libraryProvider.setTypes({FladderItemType.movie: true});
+    await tester.pump();
+    expect(find.text('影集'), findsNothing);
+    expect(find.text('搜尋'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   Future<void> openField(WidgetTester tester, {ValueChanged<String>? changed}) async {

@@ -43,6 +43,7 @@ import 'package:jms/util/position_provider.dart';
 import 'package:jms/util/refresh_state.dart';
 import 'package:jms/util/router_extension.dart';
 import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:jms/widgets/navigation_scaffold/components/cinema_navigation.dart';
 import 'package:jms/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'package:jms/widgets/shared/bottom_menu_bar.dart';
 import 'package:jms/widgets/shared/jms_scrollbar.dart';
@@ -106,6 +107,18 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
   StateNotifierProvider<LibrarySearchNotifier, LibrarySearchModel> get providerKey =>
       librarySearchProvider(uniqueKey);
   LibrarySearchNotifier get libraryProvider => ref.read(librarySearchProvider(uniqueKey).notifier);
+
+  String? _sectionTitle(LibrarySearchModel results) {
+    final key = widget.key;
+    if (key is! ValueKey<CinemaSection>) return null;
+    // Use the tab label during initial loading, then only while its scope still applies.
+    if (libraryProvider.wasInitialized &&
+        (!setEquals(results.filters.types.included.toSet(), widget.types?.included.toSet()) ||
+            !setEquals(results.currentIds.toSet(), widget.parentId?.toSet()))) {
+      return null;
+    }
+    return key.value.title(context);
+  }
 
   @override
   void didUpdateWidget(covariant LibrarySearchScreen oldWidget) {
@@ -617,6 +630,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                   curve: InterfaceMotion.curve,
                                   offset: visible || floatingAppBar ? Offset.zero : const Offset(0, -1),
                                   child: LibraryAppBar(
+                                    sectionTitle: _sectionTitle(librarySearchResults),
                                     searchFieldKey: _searchFieldKey,
                                     toolbarHeight: toolbarHeight,
                                     menuActions: menuActions,
@@ -698,6 +712,7 @@ EdgeInsets _searchPadding(BuildContext context) => AdaptiveLayout.adaptivePaddin
     );
 
 class LibraryAppBar extends ConsumerWidget {
+  final String? sectionTitle;
   final Key searchFieldKey;
   final double toolbarHeight;
   final List<ItemAction> menuActions;
@@ -710,6 +725,7 @@ class LibraryAppBar extends ConsumerWidget {
   final ScrollController scrollController;
 
   const LibraryAppBar({
+    this.sectionTitle,
     required this.searchFieldKey,
     required this.toolbarHeight,
     required this.menuActions,
@@ -731,13 +747,18 @@ class LibraryAppBar extends ConsumerWidget {
     final stacked = cinematic && narrow && MediaQuery.sizeOf(context).height > 480;
     final theme = Theme.of(context);
     final back = context.router.backButton();
+    final hint = sectionTitle == null
+        ? librarySearchResults.searchBarTitle(context)
+        : Localizations.localeOf(context).languageCode == 'zh'
+            ? '${context.localized.search}$sectionTitle…'
+            : '${context.localized.search} $sectionTitle…';
     // Keep the draft and input focus when the search field moves below the toolbar.
     final search = KeyedSubtree(
       key: searchFieldKey,
       child: SuggestionSearchBar(
         autoFocus: isEmptySearchScreen,
         key: uniqueKey,
-        title: librarySearchResults.searchBarTitle(context),
+        title: hint,
         onItem: (value) async {
           await value.navigateTo(context);
           refreshKey.currentState?.show();
@@ -819,7 +840,7 @@ class LibraryAppBar extends ConsumerWidget {
                     child: Semantics(
                       header: true,
                       child: Text(
-                        context.localized.search,
+                        sectionTitle ?? context.localized.search,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.headlineMedium?.copyWith(
