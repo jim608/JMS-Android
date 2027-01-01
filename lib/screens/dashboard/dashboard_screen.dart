@@ -163,6 +163,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
 
     final cinematic = ref.watch(adaptiveCinematicInterfaceProvider);
+    final desktop = cinematic && AdaptiveLayout.of(context).useDesktopCinematicLayout;
     final controllerHome = cinematic && AdaptiveLayout.of(context).controllerMode;
     final heroPadding = AdaptiveLayout.adaptivePadding(context, horizontalPadding: 0);
     final padding = cinematic ? JmsCinematicStyle.contentPadding(context) : AdaptiveLayout.adaptivePadding(context);
@@ -374,8 +375,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 tvMode: useTVExpandedLayout,
                                 contentPadding: padding,
                                 label: context.localized.dashboardRecentlyAdded(view.name),
-                                adaptiveCinematic: cinematic && view.collectionType != CollectionType.music && view.collectionType != CollectionType.books,
-                                collectionAspectRatio: view.collectionType.aspectRatio,
+                                adaptiveCinematic: cinematic &&
+                                    (desktop || !const {CollectionType.music, CollectionType.books}.contains(view.collectionType)),
+                                collectionAspectRatio: desktop && view.collectionType == CollectionType.music
+                                    ? null
+                                    : view.collectionType.aspectRatio,
                                 onLabelClick: () {
                                   if (view.collectionType == CollectionType.livetv) {
                                     return LiveTvRoute().navigate(context);

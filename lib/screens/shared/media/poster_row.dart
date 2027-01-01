@@ -25,8 +25,7 @@ class PosterRow extends ConsumerWidget {
   final Function(ItemBaseModel focused)? onFocused;
   final List<jelly.ImageType>? imagePriority;
   final bool tvMode;
-  /// Defaults to cinematic for desktop video rows. Other formats retain
-  /// their library artwork unless the caller requests cinematic sizing.
+  /// Uses the desktop shelf layout for videos, music and books by default.
   final bool? adaptiveCinematic;
   final bool showSyncStatus;
   final double revealAlignment;
@@ -116,7 +115,15 @@ class PosterRow extends ConsumerWidget {
               _ => false,
             });
     final desktop = layout.useDesktopCinematicLayout;
-    final useCinematic = adaptiveCinematic ?? (desktop && prefersLandscape);
+    double? coverRatio;
+    if (desktop && posters.isNotEmpty && collectionAspectRatio == null && imagePriority == null) {
+      if (posters.every((item) => FladderItemType.musicPlayable.contains(item.type))) {
+        coverRatio = 1;
+      } else if (posters.every((item) => item.type == FladderItemType.book)) {
+        coverRatio = 2 / 3;
+      }
+    }
+    final useCinematic = adaptiveCinematic ?? (desktop && (prefersLandscape || coverRatio != null));
     if (!useCinematic || !ref.watch(adaptiveCinematicInterfaceProvider)) return shelf();
 
     final posterSize = ref.watch(clientSettingsProvider.select((value) => value.posterSize));
@@ -129,11 +136,11 @@ class PosterRow extends ConsumerWidget {
         final available = constraints.maxWidth - contentPadding.horizontal;
         const spacing = HorizontalList.cinematicSpacing;
         var cards = available >= 720 ? 4.0 : (available >= 500 ? 2.6 : (prefersLandscape ? 1.65 : 2.4));
-        final artworkRatio = prefersLandscape ? 16 / 9 : dominantRatio;
+        final artworkRatio = prefersLandscape ? 16 / 9 : coverRatio ?? dominantRatio;
         if (desktop) {
           // Apply the same limits to every shelf before user zoom. Explicit
           // portrait artwork needs a height limit as well as a width limit.
-          final maxWidth = math.min(400.0, artworkRatio * 320);
+          final maxWidth = math.min(coverRatio == null ? 400.0 : 240.0, artworkRatio * 320);
           cards = math.max(cards, ((available + spacing) / (maxWidth + spacing)).ceilToDouble());
         }
         final width = math.max(1.0, (available - spacing * (cards - 1)) / cards * posterSize);

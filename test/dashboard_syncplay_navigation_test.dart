@@ -114,6 +114,26 @@ class _Views extends ViewsNotifier {
 
   static const longSeries = 'A long series title that wraps onto another line';
 
+  void loadCovers() {
+    final views = [
+      for (final (type, kind) in [
+        (jellyfin.CollectionType.music, jellyfin.BaseItemKind.musicalbum),
+        (jellyfin.CollectionType.books, jellyfin.BaseItemKind.book),
+      ])
+        ViewModel.fromBodyDto(
+          jellyfin.BaseItemDto(id: type.name, name: type.name, collectionType: type),
+          ref,
+        ).copyWith(recentlyAdded: [
+          for (var i = 0; i < 16; i++)
+            ItemBaseModel.fromBaseDto(
+              jellyfin.BaseItemDto(id: '${type.name}-$i', name: 'Cover $i', type: kind),
+              null,
+            ),
+        ]),
+    ];
+    state = ViewsModel(views: views, dashboardViews: views);
+  }
+
   void loadRecentVideos() {
     final views = [
       for (final type in [jellyfin.CollectionType.tvshows, jellyfin.CollectionType.movies])
@@ -665,6 +685,37 @@ void main() {
       expect(title.height, greaterThan(28));
       expect(episode.top, greaterThanOrEqualTo(title.bottom));
       expect(episode.bottom, lessThan(tester.getRect(card).bottom));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final size in [const Size(1920, 1080), const Size(2560, 1392)]) {
+    testWidgets('desktop music and book covers preserve shape and end at the inset on $size', (tester) async {
+      final container = await dashboard(tester, size: size, classic: false);
+      (container.read(dashboardProvider.notifier) as _Dashboard).loadMovies();
+      (container.read(viewsProvider.notifier) as _Views).loadCovers();
+      await tester.pumpAndSettle();
+      final feed = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(CustomScrollView)).first;
+      final scroll = tester.widget<CustomScrollView>(feed).controller!;
+      final inset = tester.getTopLeft(find.byType(PosterImage).first).dx;
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      for (final (prefix, ratio) in [('music', 1.0), ('books', 2 / 3)]) {
+        final visible = <Rect>[];
+        for (var i = 0; i < 16; i++) {
+          final image = find.descendant(of: find.byKey(Key('$prefix-$i')), matching: find.byType(PosterImage));
+          if (image.evaluate().isEmpty) break;
+          final rect = tester.getRect(image);
+          if (rect.left >= size.width - inset) break;
+          visible.add(rect);
+        }
+        expect(visible.length, greaterThan(5));
+        expect(visible.first.left, closeTo(inset, .1), reason: prefix);
+        expect(visible.last.right, closeTo(size.width - inset, .1), reason: prefix);
+        expect(visible.first.size.aspectRatio, closeTo(ratio, .001), reason: prefix);
+        expect(visible.first.height, lessThanOrEqualTo(320));
+      }
       expect(tester.takeException(), isNull);
     });
   }

@@ -13,6 +13,7 @@ import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/library_filters_provider.dart';
 import 'package:jms/providers/music_dashboard_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/views_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
@@ -34,6 +35,7 @@ import 'package:jms/widgets/navigation_scaffold/components/background_image.dart
 import 'package:jms/widgets/navigation_scaffold/components/navigation_items.dart';
 import 'package:jms/widgets/shared/button_group.dart';
 import 'package:jms/widgets/shared/ensure_visible.dart';
+import 'package:jms/widgets/shared/jms_cinematic_style.dart';
 import 'package:jms/widgets/shared/pinch_poster_zoom.dart';
 import 'package:jms/widgets/shared/poster_size_slider.dart';
 import 'package:jms/widgets/shared/pull_to_refresh.dart';
@@ -67,7 +69,12 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final padding = AdaptiveLayout.adaptivePadding(context);
+    final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
+    final desktop = !useTVExpandedLayout &&
+        AdaptiveLayout.of(context).useDesktopCinematicLayout &&
+        ref.watch(adaptiveCinematicInterfaceProvider);
+    final padding = desktop ? JmsCinematicStyle.contentPadding(context) : AdaptiveLayout.adaptivePadding(context);
+    final musicRatio = desktop ? null : FladderItemType.musicAlbum.aspectRatio;
     final musicDashboard = ref.watch(musicDashboardProvider);
     final dashboard = ref.read(musicDashboardProvider.notifier);
     final current = dashboard.captureSession();
@@ -76,7 +83,6 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
       if (_refreshing?.call() == true || const ListEquality<LibraryFiltersModel>().equals(previous, next)) return;
       unawaited(dashboard.fetchDashboardFilters());
     });
-    final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
     final viewSize = AdaptiveLayout.viewSizeOf(context);
     final layoutMode = AdaptiveLayout.of(context).layoutMode;
 
@@ -223,7 +229,7 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
                                     .label(context.localized, count: musicDashboard.recentlyAddedAlbums.length)
                                     .toLowerCase(),
                               ),
-                              collectionAspectRatio: FladderItemType.musicAlbum.aspectRatio,
+                              collectionAspectRatio: musicRatio,
                               posters: musicDashboard.recentlyAddedAlbums,
                             ),
                           if (activeRecentTrackSection != null)
@@ -288,7 +294,7 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
                                     .label(context.localized, count: musicDashboard.recentlyAddedArtists.length)
                                     .toLowerCase(),
                               ),
-                              collectionAspectRatio: FladderItemType.musicAlbum.aspectRatio,
+                              collectionAspectRatio: musicRatio,
                               posters: musicDashboard.recentlyAddedArtists,
                             ),
                           if (musicDashboard.mostPlayed.isNotEmpty)
@@ -296,7 +302,7 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
                               tvMode: useTVExpandedLayout,
                               contentPadding: padding,
                               label: context.localized.mostPlayed,
-                              collectionAspectRatio: FladderItemType.musicAlbum.aspectRatio,
+                              collectionAspectRatio: musicRatio,
                               posters: musicDashboard.mostPlayed,
                             ),
                         ],
