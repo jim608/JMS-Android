@@ -27,6 +27,10 @@ class MediaHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     const maxSize = 700.0;
     final classic = ref.watch(classicInterfaceProvider);
+    final window = MediaQuery.sizeOf(context);
+    final logoHeight = (window.height * .275).clamp(0.0, maxSize);
+    final shortLandscape = window.height < 500 && window.width > window.height;
+    final titleLimit = shortLandscape ? (window.height * .08).clamp(28.0, 40.0) : 68.0;
     final textWidget = LayoutBuilder(
       builder: (context, constraints) => Container(
         constraints: const BoxConstraints(minHeight: 10),
@@ -35,11 +39,14 @@ class MediaHeader extends ConsumerWidget {
           name,
           textAlign: textAlign,
           style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-            fontSize: cinematic
-                ? (constraints.maxWidth * .112).clamp(32, 68).toDouble()
-                : classic
-                    ? (constraints.maxWidth * 0.11).clamp(28, 55).toDouble()
-                    : (constraints.maxWidth * 0.09).clamp(28, 48).toDouble(),
+            fontSize:
+                (cinematic
+                        ? (constraints.maxWidth * .112).clamp(32, 68)
+                        : classic
+                        ? (constraints.maxWidth * 0.11).clamp(28, 55)
+                        : (constraints.maxWidth * 0.09).clamp(28, 48))
+                    .clamp(28, titleLimit)
+                    .toDouble(),
             letterSpacing: cinematic ? -.8 : null,
             color: cinematic ? Colors.white : null,
             fontWeight: classic ? null : FontWeight.w700,
@@ -50,12 +57,7 @@ class MediaHeader extends ConsumerWidget {
     );
 
     return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: logo != null
-            ? (MediaQuery.sizeOf(context).height * 0.275).clamp(0, maxSize)
-            : double.infinity,
-        maxWidth: MediaQuery.sizeOf(context).width.clamp(0, maxSize),
-      ),
+      constraints: BoxConstraints(maxWidth: window.width.clamp(0, maxSize)),
       child: Stack(
         children: [
           logo != null
@@ -63,12 +65,19 @@ class MediaHeader extends ConsumerWidget {
                   image: logo,
                   disableBlur: true,
                   alignment: alignment,
-                  frameBuilder: classic
-                      ? null
-                      : (context, child, frame, _) =>
-                          frame == null ? textWidget : Semantics(image: true, label: name, child: child),
+                  // Only artwork needs a fixed height. A missing logo is still
+                  // a complete title and should scroll with the details page.
+                  stackFit: StackFit.passthrough,
+                  frameBuilder: (context, child, frame, _) {
+                    if (frame == null) return textWidget;
+                    return Semantics(
+                      image: true,
+                      label: name,
+                      child: SizedBox(width: double.infinity, height: logoHeight, child: child),
+                    );
+                  },
                   imageErrorBuilder: (context, object, stack) => textWidget,
-                  placeHolder: const SizedBox(height: 0),
+                  placeHolder: textWidget,
                   fit: BoxFit.contain,
                 )
               : textWidget,
