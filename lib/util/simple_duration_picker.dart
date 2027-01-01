@@ -37,29 +37,45 @@ Future<Duration?> showSimpleDurationPicker({
 }) {
   return showDialog<Duration>(
     context: context,
-    builder: (context) => Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            Semantics(
-              header: true,
-              namesRoute: true,
-              child: Text(context.localized.selectTime, style: Theme.of(context).textTheme.headlineSmall),
+    builder: (context) {
+      final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+      return Dialog(
+        insetPadding: EdgeInsets.symmetric(horizontal: 16, vertical: keyboard ? 0 : 12),
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (metrics) {
+            // Rotation can move the fields between one and two rows while the
+            // keyboard stays open. Keep the caret within the new viewport.
+            if (!keyboard || metrics.depth != 0) return false;
+            final field = FocusManager.instance.primaryFocus?.context;
+            if (field != null && field.mounted && field.findAncestorWidgetOfExactType<SimpleDurationPicker>() != null) {
+              Scrollable.ensureVisible(field, alignment: 0.5);
+            }
+            return false;
+          },
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                Semantics(
+                  header: true,
+                  namesRoute: true,
+                  child: Text(context.localized.selectTime, style: Theme.of(context).textTheme.headlineSmall),
+                ),
+                SimpleDurationPicker(
+                  initialValue: initialValue,
+                  compact: keyboard && MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 220,
+                  onChanged: (value) => Navigator.of(context).pop(value),
+                  showNever: showNever,
+                ),
+              ],
             ),
-            SimpleDurationPicker(
-              initialValue: initialValue,
-              onChanged: (value) => Navigator.of(context).pop(value),
-              showNever: showNever,
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 
@@ -67,7 +83,14 @@ class SimpleDurationPicker extends StatefulWidget {
   final Duration initialValue;
   final ValueChanged<Duration?> onChanged;
   final bool showNever;
-  const SimpleDurationPicker({required this.initialValue, required this.onChanged, required this.showNever, super.key});
+  final bool compact;
+  const SimpleDurationPicker({
+    required this.initialValue,
+    required this.onChanged,
+    required this.showNever,
+    this.compact = false,
+    super.key,
+  });
 
   @override
   State<SimpleDurationPicker> createState() => _SimpleDurationPickerState();
@@ -101,7 +124,7 @@ class _SimpleDurationPickerState extends State<SimpleDurationPicker> {
       children: [
         OutlinedTextField(
           controller: controller,
-          style: Theme.of(context).textTheme.displaySmall,
+          style: widget.compact ? Theme.of(context).textTheme.headlineSmall : Theme.of(context).textTheme.displaySmall,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           borderWidth: 0,

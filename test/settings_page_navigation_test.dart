@@ -171,6 +171,35 @@ Future<RootStackRouter> _mount(
 
 void main() {
   for (final scale in [1.0, 2.0]) {
+    testWidgets('the focused time remains above a landscape software keyboard at ${scale}x', (tester) async {
+      await _mount(tester, phone: true, scale: scale);
+      final context = tester.element(find.byType(SettingsScaffold).first);
+      final dialog = showSimpleDurationPicker(context: context, initialValue: const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(of: find.byType(SimpleDurationPicker), matching: find.byType(EditableText));
+      await tester.ensureVisible(fields.last);
+      await tester.enterText(fields.last, '75');
+      tester.view.viewPadding = tester.view.padding = const FakeViewPadding(top: 56);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      await tester.pumpAndSettle();
+      for (final (size, keyboard) in [(const Size(640, 360), 186.0), (const Size(568, 320), 176.0)]) {
+        tester.view.physicalSize = size;
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+        final editor = tester.widget<EditableText>(fields.last);
+        expect(editor.focusNode.hasFocus, isTrue);
+        expect(editor.controller.text, '75');
+        final bounds = tester.getRect(fields.last);
+        expect(bounds.top, greaterThanOrEqualTo(56));
+        expect(bounds.bottom, lessThanOrEqualTo(size.height - keyboard));
+        expect(fields.last.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+      Navigator.of(context).pop();
+      await tester.pumpAndSettle();
+      expect(await dialog, isNull);
+    });
+
     testWidgets('time picker keeps edits across keyboard and size changes at ${scale}x', (tester) async {
       await _mount(tester, phone: true, scale: scale);
       final context = tester.element(find.byType(SettingsScaffold).first);
