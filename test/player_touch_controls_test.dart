@@ -11,6 +11,7 @@ import 'package:jms/providers/pip_provider.dart';
 import 'package:jms/providers/playback_orientation_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/providers/syncplay_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/video_player/components/video_player_options_sheet.dart';
 import 'package:jms/screens/video_player/video_player_controls.dart';
@@ -19,6 +20,7 @@ import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:jms/util/input_detector.dart';
 import 'package:jms/util/poster_defaults.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 import 'package:jms/wrappers/players/player_states.dart';
 import 'package:jms/widgets/shared/jms_slider.dart';
@@ -90,6 +92,11 @@ class _RoomCommands implements SyncPlayPlayerCommands {
   Future<void> stop() async {}
 }
 
+class _Room extends SyncPlayNotifier {
+  _Room(super.ref);
+  void setBusy(bool busy) => state = SyncPlayViewState(busy: busy);
+}
+
 class _Notifier extends VideoPlayerNotifier {
   _Notifier(super.ref) {
     state = _Player(ref);
@@ -124,6 +131,7 @@ Future<ProviderContainer> _mount(
   SharedPreferences.setMockInitialValues({});
   final preferences = await SharedPreferences.getInstance();
   final item = MovieModel.fromBaseDto(const BaseItemDto(id: 'touch-fixture', name: 'Synthetic touch fixture'), null);
+  final navigator = GlobalKey<NavigatorState>();
   await tester.pumpWidget(ProviderScope(
     overrides: [
       if (platform == TargetPlatform.android)
@@ -135,6 +143,7 @@ Future<ProviderContainer> _mount(
       sharedPreferencesProvider.overrideWithValue(preferences),
       sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
       videoPlayerProvider.overrideWith((ref) => _Notifier(ref)),
+      if (controllerMode) syncPlayProvider.overrideWith(_Room.new),
       playBackModel.overrideWith((ref) => PlaybackModel(
             item: item,
             media: null,
@@ -155,6 +164,8 @@ Future<ProviderContainer> _mount(
       pipStateProvider.overrideWith((ref) => Stream.value(false)),
     ],
     child: MaterialApp(
+      navigatorKey: navigator,
+      navigatorObservers: [if (controllerMode) ControllerFocusObserver(enabled: () => true)],
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => InputDetector(
@@ -172,7 +183,7 @@ Future<ProviderContainer> _mount(
             inputDevice: device,
             platform: platform,
             isDesktop: desktop,
-            controllerMode: controllerMode,
+            controllerMode: controllerMode && InputDetector.activeControllerMode == true,
             posterDefaults: const PosterDefaults(size: 280, ratio: 0.55),
             controller: const {},
             sideBarWidth: 0,
@@ -182,7 +193,7 @@ Future<ProviderContainer> _mount(
           child: controllerMode
               ? MediaQuery(
                   data: MediaQuery.of(context).copyWith(navigationMode: NavigationMode.directional),
-                  child: child!,
+                  child: ControllerNavigation(onBack: () => navigator.currentState!.maybePop(), child: child!),
                 )
               : child!,
         ),
@@ -237,13 +248,24 @@ class _PhoneLevels {
 }
 
 void main() {
-  group('Steam Deck skip intro', () {
+  group('Steam Deck segment prompts', () {
     const linux = TargetPlatformVariant({TargetPlatform.linux});
     final skip = find.byKey(const ValueKey('skip-segment'));
     FocusNode skipFocus(WidgetTester tester) =>
         Focus.of(tester.element(find.descendant(of: skip, matching: find.byType(Text)).first));
 
-    Future<ProviderContainer> mountDeck(WidgetTester tester, {bool chapter = false}) async {
+    media.MediaSegment segment(media.MediaSegmentType type, {int start = 10, int end = 70}) => media.MediaSegment(
+          type: type,
+          start: Duration(seconds: start),
+          end: Duration(seconds: end),
+          explicitBounds: true,
+        );
+
+    Future<ProviderContainer> mountDeck(
+      WidgetTester tester, {
+      bool chapter = false,
+      List<media.MediaSegment>? segments,
+    }) async {
       final container = await _mount(
         tester,
         platform: TargetPlatform.linux,
@@ -251,16 +273,7 @@ void main() {
         controllerMode: true,
         viewport: const Size(1280, 800),
         withOpening: chapter,
-        segments: chapter
-            ? null
-            : media.MediaSegmentsModel(segments: [
-                media.MediaSegment(
-                  type: media.MediaSegmentType.intro,
-                  start: const Duration(seconds: 10),
-                  end: const Duration(seconds: 70),
-                  explicitBounds: true,
-                ),
-              ]),
+        segments: chapter ? null : media.MediaSegmentsModel(segments: segments ?? [segment(media.MediaSegmentType.intro)]),
       );
       await tester.pumpAndSettle();
       return container;
@@ -301,6 +314,103 @@ void main() {
         if (!hidden) expect(FocusManager.instance.primaryFocus, same(play));
       }, variant: linux);
     }
+
+    for (final type in [
+      media.MediaSegmentType.recap,
+      media.MediaSegmentType.outro,
+      media.MediaSegmentType.commercial,
+      media.MediaSegmentType.preview,
+    ]) {
+      testWidgets('Enter skips ${type.name} without pausing', (tester) async {
+        final container = await mountDeck(tester, segments: [segment(type)]);
+        final player = container.read(videoPlayerProvider) as _Player;
+        moveTo(container, 10);
+        await tester.pumpAndSettle();
+        expect(skipFocus(tester).hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(player.seeks, [const Duration(seconds: 70)]);
+        expect(player.toggles, 0);
+      }, variant: linux);
+    }
+
+    testWidgets('a held dismissal cannot discard the next prompt', (tester) async {
+      final container = await mountDeck(tester, segments: [
+        segment(media.MediaSegmentType.recap),
+        segment(media.MediaSegmentType.intro, start: 70, end: 130),
+      ]);
+      moveTo(container, 69);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      final dismiss = find.byKey(const ValueKey('dismiss-segment'));
+      final label = tester.element(find.descendant(of: dismiss, matching: find.byType(Text)).first);
+      expect(Focus.of(label).hasPrimaryFocus, isTrue);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      moveTo(container, 70);
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(skip, findsOneWidget);
+      expect((container.read(videoPlayerProvider) as _Player).toggles, 0);
+    }, variant: linux);
+
+    testWidgets('a held confirmation cannot skip the adjacent segment', (tester) async {
+      final container = await mountDeck(tester, segments: [
+        segment(media.MediaSegmentType.intro),
+        segment(media.MediaSegmentType.intro, start: 70, end: 130),
+      ]);
+      final player = container.read(videoPlayerProvider) as _Player;
+      moveTo(container, 69);
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      moveTo(container, 70);
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      expect(player.seeks, isEmpty);
+      expect(player.toggles, 0);
+      expect(skipFocus(tester).hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(player.seeks, [const Duration(seconds: 130)]);
+    }, variant: linux);
+
+    testWidgets('a busy room cannot take focus or inherit a held confirmation when ready', (tester) async {
+      final container = await mountDeck(tester);
+      final player = container.read(videoPlayerProvider) as _Player;
+      final room = container.read(syncPlayProvider.notifier) as _Room;
+      final play = FocusManager.instance.primaryFocus;
+      room.setBusy(true);
+      moveTo(container, 10);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(skip).onPressed, isNull);
+      expect(FocusManager.instance.primaryFocus, same(play));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      room.setBusy(false);
+      await tester.pumpAndSettle();
+      expect(skipFocus(tester).hasPrimaryFocus, isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      expect(player.toggles, 0);
+      expect(player.seeks, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(player.seeks, [const Duration(seconds: 70)]);
+    }, variant: linux);
+
+    testWidgets('a prompt appearing under the options menu preserves the opener on return', (tester) async {
+      final container = await mountDeck(tester);
+      final opener = Focus.of(tester.element(find.byIcon(IconsaxPlusLinear.more)))..requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(VideoOptions), findsOneWidget);
+      moveTo(container, 10);
+      await tester.pumpAndSettle();
+      expect(skip, findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(VideoOptions), findsNothing);
+      expect(skip, findsOneWidget);
+      expect(opener.hasPrimaryFocus, isTrue);
+    }, variant: linux);
 
     testWidgets('Steam Input Enter skips an opening chapter already visible at startup', (tester) async {
       final container = await mountDeck(tester, chapter: true);
@@ -365,6 +475,26 @@ void main() {
       expect(_opacity(tester), 1);
       expect(player.seeks, [const Duration(seconds: 31)]);
       expect(player.toggles, 0);
+    }, variant: linux);
+
+    testWidgets('Steam Input returns from a trackpad hover to a visible skip instead of pausing', (tester) async {
+      final container = await mountDeck(tester);
+      final player = container.read(videoPlayerProvider) as _Player;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(110, 260));
+      await mouse.moveTo(const Offset(111, 260));
+      await tester.pumpAndSettle();
+      expect(InputDetector.activeControllerMode, isFalse);
+      moveTo(container, 10);
+      await tester.pumpAndSettle();
+      expect(skipFocus(tester).hasPrimaryFocus, isFalse);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(skipFocus(tester).hasPrimaryFocus, isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(player.toggles, 0);
+      expect(player.seeks, [const Duration(seconds: 70)]);
     }, variant: linux);
 
     testWidgets('a Linux pointer user retains focus when an opening is offered', (tester) async {

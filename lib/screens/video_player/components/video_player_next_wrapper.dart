@@ -17,6 +17,8 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/providers/sleep_timer_provider.dart';
 import 'package:jms/screens/shared/default_title_bar.dart';
+import 'package:jms/screens/video_player/components/player_controller_navigation.dart';
+import 'package:jms/screens/video_player/components/subtitle_offset_dialog.dart';
 import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/jms_image.dart';
@@ -43,6 +45,7 @@ class VideoPlayerNextWrapper extends ConsumerStatefulWidget {
 class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper> {
   bool _show = false;
   bool _dismissed = false;
+  final _playNext = FocusNode(debugLabel: 'Play next video');
   late final _timer = RestartableTimerController(
     const Duration(seconds: 30),
     const Duration(milliseconds: 33),
@@ -114,6 +117,7 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
 
   @override
   void dispose() {
+    _playNext.dispose();
     _timer.dispose();
     super.dispose();
   }
@@ -147,7 +151,9 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
     const side = .36;
     const bottom = .46;
     final desktop = visible && AdaptiveLayout.of(context).isDesktop;
-    return Hero(
+    final controllerMode = AdaptiveLayout.of(context).controllerMode;
+    final active = visible && !ref.watch(subtitleOffsetVisibleProvider) && (ModalRoute.isCurrentOf(context) ?? true);
+    final content = Hero(
       tag: videoPlayerHeroTag,
       child: Padding(
         padding: visible ? MediaQuery.paddingOf(context) : EdgeInsets.zero,
@@ -166,10 +172,14 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
                   Expanded(
                     child: Stack(
                       fit: StackFit.expand,
-                      children: [widget.video, widget.controlsBuilder(visible), ...widget.overlays],
+                      children: [
+                        widget.video,
+                        ExcludeFocus(excluding: active && controllerMode, child: widget.controlsBuilder(visible)),
+                        ...widget.overlays,
+                      ],
                     ),
                   ),
-                  if (visible) _SimpleControls(skip: _advance),
+                  if (visible) _SimpleControls(skip: _advance, playNext: _playNext),
                 ],
               ),
             ),
@@ -187,6 +197,15 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
           ],
         ),
       ),
+    );
+    // Keep video and subtitles mounted while handing controller input to the
+    // countdown. Back cancels it and returns to the current video.
+    return PlayerControllerNavigation.panel(
+      active: active,
+      enabled: controllerMode,
+      primaryControl: _playNext,
+      onDismiss: _hide,
+      child: content,
     );
   }
 
@@ -284,7 +303,8 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
 
 class _SimpleControls extends ConsumerWidget {
   final VoidCallback skip;
-  const _SimpleControls({required this.skip});
+  final FocusNode playNext;
+  const _SimpleControls({required this.skip, required this.playNext});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -297,6 +317,7 @@ class _SimpleControls extends ConsumerWidget {
           icon: Icon(playing ? IconsaxPlusBold.pause : IconsaxPlusBold.play),
         ),
         IconButton.filledTonal(
+          focusNode: playNext,
           onPressed: skip,
           tooltip: context.localized.playNextVideo,
           icon: const Icon(IconsaxPlusBold.next),

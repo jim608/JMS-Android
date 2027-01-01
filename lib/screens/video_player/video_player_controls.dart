@@ -283,7 +283,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     final stableMedia = _stableMediaQuery(context);
     final controls = PlayerControllerNavigation(
       enabled: controllerMode,
-      controlsVisible: controlsVisible,
+      active: !widget.nextUpVisible || subtitleOffsetVisible,
+      controlsVisible: controlsVisible || subtitleOffsetVisible,
       primaryControl: _playControl,
       showControls: () => toggleOverlay(value: true),
       hideControls: () => toggleOverlay(value: false),
@@ -398,7 +399,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   const VideoPlayerScreenshotIndicator(),
                   SegmentSkipOverlay(
                     onInteraction: resetTimer,
-                    focusIntro: controllerMode && !widget.nextUpVisible && !subtitleOffsetVisible,
+                    focusPrompt: !widget.nextUpVisible && !subtitleOffsetVisible,
                     reservedBottom: portrait ? viewport.height * _portraitControlsFraction : 0,
                     cardBounds: portrait ? _segmentCard : null,
                   ),

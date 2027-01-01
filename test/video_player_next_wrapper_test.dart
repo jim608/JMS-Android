@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
@@ -10,6 +11,7 @@ import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/localization_delegates.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/media_segments_model.dart' as media;
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
@@ -18,8 +20,10 @@ import 'package:jms/providers/pip_provider.dart';
 import 'package:jms/providers/sleep_timer_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/video_player/components/video_player_next_wrapper.dart';
+import 'package:jms/screens/video_player/video_player_controls.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/input_detector.dart';
 import 'package:jms/util/poster_defaults.dart';
 import 'package:jms/widgets/shared/progress_floating_button.dart';
 
@@ -39,6 +43,8 @@ const _pip = Size(256, 144);
 const _video = Key('video');
 
 class _Harness {
+  _Harness({this.outro = false});
+  final bool outro;
   final pip = StreamController<bool>.broadcast();
   int advanced = 0, builds = 0;
   final item = EpisodeModel.fromBaseDto(
@@ -55,6 +61,16 @@ class _Harness {
           item: item,
           media: null,
           playbackInfo: null,
+          mediaSegments: outro
+              ? media.MediaSegmentsModel(segments: [
+                  media.MediaSegment(
+                    type: media.MediaSegmentType.outro,
+                    start: const Duration(seconds: 570),
+                    end: const Duration(seconds: 599),
+                    explicitBounds: true,
+                  ),
+                ])
+              : null,
           queue: [
             item,
             EpisodeModel.fromBaseDto(
@@ -66,9 +82,9 @@ class _Harness {
       ),
     ],
   );
-  Future<void> start(WidgetTester tester) async {
+  Future<void> start(WidgetTester tester, {bool deck = false}) async {
     addTearDown(pip.close);
-    await tester.binding.setSurfaceSize(_screen);
+    await tester.binding.setSurfaceSize(deck ? const Size(1280, 800) : _screen);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -77,16 +93,19 @@ class _Harness {
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: JmsLocalizations.localizationsDelegates,
           locale: const Locale('en'),
+          builder: (context, child) => deck
+              ? InputDetector(isDesktop: true, htpcMode: false, controllerMode: true, child: (_) => child!)
+              : child!,
           home: AdaptiveLayout(
-            data: const AdaptiveLayoutModel(
-              viewSize: ViewSize.phone,
+            data: AdaptiveLayoutModel(
+              viewSize: deck ? ViewSize.tablet : ViewSize.phone,
               layoutMode: LayoutMode.single,
-              inputDevice: InputDevice.touch,
-              controllerMode: false,
-              platform: TargetPlatform.android,
-              isDesktop: false,
-              posterDefaults: PosterDefaults(size: 280, ratio: .55),
-              controller: {},
+              inputDevice: deck ? InputDevice.dPad : InputDevice.touch,
+              controllerMode: deck,
+              platform: deck ? TargetPlatform.linux : TargetPlatform.android,
+              isDesktop: deck,
+              posterDefaults: const PosterDefaults(size: 280, ratio: .55),
+              controller: const {},
               sideBarWidth: 0,
               topBarHeight: 0,
               statusBarHeight: 0,
@@ -96,6 +115,7 @@ class _Harness {
                 video: const SizedBox.expand(key: _video),
                 controlsBuilder: (visible) {
                   builds++;
+                  if (deck) return DesktopControls(nextUpVisible: visible);
                   return const SizedBox.shrink();
                 },
               ),
@@ -127,6 +147,126 @@ class _Harness {
 }
 
 void main() {
+  group('Steam Deck next up', () {
+    const linux = TargetPlatformVariant({TargetPlatform.linux});
+
+    Future<_Harness> startDeck(WidgetTester tester) async {
+      final h = _Harness();
+      await h.start(tester, deck: true);
+      h.play(10);
+      await tester.pumpAndSettle();
+      return h;
+    }
+
+    FocusNode nextButton(WidgetTester tester) => Focus.of(tester.element(find.byIcon(IconsaxPlusBold.next)));
+
+    Future<void> showNext(WidgetTester tester, _Harness h) async {
+      h.play(570);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ProgressFloatingButton), findsOneWidget);
+      expect(nextButton(tester).hasPrimaryFocus, isTrue);
+    }
+
+    for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.gameButtonA]) {
+      testWidgets('advances only on ${key.keyLabel} release, then restores player focus', (tester) async {
+        final h = await startDeck(tester);
+        final play = FocusManager.instance.primaryFocus;
+        await showNext(tester, h);
+        // The Linux keyboard simulator has no gamepad scancode table.
+        final platform = key == LogicalKeyboardKey.gameButtonA ? 'android' : 'linux';
+        await tester.sendKeyDownEvent(key, platform: platform);
+        expect(h.advanced, 0);
+        await tester.sendKeyUpEvent(key, platform: platform);
+        await tester.pumpAndSettle();
+        expect(h.advanced, 1);
+        expect(FocusManager.instance.primaryFocus, same(play));
+        await tester.pump(const Duration(seconds: 31));
+        expect(h.advanced, 1);
+      }, variant: linux);
+    }
+
+    testWidgets('Back on a countdown returns to the still visible credits skip', (tester) async {
+      final h = _Harness(outro: true);
+      await h.start(tester, deck: true);
+      h.play(10);
+      await tester.pumpAndSettle();
+      await showNext(tester, h);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      final skip = find.byKey(const ValueKey('skip-segment'));
+      final label = tester.element(find.descendant(of: skip, matching: find.byType(Text)).first);
+      expect(Focus.of(label).hasPrimaryFocus, isTrue);
+      expect(h.advanced, 0);
+    }, variant: linux);
+
+    testWidgets('Back dismisses the countdown and restores the player', (tester) async {
+      final h = await startDeck(tester);
+      final play = FocusManager.instance.primaryFocus;
+      await showNext(tester, h);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProgressFloatingButton), findsNothing);
+      expect(FocusManager.instance.primaryFocus, same(play));
+      await tester.pump(const Duration(seconds: 31));
+      expect(h.advanced, 0);
+    }, variant: linux);
+
+    testWidgets('Back restores hidden transport controls without consuming their next wake-up', (tester) async {
+      final h = await startDeck(tester);
+      final play = FocusManager.instance.primaryFocus;
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await showNext(tester, h);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProgressFloatingButton), findsNothing);
+      expect(FocusManager.instance.primaryFocus, isNot(same(play)));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus, same(play));
+      expect(h.advanced, 0);
+    }, variant: linux);
+
+    testWidgets('a menu keeps focus and its Enter release cannot advance the episode', (tester) async {
+      final h = await startDeck(tester);
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.byType(DesktopControls)),
+          builder: (context) => AlertDialog(
+            actions: [
+              TextButton(autofocus: true, onPressed: () => Navigator.pop(context), child: const Text('Close menu')),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      h.play(570);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(Focus.of(tester.element(find.text('Close menu'))).hasPrimaryFocus, isTrue);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(nextButton(tester).hasPrimaryFocus, isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      expect(h.advanced, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(h.advanced, 1);
+    }, variant: linux);
+
+    testWidgets('a held player press cannot select the new episode', (tester) async {
+      final h = await startDeck(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await showNext(tester, h);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(h.advanced, 0);
+      expect(nextButton(tester).hasPrimaryFocus, isTrue);
+    }, variant: linux);
+  });
+
   testWidgets('regular playback does not rebuild controls or load hidden episode details', (tester) async {
     final h = _Harness();
     await h.start(tester);

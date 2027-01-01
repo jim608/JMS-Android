@@ -9,10 +9,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/localization_delegates.dart';
 import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/screens/video_player/components/player_controller_navigation.dart';
 import 'package:jms/screens/video_player/components/subtitle_offset_dialog.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:jms/util/input_handler.dart';
+import 'package:jms/util/poster_defaults.dart';
 import 'package:jms/util/subtitle_offset.dart';
 import 'package:jms/util/subtitle_offset_preference.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
 import 'package:jms/wrappers/media_control_wrapper.dart';
 
 Future<void> _pumpControls(
@@ -152,6 +157,7 @@ class _EmbeddedPlayer extends ConsumerStatefulWidget {
 }
 
 class _EmbeddedPlayerState extends ConsumerState<_EmbeddedPlayer> {
+  final _menu = FocusNode();
   late final Timer _hideControls;
   late final MediaControlsWrapper _player;
   bool _toolbarVisible = true;
@@ -168,6 +174,7 @@ class _EmbeddedPlayerState extends ConsumerState<_EmbeddedPlayer> {
   @override
   void dispose() {
     _hideControls.cancel();
+    _menu.dispose();
     unawaited(_player.dispose());
     super.dispose();
   }
@@ -175,7 +182,7 @@ class _EmbeddedPlayerState extends ConsumerState<_EmbeddedPlayer> {
   @override
   Widget build(BuildContext context) {
     final player = ref.watch(videoPlayerProvider);
-    return InputHandler(
+    final body = InputHandler(
       onKeyEvent: (_, event) {
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape) {
@@ -202,6 +209,7 @@ class _EmbeddedPlayerState extends ConsumerState<_EmbeddedPlayer> {
                   const SubtitleOffsetButton(),
                   IconButton(
                     key: const Key('fixture-subtitle-menu'),
+                    focusNode: _menu,
                     onPressed: () => showDialog<void>(
                       context: context,
                       builder: (_) =>
@@ -217,6 +225,17 @@ class _EmbeddedPlayerState extends ConsumerState<_EmbeddedPlayer> {
           const SubtitleOffsetOverlay(),
         ],
       ),
+    );
+    if (AdaptiveLayout.maybeOf(context)?.data.controllerMode != true) return body;
+    final timing = ref.watch(subtitleOffsetVisibleProvider);
+    return PlayerControllerNavigation(
+      enabled: true,
+      controlsVisible: _toolbarVisible || timing,
+      primaryControl: _menu,
+      showControls: () => setState(() => _toolbarVisible = true),
+      hideControls: () => setState(() => _toolbarVisible = false),
+      exitPlayer: widget.onEscapedKey,
+      child: body,
     );
   }
 }
@@ -241,6 +260,7 @@ class _EmbeddedFixture {
     WidgetTester tester, {
     Size viewport = const Size(1000, 800),
     double textScale = 1,
+    bool controllerMode = false,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = viewport;
@@ -259,11 +279,36 @@ class _EmbeddedFixture {
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: JmsLocalizations.localizationsDelegates,
-        navigatorObservers: [routes],
+        navigatorObservers: [
+          routes,
+          if (controllerMode) ControllerFocusObserver(enabled: () => true),
+        ],
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            navigationMode: controllerMode ? NavigationMode.directional : NavigationMode.traditional,
+          ),
+          child: controllerMode
+              ? AdaptiveLayout(
+                  data: const AdaptiveLayoutModel(
+                    viewSize: ViewSize.tablet,
+                    layoutMode: LayoutMode.single,
+                    inputDevice: InputDevice.dPad,
+                    controllerMode: true,
+                    platform: TargetPlatform.linux,
+                    isDesktop: true,
+                    posterDefaults: PosterDefaults(size: 280, ratio: .55),
+                    controller: {},
+                    sideBarWidth: 64,
+                    topBarHeight: 0,
+                    statusBarHeight: 0,
+                  ),
+                  child: ControllerNavigation(
+                    onBack: () => escapedKeys++,
+                    child: child!,
+                  ),
+                )
+              : child!,
         ),
         home: Scaffold(
           body: _EmbeddedPlayer(
@@ -286,6 +331,67 @@ class _EmbeddedFixture {
 }
 
 void main() {
+  testWidgets('controller focus stays in subtitle timing even when the original controls are hidden', (tester) async {
+    final controller = SubtitleOffsetController(write: (_, _) async {})
+      ..setAvailable(primary: true, secondary: false);
+    final fixture = _EmbeddedFixture(controller: controller);
+    await fixture.mount(tester, controllerMode: true, viewport: const Size(1280, 800));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('fixture-subtitle-menu')), findsNothing);
+    fixture.container.read(subtitleOffsetVisibleProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const Key('subtitle-offset-panel'));
+    expect(panel, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(find.byKey(const Key('fixture-subtitle-menu')), findsNothing);
+    expect(fixture.escapedKeys, 0);
+    fixture.expectStillPlaying();
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+
+  for (final menu in [false, true]) {
+    testWidgets('controller focus stays in the subtitle timing panel and returns to the opener, menu=$menu',
+        (tester) async {
+      final controller = SubtitleOffsetController(write: (_, _) async {})
+        ..setAvailable(primary: true, secondary: false);
+      final fixture = _EmbeddedFixture(controller: controller);
+      await fixture.mount(tester, controllerMode: true, viewport: const Size(1280, 800));
+      final opener = Focus.of(tester.element(find.byIcon(menu ? Icons.more_vert : Icons.sync_alt_rounded)));
+      opener.requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      if (menu) {
+        Focus.of(tester.element(find.text('Subtitle timing'))).requestFocus();
+        await tester.pumpAndSettle();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.byType(SimpleDialog), findsNothing);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+      }
+      final panel = find.byKey(const Key('subtitle-offset-panel'));
+      expect(panel, findsOneWidget);
+      final close = Focus.of(tester.element(find.descendant(of: panel, matching: find.byIcon(Icons.close))));
+      expect(close.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(close.hasPrimaryFocus, isTrue);
+      if (menu) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonB, platform: 'android');
+      } else {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      }
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(opener.hasPrimaryFocus, isTrue);
+      expect(fixture.escapedKeys, 0);
+      fixture.expectStillPlaying();
+    }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+  }
+
   testWidgets('remember subtitle timing independently for each selected track', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();

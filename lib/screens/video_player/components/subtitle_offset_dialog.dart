@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/video_player/components/subtitle_sync_buttons.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/input_handler.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/subtitle_offset.dart';
@@ -117,7 +118,8 @@ class SubtitleOffsetOverlay extends ConsumerWidget {
         autofocus: true,
         onKeyEvent: (node, event) {
           if (event is KeyDownEvent &&
-              event.logicalKey == LogicalKeyboardKey.escape) {
+              (event.logicalKey == LogicalKeyboardKey.escape ||
+                  event.logicalKey == LogicalKeyboardKey.gameButtonB)) {
             close();
             return KeyEventResult.handled;
           }
@@ -198,6 +200,9 @@ class SubtitleOffsetPanel extends StatelessWidget {
                     ),
                     IconButton(
                       key: const Key('subtitle-offset-close'),
+                      // The route already has a focused player control. The
+                      // panel's own scope can autofocus a safe action instead.
+                      autofocus: AdaptiveLayout.maybeOf(context)?.data.controllerMode ?? false,
                       tooltip: context.localized.close,
                       onPressed: onClose,
                       icon: const Icon(Icons.close),

@@ -185,6 +185,19 @@ void main() {
     expect(state.exits, 0);
   });
 
+  testWidgets('leaving and returning to play with the D-pad cancels a held confirmation', (tester) async {
+    final state = await mount(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(state.menu.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(state.play.hasPrimaryFocus, isTrue);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    expect(state.plays, 0);
+  });
+
   testWidgets('pointer mode retains existing arrow shortcuts', (tester) async {
     final state = await mount(tester, enabled: false);
     state.play.requestFocus();

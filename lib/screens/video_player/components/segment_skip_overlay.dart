@@ -51,14 +51,14 @@ void skipCurrentSegment(WidgetRef ref, VoidCallback onInteraction) {
 class SegmentSkipOverlay extends ConsumerStatefulWidget {
   const SegmentSkipOverlay({
     required this.onInteraction,
-    this.focusIntro = false,
+    this.focusPrompt = false,
     this.reservedBottom = 0,
     this.cardBounds,
     super.key,
   });
 
   final VoidCallback onInteraction;
-  final bool focusIntro;
+  final bool focusPrompt;
   final double reservedBottom;
   final LayerLink? cardBounds;
 
@@ -211,8 +211,8 @@ class _SegmentSkipOverlayState extends ConsumerState<SegmentSkipOverlay> {
     );
     final enabled = canSeek && decisionPlaybackId != null && decisionModel != null;
     final card = SegmentSkipCard(
-      skipFocusNode: widget.focusIntro && enabled && decision.segment.type == MediaSegmentType.intro
-          ? PlayerControllerNavigation.promptFocusNodeOf(context)
+      skipFocusNode: widget.focusPrompt && enabled
+          ? PlayerControllerNavigation.promptFocusNodeOf(context, decision)
           : null,
       compact: widget.reservedBottom > 0 && MediaQuery.sizeOf(context).height - widget.reservedBottom < 320,
       segment: decision.segment,

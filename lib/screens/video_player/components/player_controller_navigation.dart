@@ -17,11 +17,31 @@ class PlayerControllerNavigation extends StatefulWidget {
     required this.hideControls,
     required this.exitPlayer,
     required this.child,
+    this.active = true,
     this.dismissOverlay,
     super.key,
   });
 
+  /// Foreground panels dismiss on Back and have no hidden transport state.
+  const PlayerControllerNavigation.panel({
+    required this.enabled,
+    required this.primaryControl,
+    required VoidCallback onDismiss,
+    required this.child,
+    this.active = true,
+    super.key,
+  })  : controlsVisible = true,
+        showControls = _ignore,
+        hideControls = onDismiss,
+        exitPlayer = onDismiss,
+        dismissOverlay = null;
+
+  static void _ignore() {}
+
   final bool enabled;
+
+  /// Only the foreground controls may claim input, even in forced handheld mode.
+  final bool active;
   final bool controlsVisible;
   final FocusNode primaryControl;
   final VoidCallback showControls;
@@ -31,8 +51,8 @@ class PlayerControllerNavigation extends StatefulWidget {
   final Widget child;
 
   /// Attach only to the enabled action of a prompt outside the fading controls.
-  static FocusNode? promptFocusNodeOf(BuildContext context) =>
-      context.findAncestorStateOfType<_PlayerControllerNavigationState>()?._promptFocusNode();
+  static FocusNode? promptFocusNodeOf(BuildContext context, Object target) =>
+      context.findAncestorStateOfType<_PlayerControllerNavigationState>()?._promptFocusNode(target);
 
   @override
   State<PlayerControllerNavigation> createState() => _PlayerControllerNavigationState();
@@ -41,6 +61,7 @@ class PlayerControllerNavigation extends StatefulWidget {
 class _PlayerControllerNavigationState extends State<PlayerControllerNavigation> {
   final _focus = FocusNode(debugLabel: 'Player controller');
   final _prompt = FocusNode(debugLabel: 'Player prompt');
+  Object? _promptTarget;
   LogicalKeyboardKey? _acceptKey;
   FocusNode? _acceptTarget;
   static final _navigationKeys = {
@@ -59,20 +80,23 @@ class _PlayerControllerNavigationState extends State<PlayerControllerNavigation>
 
   // Input mode changes synchronously before the next widget rebuild. The first
   // controller event must not also run a saved seek/volume shortcut.
-  bool get _enabledNow => InputDetector.activeControllerMode ?? widget.enabled;
+  bool get _enabledNow => widget.active && (InputDetector.activeControllerMode ?? widget.enabled);
 
   @override
   void initState() {
     super.initState();
     _focus.addListener(_onFocusChanged);
-    if (widget.enabled) _focusPrimaryControl();
+    if (widget.active && widget.enabled) _focusPrimaryControl();
   }
 
   @override
   void didUpdateWidget(PlayerControllerNavigation oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled) _clearAccept();
-    if (widget.enabled && (!oldWidget.enabled || (!oldWidget.controlsVisible && widget.controlsVisible))) {
+    if (!widget.active || !widget.enabled) {
+      _clearAccept();
+      return;
+    }
+    if (!oldWidget.active || !oldWidget.enabled || (!oldWidget.controlsVisible && widget.controlsVisible)) {
       _focusPrimaryControl();
     }
   }
@@ -88,11 +112,16 @@ class _PlayerControllerNavigationState extends State<PlayerControllerNavigation>
 
   bool get _promptAvailable => _prompt.parent != null && _prompt.canRequestFocus;
 
-  FocusNode? _promptFocusNode() {
-    if (!widget.enabled) return null;
+  FocusNode? _promptFocusNode(Object target) {
+    if (!widget.active) return null;
+    // Both Skip and Dismiss can change their target without detaching.
+    if (_promptTarget != target) {
+      _promptTarget = target;
+      if (_promptAvailable) _clearAccept();
+    }
     // Offer focus once on attachment. Rebuilds must respect subsequent D-pad
     // navigation, including moving back to play while the prompt is visible.
-    if (_prompt.parent == null) {
+    if (widget.enabled && _prompt.parent == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_enabledNow || !_promptAvailable || ModalRoute.isCurrentOf(context) == false) return;
         final current = FocusManager.instance.primaryFocus;
@@ -108,7 +137,9 @@ class _PlayerControllerNavigationState extends State<PlayerControllerNavigation>
 
   void _focusPrimaryControl() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !widget.enabled || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      if (!mounted || !_enabledNow || !_focus.canRequestFocus || ModalRoute.isCurrentOf(context) == false) return;
+      // A nested focus scope (for example subtitle timing) owns its own controls.
+      if (_focus.hasFocus && FocusManager.instance.primaryFocus?.enclosingScope != _focus.enclosingScope) return;
       if (_promptAvailable) {
         _prompt.requestFocus();
       } else if (widget.controlsVisible && widget.primaryControl.canRequestFocus) {
@@ -148,6 +179,7 @@ class _PlayerControllerNavigationState extends State<PlayerControllerNavigation>
         key == LogicalKeyboardKey.browserBack;
     if (direction == null && !accept && !back) return KeyEventResult.ignored;
     if (direction != null && (event is KeyDownEvent || event is KeyRepeatEvent)) {
+      _clearAccept();
       if (!widget.controlsVisible) {
         widget.showControls();
         _focusPrimaryControl();
@@ -157,6 +189,14 @@ class _PlayerControllerNavigationState extends State<PlayerControllerNavigation>
     } else if (accept && event is KeyDownEvent) {
       _acceptKey = key;
       _acceptTarget = FocusManager.instance.primaryFocus;
+      // Steam Input may send confirm before the first controller-mode rebuild
+      // after a trackpad hover. Pair it with the already visible prompt.
+      if (!widget.enabled &&
+          _promptAvailable &&
+          (widget.primaryControl.hasPrimaryFocus || _acceptTarget?.skipTraversal == true)) {
+        _prompt.requestFocus();
+        _acceptTarget = _prompt;
+      }
     } else if (accept && event is KeyUpEvent) {
       final paired = _acceptKey == key && identical(_acceptTarget, FocusManager.instance.primaryFocus);
       _clearAccept();
