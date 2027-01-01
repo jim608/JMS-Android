@@ -1015,9 +1015,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('desktop toolbar shade stays dark through the bottom of the window', (tester) async {
-    const viewport = Size(1280, 720);
-    await _mount(tester, desktop: true, platform: TargetPlatform.windows, viewport: viewport);
+  Future<void> verifyDesktopShade(WidgetTester tester, {required bool native, required Size viewport}) async {
+    await _mount(tester, desktop: native, platform: TargetPlatform.windows, initialPointer: true, viewport: viewport);
     await tester.pump(const Duration(milliseconds: 500));
     final shade = find.byElementPredicate((element) {
       final widget = element.widget;
@@ -1041,6 +1040,14 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
     await tester.pumpWidget(const SizedBox.shrink());
+  }
+
+  testWidgets('desktop toolbar shade stays dark through the bottom of the window', (tester) async {
+    await verifyDesktopShade(tester, native: true, viewport: const Size(1280, 720));
+  });
+
+  testWidgets('desktop browser toolbar shade stays dark through the bottom of the window', (tester) async {
+    await verifyDesktopShade(tester, native: false, viewport: const Size(1920, 1080));
   });
 
   testWidgets('paused desktop center control follows overlay visibility', (tester) async {

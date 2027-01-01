@@ -69,7 +69,7 @@ class _LandscapeShade extends StatelessWidget {
     final gap = _footerGap(height, MediaQuery.paddingOf(context).bottom);
     // Preserve the caption line above the phone gesture area. On desktops
     // the footer gap is part of the toolbar and stays shaded to the edge.
-    final captions = !AdaptiveLayout.of(context).isDesktop && gap >= 16 && height >= 300 && gap <= height * .18;
+    final captions = !AdaptiveLayout.of(context).hasDesktopViewport && gap >= 16 && height >= 300 && gap <= height * .18;
     const header = [Color(0xBA000000), Color(0x15000000), Color(0x19000000)];
     return DecoratedBox(
       decoration: BoxDecoration(
