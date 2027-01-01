@@ -331,7 +331,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                       Container(
                         height: size.height,
                         width: size.width,
-                        color: widget.backgroundColor,
+                        color: widget.backgroundColor ?? DetailViewport.backdropTint(context),
                       ),
                     ],
                   );

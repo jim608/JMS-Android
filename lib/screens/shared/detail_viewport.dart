@@ -13,6 +13,14 @@ class DetailViewport extends StatelessWidget {
     return size.height < 500 && size.width > size.height && AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad;
   }
 
+  static Color? backdropTint(BuildContext context) {
+    // With the toolbar outside the scroll view the title starts at the top
+    // of the artwork, before the usual bottom gradient reaches the text.
+    if (!separatesToolbar(context)) return null;
+    final colors = Theme.of(context).colorScheme;
+    return colors.surface.withValues(alpha: colors.brightness == Brightness.dark ? .62 : .53);
+  }
+
   static double headingInset(BuildContext context) => separatesToolbar(context)
       ? 12
       : MediaQuery.paddingOf(context).top + AdaptiveLayout.of(context).topBarHeight + kToolbarHeight + 24;

@@ -58,7 +58,7 @@ void main() {
   for (final missingLogo in [true, false]) {
     testWidgets('a compact player keeps one complete line when artwork is missing=$missingLogo', (tester) async {
       final item = MovieModel.fromBaseDto(
-        dto.BaseItemDto(id: 'movie', name: _name, type: dto.BaseItemKind.movie),
+        const dto.BaseItemDto(id: 'movie', name: _name, type: dto.BaseItemKind.movie),
         null,
       ).copyWith(images: missingLogo ? ImagesData(logo: _Logo(available: false)) : null);
       await tester.pumpWidget(

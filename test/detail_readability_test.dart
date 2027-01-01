@@ -44,6 +44,25 @@ Widget _screen(String text, {bool reduced = false, Widget? body, InputDevice inp
 void main() {
   String shown(WidgetTester tester) => tester.widget<HtmlWidget>(find.byType(HtmlWidget)).html;
 
+  testWidgets('a short header remains legible on a black or white backdrop in either theme', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(640, 360);
+    addTearDown(tester.view.reset);
+    for (final brightness in Brightness.values) {
+      final theme = ThemeData(brightness: brightness);
+      await tester.pumpWidget(_screen('', body: Theme(data: theme, child: const SizedBox.shrink(key: Key('art')))));
+      final context = tester.element(find.byKey(const Key('art')));
+      final tint = DetailViewport.backdropTint(context) ?? Colors.transparent;
+      final foreground = theme.colorScheme.onSurface.computeLuminance();
+      for (final art in [Colors.black, Colors.white]) {
+        final background = Color.alphaBlend(tint, art).computeLuminance();
+        final ratio = (foreground + .05) / (background + .05);
+        expect(ratio < 1 ? 1 / ratio : ratio, greaterThanOrEqualTo(3), reason: '$brightness $art');
+      }
+      expect(tint.a, lessThan(.70));
+    }
+  });
+
   testWidgets('a scrolled detail cannot paint or receive taps behind a short landscape toolbar', (tester) async {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
