@@ -25,6 +25,11 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.1-jms.88" date="2027-01-02" type="development">
+      <description>
+        <p>Press A to skip the intro in controller mode. Browse consistent home rows, read long titles on small screens and keep your place when navigating playback controls.</p>
+      </description>
+    </release>
     <release version="0.12.1-jms.87" date="2026-12-28" type="development">
       <description>
         <p>Explore daily, weekly and monthly viewing patterns. Filter the episode schedule by availability, navigate large libraries with fewer requests and review folder changes before applying them.</p>

@@ -1,45 +1,37 @@
-# JMS 0.12.1-jms.87
+# JMS 0.12.1-jms.88
 
 ## 繁體中文 / Traditional Chinese
 
-### 新增
-
-- 2026 年度回顧可按日、週或月查看觀看趨勢，並顯示活躍日期、最長連續紀錄和常看的時段。
-- 追番週表可按日期範圍開啟選單，選擇單日或整週，再用「可看」和「繼續看」篩選集數。
-
 ### 調整
 
-- 減少首頁、搜尋、直播節目表及離線媒體庫的重複讀取。大型清單會按需載入海報與播放項目。
-- 管理員變更媒體庫資料夾前可先核對增減清單，套用後逐項確認伺服器結果。
+- 寬螢幕首頁的「繼續觀看」、「即將播放」與各媒體庫的新增影片使用一致的卡片尺寸。輪播片名與橫向小視窗的長標題會依可用空間換行。
+- 從「影集」等分類進入媒體庫時，頁面標題與搜尋提示會保留所選分類。減少動畫模式會直接顯示調整後的版面。
+- 大型字幕與觀看紀錄改在背景處理，減少切換畫面時的等待。
 
 ### 修正
 
-- 修正播放清單內有重複歌曲時選錯項目，以及切換帳號後過期回應更新目前畫面的問題。
-- 修正手機直向拖曳時章節提示遮住片名或跳過按鈕的問題。環境光在畫面不可見時暫停額外取樣。
+- Steam Deck 與手把模式會在跳過片頭提示出現時選取按鈕，按 A 即可跳過。修正長按重複觸發，以及下一集、字幕同步和直播節目表的焦點與返回操作。
+- Windows 更新安裝時會要求對應的舊版視窗正常關閉。調整播放畫面兩側的環境光取樣，減少閃動，並讓桌面與網頁播放控制列的遮罩延伸到視窗底部。
+- 修正橫向瀏覽時末列片名遭搜尋列遮住、鍵盤擋住輸入欄位，以及音樂曲目排序後播放錯誤項目的問題。
 
 ### 更新注意事項
 
-- Jellyfin 觀看時數按最後播放日期、片長和續播進度估算。每項只計一次，重看可能改變歸屬年份。
-- Android ARM64 預發行版的版本碼為 2098，可從 .86 直接更新。
+- Android ARM64 預發行版的版本碼為 2099，可從 .87 直接更新。
 
 ## English
 
-### Added
-
-- Explore daily, weekly and monthly trends in your 2026 recap, including active dates, longest streak and favourite viewing times.
-- Select a day or the full week from the date range menu in Following. Filter episodes by availability or resume progress.
-
 ### Changed
 
-- Reduced repeated reads on the home screen, in search, in the live TV guide and in offline libraries. Large lists load posters and queue entries on demand.
-- Administrators can review folder additions and removals before applying them. JMS checks each change against the server.
+- Continue Watching, Up Next and recently added videos now use consistent card sizes on wide screens. Carousel titles and long titles in short landscape windows wrap to fit.
+- Opening a category such as Series keeps the category name in the page title and search prompt. Reduced motion applies layout changes immediately.
+- Large subtitle tracks and viewing histories are processed in the background to keep navigation responsive.
 
 ### Fixed
 
-- Fixed incorrect selection of repeated songs in playlists and stopped stale responses from updating the screen after account changes.
-- Kept chapter previews clear of the title and skip buttons while seeking in portrait mode. Ambient light pauses extra sampling when the picture is hidden.
+- On Steam Deck and in controller mode, press A when Skip Intro appears. Fixed repeated actions on held buttons and focus or back navigation in Up Next, subtitle sync and the live TV guide.
+- Windows Setup asks the matching JMS window to close. Adjusted ambient light sampling to reduce flicker at the sides of the video on Windows. The desktop and web playback overlay now extends to the bottom edge.
+- Kept the last row of titles clear of the search bar in landscape and input fields accessible above the keyboard. Selecting a song after sorting plays the displayed track.
 
 ### Update notes
 
-- Jellyfin viewing hours are estimates based on the last play date, runtime and resume position. Each item counts once. Replays can move an item to another year.
-- The Android ARM64 prerelease uses version code 2098 and updates .86 in place.
+- The Android ARM64 prerelease uses version code 2099 and updates .87 in place.

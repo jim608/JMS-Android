@@ -1,3 +1,21 @@
+# JMS 0.12.1-jms.88
+
+## Changed
+
+- Continue Watching, Up Next and recently added videos now use consistent card sizes on wide screens. Carousel titles and long titles in short landscape windows wrap to fit.
+- Opening a category such as Series keeps the category name in the page title and search prompt. Reduced motion applies layout changes immediately.
+- Large subtitle tracks and viewing histories are processed in the background to keep navigation responsive.
+
+## Fixed
+
+- On Steam Deck and in controller mode, press A when Skip Intro appears. Fixed repeated actions on held buttons and focus or back navigation in Up Next, subtitle sync and the live TV guide.
+- Windows Setup asks the matching JMS window to close. Adjusted ambient light sampling to reduce flicker at the sides of the video on Windows. The desktop and web playback overlay now extends to the bottom edge.
+- Kept the last row of titles clear of the search bar in landscape and input fields accessible above the keyboard. Selecting a song after sorting plays the displayed track.
+
+## Update notes
+
+- The Android ARM64 prerelease uses version code 2099 and updates .87 in place.
+
 # JMS 0.12.1-jms.87
 
 ## Added
